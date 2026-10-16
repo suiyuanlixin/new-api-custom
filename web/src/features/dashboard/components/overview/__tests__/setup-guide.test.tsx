@@ -71,7 +71,7 @@ beforeEach(() => {
               api_info_enabled: false,
               announcements_enabled: false,
               faq_enabled: false,
-              uptime_kuma_enabled: false,
+              uptime_kuma_enabled: true,
             },
           },
         }
@@ -107,8 +107,16 @@ async function renderOverview() {
 }
 
 describe('overview setup guide', () => {
-  it('shows usage first and only a header entry when setup is complete', async () => {
+  it('shows usage first without a Kuma preview when a legacy Kuma setting exists', async () => {
     await renderOverview()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Overview' })
+    ).toBeVisible()
+    expect(api.get).not.toHaveBeenCalledWith('/api/uptime/status')
+    expect(
+      screen.queryByText('No uptime monitoring configured')
+    ).not.toBeInTheDocument()
 
     const toggle = await screen.findByRole('button', { name: 'Setup guide' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')

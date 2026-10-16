@@ -32,7 +32,6 @@ import type { ReactNode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { UptimePanel } from '@/features/dashboard/components/overview/uptime-panel'
 import type {
   UptimeGroupResult,
   UptimeHeartbeat,
@@ -533,48 +532,18 @@ it('keeps a configured empty category visible without claiming monitoring is unc
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })
 
-it('reuses the overview snapshot when opening the full page and shares a later refresh', async () => {
+it('loads the configured Kuma data directly on the full status page', async () => {
   const get = vi
     .spyOn(api, 'get')
     .mockResolvedValue({ data: { success: true, data: groups } })
-  const overview = render(<UptimePanel />, { wrapper: Wrapper })
-  expect(
-    await within(overview.container).findByText('OpenAI primary')
-  ).toBeVisible()
   const page = render(<ChannelStatus />, { wrapper: Wrapper })
-
-  expect(
-    within(page.container).getByRole('heading', { name: 'OpenAI primary' })
-  ).toBeVisible()
-  expect(get).toHaveBeenCalledTimes(1)
-  get.mockResolvedValue({
-    data: {
-      success: true,
-      data: [
-        {
-          categoryName: 'Recovered',
-          monitors: [{ name: 'Recovered primary', status: 1, uptime: 1 }],
-        },
-      ],
-    },
-  })
-  await userEvent.click(
-    within(page.container).getByRole('button', { name: 'Refresh' })
-  )
   expect(
     await within(page.container).findByRole('heading', {
-      name: 'Recovered primary',
+      name: 'OpenAI primary',
     })
   ).toBeVisible()
-  await waitFor(() =>
-    expect(
-      within(overview.container).getByText('Recovered primary')
-    ).toBeVisible()
-  )
-  expect(get).toHaveBeenCalledTimes(2)
-  expect(
-    within(overview.container).queryByText('OpenAI primary')
-  ).not.toBeInTheDocument()
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(get).toHaveBeenCalledWith('/api/uptime/status')
 })
 
 it('keeps long category, monitor, and subgroup names readable by wrapping them', async () => {
@@ -613,63 +582,34 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   )
 })
 
-it('refreshes after 60 seconds while the full page is open and stops polling when only the overview remains', async () => {
-  const get = vi
-    .spyOn(api, 'get')
-    .mockResolvedValue({ data: { success: true, data: groups } })
-  const overview = render(<UptimePanel />, { wrapper: Wrapper })
-  await within(overview.container).findByText('OpenAI primary')
-  vi.useFakeTimers()
-  const page = render(<ChannelStatus />, { wrapper: Wrapper })
-
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(59_999)
-  })
-  expect(get).toHaveBeenCalledTimes(1)
-  get.mockResolvedValue({
-    data: {
-      success: true,
-      data: [
-        {
-          categoryName: 'Recovered',
-          monitors: [{ name: 'Recovered primary', status: 1, uptime: 1 }],
-        },
-      ],
-    },
-  })
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(2)
-  })
-  expect(get).toHaveBeenCalledTimes(2)
-  expect(
-    within(page.container).getByRole('heading', { name: 'Recovered primary' })
-  ).toBeVisible()
-
-  page.unmount()
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(60_000)
-  })
-  expect(get).toHaveBeenCalledTimes(2)
-  expect(
-    within(overview.container).getByText('Recovered primary')
-  ).toBeVisible()
-})
-
-it('warns in the overview when refreshing fails while keeping the shared snapshot visible', async () => {
+it('refreshes the full page directly without an overview subscriber', async () => {
   const get = vi
     .spyOn(api, 'get')
     .mockResolvedValueOnce({ data: { success: true, data: groups } })
-  get.mockRejectedValueOnce(new Error('Monitoring temporarily unavailable'))
-  render(<UptimePanel />, { wrapper: Wrapper })
-  await screen.findByText('OpenAI primary')
-
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Refresh failed. Showing the last successfully fetched data.'
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [
+          {
+            categoryName: 'Recovered',
+            monitors: [{ name: 'Recovered primary', status: 1, uptime: 1 }],
+          },
+        ],
+      },
+    })
+  const user = userEvent.setup()
+  const page = render(<ChannelStatus />, { wrapper: Wrapper })
+  await within(page.container).findByRole('heading', { name: 'OpenAI primary' })
+  await user.click(
+    within(page.container).getByRole('button', { name: 'Refresh' })
   )
-  expect(screen.getByText('OpenAI primary')).toBeVisible()
-  expect(screen.getByText('99.87%')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+  expect(
+    await within(page.container).findByRole('heading', {
+      name: 'Recovered primary',
+    })
+  ).toBeVisible()
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(get).toHaveBeenLastCalledWith('/api/uptime/status')
 })
 
 it('updates numeric formatting when interface languages change and tolerates an invalid locale', async () => {
@@ -733,7 +673,7 @@ it('updates numeric formatting when interface languages change and tolerates an 
   }
 })
 
-it('distinguishes unavailable uptime from a reported zero in the full page and shared overview', async () => {
+it('distinguishes unavailable uptime from a reported zero in the full page', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -773,10 +713,6 @@ it('distinguishes unavailable uptime from a reported zero in the full page and s
   expect(within(missing).queryByText('0.00%')).not.toBeInTheDocument()
   expect(within(missing).getAllByText('—')).toHaveLength(3)
   expect(within(outage).getByText('0.00%')).toBeVisible()
-
-  const overview = render(<UptimePanel />, { wrapper: Wrapper })
-  expect(within(overview.container).getByText('—')).toBeVisible()
-  expect(within(overview.container).getByText('0.00%')).toBeVisible()
 })
 
 it('keeps missing and empty history neutral instead of inventing successful checks', async () => {

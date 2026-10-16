@@ -88,7 +88,6 @@ const CONTENT_SECTIONS = [
     titleKey: 'Uptime Kuma',
     build: (settings: ContentSettings) => (
       <UptimeKumaSection
-        enabled={settings['console_setting.uptime_kuma_enabled']}
         data={settings['console_setting.uptime_kuma_groups']}
       />
     ),

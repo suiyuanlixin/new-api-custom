@@ -51,7 +51,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -63,7 +62,6 @@ type UptimeKumaGroup = {
 }
 
 type UptimeKumaSectionProps = {
-  enabled: boolean
   data: string
 }
 
@@ -89,12 +87,11 @@ type UptimeKumaFormValues = z.infer<ReturnType<typeof createUptimeKumaSchema>>
 
 const UPTIME_KUMA_FORM_ID = 'uptime-kuma-form'
 
-export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
+export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
   const uptimeKumaSchema = createUptimeKumaSchema(t)
   const [groups, setGroups] = useState<UptimeKumaGroup[]>([])
-  const [isEnabled, setIsEnabled] = useState(enabled)
   const [hasChanges, setHasChanges] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
@@ -126,23 +123,6 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
       setGroups([])
     }
   }, [data])
-
-  useEffect(() => {
-    setIsEnabled(enabled)
-  }, [enabled])
-
-  const handleToggleEnabled = async (checked: boolean) => {
-    try {
-      await updateOption.mutateAsync({
-        key: 'console_setting.uptime_kuma_enabled',
-        value: checked,
-      })
-      setIsEnabled(checked)
-      toast.success(t('Setting saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to update setting'))
-    }
-  }
 
   const handleAdd = () => {
     setEditingGroup(null)
@@ -267,12 +247,6 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            className='py-0'
-          />
         </div>
 
         <StaticDataTable
@@ -346,7 +320,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
             : t('Add Uptime Kuma Group')
         }
         description={t(
-          'Configure monitoring status page groups for the dashboard'
+          'Configure Uptime Kuma groups for the channel status page'
         )}
         contentHeight='auto'
         bodyClassName='space-y-4'

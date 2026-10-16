@@ -22,8 +22,8 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUptimeStatus } from '../api'
 
-// Both the overview and the full page subscribe to this cache entry.
-// The backend fetches Kuma on demand; it does not provide a cached snapshot.
+// The full channel-status page uses this cached query while it is open.
+// The backend fetches Kuma on demand and does not provide a cached snapshot.
 export function useUptimeStatus(autoRefresh = false) {
   return useQuery({
     queryKey: ['uptime-status'],
