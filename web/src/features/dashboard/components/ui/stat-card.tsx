@@ -52,6 +52,7 @@ interface StatCardProps {
   action?: ReactNode
   iconTone?: IconBadgeTone
   compactMobile?: boolean
+  showVisualization?: boolean
 }
 
 const TONE_CLASSES: Record<StatCardTone, string> = {
@@ -300,7 +301,8 @@ export function StatCard(props: StatCardProps) {
   return (
     <div
       className={cn(
-        'group flex flex-col justify-between sm:min-h-32 sm:gap-3',
+        'group flex flex-col justify-between sm:gap-3',
+        props.showVisualization !== false && 'sm:min-h-32',
         props.compactMobile ? 'gap-1' : 'gap-1.5'
       )}
     >
@@ -325,7 +327,9 @@ export function StatCard(props: StatCardProps) {
 
       {valueContent}
 
-      <div className='hidden sm:block'>{visualization}</div>
+      {props.showVisualization !== false && (
+        <div className='hidden sm:block'>{visualization}</div>
+      )}
     </div>
   )
 }

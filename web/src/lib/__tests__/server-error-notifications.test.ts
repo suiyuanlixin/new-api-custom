@@ -211,6 +211,36 @@ it('lets a local handler own notifications when automatic error toasts are disab
   client.clear()
 })
 
+it('keeps the default HTTP 500 redirect when only error toasts are disabled', async () => {
+  const redirect = vi.fn()
+  const client = createAppQueryClient(redirect)
+  const failure = new AxiosError(
+    'Internal Server Error',
+    'ERR_BAD_RESPONSE',
+    undefined,
+    undefined,
+    {
+      status: 500,
+      statusText: 'Internal Server Error',
+      data: { success: false },
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+    }
+  )
+  await expect(
+    client.fetchQuery({
+      queryKey: ['default error redirect'],
+      queryFn: async () => {
+        throw failure
+      },
+      retry: false,
+      meta: { errorToast: false },
+    })
+  ).rejects.toBe(failure)
+  expect(redirect).toHaveBeenCalledOnce()
+  client.clear()
+})
+
 it('keeps cancellations silent even after wrapping them in another error', () => {
   const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
   for (const error of [
@@ -304,23 +334,23 @@ it.each([200, 401])(
       access_expires_at: 2_000_000_000,
     }
     const open = vi.spyOn(XMLHttpRequest.prototype, 'open')
-    vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(
-      function (this: XMLHttpRequest) {
-        Object.defineProperties(this, {
-          status: { value: refreshStatus, configurable: true },
-          statusText: { value: 'Refresh response', configurable: true },
-          responseText: {
-            value: JSON.stringify({
-              success: refreshStatus === 200,
-              data: fresh,
-            }),
-            configurable: true,
-          },
-          readyState: { value: 4, configurable: true },
-        })
-        this.onloadend?.(new ProgressEvent('loadend'))
-      }
-    )
+    vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(function (
+      this: XMLHttpRequest
+    ) {
+      Object.defineProperties(this, {
+        status: { value: refreshStatus, configurable: true },
+        statusText: { value: 'Refresh response', configurable: true },
+        responseText: {
+          value: JSON.stringify({
+            success: refreshStatus === 200,
+            data: fresh,
+          }),
+          configurable: true,
+        },
+        readyState: { value: 4, configurable: true },
+      })
+      this.onloadend?.(new ProgressEvent('loadend'))
+    })
     let requests = 0
     api.defaults.adapter = async (config) => {
       requests++

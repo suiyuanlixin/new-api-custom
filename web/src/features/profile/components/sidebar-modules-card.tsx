@@ -85,6 +85,11 @@ export function SidebarModulesCard() {
           description: t('System data statistics'),
         },
         {
+          key: 'channel_status',
+          title: t('Channel status'),
+          description: t('View service availability and uptime'),
+        },
+        {
           key: 'token',
           title: t('Token Management'),
           description: t('API token management'),

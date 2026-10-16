@@ -68,7 +68,7 @@ const SUCCESS_RATE_TEXT_CLASS: Record<SuccessRateLevel, string> = {
   unknown: 'text-muted-foreground',
 }
 
-const SUCCESS_RATE_DOT_CLASS: Record<SuccessRateLevel, string> = {
+export const SUCCESS_RATE_DOT_CLASS: Record<SuccessRateLevel, string> = {
   excellent: 'bg-emerald-500',
   good: 'bg-emerald-400',
   warning: 'bg-amber-500',

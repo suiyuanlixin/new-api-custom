@@ -27,6 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
@@ -198,7 +199,8 @@ export const PricingSidebar = memo(function PricingSidebar(
         count: counts.vendors.get(vendor.name) ?? 0,
         icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
       }))
-      .filter((vendor) => vendor.count > 0),
+      .filter((vendor) => vendor.count > 0)
+      .sort((left, right) => compareCatalogNames(left.label, right.label)),
   ]
 
   const groupOptions: FilterOption[] = [
@@ -206,7 +208,7 @@ export const PricingSidebar = memo(function PricingSidebar(
       value: FILTER_ALL,
       label: t('All Groups'),
     },
-    ...props.groups.map((group) => ({
+    ...[...props.groups].sort(compareCatalogNames).map((group) => ({
       value: group,
       label: group,
       suffix: formatGroupRatio(props.groupRatios?.[group]),

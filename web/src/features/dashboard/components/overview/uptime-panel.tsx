@@ -17,17 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Activity, RotateCw } from 'lucide-react'
-import { memo, useEffect, useState } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { getUptimeStatus } from '@/features/dashboard/api'
-import type {
-  UptimeGroupResult,
-  UptimeMonitor,
-} from '@/features/dashboard/types'
+import { useUptimeStatus } from '@/features/dashboard/hooks/use-uptime-status'
+import type { UptimeMonitor } from '@/features/dashboard/types'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
@@ -47,52 +44,8 @@ const StatusDot = memo(function StatusDot(props: { status: number }) {
 
 export function UptimePanel() {
   const { t } = useTranslation()
-  const [groups, setGroups] = useState<UptimeGroupResult[]>([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-
-  useEffect(() => {
-    const abortController = new AbortController()
-
-    void getUptimeStatus()
-      .then((res) => {
-        if (abortController.signal.aborted) return
-        setGroups(res?.data || [])
-      })
-      .catch(() => {
-        if (abortController.signal.aborted) return
-        setGroups([])
-      })
-      .finally(() => {
-        if (!abortController.signal.aborted) {
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      abortController.abort()
-    }
-  }, [])
-
-  const handleRefresh = () => {
-    const abortController = new AbortController()
-    setRefreshing(true)
-
-    void getUptimeStatus()
-      .then((res) => {
-        if (abortController.signal.aborted) return
-        setGroups(res?.data || [])
-      })
-      .catch(() => {
-        if (abortController.signal.aborted) return
-        setGroups([])
-      })
-      .finally(() => {
-        if (!abortController.signal.aborted) {
-          setRefreshing(false)
-        }
-      })
-  }
+  const query = useUptimeStatus()
+  const groups = query.data ?? []
 
   return (
     <PanelWrapper
@@ -104,23 +57,36 @@ export function UptimePanel() {
           {t('Uptime')}
         </span>
       }
-      description={t('Grouped monitor status from Uptime Kuma')}
-      loading={loading}
+      description={
+        query.isError && query.data !== undefined ? (
+          <span role='alert' className='text-destructive'>
+            {t('Refresh failed. Showing the last successfully fetched data.')}
+          </span>
+        ) : (
+          t('Grouped monitor status from Uptime Kuma')
+        )
+      }
+      loading={query.isPending}
       empty={!groups.length}
-      emptyMessage={t('No uptime monitoring configured')}
+      emptyMessage={
+        query.isError
+          ? t('Unable to load channel status')
+          : t('No uptime monitoring configured')
+      }
       height='h-80'
       contentClassName='p-0'
       headerActions={
         <Button
           variant='ghost'
           size='sm'
-          onClick={handleRefresh}
-          disabled={refreshing}
+          onClick={() => void query.refetch()}
+          disabled={query.isFetching}
+          aria-label={t('Refresh')}
           className='size-7 p-0'
         >
           <RotateCw
-            className={cn('size-3.5', refreshing && 'animate-spin')}
-            aria-label={t('Refresh')}
+            className={cn('size-3.5', query.isFetching && 'animate-spin')}
+            aria-hidden='true'
           />
         </Button>
       }
@@ -163,7 +129,9 @@ export function UptimePanel() {
                       )}
                     </div>
                     <span className='text-foreground shrink-0 font-mono text-sm font-semibold tabular-nums'>
-                      {((monitor.uptime ?? 0) * 100).toFixed(2)}%
+                      {monitor.uptimeAvailable === false
+                        ? '—'
+                        : `${((monitor.uptime ?? 0) * 100).toFixed(2)}%`}
                     </span>
                   </div>
                 )

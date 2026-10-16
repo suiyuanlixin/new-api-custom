@@ -180,3 +180,74 @@ describe('audit log sidebar entry', () => {
     expect(titles).toContain('Audit Logs')
   })
 })
+
+describe('channel status sidebar entry', () => {
+  it('legacy configurations show Channel status after Dashboard with the Channels icon', () => {
+    const { result } = sidebarFor(
+      { console: { enabled: true, detail: true } },
+      { console: { enabled: true, detail: true } }
+    )
+    const items =
+      result.current.find((group) => group.id === 'general')?.items ?? []
+    const dashboardIndex = items.findIndex((item) => item.title === 'Dashboard')
+    const statusItem = items[dashboardIndex + 1]
+    expect(statusItem).toMatchObject({
+      title: 'Channel status',
+      url: '/channel-status',
+    })
+    const channelsItem = result.current
+      .find((group) => group.id === 'admin')
+      ?.items.find((item) => item.title === 'Channels')
+    expect(statusItem.icon).toBe(channelsItem?.icon)
+    expect(
+      items
+        .filter((item) => checkIsActive('/channel-status', item))
+        .map((item) => item.title)
+    ).toEqual(['Channel status'])
+  })
+
+  it.each([
+    [{ console: { enabled: true, channel_status: false } }, undefined],
+    [{ console: { enabled: false } }, { console: { channel_status: true } }],
+    [undefined, { console: { enabled: true, channel_status: false } }],
+    [undefined, { console: { enabled: false } }],
+  ])(
+    'admin and personal visibility rules can hide Channel status (%j, %j)',
+    (admin, user) => {
+      const { result } = sidebarFor(admin, user)
+      expect(
+        result.current
+          .flatMap((group) => group.items)
+          .some((item) => item.title === 'Channel status')
+      ).toBe(false)
+    }
+  )
+
+  it('Channel status remains visible when the dashboard and channel management entries are disabled', () => {
+    const { result } = sidebarFor({
+      console: { enabled: true, detail: false },
+      admin: { enabled: true, channel: false },
+    })
+    const titles = result.current
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).toContain('Channel status')
+    expect(titles).not.toContain('Dashboard')
+    expect(titles).not.toContain('Channels')
+  })
+
+  it('admin settings default Channel status to visible and preserve its independent toggle when saved', () => {
+    const config = parseSidebarModulesAdmin(
+      '{"console":{"enabled":true,"detail":true}}'
+    )
+    expect(config.console.channel_status).toBe(true)
+    config.console.channel_status = false
+    const saved = parseSidebarModulesAdmin(serializeSidebarModulesAdmin(config))
+    const { result } = sidebarFor(saved)
+    const titles = result.current
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).not.toContain('Channel status')
+    expect(titles).toContain('Dashboard')
+  })
+})

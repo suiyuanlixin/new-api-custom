@@ -2,16 +2,22 @@ package model
 
 import (
 	"errors"
+	"fmt"
+	"os"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/glebarez/sqlite"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 func setupUserUpdateTestState(t *testing.T) {
@@ -294,6 +300,110 @@ func TestInsertKeepsBlankPasswordForPasswordlessUser(t *testing.T) {
 	var stored User
 	require.NoError(t, DB.Where("username = ?", user.Username).First(&stored).Error)
 	assert.Empty(t, stored.Password)
+}
+
+func TestInsertUserGroupDatabaseMatrix(t *testing.T) {
+	setupUserUpdateTestState(t)
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector
+			switch dialect {
+			case "sqlite":
+				driver = sqlite.Open(":memory:")
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				driver = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				driver = postgres.Open(dsn)
+			}
+			db, err := gorm.Open(driver, &gorm.Config{
+				NamingStrategy: schema.NamingStrategy{TablePrefix: "user_group_" + strconv.FormatInt(time.Now().UnixNano(), 10) + "_"},
+			})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(1)
+			previousDB, previousLogDB := DB, LOG_DB
+			previousMainType, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
+			DB, LOG_DB = db, db
+			common.SetDatabaseTypes(common.DatabaseType(dialect), common.DatabaseType(dialect))
+			initCol()
+			t.Cleanup(func() {
+				require.NoError(t, db.Migrator().DropTable(&Log{}, &User{}))
+				DB, LOG_DB = previousDB, previousLogDB
+				common.SetDatabaseTypes(previousMainType, previousLogType)
+				initCol()
+				require.NoError(t, sqlDB.Close())
+			})
+			require.NoError(t, db.AutoMigrate(&User{}, &Log{}))
+			versionQuery := "SELECT version()"
+			if dialect == "sqlite" {
+				versionQuery = "SELECT sqlite_version()"
+			}
+			var version string
+			require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
+			t.Logf("database: %s %s", dialect, version)
+
+			existing := User{Username: "existing-user", Group: "default", AffCode: "existing"}
+			require.NoError(t, db.Create(&existing).Error)
+			for pathIndex, path := range []string{"Insert", "InsertWithTx"} {
+				for caseIndex, tc := range []struct {
+					name     string
+					group    string
+					password string
+					want     string
+				}{
+					{name: "password", password: "registration-password", want: "Default"},
+					{name: "passwordless", want: "Default"},
+					{name: "explicit", group: "vip", want: "vip"},
+					{name: "explicit-legacy", group: "default", want: "default"},
+					{name: "invalid-password", password: "short"},
+				} {
+					t.Run(path+"/"+tc.name, func(t *testing.T) {
+						user := User{
+							Username: fmt.Sprintf("group-%d-%d", pathIndex, caseIndex),
+							Password: tc.password,
+							Group:    tc.group,
+							Role:     common.RoleCommonUser,
+						}
+						var err error
+						if path == "Insert" {
+							err = user.Insert(0)
+						} else {
+							err = db.Transaction(func(tx *gorm.DB) error { return user.InsertWithTx(tx, 0) })
+						}
+						if tc.want == "" {
+							require.ErrorIs(t, err, common.ErrAccountPasswordLength)
+							var count int64
+							require.NoError(t, db.Model(&User{}).Where("username = ?", user.Username).Count(&count).Error)
+							assert.Zero(t, count)
+							return
+						}
+						require.NoError(t, err)
+						var stored User
+						require.NoError(t, db.First(&stored, user.Id).Error)
+						assert.Equal(t, tc.want, stored.Group)
+						assert.Equal(t, common.RoleCommonUser, stored.Role)
+						if tc.password == "" {
+							assert.Empty(t, stored.Password)
+						} else {
+							assert.NotEqual(t, tc.password, stored.Password)
+							assert.True(t, common.ValidatePasswordAndHash(tc.password, stored.Password))
+						}
+					})
+				}
+			}
+			require.NoError(t, db.First(&existing, existing.Id).Error)
+			assert.Equal(t, "default", existing.Group)
+		})
+	}
 }
 
 func TestUpdateUserBindColumnOnlyTouchesTheBindingColumn(t *testing.T) {

@@ -84,6 +84,11 @@ export function useSidebarData(): SidebarData {
             icon: LayoutDashboard,
           },
           {
+            title: t('Channel status'),
+            url: '/channel-status',
+            icon: Radio,
+          },
+          {
             title: t('API Keys'),
             url: '/keys',
             icon: Key,

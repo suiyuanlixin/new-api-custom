@@ -2,13 +2,15 @@ package controller
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/console_setting"
 
 	"github.com/gin-gonic/gin"
@@ -21,18 +23,42 @@ const (
 	uptimeKeySuffix  = "_24"
 	apiStatusPath    = "/api/status-page/"
 	apiHeartbeatPath = "/api/status-page/heartbeat/"
+	maxHeartbeats    = 60
 )
 
 type Monitor struct {
-	Name   string  `json:"name"`
-	Uptime float64 `json:"uptime"`
-	Status int     `json:"status"`
-	Group  string  `json:"group,omitempty"`
+	ID              int               `json:"id"`
+	Name            string            `json:"name"`
+	Uptime          float64           `json:"uptime"`
+	UptimeAvailable bool              `json:"uptimeAvailable"`
+	Status          int               `json:"status"`
+	Group           string            `json:"group,omitempty"`
+	Heartbeats      []UptimeHeartbeat `json:"heartbeats"`
+}
+
+type UptimeHeartbeat struct {
+	Status int      `json:"status"`
+	Time   string   `json:"time"`
+	Ping   *float64 `json:"ping,omitempty"`
+}
+
+type kumaHeartbeat struct {
+	Status *int     `json:"status"`
+	Time   string   `json:"time"`
+	Ping   *float64 `json:"ping"`
 }
 
 type UptimeGroupResult struct {
-	CategoryName string    `json:"categoryName"`
-	Monitors     []Monitor `json:"monitors"`
+	CategoryName string              `json:"categoryName"`
+	PageTitle    string              `json:"pageTitle,omitempty"`
+	Groups       []UptimePublicGroup `json:"groups"`
+	Monitors     []Monitor           `json:"monitors"`
+}
+
+type UptimePublicGroup struct {
+	ID       int       `json:"id"`
+	Name     string    `json:"name"`
+	Monitors []Monitor `json:"monitors"`
 }
 
 func getAndDecode(ctx context.Context, client *http.Client, url string, dest any) error {
@@ -51,7 +77,57 @@ func getAndDecode(ctx context.Context, client *http.Client, url string, dest any
 		return errors.New("non-200 status")
 	}
 
-	return json.NewDecoder(resp.Body).Decode(dest)
+	return common.DecodeJson(resp.Body, dest)
+}
+
+// Public Kuma heartbeats are normally oldest first. Normalize timestamps before
+// selecting the newest samples so reversed upstream lists cannot report an old
+// outage as the current state. Unusable timestamps cannot establish recency.
+func normalizeUptimeHeartbeats(heartbeats []kumaHeartbeat) []UptimeHeartbeat {
+	type timedHeartbeat struct {
+		heartbeat UptimeHeartbeat
+		timestamp time.Time
+	}
+	ordered := make([]timedHeartbeat, 0, len(heartbeats))
+	for _, heartbeat := range heartbeats {
+		var timestamp time.Time
+		for _, layout := range [...]string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999", "2006-01-02T15:04:05.999999999"} {
+			parsed, err := time.Parse(layout, heartbeat.Time)
+			if err == nil {
+				timestamp = parsed
+				break
+			}
+		}
+		if timestamp.IsZero() {
+			continue
+		}
+
+		status := -1
+		if heartbeat.Status != nil {
+			status = *heartbeat.Status
+		}
+		ping := heartbeat.Ping
+		if ping != nil && (math.IsNaN(*ping) || math.IsInf(*ping, 0) || *ping < 0) {
+			ping = nil
+		}
+		ordered = append(ordered, timedHeartbeat{
+			heartbeat: UptimeHeartbeat{
+				Status: status,
+				Time:   timestamp.UTC().Format(time.RFC3339Nano),
+				Ping:   ping,
+			},
+			timestamp: timestamp,
+		})
+	}
+	slices.SortStableFunc(ordered, func(a, b timedHeartbeat) int {
+		return a.timestamp.Compare(b.timestamp)
+	})
+	ordered = ordered[max(0, len(ordered)-maxHeartbeats):]
+	result := make([]UptimeHeartbeat, len(ordered))
+	for i := range ordered {
+		result[i] = ordered[i].heartbeat
+	}
+	return result
 }
 
 func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[string]any) UptimeGroupResult {
@@ -61,6 +137,7 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 
 	result := UptimeGroupResult{
 		CategoryName: categoryName,
+		Groups:       []UptimePublicGroup{},
 		Monitors:     []Monitor{},
 	}
 
@@ -71,6 +148,9 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 	baseURL := strings.TrimSuffix(url, "/")
 
 	var statusData struct {
+		Config struct {
+			Title string `json:"title"`
+		} `json:"config"`
 		PublicGroupList []struct {
 			ID          int    `json:"id"`
 			Name        string `json:"name"`
@@ -82,10 +162,8 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 	}
 
 	var heartbeatData struct {
-		HeartbeatList map[string][]struct {
-			Status int `json:"status"`
-		} `json:"heartbeatList"`
-		UptimeList map[string]float64 `json:"uptimeList"`
+		HeartbeatList map[string][]kumaHeartbeat `json:"heartbeatList"`
+		UptimeList    map[string]*float64        `json:"uptimeList"`
 	}
 
 	g, gCtx := errgroup.WithContext(ctx)
@@ -100,29 +178,38 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 		return result
 	}
 
+	result.PageTitle = statusData.Config.Title
 	for _, pg := range statusData.PublicGroupList {
-		if len(pg.MonitorList) == 0 {
-			continue
+		publicGroup := UptimePublicGroup{
+			ID:       pg.ID,
+			Name:     pg.Name,
+			Monitors: make([]Monitor, 0, len(pg.MonitorList)),
 		}
 
 		for _, m := range pg.MonitorList {
 			monitor := Monitor{
-				Name:  m.Name,
-				Group: pg.Name,
+				ID:     m.ID,
+				Name:   m.Name,
+				Group:  pg.Name,
+				Status: -1,
 			}
 
 			monitorID := strconv.Itoa(m.ID)
 
-			if uptime, exists := heartbeatData.UptimeList[monitorID+uptimeKeySuffix]; exists {
-				monitor.Uptime = uptime
+			if uptime := heartbeatData.UptimeList[monitorID+uptimeKeySuffix]; uptime != nil && !math.IsNaN(*uptime) && !math.IsInf(*uptime, 0) && *uptime >= 0 && *uptime <= 1 {
+				monitor.Uptime = *uptime
+				monitor.UptimeAvailable = true
 			}
 
-			if heartbeats, exists := heartbeatData.HeartbeatList[monitorID]; exists && len(heartbeats) > 0 {
-				monitor.Status = heartbeats[0].Status
+			monitor.Heartbeats = normalizeUptimeHeartbeats(heartbeatData.HeartbeatList[monitorID])
+			if len(monitor.Heartbeats) > 0 {
+				monitor.Status = monitor.Heartbeats[len(monitor.Heartbeats)-1].Status
 			}
 
+			publicGroup.Monitors = append(publicGroup.Monitors, monitor)
 			result.Monitors = append(result.Monitors, monitor)
 		}
+		result.Groups = append(result.Groups, publicGroup)
 	}
 
 	return result

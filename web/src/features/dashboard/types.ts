@@ -169,14 +169,31 @@ export interface ProcessedFlowData {
 // ============================================================================
 
 export interface UptimeMonitor {
+  id?: number
   name: string
   uptime: number
+  uptimeAvailable?: boolean
   status: number
   group?: string
+  heartbeats?: UptimeHeartbeat[]
+}
+
+export interface UptimeHeartbeat {
+  status: number
+  time: string
+  ping?: number
 }
 
 export interface UptimeGroupResult {
   categoryName: string
+  pageTitle?: string
+  groups?: UptimeMonitorGroup[]
+  monitors: UptimeMonitor[]
+}
+
+export interface UptimeMonitorGroup {
+  id?: number
+  name: string
   monitors: UptimeMonitor[]
 }
 

@@ -1,0 +1,176 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useId, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import type { UptimeHeartbeat } from '@/features/dashboard/types'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+import { getMonitorStatus } from '../status'
+
+const HISTORY_SLOTS = 60
+
+export function HeartbeatHistory(props: {
+  name: string
+  heartbeats?: UptimeHeartbeat[]
+}) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const helpId = useId()
+  const [focusedKey, setFocusedKey] = useState<string | null>(null)
+  const buttons = useRef<Array<HTMLButtonElement | null>>([])
+  // Older frontends/backends may omit history. Blank slots are not observations.
+  const occurrences = new Map<string, number>()
+  const heartbeats = (props.heartbeats ?? [])
+    .slice(-HISTORY_SLOTS)
+    .map((heartbeat) => {
+      const occurrence = occurrences.get(heartbeat.time) ?? 0
+      occurrences.set(heartbeat.time, occurrence + 1)
+      // Preserve retained cells and keyboard focus when the 60-check window rolls.
+      return { ...heartbeat, key: JSON.stringify([heartbeat.time, occurrence]) }
+    })
+  const focusedIndex = heartbeats.findIndex(
+    (heartbeat) => heartbeat.key === focusedKey
+  )
+  const activeIndex = focusedIndex >= 0 ? focusedIndex : heartbeats.length - 1
+
+  return (
+    <div className='space-y-2'>
+      <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
+        <span>
+          {t('Recent {{count}} checks', { count: heartbeats.length })}
+        </span>
+        {heartbeats.length === 0 && <span>{t('No record')}</span>}
+      </div>
+      <p id={helpId} className='sr-only'>
+        {t('Use the arrow keys to inspect each check.')}
+      </p>
+      <div
+        role='group'
+        aria-label={t('Heartbeat history for {{name}}', { name: props.name })}
+        aria-describedby={heartbeats.length > 0 ? helpId : undefined}
+        className='grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]'
+      >
+        {Array.from(
+          { length: HISTORY_SLOTS - heartbeats.length },
+          (_, index) => (
+            <span
+              key={`empty-${index}`}
+              className='bg-muted h-5 rounded-[2px]'
+              aria-hidden='true'
+            />
+          )
+        )}
+        {heartbeats.map((heartbeat, index) => {
+          const status = getMonitorStatus(heartbeat.status)
+          const time = new Date(heartbeat.time)
+          const validTime = Number.isFinite(time.getTime())
+          const timeLabel = validTime
+            ? time.toLocaleString(locale)
+            : t('Unknown')
+          const hasPing =
+            typeof heartbeat.ping === 'number' &&
+            Number.isFinite(heartbeat.ping) &&
+            heartbeat.ping >= 0
+          const tooltipId = `${helpId}-check-${index}`
+          return (
+            <Tooltip key={heartbeat.key}>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant={null}
+                    className={cn(
+                      'h-5 w-full min-w-0 origin-bottom rounded-[2px] border-0 p-0 transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 motion-reduce:transition-none',
+                      status.color,
+                      heartbeat.status === 2 && 'h-3.5',
+                      heartbeat.status === 3 && 'h-4'
+                    )}
+                  />
+                }
+                ref={(node) => {
+                  buttons.current[index] = node
+                }}
+                tabIndex={index === activeIndex ? 0 : -1}
+                aria-label={t('{{time}} · {{status}}', {
+                  time: timeLabel,
+                  status: t(status.labelKey),
+                })}
+                aria-describedby={tooltipId}
+                onFocus={() => setFocusedKey(heartbeat.key)}
+                onKeyDown={(event) => {
+                  let target = index
+                  if (event.key === 'ArrowLeft') {
+                    target = Math.max(0, index - 1)
+                  } else if (event.key === 'ArrowRight') {
+                    target = Math.min(heartbeats.length - 1, index + 1)
+                  } else if (event.key === 'Home') {
+                    target = 0
+                  } else if (event.key === 'End') {
+                    target = heartbeats.length - 1
+                  } else {
+                    return
+                  }
+                  event.preventDefault()
+                  buttons.current[target]?.focus()
+                }}
+              />
+              <TooltipContent
+                id={tooltipId}
+                role='tooltip'
+                className='flex-col items-start gap-1'
+              >
+                <span className='font-medium'>{t(status.labelKey)}</span>
+                {validTime ? (
+                  <time dateTime={heartbeat.time}>{timeLabel}</time>
+                ) : (
+                  <span>{timeLabel}</span>
+                )}
+                {hasPing && (
+                  <span>
+                    {t('Response time: {{value}} ms', {
+                      value: formatNumber(heartbeat.ping, locale),
+                    })}
+                  </span>
+                )}
+              </TooltipContent>
+            </Tooltip>
+          )
+        })}
+      </div>
+      {heartbeats.length === 0 ? (
+        <p className='text-muted-foreground text-xs'>
+          {t('No heartbeat history available')}
+        </p>
+      ) : (
+        <div className='text-muted-foreground flex justify-between text-[10px]'>
+          <span>{t('Past')}</span>
+          <span>{t('Latest check')}</span>
+        </div>
+      )}
+    </div>
+  )
+}
