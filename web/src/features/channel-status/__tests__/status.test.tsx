@@ -546,6 +546,26 @@ it('loads the configured Kuma data directly on the full status page', async () =
   expect(get).toHaveBeenCalledWith('/api/uptime/status')
 })
 
+it('keeps the refresh action beside the title on mobile', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: groups },
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+
+  const title = await screen.findByRole('heading', {
+    level: 2,
+    name: 'Channel status',
+  })
+  const refresh = screen.getByRole('button', { name: 'Refresh' })
+  const titleColumn = title.parentElement
+
+  expect(titleColumn).toHaveClass('min-w-0', 'flex-1')
+  expect(titleColumn).not.toHaveClass('max-sm:basis-full')
+  expect(titleColumn?.parentElement).toBe(
+    refresh.parentElement?.parentElement
+  )
+})
+
 it('keeps long category, monitor, and subgroup names readable by wrapping them', async () => {
   const category =
     'International-Production-Services-Asia-Pacific-Europe-North-America'

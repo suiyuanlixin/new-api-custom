@@ -109,7 +109,7 @@ export function ChannelStatus() {
   ]
 
   return (
-    <SectionPageLayout stackActionsOnMobile>
+    <SectionPageLayout>
       <SectionPageLayout.Title>
         <span className='flex items-center gap-2'>
           <IconBadge tone='primary' size='title'>
