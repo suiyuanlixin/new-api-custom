@@ -1,0 +1,510 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import en from '@/i18n/locales/en.json'
+import fr from '@/i18n/locales/fr.json'
+import ja from '@/i18n/locales/ja.json'
+import ru from '@/i18n/locales/ru.json'
+import viLocale from '@/i18n/locales/vi.json'
+import zhTW from '@/i18n/locales/zh-TW.json'
+import zhCN from '@/i18n/locales/zh.json'
+import { useAuthStore } from '@/stores/auth-store'
+
+import { DocsContent } from '..'
+import { docsSearchSchema } from '../lib/search'
+
+const queryClients: QueryClient[] = []
+const localeResources = { en, fr, ja, ru, vi: viLocale, zhCN, zhTW }
+
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  useAuthStore.getState().auth.reset()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  queryClients.splice(0).forEach((client) => client.clear())
+  useAuthStore.getState().auth.reset()
+  window.localStorage.clear()
+})
+
+async function renderPage(initialEntry = '/docs') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(['status'], {
+    server_address: 'https://newapi.example.test',
+  })
+  queryClients.push(client)
+
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'en',
+    fallbackLng: 'en',
+    resources: localeResources,
+    interpolation: { escapeValue: false },
+  })
+
+  const rootRoute = createRootRoute()
+  const docsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/docs',
+    validateSearch: docsSearchSchema,
+    component: DocsContent,
+  })
+  const keysRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/keys',
+    component: () => null,
+  })
+  const signInRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/sign-in',
+    component: () => null,
+  })
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([docsRoute, keysRoute, signInRoute]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+  })
+  await router.load()
+
+  const view = render(
+    <QueryClientProvider client={client}>
+      <I18nextProvider i18n={i18n}>
+        <RouterProvider router={router} />
+      </I18nextProvider>
+    </QueryClientProvider>
+  )
+
+  return { ...view, i18n, router }
+}
+
+describe('documentation center', () => {
+  it('opens the feature guide by default and reuses the configured legal pages', async () => {
+    await renderPage()
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'OmniRouter feature guide',
+      })
+    ).toBeVisible()
+    const nav = screen.getByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    expect(
+      within(nav).getByRole('link', { name: 'OmniRouter feature guide' })
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(nav).getByRole('link', { name: 'User Agreement' })
+    ).toHaveAttribute('href', '/user-agreement')
+    expect(
+      within(nav).getByRole('link', { name: 'Privacy Policy' })
+    ).toHaveAttribute('href', '/privacy-policy')
+  })
+
+  it('navigates to the CC Switch tutorial and restores the previous article on back', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    const nav = await screen.findByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    await user.click(within(nav).getByRole('link', { name: 'ChatGPT setup' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'ChatGPT setup' })
+    ).toBeVisible()
+    expect(screen.getByText('https://newapi.example.test/v1')).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Add OmniRouter in CC Switch' })
+    ).toBeVisible()
+    await act(async () => router.history.back())
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'OmniRouter feature guide',
+      })
+    ).toBeVisible()
+  })
+
+  it('opens a deep link to Claude Code with the Anthropic server address', async () => {
+    await renderPage('/docs?page=claude-code')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Claude Code setup',
+      })
+    ).toBeVisible()
+    expect(screen.getByText('https://newapi.example.test')).toBeVisible()
+  })
+
+  it('expands mobile navigation with the keyboard and closes it after choosing an article', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    const trigger = await screen.findByRole('button', {
+      name: 'Browse documentation',
+    })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const nav = screen.getByRole('navigation', {
+      name: 'Mobile documentation navigation',
+    })
+    await user.click(within(nav).getByRole('link', { name: 'Agent setup' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Agent setup' })
+    ).toBeVisible()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('falls back to the feature guide for an unknown article', async () => {
+    await renderPage('/docs?page=unknown')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'OmniRouter feature guide',
+      })
+    ).toBeVisible()
+  })
+
+  it('shows the management access token example and actual endpoint permissions', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    await renderPage('/docs?page=management-api')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Management API documentation',
+      })
+    ).toBeVisible()
+    expect(screen.getByText('https://newapi.example.test/api')).toBeVisible()
+    expect(screen.getByText('/api/log/self')).toBeVisible()
+    expect(screen.getAllByText('api_key:write')).toHaveLength(3)
+    expect(
+      await screen.findByText(/curl.*OMNIROUTER_ACCESS_TOKEN/)
+    ).toBeVisible()
+    const code = await screen.findByRole('group', { name: 'Bash' })
+    await user.click(
+      within(code).getByRole('button', { name: 'Copy to clipboard' })
+    )
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        "curl 'https://newapi.example.test/api/user/self' \\",
+        '  --header "Authorization: Bearer $OMNIROUTER_ACCESS_TOKEN"',
+      ].join('\n')
+    )
+    expect(within(code).getByRole('button', { name: 'Copied' })).toBeVisible()
+  })
+
+  it('opens a troubleshooting answer when its question is selected', async () => {
+    const user = userEvent.setup()
+    const { i18n } = await renderPage('/docs?page=faq')
+    const question = await screen.findByRole('button', {
+      name: 'Why did switching providers in CC Switch have no effect?',
+    })
+    expect(question).toHaveAttribute('aria-expanded', 'false')
+    await user.click(question)
+    expect(question).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByText(/Confirm that you clicked Enable for the correct client/)
+    ).toBeVisible()
+    await act(async () => {
+      await i18n.changeLanguage('fr')
+    })
+    expect(
+      screen.getByRole('button', {
+        name: fr.translation[
+          'Why did switching providers in CC Switch have no effect?'
+        ],
+      })
+    ).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows switching and rate-limit questions in the FAQ', async () => {
+    await renderPage('/docs?page=faq')
+    expect(
+      await screen.findByRole('button', {
+        name: 'Why did switching providers in CC Switch have no effect?',
+      })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', {
+        name: 'What should I do when requests are rate limited?',
+      })
+    ).toBeVisible()
+  })
+
+  it('explains common and provider-specific API status codes in a table', async () => {
+    await renderPage('/docs?page=errors')
+    const table = await screen.findByRole('table', {
+      name: 'Error explanations',
+    })
+    expect(
+      within(table).getByRole('columnheader', { name: 'Status code' })
+    ).toBeVisible()
+    expect(
+      within(table).getByRole('columnheader', { name: 'Recommended action' })
+    ).toBeVisible()
+    expect(within(table).getByText('401')).toBeVisible()
+    expect(within(table).getByText('429')).toBeVisible()
+    expect(within(table).getByText('529')).toBeVisible()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Why did switching providers in CC Switch have no effect?',
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  it('finds a status code through documentation search', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Search documentation' })
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Search documentation',
+    })
+    await user.type(within(dialog).getByRole('combobox'), '529')
+    await user.click(await within(dialog).findByRole('option', { name: /529/ }))
+    expect(
+      await screen.findByRole('table', { name: 'Error explanations' })
+    ).toBeVisible()
+    expect(router.state.location.hash).toBe('error-529')
+  })
+
+  it('separates general questions from error explanations', async () => {
+    await renderPage('/docs?page=faq')
+    expect(
+      await screen.findByRole('button', {
+        name: 'Do I need a ChatGPT or Claude subscription?',
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Why do I get 404 or an unsupported endpoint?',
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Error explanations' })
+    ).toHaveAttribute('href', '/docs?page=errors')
+  })
+
+  it('keeps legal links in the sidebar without a duplicate FAQ answer', async () => {
+    await renderPage('/docs?page=faq')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Frequently asked questions',
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Where can I find the service terms and privacy information?',
+      })
+    ).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    expect(
+      within(nav).getByRole('link', { name: 'User Agreement' })
+    ).toHaveAttribute('href', '/user-agreement')
+    expect(
+      within(nav).getByRole('link', { name: 'Privacy Policy' })
+    ).toHaveAttribute('href', '/privacy-policy')
+  })
+
+  it('places documentation search inside the directory sidebar', async () => {
+    await renderPage()
+    const sidebar = await screen.findByRole('complementary', { name: 'Docs' })
+    expect(
+      within(sidebar).getByRole('button', { name: 'Search documentation' })
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('article')).queryByRole('button', {
+        name: 'Search documentation',
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button', { name: 'Search documentation' })
+    ).toHaveLength(1)
+  })
+
+  it('provides section links in the current article index', async () => {
+    await renderPage('/docs?page=management-api')
+    const toc = await screen.findByRole('navigation', { name: 'On this page' })
+    const link = within(toc).getByRole('link', { name: 'Common endpoints' })
+    expect(link).toHaveAttribute('href', '/docs?page=management-api#endpoints')
+    expect(document.querySelector('#endpoints')).toHaveAccessibleName(
+      'Common endpoints'
+    )
+  })
+
+  it('searches article text and opens the matching section with the keyboard', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.keyboard('{Control>}k{/Control}')
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Search documentation',
+    })
+    const input = within(dialog).getByRole('combobox')
+    await user.type(input, 'OMNIROUTER_ACCESS_TOKEN')
+    expect(
+      await within(dialog).findByRole('option', {
+        name: /Example: read your profile/,
+      })
+    ).toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Management API documentation',
+      })
+    ).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows a no-results state and closes search with Escape', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    const trigger = await screen.findByRole('button', {
+      name: 'Search documentation',
+    })
+    await user.click(trigger)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Search documentation',
+    })
+    await user.type(
+      within(dialog).getByRole('combobox'),
+      'zz-no-such-document-zz'
+    )
+    expect(within(dialog).getByText('No results found.')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('smoothly scrolls to the question selected from the page index', async () => {
+    const user = userEvent.setup()
+    const matchMedia = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: false,
+    }))
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    const { router } = await renderPage('/docs?page=faq')
+    const toc = await screen.findByRole('navigation', { name: 'On this page' })
+    await user.click(
+      within(toc).getByRole('link', {
+        name: 'Do I need a ChatGPT or Claude subscription?',
+      })
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Do I need a ChatGPT or Claude subscription?',
+      })
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(router.state.location.hash).toBe('subscriptions')
+    expect(scrollIntoView).toHaveBeenLastCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+      document.querySelector('#subscriptions')
+    )
+  })
+
+  it('respects reduced motion when scrolling from the page index', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    await renderPage('/docs?page=management-api')
+    const toc = await screen.findByRole('navigation', { name: 'On this page' })
+    await user.click(
+      within(toc).getByRole('link', { name: 'Common endpoints' })
+    )
+    expect(scrollIntoView).toHaveBeenLastCalledWith({
+      behavior: 'auto',
+      block: 'start',
+    })
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+      document.querySelector('#endpoints')
+    )
+  })
+
+  it('searches translated answer text after switching languages', async () => {
+    const user = userEvent.setup()
+    const { i18n } = await renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Search documentation' })
+    )
+    await act(async () => {
+      await i18n.changeLanguage('fr')
+    })
+    const dialog = screen.getByRole('dialog', {
+      name: fr.translation['Search documentation'],
+    })
+    await user.type(within(dialog).getByRole('combobox'), 'interrompre')
+    expect(
+      await within(dialog).findByRole('option', {
+        name: (name) =>
+          name.includes(
+            fr.translation['Can I connect several applications or devices?']
+          ),
+      })
+    ).toBeVisible()
+  })
+
+  it('updates the article and navigation across all seven interface languages', async () => {
+    const { i18n } = await renderPage()
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'OmniRouter feature guide',
+    })
+
+    for (const [language, resource] of Object.entries(localeResources)) {
+      await act(async () => {
+        await i18n.changeLanguage(language)
+      })
+      expect(
+        screen.getByRole('heading', {
+          level: 1,
+          name: resource.translation['OmniRouter feature guide'],
+        })
+      ).toBeVisible()
+      expect(
+        screen.getByRole('navigation', {
+          name: resource.translation['Documentation navigation'],
+        })
+      ).toBeVisible()
+    }
+  })
+})

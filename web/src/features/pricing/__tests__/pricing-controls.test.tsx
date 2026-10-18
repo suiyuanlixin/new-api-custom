@@ -20,6 +20,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { PricingHeader } from '../components/pricing-header'
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
   PricingToolbar,
@@ -61,6 +62,41 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('keeps model search accessible in the catalog heading', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+    const { rerender } = render(
+      <PricingHeader
+        count={42}
+        searchInput=''
+        onSearchChange={onChange}
+        onClearSearch={onClear}
+      />
+    )
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Model Square' })
+    ).toBeVisible()
+    expect(
+      screen.getByText('This site currently has 42 models enabled')
+    ).toBeVisible()
+    const search = screen.getByPlaceholderText(
+      'Search model name, provider, endpoint, or tag...'
+    )
+    await user.click(search)
+    await user.type(search, 'g')
+    expect(onChange).toHaveBeenCalledWith('g')
+    rerender(
+      <PricingHeader
+        count={42}
+        searchInput='g'
+        onSearchChange={onChange}
+        onClearSearch={onClear}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(onClear).toHaveBeenCalledOnce()
+  })
   it('counts each model once per filter and updates counts when the catalog changes', () => {
     const props = toolbarProps()
     const base: PricingModel = {

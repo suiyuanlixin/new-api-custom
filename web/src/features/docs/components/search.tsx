@@ -1,0 +1,181 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useNavigate } from '@tanstack/react-router'
+import { FileText } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Dialog } from '@/components/dialog'
+import {
+  SearchField,
+  searchFieldControlClassName,
+} from '@/components/search-field'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { cn } from '@/lib/utils'
+
+import type { DocumentationPage } from '../lib/content'
+
+export function DocsSearch(props: { pages: DocumentationPage[] }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        !event.defaultPrevented &&
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        event.preventDefault()
+        setOpen(true)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const terms = query
+    .normalize('NFKD')
+    .replaceAll(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  const entries = props.pages.flatMap((page) => [
+    {
+      page: page.id,
+      pageTitle: page.title,
+      title: page.title,
+      hash: '',
+      text: page.intro,
+    },
+    ...page.sections.map((section) => ({
+      page: page.id,
+      pageTitle: page.title,
+      title: section.statusCode
+        ? [section.statusCode, section.title].join(' · ')
+        : section.title,
+      hash: section.id,
+      text: [
+        ...section.paragraphs,
+        ...section.steps,
+        ...(section.cards?.map((card) => `${card.title} ${card.description}`) ||
+          []),
+        section.keywords || '',
+      ].join(' '),
+    })),
+  ])
+  const results = entries
+    .filter((entry) => {
+      if (!terms.length) return !entry.hash
+      const text = `${entry.pageTitle} ${entry.title} ${entry.text}`
+        .normalize('NFKD')
+        .replaceAll(/\p{M}/gu, '')
+        .toLowerCase()
+      return terms.every((term) => text.includes(term))
+    })
+    .slice(0, 16)
+
+  return (
+    <SearchField>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          setOpen(value)
+          if (!value) setQuery('')
+        }}
+        title={t('Search documentation')}
+        description={t(
+          'Search titles, steps, API endpoints, and answers in the current language.'
+        )}
+        trigger={
+          <Button
+            variant='ghost'
+            className={cn(
+              searchFieldControlClassName,
+              'text-muted-foreground/50 justify-start hover:text-muted-foreground/50 aria-expanded:bg-background dark:aria-expanded:bg-background'
+            )}
+            aria-label={t('Search documentation')}
+          >
+            <span className='truncate'>{t('Search')}</span>
+          </Button>
+        }
+        contentClassName='sm:max-w-xl'
+        bodyClassName='p-0'
+      >
+        <Command shouldFilter={false}>
+          <CommandInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={t('Search documentation')}
+            aria-label={t('Search documentation')}
+          />
+          <CommandList className='max-h-[min(55svh,26rem)]'>
+            <CommandEmpty>{t('No results found.')}</CommandEmpty>
+            <CommandGroup>
+              {results.map((result) => (
+                <CommandItem
+                  key={`${result.page}/${result.hash}`}
+                  value={`${result.page}/${result.hash}`}
+                  className='items-start gap-3 py-3'
+                  onSelect={() => {
+                    setOpen(false)
+                    setQuery('')
+                    void navigate({
+                      to: '/docs',
+                      search: { page: result.page },
+                      hash: result.hash,
+                    })
+                  }}
+                >
+                  <FileText
+                    className='text-muted-foreground mt-0.5 size-4 shrink-0'
+                    aria-hidden='true'
+                  />
+                  <span className='min-w-0'>
+                    {result.hash && (
+                      <span className='text-muted-foreground mb-1 block text-xs'>
+                        {result.pageTitle}
+                      </span>
+                    )}
+                    <span className='block font-medium wrap-anywhere'>
+                      {result.title}
+                    </span>
+                    <span className='text-muted-foreground mt-1 line-clamp-2 text-xs leading-5 wrap-anywhere'>
+                      {result.text}
+                    </span>
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </Dialog>
+    </SearchField>
+  )
+}
