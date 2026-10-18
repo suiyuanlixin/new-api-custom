@@ -203,11 +203,7 @@ function NoticeContent({
     )
   }
 
-  return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <RichContent breaks content={notice} />
-    </ScrollArea>
-  )
+  return <RichContent breaks content={notice} />
 }
 
 /**
@@ -328,7 +324,11 @@ export function NotificationPopover({
       <PopoverContent
         align='end'
         sideOffset={8}
-        className='w-[min(26rem,calc(100vw-1rem))] gap-3 p-3'
+        className={cn(
+          'w-[min(26rem,calc(100vw-1rem))] gap-3 p-3',
+          activeTab === 'notice' &&
+            'no-scrollbar max-h-(--available-height) overflow-y-auto overscroll-contain [&>*]:shrink-0'
+        )}
       >
         <PopoverHeader className='gap-1 px-1'>
           <PopoverTitle>{t('System Announcements')}</PopoverTitle>
