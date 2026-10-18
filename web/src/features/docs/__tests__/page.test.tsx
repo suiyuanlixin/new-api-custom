@@ -30,6 +30,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ThemeProvider } from '@/context/theme-provider'
 import en from '@/i18n/locales/en.json'
 import fr from '@/i18n/locales/fr.json'
 import ja from '@/i18n/locales/ja.json'
@@ -37,6 +38,7 @@ import ru from '@/i18n/locales/ru.json'
 import viLocale from '@/i18n/locales/vi.json'
 import zhTW from '@/i18n/locales/zh-TW.json'
 import zhCN from '@/i18n/locales/zh.json'
+import { Route as DocumentationRoute } from '@/routes/docs'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { DocsContent } from '..'
@@ -59,13 +61,14 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-async function renderPage(initialEntry = '/docs') {
+async function renderPage(initialEntry = '/docs', pending?: Promise<void>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['status'], {
     server_address: 'https://newapi.example.test',
   })
+  client.setQueryData(['notice'], { success: true, data: '' })
   queryClients.push(client)
 
   const i18n = createInstance()
@@ -81,6 +84,10 @@ async function renderPage(initialEntry = '/docs') {
     getParentRoute: () => rootRoute,
     path: '/docs',
     validateSearch: docsSearchSchema,
+    pendingComponent: DocumentationRoute.options.pendingComponent,
+    pendingMs: DocumentationRoute.options.pendingMs,
+    pendingMinMs: DocumentationRoute.options.pendingMinMs,
+    loader: pending ? () => pending : undefined,
     component: DocsContent,
   })
   const keysRoute = createRoute({
@@ -97,20 +104,50 @@ async function renderPage(initialEntry = '/docs') {
     routeTree: rootRoute.addChildren([docsRoute, keysRoute, signInRoute]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   })
-  await router.load()
+  const loaded = router.load()
+  if (!pending) await loaded
 
   const view = render(
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
-        <RouterProvider router={router} />
+        <ThemeProvider>
+          <RouterProvider router={router} />
+        </ThemeProvider>
       </I18nextProvider>
     </QueryClientProvider>
   )
 
-  return { ...view, i18n, router }
+  return { ...view, i18n, router, loaded }
 }
 
 describe('documentation center', () => {
+  it('shows the documentation skeleton while the route is pending and replaces it with the article', async () => {
+    let finishLoading!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishLoading = resolve
+    })
+    const { loaded } = await renderPage('/docs', pending)
+    const skeleton = await screen.findByRole('status', { name: 'Loading...' })
+    expect(skeleton).toHaveAttribute('aria-busy', 'true')
+    expect(skeleton).toHaveClass(
+      'lg:grid-cols-[15rem_minmax(0,1fr)]',
+      'xl:grid-cols-[15rem_minmax(0,1fr)_13rem]'
+    )
+    await act(async () => {
+      finishLoading()
+      await loaded
+    })
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'OmniRouter feature guide',
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('status', { name: 'Loading...' })
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the feature guide by default and reuses the configured legal pages', async () => {
     await renderPage()
 

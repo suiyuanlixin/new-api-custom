@@ -20,6 +20,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { LoadingSkeleton } from '../components/loading-skeleton'
 import { PricingHeader } from '../components/pricing-header'
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
@@ -62,6 +63,45 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('keeps the current header frame while loading and exposes real search controls when ready', () => {
+    const { container, rerender } = render(<PricingHeader loading />)
+    const header = container.querySelector('header')
+    expect(header).toHaveAttribute('aria-busy', 'true')
+    expect(header).toHaveClass('mb-4', 'pt-5', 'sm:pt-7')
+    const card = header?.querySelector('[data-slot=card]')
+    expect(card).toHaveClass('border', 'shadow-none', 'ring-0')
+    expect(card?.querySelector('.grid')).toHaveClass(
+      'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
+    )
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    rerender(
+      <PricingHeader
+        count={42}
+        searchInput=''
+        onSearchChange={vi.fn()}
+        onClearSearch={vi.fn()}
+      />
+    )
+    expect(container.querySelector('header')).not.toHaveAttribute('aria-busy')
+    expect(screen.getByRole('textbox')).toBeVisible()
+    expect(
+      screen.getByText('This site currently has 42 models enabled')
+    ).toBeVisible()
+  })
+
+  it('loads the catalog in the current header layout and keeps the requested table columns', () => {
+    render(<LoadingSkeleton viewMode='table' />)
+    const loading = screen.getByRole('status', { name: 'Loading...' })
+    expect(loading).toHaveAttribute('aria-busy', 'true')
+    expect(loading.querySelector('header')).not.toBeNull()
+    const table = within(loading).getByRole('table', { hidden: true })
+    expect(
+      within(table).getAllByRole('columnheader', { hidden: true }).length
+    ).toBeGreaterThan(3)
+    expect(within(table).queryByText('No Models Found')).not.toBeInTheDocument()
+  })
+
   it('keeps model search accessible in the catalog heading', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

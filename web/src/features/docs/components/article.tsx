@@ -21,7 +21,6 @@ import { ArrowUpRight } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { LoadingState } from '@/components/loading-state'
 import {
   Accordion,
   AccordionContent,
@@ -35,6 +34,7 @@ import { useStatus } from '@/hooks/use-status'
 
 import type { DocumentationPage } from '../lib/content'
 import { ErrorReference } from './error-reference'
+import { RequestExampleSkeleton } from './loading-skeleton'
 import { ManagementEndpoints } from './management-endpoints'
 import { DocSection } from './section'
 import { SectionExtras } from './section-extras'
@@ -139,7 +139,7 @@ export function DocsArticle(props: {
             )}
             {section.extra === 'endpoints' && <ManagementEndpoints />}
             {section.extra === 'example' && (
-              <Suspense fallback={<LoadingState />}>
+              <Suspense fallback={<RequestExampleSkeleton />}>
                 <RequestExample serverUrl={props.serverUrl} />
               </Suspense>
             )}

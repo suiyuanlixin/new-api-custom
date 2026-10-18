@@ -19,9 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Docs } from '@/features/docs'
+import { DocsLoadingSkeleton } from '@/features/docs/components/loading-skeleton'
 import { docsSearchSchema } from '@/features/docs/lib/search'
 
 export const Route = createFileRoute('/docs')({
   validateSearch: docsSearchSchema,
+  // Keep the fallback available while the article's route chunk is loading.
+  codeSplitGroupings: [['component']],
+  pendingComponent: DocsLoadingSkeleton,
+  pendingMs: 0,
+  pendingMinMs: 0,
   component: Docs,
 })

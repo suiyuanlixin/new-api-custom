@@ -20,20 +20,27 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 
 import { SearchBar } from './search-bar'
 
-type PricingHeaderProps = {
-  count: number
-  searchInput: string
-  onSearchChange: (value: string) => void
-  onClearSearch: () => void
-}
+type PricingHeaderProps =
+  | { loading: true }
+  | {
+      loading?: false
+      count: number
+      searchInput: string
+      onSearchChange: (value: string) => void
+      onClearSearch: () => void
+    }
 
 export function PricingHeader(props: PricingHeaderProps) {
   const { t } = useTranslation()
   return (
-    <header className='mb-4 pt-5 sm:pt-7'>
+    <header
+      aria-busy={props.loading || undefined}
+      className='mb-4 pt-5 sm:pt-7'
+    >
       <Card
         data-card-hover='false'
         className='gap-0 border px-5 py-5 shadow-none ring-0 sm:px-7 sm:py-6'
@@ -50,22 +57,30 @@ export function PricingHeader(props: PricingHeaderProps) {
             </p>
           </div>
           <div className='min-w-0 space-y-3'>
-            <Badge
-              variant='outline'
-              className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
-            >
-              {t('This site currently has {{count}} models enabled', {
-                count: props.count,
-              })}
-            </Badge>
-            <SearchBar
-              value={props.searchInput}
-              onChange={props.onSearchChange}
-              onClear={props.onClearSearch}
-              placeholder={t(
-                'Search model name, provider, endpoint, or tag...'
-              )}
-            />
+            {props.loading ? (
+              <Skeleton aria-hidden='true' className='h-7.5 w-56 max-w-full' />
+            ) : (
+              <Badge
+                variant='outline'
+                className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
+              >
+                {t('This site currently has {{count}} models enabled', {
+                  count: props.count,
+                })}
+              </Badge>
+            )}
+            {props.loading ? (
+              <Skeleton aria-hidden='true' className='h-11 w-full rounded-xl' />
+            ) : (
+              <SearchBar
+                value={props.searchInput}
+                onChange={props.onSearchChange}
+                onClear={props.onClearSearch}
+                placeholder={t(
+                  'Search model name, provider, endpoint, or tag...'
+                )}
+              />
+            )}
           </div>
         </div>
       </Card>
