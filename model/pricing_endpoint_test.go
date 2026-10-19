@@ -39,6 +39,7 @@ func insertPricingEndpointChannel(t *testing.T, channelID int, channelType int, 
 		Key:    fmt.Sprintf("key-%d", channelID),
 		Status: common.ChannelStatusEnabled,
 		Name:   fmt.Sprintf("channel-%d", channelID),
+		Group:  "default",
 	}
 	if settings.AdvancedCustom != nil {
 		channel.SetOtherSettings(settings)

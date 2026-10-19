@@ -100,7 +100,7 @@ export const getUserRoleOptions = (t: (key: string) => string) => [
 // Default Values
 // ============================================================================
 
-export const DEFAULT_GROUP = 'default' as const
+export { DEFAULT_GROUP } from '@/lib/constants'
 
 // ============================================================================
 // Third-party Binding Fields

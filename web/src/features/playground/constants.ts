@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_GROUP } from '@/lib/constants'
+
 import type { PlaygroundConfig, ParameterEnabled } from './types'
 
 // Message constants
@@ -39,9 +41,9 @@ export const API_ENDPOINTS = {
   USER_GROUPS: '/api/user/self/groups',
 } as const
 
-// Default group — uses 'default' as the safe fallback; auto-group is
+// Default group — uses the standard group as the safe fallback; auto-group is
 // only selected when the backend confirms it is available for the user.
-export const DEFAULT_GROUP = 'default' as const
+export { DEFAULT_GROUP }
 
 // Default configuration
 export const DEFAULT_CONFIG: PlaygroundConfig = {

@@ -12,7 +12,7 @@ import (
 const DefaultMaxTokenAutoGroups = 5
 
 var autoGroups = []string{
-	"default",
+	common.DefaultGroup,
 }
 
 var DefaultUseAutoGroup = false

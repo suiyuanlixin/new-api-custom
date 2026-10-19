@@ -276,7 +276,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                     {t(
                       'Optional multiplier per user group used when calculating recharge pricing. Provide a JSON object such as'
                     )}
-                    {` { "default": 1, "vip": 1.2 }`}.
+                    {` { "Default": 1, "vip": 1.2 }`}.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -722,7 +722,7 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
                     'When a token uses the auto group, the system tries groups from top to bottom until it finds an available group.'
                   )}
                 </p>
-                <GuideCodeBlock>{`["default", "vip"]`}</GuideCodeBlock>
+                <GuideCodeBlock>{`["Default", "vip"]`}</GuideCodeBlock>
                 <p className='text-muted-foreground text-sm leading-6'>
                   {t(
                     'If default auto group is enabled, newly created tokens start with auto instead of an empty group.'

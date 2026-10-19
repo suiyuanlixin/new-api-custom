@@ -1,7 +1,6 @@
 package setting
 
 import (
-	"encoding/json"
 	"maps"
 	"sync"
 
@@ -11,8 +10,8 @@ import (
 // The default descriptions are English source keys that the web console
 // translates; descriptions an administrator saves are shown as written.
 var userUsableGroups = map[string]string{
-	"default": "Default group",
-	"vip":     "VIP group",
+	common.DefaultGroup: "Default group",
+	"vip":               "VIP group",
 }
 var userUsableGroupsMutex sync.RWMutex
 
@@ -29,7 +28,7 @@ func UserUsableGroups2JSONString() string {
 	userUsableGroupsMutex.RLock()
 	defer userUsableGroupsMutex.RUnlock()
 
-	jsonBytes, err := json.Marshal(userUsableGroups)
+	jsonBytes, err := common.Marshal(userUsableGroups)
 	if err != nil {
 		common.SysLog(common.LogText("error marshalling user groups: %s", err.Error()))
 	}
@@ -41,7 +40,7 @@ func UpdateUserUsableGroupsByJSONString(jsonStr string) error {
 	defer userUsableGroupsMutex.Unlock()
 
 	userUsableGroups = make(map[string]string)
-	return json.Unmarshal([]byte(jsonStr), &userUsableGroups)
+	return common.Unmarshal([]byte(jsonStr), &userUsableGroups)
 }
 
 func GetUsableGroupDescription(groupName string) string {

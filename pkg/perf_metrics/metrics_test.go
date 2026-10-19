@@ -347,6 +347,19 @@ func TestPerformanceAggregationAndFlush(t *testing.T) {
 				assert.Empty(t, history.RecentSuccessSeries["history-expired"])
 				assert.Empty(t, history.RecentSuccessSeries["history-hot-expired"])
 			})
+
+			t.Run("missing group uses Default without rewriting explicit groups", func(t *testing.T) {
+				Record(Sample{Model: "default-group-model", Success: true})
+				Record(Sample{Model: "default-group-model", Group: "default", Success: true})
+				for _, group := range []string{"Default", "default"} {
+					result, err := Query(QueryParams{Model: "default-group-model", Group: group, Hours: 24, AllowedGroups: []string{group}})
+					require.NoError(t, err)
+					require.NotNil(t, result.Summary)
+					require.Len(t, result.Groups, 1)
+					assert.Equal(t, group, result.Groups[0].Group)
+					assert.Equal(t, 100.0, result.Summary.SuccessRate)
+				}
+			})
 		})
 	}
 }

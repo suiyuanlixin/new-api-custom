@@ -65,6 +65,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
+import { DEFAULT_GROUP } from '@/lib/constants'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -272,7 +273,7 @@ export function ApiKeysMutateDrawer({
     const currentGroup = selectedGroup
     if (currentGroup && !groups.some((g) => g.value === currentGroup)) {
       const fallback =
-        groups.find((g) => g.value === 'default')?.value ??
+        groups.find((g) => g.value === DEFAULT_GROUP)?.value ??
         groups[0]?.value ??
         ''
       form.setValue('group', fallback)

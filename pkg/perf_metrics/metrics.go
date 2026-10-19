@@ -110,7 +110,7 @@ func Record(sample Sample) {
 		return
 	}
 	if sample.Group == "" {
-		sample.Group = "default"
+		sample.Group = common.DefaultGroup
 	}
 	if sample.LatencyMs < 0 {
 		sample.LatencyMs = 0

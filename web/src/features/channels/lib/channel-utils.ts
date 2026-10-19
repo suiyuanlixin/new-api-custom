@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_GROUP } from '@/lib/constants'
 import { formatCurrencyFromUSD, formatQuotaWithCurrency } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
 
@@ -235,7 +236,7 @@ export function parseModelsList(models: string): string[] {
 
 /**
  * Parse comma-separated groups list.
- * Sorts with 'default' group first, then locale-sorted alphabetically.
+ * Sorts with the default group first, then locale-sorted alphabetically.
  */
 export function parseGroupsList(groups: string): string[] {
   if (!groups) {
@@ -246,10 +247,11 @@ export function parseGroupsList(groups: string): string[] {
     .map((g) => g.trim())
     .filter((g) => g.length > 0)
   return list.sort((a, b) => {
-    if (a === 'default') {
+    if (a === b) return 0
+    if (a === DEFAULT_GROUP) {
       return -1
     }
-    if (b === 'default') {
+    if (b === DEFAULT_GROUP) {
       return 1
     }
     return a.localeCompare(b)

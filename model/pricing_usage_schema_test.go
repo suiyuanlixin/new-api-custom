@@ -85,6 +85,7 @@ func TestPricingAliasCarriesPluginUsageSchemaAndTailExpr(t *testing.T) {
 		Status:       1,
 		Name:         "channel-910",
 		Models:       "alias-model,pricing-usage-model",
+		Group:        "default",
 		ModelMapping: &mapping,
 	}
 	require.NoError(t, DB.Create(channel).Error)
@@ -124,6 +125,7 @@ func TestPricingAliasCarriesPluginUsageSchemaAndTailExpr(t *testing.T) {
 		Status:       1,
 		Name:         "channel-911",
 		Models:       "alias-own-expr,pricing-usage-model",
+		Group:        "default",
 		ModelMapping: &ownMapping,
 	}
 	require.NoError(t, DB.Create(own).Error)
@@ -174,6 +176,7 @@ export function parseTaskResult(){return {};}
 		id := 920 + index
 		require.NoError(t, DB.Create(&Channel{
 			Id: id, Type: constant.ChannelTypeTaskPlugin, Status: 1, Name: fmt.Sprintf("channel-%d", id),
+			Group:  "default",
 			Models: "profile-image,profile-video,image-alias,video-alias,ambiguous-alias", ModelMapping: &mapping,
 		}).Error)
 		for _, name := range []string{"profile-image", "profile-video", "image-alias", "video-alias", "ambiguous-alias"} {

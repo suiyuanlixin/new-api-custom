@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
+import { DEFAULT_GROUP } from '@/lib/constants'
+
 // ============================================================================
 // Channel Schema & Types
 // ============================================================================
@@ -51,7 +53,7 @@ export const channelSchema = z.object({
   balance: z.number().default(0), // in USD
   balance_updated_time: z.number(),
   models: z.string().default(''),
-  group: z.string().default('default'),
+  group: z.string().default(DEFAULT_GROUP),
   used_quota: z.number().default(0),
   model_mapping: z.string().nullish(),
   status_code_mapping: z.string().nullish(),

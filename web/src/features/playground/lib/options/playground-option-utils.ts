@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_GROUP } from '@/lib/constants'
+
 import type { GroupOption, ModelOption } from '../../types'
 
 export function getModelFallback(
@@ -53,7 +55,8 @@ export function getGroupFallback(
   }
 
   return (
-    groups.find((group) => group.value === 'default')?.value ?? groups[0].value
+    groups.find((group) => group.value === DEFAULT_GROUP)?.value ??
+    groups[0].value
   )
 }
 
