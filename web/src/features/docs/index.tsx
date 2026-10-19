@@ -68,7 +68,7 @@ export function DocsContent() {
   return (
     <div className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'>
       <aside aria-label={t('Docs')} className='mb-6 min-w-0 lg:mb-0'>
-        <div className='space-y-3 lg:sticky lg:top-24'>
+        <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
           <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
             <CardHeader className='gap-3 px-3'>
               <CardTitle className='px-2 text-lg font-semibold'>

@@ -16,11 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ThemeProvider } from '@/context/theme-provider'
+import { Route as PricingRoute } from '@/routes/pricing'
+import { Route as ModelDetailsRoute } from '@/routes/pricing/$modelId'
+
+import { Pricing } from '..'
 import { LoadingSkeleton } from '../components/loading-skeleton'
+import { ModelDetails } from '../components/model-details'
 import { PricingHeader } from '../components/pricing-header'
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
@@ -28,6 +48,13 @@ import {
   type PricingToolbarProps,
 } from '../components/pricing-toolbar'
 import type { PricingModel } from '../types'
+
+const queryClients: QueryClient[] = []
+
+afterEach(() => {
+  cleanup()
+  queryClients.splice(0).forEach((client) => client.clear())
+})
 
 function toolbarProps(): PricingToolbarProps {
   return {
@@ -63,6 +90,135 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it.each(['card', 'table'] as const)(
+    'opens the original side drawer from the %s view without leaving the catalog',
+    async (view) => {
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      })
+      queryClients.push(client)
+      client.setQueryData(['status'], {})
+      client.setQueryData(['notice'], { success: true, data: '' })
+      const modelName = 'provider/example-model'
+      client.setQueryData(['perf-metrics', modelName], {
+        success: true,
+        data: {
+          groups: [],
+          summary: { avg_latency_ms: 1200, avg_tps: 42, success_rate: 99.8 },
+        },
+      })
+      client.setQueryData(['pricing'], {
+        success: true,
+        data: [
+          {
+            id: 1,
+            model_name: modelName,
+            quota_type: 0,
+            model_ratio: 1,
+            completion_ratio: 1,
+            enable_groups: ['default'],
+          },
+        ],
+        vendors: [],
+        group_ratio: { default: 1 },
+        usable_group: { default: { desc: '', ratio: 1 } },
+        supported_endpoint: {},
+        auto_groups: [],
+      })
+      const rootRoute = createRootRoute()
+      const pricingRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/pricing/',
+        validateSearch: PricingRoute.options.validateSearch,
+        component: Pricing,
+      })
+      const detailsRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/pricing/$modelId/',
+        validateSearch: ModelDetailsRoute.options.validateSearch,
+        component: ModelDetails,
+      })
+      const router = createRouter({
+        routeTree: rootRoute.addChildren([pricingRoute, detailsRoute]),
+        history: createMemoryHistory({
+          initialEntries: [`/pricing/?group=default&view=${view}`],
+        }),
+      })
+      await router.load()
+      render(
+        <QueryClientProvider client={client}>
+          <ThemeProvider>
+            <RouterProvider router={router} />
+          </ThemeProvider>
+        </QueryClientProvider>
+      )
+      const user = userEvent.setup()
+      await user.type(await screen.findByRole('textbox'), 'provider/')
+      await user.click(screen.getByRole('button', { name: '/1K' }))
+      await user.click(screen.getByRole('button', { name: 'Recharge' }))
+      const catalogHref = router.state.location.href
+      if (view === 'card') {
+        await user.click(screen.getByRole('button', { name: 'Details' }))
+      } else {
+        await user.click(within(screen.getByRole('table')).getByText(modelName))
+      }
+
+      const dialog = await screen.findByRole('dialog', { name: modelName })
+      expect(dialog).toHaveAttribute('data-side', 'right')
+      expect(dialog).toHaveClass(
+        'sm:max-w-2xl',
+        'lg:max-w-3xl',
+        'xl:max-w-4xl',
+        '2xl:max-w-5xl'
+      )
+      expect(
+        within(dialog).getByRole('heading', { level: 1, name: modelName })
+      ).toBeVisible()
+      expect(within(dialog).getAllByRole('tab')).toHaveLength(2)
+      expect(
+        within(dialog).queryByRole('tab', { name: 'Performance' })
+      ).not.toBeInTheDocument()
+      expect(within(dialog).getByText('TPS')).toBeVisible()
+      expect(router.state.location.href).toBe(catalogHref)
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('dialog', { name: modelName })
+        ).not.toBeInTheDocument()
+      })
+      expect(
+        await screen.findByRole('heading', { name: 'Model Square' })
+      ).toBeVisible()
+      expect(screen.getByRole('textbox')).toHaveValue('provider/')
+      expect(screen.getByRole('button', { name: '/1K' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+    }
+  )
+
+  it('places loading card actions beside the title without reserving a footer row', () => {
+    render(<LoadingSkeleton />)
+    const loading = screen.getByRole('status', { name: 'Loading...' })
+    const headers = loading.querySelectorAll('[data-slot=card-header]')
+    expect(headers.length).toBeGreaterThan(0)
+    for (const header of headers) {
+      const actions = header.lastElementChild
+      expect(actions).toHaveClass('flex', 'shrink-0', 'gap-2')
+      expect(actions?.querySelectorAll('[data-slot=skeleton]')).toHaveLength(2)
+      expect(
+        header
+          .closest('[data-slot=card]')
+          ?.querySelector('[data-slot=card-footer]')
+      ).toBeNull()
+    }
+  })
+
   it('keeps the current header frame while loading and exposes real search controls when ready', () => {
     const { container, rerender } = render(<PricingHeader loading />)
     const header = container.querySelector('header')

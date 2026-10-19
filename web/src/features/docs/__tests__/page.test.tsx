@@ -121,7 +121,7 @@ async function renderPage(initialEntry = '/docs', pending?: Promise<void>) {
 }
 
 describe('documentation center', () => {
-  it('shows the documentation skeleton while the route is pending and replaces it with the article', async () => {
+  it('keeps the sidebar title and navigation evenly spaced while the documentation route loads', async () => {
     let finishLoading!: () => void
     const pending = new Promise<void>((resolve) => {
       finishLoading = resolve
@@ -133,6 +133,9 @@ describe('documentation center', () => {
       'lg:grid-cols-[15rem_minmax(0,1fr)]',
       'xl:grid-cols-[15rem_minmax(0,1fr)_13rem]'
     )
+    expect(
+      skeleton.querySelector('aside [data-slot=card]')?.parentElement
+    ).toHaveClass('flex', 'flex-col', 'gap-4')
     await act(async () => {
       finishLoading()
       await loaded
@@ -146,6 +149,11 @@ describe('documentation center', () => {
     expect(
       screen.queryByRole('status', { name: 'Loading...' })
     ).not.toBeInTheDocument()
+    expect(
+      screen
+        .getByRole('complementary', { name: 'Docs' })
+        .querySelector('[data-slot=card]')?.parentElement
+    ).toHaveClass('flex', 'flex-col', 'gap-4')
   })
 
   it('opens the feature guide by default and reuses the configured legal pages', async () => {
