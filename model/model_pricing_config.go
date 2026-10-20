@@ -167,6 +167,16 @@ func replaceModelPricing(values map[string]map[string]any, name string, draft Pr
 	}
 }
 
+// deleteModelPricing removes all overrides and prevents built-in defaults from
+// recreating the price on the next read or process restart. Reset clears this
+// marker through replaceModelPricing and restores the engine's normal defaults.
+func deleteModelPricing(values map[string]map[string]any, name string) {
+	replaceModelPricing(values, name, nil)
+	if _, builtin := billing_setting.GetBuiltinBillingExpr(name); builtin {
+		values["billing_setting.billing_mode"][name] = billing_setting.BillingModeDeleted
+	}
+}
+
 func effectiveModelPricing(values map[string]map[string]any, name string) PricingValues {
 	result := modelPricingValues(values, name)
 	// Legacy wildcard aliases are resolved by the same normalization as relay.
@@ -178,6 +188,11 @@ func effectiveModelPricing(values map[string]map[string]any, name string) Pricin
 		}
 	}
 	mode, _ := result["billing_setting.billing_mode"].(string)
+	if mode == billing_setting.BillingModeDeleted {
+		delete(result, "billing_setting.billing_mode")
+		delete(result, "billing_setting.billing_expr")
+		mode = billing_setting.BillingModeRatio
+	}
 	if mode == "" {
 		_, hasPrice := result["ModelPrice"]
 		_, hasRatio := result["ModelRatio"]
@@ -334,6 +349,14 @@ func GetModelPricingSnapshot(names []string) (*ModelPricingSnapshot, error) {
 			values["billing_setting.billing_expr"][name] = expression
 		}
 	}
+	// Keep deletion markers in entry versions for conflict checks and resets,
+	// while omitting them from the option maps that populate the pricing table.
+	for name, mode := range values["billing_setting.billing_mode"] {
+		if mode == billing_setting.BillingModeDeleted {
+			delete(values["billing_setting.billing_mode"], name)
+			delete(values["billing_setting.billing_expr"], name)
+		}
+	}
 	for key, entries := range values {
 		encoded, err := common.Marshal(entries)
 		if err != nil {
@@ -404,6 +427,11 @@ func validateModelPricing(name string, values, previous PricingValues) error {
 			return fmt.Errorf("unsupported pricing field: %s", key)
 		}
 		if key == "billing_setting.billing_mode" {
+			if value == billing_setting.BillingModeDeleted && len(values) == 1 {
+				if _, builtin := billing_setting.GetBuiltinBillingExpr(name); builtin {
+					continue
+				}
+			}
 			if value != "ratio" && value != "tiered_expr" {
 				return errors.New("invalid billing mode")
 			}
@@ -493,11 +521,19 @@ func UpdateModelPricing(changes []ModelPricingChange) error {
 				return fmt.Errorf("%w: %s", ErrModelPricingConflict, change.ModelName)
 			}
 			pricing := change.Pricing
+			if pricing["billing_setting.billing_mode"] == billing_setting.BillingModeDeleted && len(pricing) > 1 {
+				pricing = maps.Clone(pricing)
+				delete(pricing, "billing_setting.billing_mode")
+			}
 			if change.Reset {
 				pricing = modelPricingValues(defaults, change.ModelName)
 			}
 			if err := validateModelPricing(change.ModelName, pricing, previous); err != nil {
 				return err
+			}
+			if !change.Reset && len(pricing) == 0 {
+				deleteModelPricing(values, change.ModelName)
+				continue
 			}
 			replaceModelPricing(values, change.ModelName, pricing)
 		}
@@ -537,7 +573,12 @@ func UpdateModelPricingOptions(updates map[string]string) error {
 			values[key] = entries
 		}
 		for name := range names {
-			if err := validateModelPricing(name, modelPricingValues(values, name), modelPricingValues(previous, name)); err != nil {
+			draft := modelPricingValues(values, name)
+			if draft["billing_setting.billing_mode"] == billing_setting.BillingModeDeleted && len(draft) > 1 {
+				delete(values["billing_setting.billing_mode"], name)
+				delete(draft, "billing_setting.billing_mode")
+			}
+			if err := validateModelPricing(name, draft, modelPricingValues(previous, name)); err != nil {
 				return err
 			}
 		}

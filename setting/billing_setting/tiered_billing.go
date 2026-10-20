@@ -18,8 +18,11 @@ import (
 )
 
 const (
-	BillingModeRatio        = "ratio"
-	BillingModeTieredExpr   = "tiered_expr"
+	BillingModeRatio      = "ratio"
+	BillingModeTieredExpr = "tiered_expr"
+	// BillingModeDeleted persists an administrator's removal of built-in pricing.
+	// It is hidden from editable option maps and behaves as unconfigured pricing.
+	BillingModeDeleted      = "deleted"
 	BillingModeField        = "billing_mode"
 	BillingExprField        = "billing_expr"
 	PluginBillingExprOption = "billing_setting.plugin_billing_expr"
@@ -51,6 +54,9 @@ func init() {
 
 func GetBillingMode(model string) string {
 	if mode, ok := billingSetting.BillingMode[model]; ok {
+		if mode == BillingModeDeleted {
+			return BillingModeRatio
+		}
 		return mode
 	}
 	if _, ok := builtinBillingExpr[model]; ok {
@@ -68,6 +74,9 @@ func GetBillingMode(model string) string {
 }
 
 func GetBillingExpr(model string) (string, bool) {
+	if billingSetting.BillingMode[model] == BillingModeDeleted {
+		return "", false
+	}
 	if expr, ok := billingSetting.BillingExpr[model]; ok {
 		return expr, true
 	}
@@ -150,6 +159,11 @@ func GetBuiltinBillingExprCopy() map[string]string {
 
 func GetBillingModeCopy() map[string]string {
 	modes := lo.Assign(billingSetting.BillingMode)
+	for model, mode := range modes {
+		if mode == BillingModeDeleted {
+			delete(modes, model)
+		}
+	}
 	for model := range builtinBillingExpr {
 		if _, configured := modes[model]; !configured && GetBillingMode(model) == BillingModeTieredExpr {
 			modes[model] = BillingModeTieredExpr
@@ -160,6 +174,11 @@ func GetBillingModeCopy() map[string]string {
 
 func GetBillingExprCopy() map[string]string {
 	expressions := lo.Assign(billingSetting.BillingExpr)
+	for model := range expressions {
+		if billingSetting.BillingMode[model] == BillingModeDeleted {
+			delete(expressions, model)
+		}
+	}
 	for model := range builtinBillingExpr {
 		if _, configured := expressions[model]; configured {
 			continue

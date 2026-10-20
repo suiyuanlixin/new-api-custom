@@ -135,6 +135,36 @@ describe('shared model pricing', () => {
     })
   })
 
+  it.each(['deepseek-flash', 'deepseek-search', 'deepseek-fetch'])(
+    'submits deletion of the built-in price for %s without resetting defaults',
+    (name) => {
+      const expression = 'tier("request", fixed(0.00075))'
+      const before = pricingOptions({
+        BillingMode: JSON.stringify({ [name]: 'tiered_expr' }),
+        BillingExpr: JSON.stringify({ [name]: expression }),
+      })
+      const snapshot: ModelPricingConfig = {
+        options: before,
+        empty_version: 'empty',
+        entries: [
+          {
+            model_name: name,
+            version: 'empty',
+            configured: {},
+            effective: {
+              'billing_setting.billing_mode': 'tiered_expr',
+              'billing_setting.billing_expr': expression,
+            },
+          },
+        ],
+      }
+      const after = pricingOptions({})
+      expect(buildPricingChanges(snapshot, before, after)).toEqual([
+        { model_name: name, expected_version: 'empty', pricing: {} },
+      ])
+    }
+  )
+
   it('rejects invalid prices instead of silently coercing them', () => {
     for (const price of ['-1', 'NaN', 'Infinity', 'invalid']) {
       expect(() =>

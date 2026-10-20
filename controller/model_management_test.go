@@ -15,9 +15,12 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
@@ -33,6 +36,9 @@ import (
 func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 	t.Helper()
 	database, isolatedDSN := newAuditTestDatabase(t, kind, dsn)
+	probeConnection, err := database.DB()
+	require.NoError(t, err)
+	require.NoError(t, probeConnection.Close())
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousMaster, previousSQLite := common.IsMasterNode, common.SQLitePath
@@ -843,6 +849,111 @@ export function parseTaskResult() { return {}; }
 				}
 				assert.Equal(t, 1, successes)
 				assert.Equal(t, 1, conflicts)
+			})
+			t.Run("builtin_pricing_deletion_survives_reload_and_can_be_restored", func(t *testing.T) {
+				require.NoError(t, i18n.Init())
+				for _, name := range []string{"deepseek-flash", "deepseek-search", "deepseek-fetch"} {
+					t.Run(name, func(t *testing.T) {
+						builtin, exists := billing_setting.GetBuiltinBillingExpr(name)
+						require.True(t, exists)
+						before, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						require.Equal(t, builtin, before.Entries[0].Effective["billing_setting.billing_expr"])
+						change := model.ModelPricingChange{ModelName: name, ExpectedVersion: before.Entries[0].Version, Pricing: model.PricingValues{}}
+						writes := 0
+						require.NoError(t, db.Callback().Update().Before("gorm:update").Register("fail_builtin_deletion", func(tx *gorm.DB) {
+							if tx.Statement.Table == "options" {
+								writes++
+								if writes == 3 {
+									tx.AddError(errors.New("injected pricing deletion failure"))
+								}
+							}
+						}))
+						require.Error(t, model.UpdateModelPricing([]model.ModelPricingChange{change}))
+						require.NoError(t, db.Callback().Update().Remove("fail_builtin_deletion"))
+						retained, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						assert.Equal(t, before, retained, "failed deletion must roll back the marker and price together")
+						var response struct{ Success bool }
+						recorder := modelManagementRequest(t, UpdateModelPricingConfig, http.MethodPatch, "/api/option/model_pricing", map[string]any{"changes": []model.ModelPricingChange{change}}, &response)
+						require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+						require.True(t, response.Success, recorder.Body.String())
+						require.NoError(t, model.UpdateModelPricingOptions(map[string]string{"ModelPrice": ratio_setting.ModelPrice2JSONString()}))
+						for range 2 {
+							var rows []model.Option
+							require.NoError(t, db.Find(&rows).Error)
+							stored := make(map[string]string, len(rows))
+							for _, row := range rows {
+								stored[row.Key] = row.Value
+							}
+							require.NoError(t, config.GlobalConfig.LoadFromDB(stored))
+							deleted, err := model.GetModelPricingSnapshot(nil)
+							require.NoError(t, err)
+							for _, key := range []string{"billing_setting.billing_mode", "billing_setting.billing_expr"} {
+								var values map[string]string
+								require.NoError(t, common.UnmarshalJsonStr(deleted.Options[key], &values))
+								assert.NotContains(t, values, name, "deleted prices must stay out of the settings table")
+							}
+							assert.NotContains(t, billing_setting.GetBillingModeCopy(), name)
+							assert.NotContains(t, billing_setting.GetBillingExprCopy(), name)
+							_, configured := billing_setting.GetBillingExpr(name)
+							assert.False(t, configured, "deletion must remove the billing fallback too")
+							ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+							ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+							_, priceErr := helper.ModelPriceHelper(ctx, &relaycommon.RelayInfo{OriginModelName: name, UserGroup: "Default", UsingGroup: "Default"}, 1000, &types.TokenCountMeta{})
+							assert.Error(t, priceErr, "a deleted price must be unconfigured rather than free")
+						}
+						assert.ErrorIs(t, model.UpdateModelPricing([]model.ModelPricingChange{change}), model.ErrModelPricingConflict)
+						deleted, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						assert.NotEqual(t, before.Entries[0].Version, deleted.Entries[0].Version)
+						assert.NotContains(t, deleted.Entries[0].Effective, "billing_setting.billing_expr")
+						change.ExpectedVersion = deleted.Entries[0].Version
+						change.Pricing = deleted.Entries[0].Configured
+						change.Pricing["ModelPrice"] = float64(0)
+						require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{change}))
+						custom, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						assert.Equal(t, float64(0), custom.Entries[0].Effective["ModelPrice"])
+						change.ExpectedVersion, change.Pricing = custom.Entries[0].Version, model.PricingValues{}
+						require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{change}))
+						deleted, err = model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						var priceMap map[string]float64
+						require.NoError(t, common.UnmarshalJsonStr(ratio_setting.ModelPrice2JSONString(), &priceMap))
+						priceMap[name] = 0.25
+						encoded, err := common.Marshal(priceMap)
+						require.NoError(t, err)
+						require.NoError(t, model.UpdateModelPricingOptions(map[string]string{"ModelPrice": string(encoded)}))
+						readded, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						assert.Equal(t, 0.25, readded.Entries[0].Effective["ModelPrice"])
+						change.ExpectedVersion, change.Pricing = readded.Entries[0].Version, model.PricingValues{}
+						require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{change}))
+						deleted, err = model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						change.ExpectedVersion, change.Reset = deleted.Entries[0].Version, true
+						require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{change}))
+						restored, err := model.GetModelPricingSnapshot([]string{name})
+						require.NoError(t, err)
+						assert.Empty(t, restored.Entries[0].Configured)
+						assert.Equal(t, builtin, restored.Entries[0].Effective["billing_setting.billing_expr"])
+					})
+				}
+				t.Run("metadata_deletion_uses_the_same_persistent_removal", func(t *testing.T) {
+					const name = "deepseek-fetch"
+					metadata := model.Model{ModelName: name, Status: 1}
+					require.NoError(t, metadata.Insert())
+					_, err := model.DeleteModelMetadata([]int{metadata.Id}, false, true)
+					require.NoError(t, err)
+					_, configured := billing_setting.GetBillingExpr(name)
+					assert.False(t, configured)
+					deleted, err := model.GetModelPricingSnapshot([]string{name})
+					require.NoError(t, err)
+					require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{{ModelName: name, ExpectedVersion: deleted.Entries[0].Version, Reset: true}}))
+					_, configured = billing_setting.GetBillingExpr(name)
+					assert.True(t, configured)
+				})
 			})
 			t.Run("task_usage_and_builtin_reset", func(t *testing.T) {
 				snapshot, err := model.GetModelPricingSnapshot([]string{"matrix-task"})
