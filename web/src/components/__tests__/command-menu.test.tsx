@@ -94,7 +94,9 @@ async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
     </QueryClientProvider>
   )
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Search' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Search console' })
+  )
   const options = await screen.findAllByRole('option')
   return options.map((option) => option.textContent)
 }

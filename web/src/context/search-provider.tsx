@@ -16,11 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 type SearchContextType = {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
+  triggerRef: React.RefObject<HTMLButtonElement | null>
+  navigationTriggerRef: React.RefObject<HTMLButtonElement | null>
 }
 
 const SearchContext = createContext<SearchContextType | null>(null)
@@ -31,12 +33,18 @@ type SearchProviderProps = {
 
 export function SearchProvider({ children }: SearchProviderProps) {
   const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const navigationTriggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (
+        !e.defaultPrevented &&
+        e.key.toLowerCase() === 'k' &&
+        (e.metaKey || e.ctrlKey)
+      ) {
         e.preventDefault()
-        setOpen((open) => !open)
+        setOpen(true)
       }
     }
     document.addEventListener('keydown', down)
@@ -44,7 +52,9 @@ export function SearchProvider({ children }: SearchProviderProps) {
   }, [])
 
   return (
-    <SearchContext.Provider value={{ open, setOpen }}>
+    <SearchContext.Provider
+      value={{ open, setOpen, triggerRef, navigationTriggerRef }}
+    >
       {children}
     </SearchContext.Provider>
   )

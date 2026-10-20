@@ -23,7 +23,6 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { getCookie } from '@/lib/cookies'
-import { cn } from '@/lib/utils'
 
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
@@ -38,18 +37,22 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
   return (
     <LayoutProvider>
       <SearchProvider>
-        <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
+        <SidebarProvider
+          defaultOpen={defaultOpen}
+          className='bg-background h-svh min-h-0 flex-col overflow-hidden [--app-header-height:4rem] [--sidebar-width:15rem]'
+          style={{ '--sidebar-width': '15rem' } as React.CSSProperties}
+        >
           <SkipToMain />
           <AppHeader />
-          <div className='flex min-h-0 w-full flex-1'>
+          <div
+            data-slot='console-workspace'
+            className='mx-auto flex min-h-0 w-full max-w-[100rem] flex-1 justify-center gap-4 px-3 pt-20 pb-3 sm:px-5 sm:pb-5 md:gap-3 md:pt-24 xl:gap-4 xl:px-6'
+          >
             <AppSidebar />
             <SidebarInset
-              className={cn(
-                '@container/content',
-                'h-[calc(100svh-var(--app-header-height,0px))]',
-                'min-h-0 overflow-hidden',
-                'peer-data-[variant=inset]:h-[calc(100svh-var(--app-header-height,0px)-(var(--spacing)*4))]'
-              )}
+              id='content'
+              tabIndex={-1}
+              className='@container/content mx-0 min-h-0 max-w-7xl min-w-0 overflow-hidden bg-transparent outline-none'
             >
               {props.children ?? <AnimatedOutlet />}
             </SidebarInset>
