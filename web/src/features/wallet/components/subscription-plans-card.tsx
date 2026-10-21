@@ -192,7 +192,7 @@ export function SubscriptionPlansCard({
 
   const hasActive = activeSubscriptions.length > 0
   const hasAny = allSubscriptions.length > 0
-  const isAvailable = loading || plans.length > 0 || hasAny
+  const isAvailable = plans.length > 0 || hasAny
   const disablePref = !hasActive
   const isSubPref =
     billingPreference === 'subscription_first' ||
@@ -236,6 +236,10 @@ export function SubscriptionPlansCard({
     return Math.round((used / total) * 100)
   }
 
+  if (!isAvailable) {
+    return null
+  }
+
   if (loading) {
     return (
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
@@ -244,18 +248,16 @@ export function SubscriptionPlansCard({
         </CardHeader>
         <CardContent className='space-y-4 p-3 sm:p-5'>
           <Skeleton className='h-20 w-full' />
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-            {['first', 'second', 'third'].map((key) => (
-              <Skeleton key={key} className='h-48 w-full' />
-            ))}
-          </div>
+          {plans.length > 0 && (
+            <div className='grid grid-cols-1 gap-3 2xl:grid-cols-2 2xl:gap-4'>
+              {plans.map((record) => (
+                <Skeleton key={record.plan.id} className='h-48 w-full' />
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     )
-  }
-
-  if (plans.length === 0 && !hasAny) {
-    return null
   }
 
   return (
