@@ -223,6 +223,11 @@ describe('documentation center', () => {
     trigger.focus()
     await user.keyboard('{Enter}')
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveClass(
+      'aria-expanded:bg-transparent',
+      'hover:bg-transparent',
+      'dark:hover:bg-transparent'
+    )
     const nav = screen.getByRole('navigation', {
       name: 'Mobile documentation navigation',
     })

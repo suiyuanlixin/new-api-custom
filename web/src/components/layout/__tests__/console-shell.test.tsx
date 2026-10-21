@@ -49,6 +49,21 @@ import { SectionPageLayout } from '../components/section-page-layout'
 
 const clients: QueryClient[] = []
 
+function mockMobileViewport(width = 390) {
+  vi.stubGlobal('innerWidth', width)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches:
+      query.includes('max-width') || query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal('scrollY', 0)
@@ -76,7 +91,11 @@ afterEach(() => {
   document.cookie = 'sidebar_state=; max-age=0; path=/'
 })
 
-async function renderConsole(publicPage = false, fixedContent = false) {
+async function renderConsole(
+  publicPage = false,
+  fixedContent = false,
+  initialPath = '/keys'
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -115,9 +134,14 @@ async function renderConsole(publicPage = false, fixedContent = false) {
     path: '/profile',
     component: () => <p>Profile content</p>,
   })
+  const settings = createRoute({
+    getParentRoute: () => root,
+    path: '/system-settings',
+    component: () => <p>Settings content</p>,
+  })
   const router = createRouter({
-    routeTree: root.addChildren([keys, profile]),
-    history: createMemoryHistory({ initialEntries: ['/keys'] }),
+    routeTree: root.addChildren([keys, profile, settings]),
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   await router.load()
   render(
@@ -129,7 +153,11 @@ async function renderConsole(publicPage = false, fixedContent = false) {
       </DirectionProvider>
     </QueryClientProvider>
   )
-  await screen.findByText('Key management content')
+  await screen.findByText(
+    initialPath === '/system-settings'
+      ? 'Settings content'
+      : 'Key management content'
+  )
   return router
 }
 
@@ -248,6 +276,31 @@ it('collapses and expands the console sidebar from its own title card', async ()
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
 })
 
+it.each(['/keys', '/system-settings'])(
+  'centers the collapsed menu icons in the narrow console sidebar on %s',
+  async (initialPath) => {
+    await renderConsole(false, false, initialPath)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Toggle sidebar' }))
+    const sidebar = document.querySelector('[data-slot=sidebar]')
+    expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    // A 32px menu button needs 6px on either side of the 44px compact rail.
+    const menuContainers = sidebar?.querySelectorAll(
+      '[data-sidebar=group], [data-sidebar=header]'
+    )
+    expect(menuContainers?.length).toBeGreaterThan(0)
+    menuContainers?.forEach((container) => {
+      expect(container).toHaveClass('group-data-[collapsible=icon]:px-1.5')
+    })
+    sidebar
+      ?.querySelectorAll('[data-sidebar=menu-button]')
+      .forEach((button) => {
+        expect(button).toHaveClass('group-data-[collapsible=icon]:size-8!')
+      })
+  }
+)
+
 it('uses a centered content frame and inline floating sidebar despite old layout preferences', async () => {
   document.cookie = 'layout_variant=sidebar; path=/'
   document.cookie = 'layout_collapsible=none; path=/'
@@ -296,20 +349,52 @@ it('offers light, dark and system appearance without reopening the customization
   ).not.toBeInTheDocument()
 })
 
+it.each([390, 720])(
+  'keeps the mobile console search visible and aligns the title and content at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    await renderConsole()
+    const user = userEvent.setup()
+    const card = screen
+      .getByRole('heading', { name: 'Console' })
+      .closest('[data-slot=card]')
+    const search = screen.getByRole('button', { name: 'Search console' })
+    expect(card).toContainElement(search)
+    expect(card).toHaveClass('py-3')
+    expect(search).toHaveClass('h-11', 'w-full', 'rounded-xl')
+    expect(document.querySelector('[data-slot=console-workspace]')).toHaveClass(
+      'px-4'
+    )
+    expect(
+      document.querySelector('[data-slot=console-workspace]')
+    ).not.toHaveClass('sm:px-5')
+    const title = screen.getByRole('heading', { name: 'API Keys' })
+    expect(title.closest('main')?.firstElementChild).toHaveClass('px-0')
+    expect(
+      screen.getByText('Key management content').parentElement
+    ).toHaveClass('px-0')
+    expect(screen.getByText('Page 1 of 2')).toHaveClass('px-0')
+    await user.click(search)
+    const dialog = await screen.findByRole('dialog', { name: 'Search console' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(search).toHaveFocus()
+  }
+)
+
+it('keeps the public page frame full width with the same mobile gutter', async () => {
+  mockMobileViewport(720)
+  await renderConsole(true)
+  expect(
+    screen.getByText('Key management content').closest('main')?.parentElement
+  ).toHaveClass('px-4', 'max-md:max-w-none')
+})
+
 it('hands off the mobile sidebar to search and closes navigation after selecting a page', async () => {
-  vi.stubGlobal('innerWidth', 390)
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-    matches: query.includes('max-width'),
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  }))
+  mockMobileViewport()
   const router = await renderConsole()
   const user = userEvent.setup()
+  const pageSearch = screen.getByRole('button', { name: 'Search console' })
   await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
   let sidebar = await screen.findByRole('dialog', { name: 'Sidebar' })
   expect(
@@ -326,7 +411,7 @@ it('hands off the mobile sidebar to search and closes navigation after selecting
   )
   await user.keyboard('{Escape}')
   await waitFor(() => expect(search).not.toBeInTheDocument())
-  expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toHaveFocus()
+  expect(pageSearch).toHaveFocus()
   await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
   sidebar = await screen.findByRole('dialog', { name: 'Sidebar' })
   await user.click(within(sidebar).getByRole('link', { name: 'Profile' }))
@@ -334,6 +419,12 @@ it('hands off the mobile sidebar to search and closes navigation after selecting
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   )
+  // Closing a drawer must not unregister the persistent page search trigger.
+  await user.click(pageSearch)
+  const dialog = await screen.findByRole('dialog', { name: 'Search console' })
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(pageSearch).toHaveFocus()
 })
 
 it('keeps keyboard search open, reports no matches, and resets the query when reopened', async () => {

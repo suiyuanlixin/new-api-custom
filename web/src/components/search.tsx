@@ -26,6 +26,7 @@ import { SearchField, searchFieldControlClassName } from './search-field'
 import { Button } from './ui/button'
 
 type SearchProps = {
+  ref?: React.Ref<HTMLButtonElement>
   className?: string
   type?: React.HTMLInputTypeAttribute
   placeholder?: string
@@ -36,11 +37,13 @@ export function Search(props: SearchProps) {
   const { t } = useTranslation()
   const { open, setOpen, triggerRef } = useSearch()
   const label = t('Search console')
+  // A drawer may share the search action while the page keeps the focus target.
+  const buttonRef = props.ref === undefined ? triggerRef : props.ref
 
   if (props.compact) {
     return (
       <Button
-        ref={triggerRef}
+        ref={buttonRef}
         variant='ghost'
         size='icon'
         className={cn('size-9', props.className)}
@@ -57,7 +60,7 @@ export function Search(props: SearchProps) {
   return (
     <SearchField className={props.className}>
       <Button
-        ref={triggerRef}
+        ref={buttonRef}
         variant='ghost'
         className={cn(
           searchFieldControlClassName,

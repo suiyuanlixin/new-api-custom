@@ -46,7 +46,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
           <AppHeader />
           <div
             data-slot='console-workspace'
-            className='mx-auto flex min-h-0 w-full max-w-[100rem] flex-1 flex-col justify-center gap-4 px-3 pt-20 pb-3 sm:px-5 sm:pb-5 md:flex-row md:items-start md:pt-24 xl:px-6'
+            className='mx-auto flex min-h-0 w-full max-w-[100rem] flex-1 flex-col justify-center gap-4 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:px-5 md:pt-24 xl:px-6'
           >
             <AppSidebar />
             <SidebarInset

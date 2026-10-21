@@ -52,13 +52,19 @@ export function AppSidebar() {
   return (
     <>
       {isMobile && (
-        <Card data-card-hover='false' className='shrink-0 gap-0 py-2 md:hidden'>
-          <CardHeader className='flex items-center justify-between px-3'>
-            <h2 className='px-2 text-base font-semibold'>{t('Console')}</h2>
-            <SidebarTrigger
-              ref={navigationTriggerRef}
-              aria-label={t('Toggle sidebar')}
-            />
+        <Card
+          data-card-hover='false'
+          className='shrink-0 gap-0 py-3 shadow-sm md:hidden'
+        >
+          <CardHeader className='gap-3 px-3'>
+            <div className='flex items-center justify-between gap-2 px-2'>
+              <h2 className='text-lg font-semibold'>{t('Console')}</h2>
+              <SidebarTrigger
+                ref={navigationTriggerRef}
+                aria-label={t('Toggle sidebar')}
+              />
+            </div>
+            <Search />
           </CardHeader>
         </Card>
       )}
@@ -80,7 +86,7 @@ export function AppSidebar() {
                 aria-label={t('Toggle sidebar')}
               />
             </div>
-            <Search compact={compact} />
+            <Search compact={compact} ref={isMobile ? null : undefined} />
           </CardHeader>
         </Card>
 

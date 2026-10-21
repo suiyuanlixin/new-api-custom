@@ -91,7 +91,7 @@ export function DocsContent() {
                   render={
                     <Button
                       variant='ghost'
-                      className='h-auto w-full justify-between gap-3 px-3 py-2 text-left whitespace-normal'
+                      className='h-auto w-full justify-between gap-3 px-3 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent'
                     />
                   }
                   aria-label={t('Browse documentation')}
