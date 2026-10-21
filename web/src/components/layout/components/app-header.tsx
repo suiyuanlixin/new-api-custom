@@ -16,11 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useTranslation } from 'react-i18next'
-
-import { SidebarTrigger } from '@/components/ui/sidebar'
-import { useSearch } from '@/context/search-provider'
-
 import type { TopNavLink } from '../types'
 import { PublicHeader } from './public-header'
 
@@ -35,12 +30,10 @@ type AppHeaderProps = {
   /** Compatibility flag for the shared light/dark switch. */
   showConfigDrawer?: boolean
   showProfileDropdown?: boolean
+  scrollContainerRef?: React.RefObject<HTMLElement | null>
 }
 
 export function AppHeader(props: AppHeaderProps) {
-  const { t } = useTranslation()
-  const { navigationTriggerRef } = useSearch()
-
   return (
     <PublicHeader
       navLinks={props.navLinks}
@@ -48,16 +41,8 @@ export function AppHeader(props: AppHeaderProps) {
       showNotifications={props.showNotifications}
       showThemeSwitch={props.showConfigDrawer}
       showAuthButtons={props.showProfileDropdown}
-      containerClassName='max-w-[100rem]'
-      leftContent={
-        props.leftContent ?? (
-          <SidebarTrigger
-            ref={navigationTriggerRef}
-            className='size-9 shrink-0'
-            aria-label={t('Toggle sidebar')}
-          />
-        )
-      }
+      scrollContainerRef={props.scrollContainerRef}
+      leftContent={props.leftContent}
       rightContent={props.rightContent}
     />
   )

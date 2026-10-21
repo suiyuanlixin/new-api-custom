@@ -22,10 +22,13 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -41,6 +44,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { AuthenticatedLayout } from '../components/authenticated-layout'
+import { PublicLayout } from '../components/public-layout'
 import { SectionPageLayout } from '../components/section-page-layout'
 
 const clients: QueryClient[] = []
@@ -71,7 +75,7 @@ afterEach(() => {
   document.cookie = 'sidebar_state=; max-age=0; path=/'
 })
 
-async function renderConsole() {
+async function renderConsole(publicPage = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -80,7 +84,15 @@ async function renderConsole() {
   })
   client.setQueryData(['notice'], { success: true, data: '' })
   clients.push(client)
-  const root = createRootRoute({ component: AuthenticatedLayout })
+  const root = createRootRoute({
+    component: publicPage
+      ? () => (
+          <PublicLayout>
+            <Outlet />
+          </PublicLayout>
+        )
+      : AuthenticatedLayout,
+  })
   const keys = createRoute({
     getParentRoute: () => root,
     path: '/keys',
@@ -125,6 +137,11 @@ it('uses a sidebar title and documentation search field while exposing only the 
   )
   expect(search).toHaveClass('h-11', 'rounded-xl')
   const header = screen.getByRole('banner')
+  expect(header.firstElementChild).toHaveClass('max-w-7xl')
+  expect(header.firstElementChild).not.toHaveClass('max-w-[100rem]')
+  expect(
+    within(header).queryByRole('button', { name: 'Toggle sidebar' })
+  ).not.toBeInTheDocument()
   expect(within(header).getByRole('link', { name: 'Docs' })).toBeVisible()
   expect(
     within(header).getAllByRole('button', { name: 'Toggle theme' }).length
@@ -135,6 +152,65 @@ it('uses a sidebar title and documentation search field while exposing only the 
   expect(
     screen.queryByRole('button', { name: 'Open theme settings' })
   ).not.toBeInTheDocument()
+})
+
+it('shrinks the shared header when console content scrolls and restores it at the top or on a new page', async () => {
+  const router = await renderConsole()
+  const header = screen.getByRole('banner')
+  const nav = within(header).getByRole('navigation')
+  const content = screen.getByText('Key management content').parentElement
+  const sidebar = document.querySelector('[data-sidebar=content]')
+  if (!content || !sidebar) {
+    throw new Error('Expected page and sidebar viewports')
+  }
+  expect(nav).toHaveClass('h-16')
+  fireEvent.scroll(sidebar, { target: { scrollTop: 100 } })
+  expect(nav).toHaveClass('h-16')
+  fireEvent.scroll(content, { target: { scrollLeft: 100, scrollTop: 0 } })
+  expect(nav).toHaveClass('h-16')
+  fireEvent.scroll(content, { target: { scrollTop: 80 } })
+  expect(nav).toHaveClass('h-12', 'rounded-2xl')
+  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
+  fireEvent.scroll(sidebar, { target: { scrollTop: 0 } })
+  expect(nav).toHaveClass('h-12')
+  fireEvent.scroll(content, { target: { scrollTop: 20 } })
+  expect(nav).toHaveClass('h-16')
+  fireEvent.scroll(content, { target: { scrollTop: 80 } })
+  await act(async () => {
+    await router.navigate({ to: '/profile' })
+  })
+  expect(await screen.findByText('Profile content')).toBeVisible()
+  await waitFor(() => expect(nav).toHaveClass('h-16'))
+})
+
+it('preserves the public header shrink behavior when the browser window scrolls', async () => {
+  await renderConsole(true)
+  const header = screen.getByRole('banner')
+  const nav = within(header).getByRole('navigation')
+  expect(header.firstElementChild).toHaveClass('max-w-7xl')
+  expect(nav).toHaveClass('h-16')
+  vi.stubGlobal('scrollY', 80)
+  fireEvent.scroll(window)
+  expect(nav).toHaveClass('h-12', 'rounded-2xl')
+  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
+  vi.stubGlobal('scrollY', 0)
+  fireEvent.scroll(window)
+  expect(nav).toHaveClass('h-16')
+})
+
+it('collapses and expands the console sidebar from its own title card', async () => {
+  await renderConsole()
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
+  const search = screen.getByRole('button', { name: 'Search console' })
+  expect(search.closest('[data-slot=card]')).toContainElement(toggle)
+  await user.click(toggle)
+  expect(
+    screen.queryByRole('heading', { name: 'Console' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Search console' })).toBeVisible()
+  await user.click(toggle)
+  expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
 })
 
 it('uses a centered content frame and inline floating sidebar despite old layout preferences', async () => {

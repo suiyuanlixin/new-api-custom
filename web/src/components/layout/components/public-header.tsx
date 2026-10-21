@@ -61,6 +61,7 @@ export interface PublicHeaderProps {
   showNotifications?: boolean
   className?: string
   containerClassName?: string
+  scrollContainerRef?: React.RefObject<HTMLElement | null>
 }
 
 export function PublicHeader(props: PublicHeaderProps) {
@@ -128,11 +129,51 @@ export function PublicHeader(props: PublicHeaderProps) {
   if (loading) authContent = <Skeleton className='h-8 w-20 rounded-lg' />
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20)
+    const container = props.scrollContainerRef?.current
+    const scrolledViewports = new Set<HTMLElement>()
+    if (container) {
+      for (const element of [
+        container,
+        ...container.querySelectorAll<HTMLElement>('*'),
+      ]) {
+        if (element.scrollTop > 20) scrolledViewports.add(element)
+      }
+    }
+    // Console pages have nested scroll viewports. Track only active ones so
+    // scrolling a table horizontally cannot expand an already compact header.
+    const onScroll = (event?: Event) => {
+      if (!container) {
+        setScrolled(window.scrollY > 20)
+        return
+      }
+      if (event?.target instanceof HTMLElement) {
+        const viewport = event.target
+        if (viewport.scrollTop > 20) scrolledViewports.add(viewport)
+        else scrolledViewports.delete(viewport)
+      }
+      for (const viewport of scrolledViewports) {
+        if (!container.contains(viewport) || viewport.scrollTop <= 20) {
+          scrolledViewports.delete(viewport)
+        }
+      }
+      setScrolled(scrolledViewports.size > 0)
+    }
     onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+    const target = container ?? window
+    target.addEventListener('scroll', onScroll, {
+      passive: true,
+      capture: !!container,
+    })
+    // Route transitions can replace a scrolled viewport without a scroll event.
+    const observer = container ? new MutationObserver(() => onScroll()) : null
+    if (container) {
+      observer?.observe(container, { childList: true, subtree: true })
+    }
+    return () => {
+      target.removeEventListener('scroll', onScroll, !!container)
+      observer?.disconnect()
+    }
+  }, [props.scrollContainerRef])
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''

@@ -39,7 +39,7 @@ export function AppSidebar() {
   const { t } = useTranslation()
   const { key, view, navGroups } = useSidebarView()
   const { state, isMobile, setOpenMobile } = useSidebar()
-  const { open: searchOpen } = useSearch()
+  const { open: searchOpen, navigationTriggerRef } = useSearch()
   const shouldReduce = useReducedMotion()
   const compact = state === 'collapsed' && !isMobile
 
@@ -50,47 +50,63 @@ export function AppSidebar() {
   }, [searchOpen, setOpenMobile])
 
   return (
-    <Sidebar
-      collapsible='icon'
-      variant='floating'
-      position='inline'
-      className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
-    >
-      <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
-        <CardHeader className='gap-3 px-3 group-data-[collapsible=icon]:px-1'>
-          {!compact && (
-            <div className='flex items-center justify-between gap-2 px-2'>
-              <h2 className='text-lg font-semibold'>{t('Console')}</h2>
-              {isMobile && <SidebarTrigger aria-label={t('Toggle sidebar')} />}
+    <>
+      {isMobile && (
+        <Card data-card-hover='false' className='shrink-0 gap-0 py-2 md:hidden'>
+          <CardHeader className='flex items-center justify-between px-3'>
+            <h2 className='px-2 text-base font-semibold'>{t('Console')}</h2>
+            <SidebarTrigger
+              ref={navigationTriggerRef}
+              aria-label={t('Toggle sidebar')}
+            />
+          </CardHeader>
+        </Card>
+      )}
+      <Sidebar
+        collapsible='icon'
+        variant='floating'
+        position='inline'
+        className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
+      >
+        <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
+          <CardHeader className='gap-3 px-3 group-data-[collapsible=icon]:px-1'>
+            <div className='flex items-center justify-between gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
+              {!compact && (
+                <h2 className='text-lg font-semibold'>{t('Console')}</h2>
+              )}
+              <SidebarTrigger
+                ref={isMobile ? undefined : navigationTriggerRef}
+                aria-label={t('Toggle sidebar')}
+              />
             </div>
-          )}
-          <Search compact={compact} />
-        </CardHeader>
-      </Card>
+            <Search compact={compact} />
+          </CardHeader>
+        </Card>
 
-      <Card data-card-hover='false' className='min-h-0 gap-0 py-2 shadow-sm'>
-        {view && <SidebarViewHeader view={view} />}
-        <SidebarContent className='hover-scrollbar gap-0 py-0'>
-          <AnimatePresence mode='wait' initial={false}>
-            <motion.div
-              key={key}
-              initial={
-                shouldReduce ? false : MOTION_VARIANTS.sidebarSlide.initial
-              }
-              animate={MOTION_VARIANTS.sidebarSlide.animate}
-              exit={
-                shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit
-              }
-              transition={MOTION_TRANSITION.fast}
-              className='flex flex-col'
-            >
-              {navGroups.map((group) => (
-                <NavGroup key={group.id || group.title} {...group} />
-              ))}
-            </motion.div>
-          </AnimatePresence>
-        </SidebarContent>
-      </Card>
-    </Sidebar>
+        <Card data-card-hover='false' className='min-h-0 gap-0 py-2 shadow-sm'>
+          {view && <SidebarViewHeader view={view} />}
+          <SidebarContent className='hover-scrollbar gap-0 py-0'>
+            <AnimatePresence mode='wait' initial={false}>
+              <motion.div
+                key={key}
+                initial={
+                  shouldReduce ? false : MOTION_VARIANTS.sidebarSlide.initial
+                }
+                animate={MOTION_VARIANTS.sidebarSlide.animate}
+                exit={
+                  shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit
+                }
+                transition={MOTION_TRANSITION.fast}
+                className='flex flex-col'
+              >
+                {navGroups.map((group) => (
+                  <NavGroup key={group.id || group.title} {...group} />
+                ))}
+              </motion.div>
+            </AnimatePresence>
+          </SidebarContent>
+        </Card>
+      </Sidebar>
+    </>
   )
 }
