@@ -55,40 +55,6 @@ type StreamStatus struct {
 	errorStatus      int
 	incompleteReason string
 	expectsTerminal  bool
-	outputTracked    bool
-	outputDelivered  bool
-}
-
-// RecordOutputDelivery distinguishes payloads from stream metadata and pings.
-// Adapters opt in only when every output write is tracked. Delivery is sticky.
-func (s *StreamStatus) RecordOutputDelivery(delivered bool) {
-	if s == nil {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.outputTracked = true
-	s.outputDelivered = s.outputDelivered || delivered
-}
-
-// ShouldWaiveNoOutputBilling excludes successful empty responses and adapters
-// whose writes are not tracked. A broken stream must not charge for metadata.
-func (s *StreamStatus) ShouldWaiveNoOutputBilling() bool {
-	if s == nil {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.outputTracked || s.outputDelivered {
-		return false
-	}
-	if s.response == ResponseOutcomeFailed || s.response == ResponseOutcomeIncomplete || s.response == ResponseOutcomeCancelled || s.ErrorCount > 0 {
-		return true
-	}
-	return s.EndReason == StreamEndReasonClientGone || s.EndReason == StreamEndReasonTimeout ||
-		s.EndReason == StreamEndReasonScannerErr || s.EndReason == StreamEndReasonPanic ||
-		s.EndReason == StreamEndReasonPingFail ||
-		(s.expectsTerminal && s.response == ResponseOutcomeUnknown && s.EndReason != StreamEndReasonDone)
 }
 
 // StreamOutcome holds classification facts only; upstream messages never

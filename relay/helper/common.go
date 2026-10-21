@@ -7,7 +7,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
@@ -59,14 +58,7 @@ func SetEventStreamHeaders(c *gin.Context) {
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 }
 
-func ClaudeData(c *gin.Context, resp dto.ClaudeResponse, statuses ...*relaycommon.StreamStatus) error {
-	if len(statuses) > 0 {
-		data, err := common.Marshal(resp)
-		if err != nil {
-			return err
-		}
-		return writeTrackedStreamEvent(c, resp.Type, string(data), statuses)
-	}
+func ClaudeData(c *gin.Context, resp dto.ClaudeResponse) error {
 	if requestContextDone(c) {
 		return nil
 	}
@@ -92,10 +84,7 @@ func ClaudeChunkData(c *gin.Context, resp dto.ClaudeResponse, data string) {
 	_ = FlushWriter(c)
 }
 
-func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data string, statuses ...*relaycommon.StreamStatus) error {
-	if len(statuses) > 0 {
-		return writeTrackedStreamEvent(c, resp.Type, data, statuses)
-	}
+func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data string) error {
 	if requestContextDone(c) {
 		return fmt.Errorf("request context done: %w", c.Request.Context().Err())
 	}
@@ -105,10 +94,7 @@ func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data st
 	return FlushWriter(c)
 }
 
-func StringData(c *gin.Context, str string, statuses ...*relaycommon.StreamStatus) error {
-	if len(statuses) > 0 {
-		return writeTrackedStreamEvent(c, "", str, statuses)
-	}
+func StringData(c *gin.Context, str string) error {
 	if c == nil || c.Writer == nil {
 		return errors.New("context or writer is nil")
 	}
@@ -136,7 +122,7 @@ func PingData(c *gin.Context) error {
 	return FlushWriter(c)
 }
 
-func ObjectData(c *gin.Context, object any, statuses ...*relaycommon.StreamStatus) error {
+func ObjectData(c *gin.Context, object any) error {
 	if object == nil {
 		return errors.New("object is nil")
 	}
@@ -144,7 +130,7 @@ func ObjectData(c *gin.Context, object any, statuses ...*relaycommon.StreamStatu
 	if err != nil {
 		return fmt.Errorf("error marshalling object: %w", err)
 	}
-	return StringData(c, string(jsonData), statuses...)
+	return StringData(c, string(jsonData))
 }
 
 func Done(c *gin.Context) {

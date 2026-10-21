@@ -388,14 +388,6 @@ func usageSemanticFromUsage(relayInfo *relaycommon.RelayInfo, usage *dto.Usage) 
 }
 
 func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, extraContent []*common.Message) {
-	waiveNoOutput := relayInfo.IsStream && relayInfo.StreamStatus.ShouldWaiveNoOutputBilling() &&
-		relayInfo.RelayMode != relayconstant.RelayModeImagesGenerations && relayInfo.RelayMode != relayconstant.RelayModeImagesEdits
-	// Completed image generation remains billable on client disconnects.
-	if relayInfo.ResponsesUsageInfo != nil {
-		if image := relayInfo.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration]; image != nil && image.CallCount > 0 {
-			waiveNoOutput = false
-		}
-	}
 	originUsage := usage
 	billingUsage := effectiveBillingUsage(usage)
 	if usage == nil {
@@ -418,7 +410,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if billingUsage == nil && snap != nil && billingexpr.UsesFixedPricingByHash(snap.ExprString, snap.ExprHash) {
 		billingUsage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
 	}
-	if billingUsage != nil && !waiveNoOutput {
+	if billingUsage != nil {
 		var tieredUsedVars map[string]bool
 		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
 			tieredUsedVars = billingexpr.UsedVarsByHash(snap.ExprString, snap.ExprHash)
@@ -434,13 +426,6 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 				summary.AudioInputPrice = 0
 			}
 		}
-	}
-
-	if waiveNoOutput {
-		summary.Quota = 0
-		summary.ToolSurchargeItems = nil
-		summary.ToolCallSurchargeQuota = decimal.Zero
-		summary.AudioInputPrice = 0
 	}
 
 	for _, item := range summary.ToolSurchargeItems {
@@ -460,9 +445,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		extraContent = append(extraContent, common.NewMessage("Audio input cost {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaFromDecimal(q))}))
 	}
 
-	if waiveNoOutput {
-		extraContent = append(extraContent, common.NewMessage("No response content was delivered before the stream failed, so nothing was charged"))
-	} else if !summary.hasBillableUsage() {
+	if !summary.hasBillableUsage() {
 		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"))
 		logger.LogError(ctx, common.LogText("total tokens is 0, cannot consume quota, userId %d, channelId %d, tokenId %d, model %s， pre-consumed quota %d", relayInfo.UserId, relayInfo.ChannelId, relayInfo.TokenId, summary.ModelName, relayInfo.FinalPreConsumedQuota))
 	} else {
@@ -498,9 +481,6 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other = GenerateTextOtherInfo(ctx, relayInfo, summary.ModelRatio, summary.GroupRatio, summary.CompletionRatio, summary.CacheTokens, summary.CacheRatio, summary.ModelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
 	}
 	appendUsageBillingPathForLog(other, common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens), originUsage)
-	if waiveNoOutput {
-		other.SetPublic("billing_waived", "stream_without_output")
-	}
 	if adminRejectReason != "" {
 		other.SetAdmin("reject_reason", adminRejectReason)
 	}
