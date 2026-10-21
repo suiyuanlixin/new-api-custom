@@ -66,6 +66,7 @@ export function AppSidebar() {
         collapsible='icon'
         variant='floating'
         position='inline'
+        wrapperClassName='sticky top-24 h-(--console-page-height) self-start'
         className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
       >
         <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>

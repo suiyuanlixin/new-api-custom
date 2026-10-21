@@ -176,6 +176,7 @@ function Sidebar({
   collapsible = 'offcanvas',
   position = 'fixed',
   className,
+  wrapperClassName,
   children,
   dir,
   ...props
@@ -184,6 +185,7 @@ function Sidebar({
   variant?: 'sidebar' | 'floating' | 'inset'
   collapsible?: 'offcanvas' | 'icon' | 'none'
   position?: 'fixed' | 'inline'
+  wrapperClassName?: string
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
   const { t } = useTranslation()
@@ -242,7 +244,8 @@ function Sidebar({
     <div
       className={cn(
         'group peer text-sidebar-foreground hidden md:block',
-        position === 'inline' && 'relative h-full shrink-0'
+        position === 'inline' && 'relative h-full shrink-0',
+        wrapperClassName
       )}
       data-state={state}
       data-collapsible={state === 'collapsed' ? collapsible : ''}

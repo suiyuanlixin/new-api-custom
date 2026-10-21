@@ -26,7 +26,6 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -44,6 +43,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { AuthenticatedLayout } from '../components/authenticated-layout'
+import { PageFooterPortal } from '../components/page-footer'
 import { PublicLayout } from '../components/public-layout'
 import { SectionPageLayout } from '../components/section-page-layout'
 
@@ -51,6 +51,7 @@ const clients: QueryClient[] = []
 
 beforeEach(() => {
   localStorage.clear()
+  vi.stubGlobal('scrollY', 0)
   useAuthStore.getState().auth.setUser({
     id: 1,
     username: 'alice',
@@ -75,7 +76,7 @@ afterEach(() => {
   document.cookie = 'sidebar_state=; max-age=0; path=/'
 })
 
-async function renderConsole(publicPage = false) {
+async function renderConsole(publicPage = false, fixedContent = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -97,10 +98,14 @@ async function renderConsole(publicPage = false) {
     getParentRoute: () => root,
     path: '/keys',
     component: () => (
-      <SectionPageLayout>
+      <SectionPageLayout fixedContent={fixedContent}>
         <SectionPageLayout.Title>API Keys</SectionPageLayout.Title>
+        <SectionPageLayout.Actions>
+          <button type='button'>Save changes</button>
+        </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <p>Key management content</p>
+          <PageFooterPortal>Page 1 of 2</PageFooterPortal>
         </SectionPageLayout.Content>
       </SectionPageLayout>
     ),
@@ -154,8 +159,8 @@ it('uses a sidebar title and documentation search field while exposing only the 
   ).not.toBeInTheDocument()
 })
 
-it('shrinks the shared header when console content scrolls and restores it at the top or on a new page', async () => {
-  const router = await renderConsole()
+it('shrinks the shared header with the document flow and ignores independent sidebar or table scrolling', async () => {
+  await renderConsole()
   const header = screen.getByRole('banner')
   const nav = within(header).getByRole('navigation')
   const content = screen.getByText('Key management content').parentElement
@@ -169,19 +174,49 @@ it('shrinks the shared header when console content scrolls and restores it at th
   fireEvent.scroll(content, { target: { scrollLeft: 100, scrollTop: 0 } })
   expect(nav).toHaveClass('h-16')
   fireEvent.scroll(content, { target: { scrollTop: 80 } })
+  expect(nav).toHaveClass('h-16')
+  vi.stubGlobal('scrollY', 80)
+  fireEvent.scroll(window)
   expect(nav).toHaveClass('h-12', 'rounded-2xl')
   expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
   fireEvent.scroll(sidebar, { target: { scrollTop: 0 } })
   expect(nav).toHaveClass('h-12')
-  fireEvent.scroll(content, { target: { scrollTop: 20 } })
+  vi.stubGlobal('scrollY', 20)
+  fireEvent.scroll(window)
   expect(nav).toHaveClass('h-16')
-  fireEvent.scroll(content, { target: { scrollTop: 80 } })
-  await act(async () => {
-    await router.navigate({ to: '/profile' })
-  })
-  expect(await screen.findByText('Profile content')).toBeVisible()
-  await waitFor(() => expect(nav).toHaveClass('h-16'))
 })
+
+it.each([false, true])(
+  'keeps page title, actions, content and pagination in document flow with fixedContent=%s',
+  async (fixedContent) => {
+    await renderConsole(false, fixedContent)
+    const title = screen.getByRole('heading', { name: 'API Keys' })
+    const page = title.closest('main')
+    const body = screen.getByText('Key management content').parentElement
+    expect(page).not.toHaveClass('overflow-hidden')
+    expect(page).not.toHaveClass('overflow-auto')
+    expect(body).not.toHaveClass('overflow-auto')
+    expect(body).not.toHaveClass('overflow-hidden')
+    expect(page).toContainElement(
+      screen.getByRole('button', { name: 'Save changes' })
+    )
+    expect(page).toContainElement(screen.getByText('Page 1 of 2'))
+    expect(
+      document.querySelector('[data-slot=sidebar-wrapper]')
+    ).not.toHaveClass('h-svh')
+    expect(
+      document.querySelector('[data-slot=sidebar-wrapper]')
+    ).not.toHaveClass('overflow-hidden')
+    expect(document.querySelector('[data-slot=sidebar-inset]')).not.toHaveClass(
+      'overflow-hidden'
+    )
+    expect(document.querySelector('[data-slot=sidebar]')).toHaveClass(
+      'sticky',
+      'top-24',
+      'self-start'
+    )
+  }
+)
 
 it('preserves the public header shrink behavior when the browser window scrolls', async () => {
   await renderConsole(true)
@@ -224,8 +259,7 @@ it('uses a centered content frame and inline floating sidebar despite old layout
     'mx-auto',
     'max-w-[100rem]',
     'justify-center',
-    'md:gap-3',
-    'xl:gap-4'
+    'gap-4'
   )
   const sidebar = document.querySelector('[data-slot=sidebar-container]')
   expect(sidebar).toHaveAttribute('data-position', 'inline')

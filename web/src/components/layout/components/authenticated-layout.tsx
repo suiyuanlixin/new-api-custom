@@ -16,8 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useRef } from 'react'
-
 import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
@@ -35,28 +33,26 @@ type AuthenticatedLayoutProps = {
 
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
-  const contentRef = useRef<HTMLElement>(null)
 
   return (
     <LayoutProvider>
       <SearchProvider>
         <SidebarProvider
           defaultOpen={defaultOpen}
-          className='bg-background h-svh min-h-0 flex-col overflow-hidden [--app-header-height:4rem] [--sidebar-width:15rem]'
+          className='bg-background min-h-svh flex-col [--app-header-height:4rem] [--console-page-height:calc(100svh-9.5rem)] [--sidebar-width:15rem] sm:[--console-page-height:calc(100svh-10rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
           style={{ '--sidebar-width': '15rem' } as React.CSSProperties}
         >
           <SkipToMain />
-          <AppHeader scrollContainerRef={contentRef} />
+          <AppHeader />
           <div
             data-slot='console-workspace'
-            className='mx-auto flex min-h-0 w-full max-w-[100rem] flex-1 flex-col justify-center gap-4 px-3 pt-20 pb-3 sm:px-5 sm:pb-5 md:flex-row md:gap-3 md:pt-24 xl:gap-4 xl:px-6'
+            className='mx-auto flex min-h-0 w-full max-w-[100rem] flex-1 flex-col justify-center gap-4 px-3 pt-20 pb-3 sm:px-5 sm:pb-5 md:flex-row md:items-start md:pt-24 xl:px-6'
           >
             <AppSidebar />
             <SidebarInset
-              ref={contentRef}
               id='content'
               tabIndex={-1}
-              className='@container/content mx-0 min-h-0 max-w-7xl min-w-0 overflow-hidden bg-transparent outline-none'
+              className='@container/content mx-0 min-h-(--console-page-height) max-w-7xl min-w-0 bg-transparent outline-none'
             >
               {props.children ?? <AnimatedOutlet />}
             </SidebarInset>
