@@ -4220,6 +4220,7 @@
     "No Reset": "Без сброса",
     "No reset credits": "Нет сбросов лимита",
     "No reset credits available": "Нет доступных сбросов",
+    "No response content was delivered before the stream failed, so nothing was charged": "Поток завершился с ошибкой до передачи содержимого ответа, поэтому плата не взималась",
     "No restriction": "Без ограничений",
     "No results for \"{{query}}\". Try adjusting your search or filters.": "Нет результатов для \"{{query}}\". Попробуйте изменить поиск или фильтры.",
     "No results found": "Поиск не дал результатов",

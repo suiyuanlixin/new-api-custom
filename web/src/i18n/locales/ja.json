@@ -4220,6 +4220,7 @@
     "No Reset": "リセットなし",
     "No reset credits": "リセット回数はありません",
     "No reset credits available": "利用可能なリセット回数がありません",
+    "No response content was delivered before the stream failed, so nothing was charged": "応答内容を送信する前にストリームが失敗したため、料金は発生しませんでした",
     "No restriction": "制限なし",
     "No results for \"{{query}}\". Try adjusting your search or filters.": "\"{{query}}\" の結果が見つかりません。検索条件やフィルターを調整してみてください。",
     "No results found": "検索結果がありません",

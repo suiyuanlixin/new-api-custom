@@ -4220,6 +4220,7 @@
     "No Reset": "Pas de réinitialisation",
     "No reset credits": "Aucun crédit de réinitialisation",
     "No reset credits available": "Aucun crédit de réinitialisation disponible",
+    "No response content was delivered before the stream failed, so nothing was charged": "Le flux a échoué avant l’envoi du contenu de la réponse ; aucun montant n’a été facturé",
     "No restriction": "Aucune restriction",
     "No results for \"{{query}}\". Try adjusting your search or filters.": "Aucun résultat pour \"{{query}}\". Essayez d'ajuster votre recherche ou vos filtres.",
     "No results found": "Aucun résultat trouvé",

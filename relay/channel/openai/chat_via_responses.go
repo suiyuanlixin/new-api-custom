@@ -170,6 +170,7 @@ func convertResponsesResponseForClient(c *gin.Context, info *relaycommon.RelayIn
 }
 
 func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+	defer func() { info.StreamStatus.RecordOutputDelivery(false) }()
 	if resp == nil || resp.Body == nil {
 		return nil, types.NewOpenAIError(fmt.Errorf("invalid response"), types.ErrorCodeBadResponse, http.StatusInternalServerError)
 	}
@@ -217,8 +218,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
 			return false
 		}
-		c.Render(-1, common.CustomEvent{Data: "data: " + string(geminiResponseStr)})
-		_ = helper.FlushWriter(c)
+		if err := helper.StringData(c, string(geminiResponseStr), info.StreamStatus); err != nil {
+			return writeFailed(err)
+		}
 		return true
 	}
 
@@ -228,7 +230,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			if len(value.Choices) == 0 && value.Usage == nil {
 				return true
 			}
-			if err := helper.ObjectData(c, &value); err != nil {
+			if err := helper.ObjectData(c, &value, info.StreamStatus); err != nil {
 				return writeFailed(err)
 			}
 			return true
@@ -236,12 +238,12 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			if value == nil || (len(value.Choices) == 0 && value.Usage == nil) {
 				return true
 			}
-			if err := helper.ObjectData(c, value); err != nil {
+			if err := helper.ObjectData(c, value, info.StreamStatus); err != nil {
 				return writeFailed(err)
 			}
 			return true
 		case dto.ClaudeResponse:
-			if err := helper.ClaudeData(c, value); err != nil {
+			if err := helper.ClaudeData(c, value, info.StreamStatus); err != nil {
 				return writeFailed(err)
 			}
 			return true
@@ -249,7 +251,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			if value == nil {
 				return true
 			}
-			if err := helper.ClaudeData(c, *value); err != nil {
+			if err := helper.ClaudeData(c, *value, info.StreamStatus); err != nil {
 				return writeFailed(err)
 			}
 			return true
