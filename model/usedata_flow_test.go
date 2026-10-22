@@ -1,11 +1,88 @@
 package model
 
 import (
+	"fmt"
+	"os"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+func TestQuotaDataCacheMigrationDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector
+			switch dialect {
+			case "sqlite":
+				driver = sqlite.Open(":memory:")
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				driver = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				driver = postgres.Open(dsn)
+			}
+			db, err := gorm.Open(driver, &gorm.Config{})
+			require.NoError(t, err)
+			connection, err := db.DB()
+			require.NoError(t, err)
+			connection.SetMaxOpenConns(1)
+			t.Cleanup(func() { assert.NoError(t, connection.Close()) })
+			for _, upgrade := range []bool{false, true} {
+				t.Run(fmt.Sprintf("upgrade=%v", upgrade), func(t *testing.T) {
+					db := db
+					table := fmt.Sprintf("quota_cache_test_%d", time.Now().UnixNano())
+					if dialect == "postgres" {
+						db = db.Begin()
+						require.NoError(t, db.Error)
+						t.Cleanup(func() { assert.NoError(t, db.Rollback().Error) })
+						require.NoError(t, db.Exec("CREATE SCHEMA ?", clause.Table{Name: table}).Error)
+						require.NoError(t, db.Exec("SET LOCAL search_path TO ?", clause.Table{Name: table}).Error)
+					} else {
+						t.Cleanup(func() { assert.NoError(t, db.Migrator().DropTable(table)) })
+					}
+					require.NoError(t, db.Table(table).AutoMigrate(&QuotaData{}))
+					if upgrade {
+						// The previous release's schema lacks these two columns.
+						require.NoError(t, db.Table(table).Migrator().DropColumn(&QuotaData{}, "CacheReadTokens"))
+						require.NoError(t, db.Table(table).Migrator().DropColumn(&QuotaData{}, "CacheCreationTokens"))
+					}
+					row := QuotaData{UserID: 7, Username: "cache-migration", ModelName: "model", CreatedAt: 3600, Count: 2, Quota: 100, TokenUsed: 300}
+					require.NoError(t, db.Table(table).Omit("CacheReadTokens", "CacheCreationTokens").Create(&row).Error)
+					indexes, err := db.Table(table).Migrator().GetIndexes(&QuotaData{})
+					require.NoError(t, err)
+					for range 2 {
+						require.NoError(t, db.Table(table).AutoMigrate(&QuotaData{}))
+					}
+					var stored QuotaData
+					require.NoError(t, db.Table(table).First(&stored, row.Id).Error)
+					assert.Equal(t, row, stored, "migration preserves old usage and defaults cache counters to zero")
+					for _, index := range indexes {
+						assert.True(t, db.Table(table).Migrator().HasIndex(&QuotaData{}, index.Name()), "index %s must survive", index.Name())
+					}
+					require.NoError(t, db.Table(table).Where("id = ?", row.Id).Updates(map[string]any{"cache_read_tokens": int64(120), "cache_creation_tokens": int64(30)}).Error)
+					require.NoError(t, db.Table(table).First(&stored, row.Id).Error)
+					assert.EqualValues(t, 120, stored.CacheReadTokens)
+					assert.EqualValues(t, 30, stored.CacheCreationTokens)
+				})
+			}
+		})
+	}
+}
 
 func seedFlowQuotaData(t *testing.T, quotaData QuotaData) {
 	t.Helper()
@@ -139,28 +216,32 @@ func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 	CacheQuotaDataLock.Unlock()
 
 	LogQuotaData(QuotaDataLogParams{
-		UserID:    1,
-		Username:  "alice",
-		ModelName: "gpt-a",
-		CreatedAt: 3661,
-		UseGroup:  "vip",
-		TokenID:   11,
-		ChannelID: 1,
-		NodeName:  "node-a",
-		Quota:     100,
-		TokenUsed: 40,
+		UserID:              1,
+		Username:            "alice",
+		ModelName:           "gpt-a",
+		CreatedAt:           3661,
+		UseGroup:            "vip",
+		TokenID:             11,
+		ChannelID:           1,
+		NodeName:            "node-a",
+		Quota:               100,
+		TokenUsed:           40,
+		CacheReadTokens:     120,
+		CacheCreationTokens: 15,
 	})
 	LogQuotaData(QuotaDataLogParams{
-		UserID:    1,
-		Username:  "alice",
-		ModelName: "gpt-a",
-		CreatedAt: 3700,
-		UseGroup:  "vip",
-		TokenID:   11,
-		ChannelID: 1,
-		NodeName:  "node-a",
-		Quota:     50,
-		TokenUsed: 20,
+		UserID:              1,
+		Username:            "alice",
+		ModelName:           "gpt-a",
+		CreatedAt:           3700,
+		UseGroup:            "vip",
+		TokenID:             11,
+		ChannelID:           1,
+		NodeName:            "node-a",
+		Quota:               50,
+		TokenUsed:           20,
+		CacheReadTokens:     80,
+		CacheCreationTokens: 20,
 	})
 	LogQuotaData(QuotaDataLogParams{
 		UserID:    1,
@@ -188,6 +269,13 @@ func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 	require.Equal(t, 2, rows[0].Count)
 	require.Equal(t, 150, rows[0].Quota)
 	require.Equal(t, 60, rows[0].TokenUsed)
+	assert.EqualValues(t, 200, rows[0].CacheReadTokens)
+	assert.EqualValues(t, 35, rows[0].CacheCreationTokens)
 	require.Equal(t, "default", rows[1].UseGroup)
 	require.Equal(t, 25, rows[1].Quota)
+	usage, err := GetAllQuotaDates(3600, 7200, "alice")
+	require.NoError(t, err)
+	require.Len(t, usage, 1)
+	assert.EqualValues(t, 200, usage[0].CacheReadTokens)
+	assert.EqualValues(t, 35, usage[0].CacheCreationTokens)
 }

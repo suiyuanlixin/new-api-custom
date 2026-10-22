@@ -227,11 +227,11 @@ func TestGetUserModelsExpandsAutoGroupsInConfiguredOrder(t *testing.T) {
 		specialGroups.AddAll(originalSpecialGroups)
 	})
 
-	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["vip","default","unavailable"]`))
-	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"自动分组","default":"默认分组","unavailable":"不可用分组"}`))
+	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["vip","Default","unavailable"]`))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"自动分组","Default":"默认分组","unavailable":"不可用分组"}`))
 	specialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
 	specialGroups.Clear()
-	specialGroups.Set("default", map[string]string{
+	specialGroups.Set(common.DefaultGroup, map[string]string{
 		"+:vip":         "VIP 分组",
 		"-:unavailable": "",
 	})
@@ -241,14 +241,14 @@ func TestGetUserModelsExpandsAutoGroupsInConfiguredOrder(t *testing.T) {
 		Id:       1003,
 		Username: "playground-auto-model-user",
 		Password: "password",
-		Group:    "default",
+		Group:    common.DefaultGroup,
 		Status:   common.UserStatusEnabled,
 	}).Error)
 	require.NoError(t, db.Create(&[]model.Ability{
 		{Group: "vip", Model: "zz-vip-model", ChannelId: 1, Enabled: true},
 		{Group: "vip", Model: "zz-shared-model", ChannelId: 1, Enabled: true},
-		{Group: "default", Model: "zz-default-model", ChannelId: 1, Enabled: true},
-		{Group: "default", Model: "zz-shared-model", ChannelId: 2, Enabled: true},
+		{Group: common.DefaultGroup, Model: "zz-default-model", ChannelId: 1, Enabled: true},
+		{Group: common.DefaultGroup, Model: "zz-shared-model", ChannelId: 2, Enabled: true},
 		{Group: "unavailable", Model: "zz-unavailable-model", ChannelId: 1, Enabled: true},
 	}).Error)
 
