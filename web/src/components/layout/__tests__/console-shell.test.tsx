@@ -34,7 +34,15 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
@@ -48,12 +56,37 @@ import { PublicLayout } from '../components/public-layout'
 import { SectionPageLayout } from '../components/section-page-layout'
 
 const clients: QueryClient[] = []
+const getAnimationsDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'getAnimations'
+)
+
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [],
+  })
+})
+
+afterAll(() => {
+  if (getAnimationsDescriptor) {
+    Object.defineProperty(
+      HTMLElement.prototype,
+      'getAnimations',
+      getAnimationsDescriptor
+    )
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
+  }
+})
 
 function mockMobileViewport(width = 390) {
   vi.stubGlobal('innerWidth', width)
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
-      query.includes('max-width') || query.includes('prefers-reduced-motion'),
+      query.includes('prefers-reduced-motion') ||
+      (query.includes('max-width') && width < 768) ||
+      (query.includes('min-width') && width >= 1024),
     media: query,
     onchange: null,
     addListener: vi.fn(),
@@ -94,15 +127,29 @@ afterEach(() => {
 async function renderConsole(
   publicPage = false,
   fixedContent = false,
-  initialPath = '/keys'
+  initialPath = '/keys',
+  withNotifications = false
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['status'], {
     HeaderNavModules: { home: true, console: true, docs: true, about: true },
+    announcements_enabled: withNotifications,
+    announcements: withNotifications
+      ? Array.from({ length: 24 }, (_, index) => ({
+          id: index + 1,
+          content:
+            index === 0
+              ? 'Timeline entry remains available.'
+              : `Timeline entry ${index + 1} remains available.`,
+        }))
+      : [],
   })
-  client.setQueryData(['notice'], { success: true, data: '' })
+  client.setQueryData(['notice'], {
+    success: true,
+    data: withNotifications ? 'A platform notice is available.' : '',
+  })
   clients.push(client)
   const root = createRootRoute({
     component: publicPage
@@ -214,6 +261,46 @@ it('shrinks the shared header with the document flow and ignores independent sid
   expect(nav).toHaveClass('h-16')
 })
 
+it.each([390, 800, 1280])(
+  'keeps one notification panel open and interactive at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    await renderConsole(false, false, '/keys', true)
+    const user = userEvent.setup()
+    const header = screen.getByRole('banner')
+    const notificationButtons = within(header).getAllByRole('button', {
+      name: 'Notifications',
+    })
+    await user.click(notificationButtons[0])
+
+    const panel = await screen.findByRole('dialog', {
+      name: 'System Announcements',
+    })
+    expect(
+      screen.getAllByRole('dialog', { name: 'System Announcements' })
+    ).toHaveLength(1)
+    expect(panel).toHaveClass('overflow-y-auto')
+    fireEvent.scroll(panel, { target: { scrollTop: 180 } })
+    expect(panel).toBeVisible()
+
+    await user.click(within(panel).getByRole('tab', { name: 'Timeline' }))
+    expect(
+      within(panel).getByRole('tab', { name: 'Timeline' })
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(
+      within(panel).getByText('Timeline entry remains available.')
+    ).toBeVisible()
+    expect(
+      screen.getAllByRole('dialog', { name: 'System Announcements' })
+    ).toHaveLength(1)
+
+    const viewport = panel.querySelector('[data-slot=scroll-area-viewport]')
+    expect(viewport).not.toBeNull()
+    if (viewport) fireEvent.scroll(viewport, { target: { scrollTop: 120 } })
+    expect(panel).toBeVisible()
+  }
+)
+
 it.each([false, true])(
   'keeps page title, actions, content and pagination in document flow with fixedContent=%s',
   async (fixedContent) => {
@@ -224,7 +311,8 @@ it.each([false, true])(
     expect(page).not.toHaveClass('overflow-hidden')
     expect(page).not.toHaveClass('overflow-auto')
     expect(body).not.toHaveClass('overflow-auto')
-    expect(body).not.toHaveClass('overflow-hidden')
+    if (fixedContent) expect(body).toHaveClass('overflow-hidden')
+    else expect(body).not.toHaveClass('overflow-hidden')
     expect(page).toContainElement(
       screen.getByRole('button', { name: 'Save changes' })
     )
@@ -245,6 +333,68 @@ it.each([false, true])(
     )
   }
 )
+
+it('keeps a fixed table page above the screen bottom as the page scrolls and resizes', async () => {
+  let pageTop = 140
+  vi.stubGlobal('innerHeight', 900)
+  const originalBounds = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      if (this.tagName === 'MAIN') {
+        return new DOMRect(0, pageTop, 1200, 0)
+      }
+      return originalBounds.call(this)
+    }
+  )
+  await renderConsole(false, true)
+  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const workspace = document.querySelector<HTMLElement>(
+    '[data-slot=console-workspace]'
+  )
+  if (!workspace) throw new Error('Expected console workspace')
+  workspace.style.paddingBottom = '20px'
+  fireEvent.resize(window)
+  await waitFor(() => expect(page).toHaveStyle({ height: '740px' }))
+
+  // The title may scroll out above the viewport; the bottom stays reachable.
+  pageTop = -40
+  fireEvent.scroll(window)
+  await waitFor(() => expect(page).toHaveStyle({ height: '880px' }))
+  expect(page).not.toHaveClass('overflow-hidden')
+
+  pageTop = 140
+  vi.stubGlobal('innerHeight', 800)
+  fireEvent.resize(window)
+  await waitFor(() => expect(page).toHaveStyle({ height: '640px' }))
+})
+
+it('lets ordinary content pages grow naturally without a fixed table height', async () => {
+  await renderConsole()
+  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  expect(page?.style.height).toBe('')
+})
+
+it('fits the table page to the visible area when the mobile keyboard changes the viewport', async () => {
+  mockMobileViewport()
+  const viewport = Object.assign(new EventTarget(), {
+    offsetTop: 20,
+    height: 500,
+  })
+  vi.stubGlobal('visualViewport', viewport)
+  const originalBounds = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      if (this.tagName === 'MAIN') return new DOMRect(0, 260, 358, 0)
+      return originalBounds.call(this)
+    }
+  )
+  await renderConsole(false, true)
+  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  expect(page).toHaveStyle({ height: '260px' })
+  viewport.height = 700
+  viewport.dispatchEvent(new Event('resize'))
+  await waitFor(() => expect(page).toHaveStyle({ height: '460px' }))
+})
 
 it('preserves the public header shrink behavior when the browser window scrolls', async () => {
   await renderConsole(true)
@@ -306,11 +456,13 @@ it('uses a centered content frame and inline floating sidebar despite old layout
   document.cookie = 'layout_collapsible=none; path=/'
   await renderConsole()
   const content = document.querySelector('[data-slot=sidebar-inset]')
-  expect(content).toHaveClass('mx-0', 'max-w-7xl', 'min-w-0')
+  expect(content).toHaveClass('mx-0', 'max-w-none', 'min-w-0')
   const workspace = document.querySelector('[data-slot=console-workspace]')
   expect(workspace).toHaveClass(
     'mx-auto',
-    'max-w-[100rem]',
+    'max-w-[1800px]',
+    'md:px-6',
+    'xl:px-8',
     'justify-center',
     'gap-4'
   )

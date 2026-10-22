@@ -19,10 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Children,
   isValidElement,
+  useLayoutEffect,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react'
+
+import { cn } from '@/lib/utils'
 
 import { Main } from './main'
 import { PageFooterProvider } from './page-footer'
@@ -51,15 +55,61 @@ SectionPageLayoutBreadcrumb.displayName = 'SectionPageLayout.Breadcrumb'
 
 export type SectionPageLayoutProps = {
   children: ReactNode
-  /** Compatibility flag; content now scrolls with the page. */
+  /** Fit table pages to the remaining viewport while keeping the title in flow. */
   fixedContent?: boolean
   stackActionsOnMobile?: boolean
 }
 
 export function SectionPageLayout(props: SectionPageLayoutProps) {
+  const pageRef = useRef<HTMLElement>(null)
   const [footerContainer, setFooterContainer] = useState<HTMLDivElement | null>(
     null
   )
+
+  useLayoutEffect(() => {
+    const page = pageRef.current
+    const workspace = page?.closest<HTMLElement>(
+      '[data-slot=console-workspace]'
+    )
+    if (!props.fixedContent || !page || !workspace) return
+
+    let frame = 0
+    const updateHeight = () => {
+      frame = 0
+      const viewport = window.visualViewport
+      const viewportTop = viewport?.offsetTop ?? 0
+      const viewportBottom =
+        viewportTop + (viewport?.height ?? window.innerHeight)
+      const pageTop = Math.max(viewportTop, page.getBoundingClientRect().top)
+      const bottomPadding =
+        Number.parseFloat(getComputedStyle(workspace).paddingBottom) || 0
+      const height = `${Math.max(0, Math.floor(viewportBottom - pageTop - bottomPadding))}px`
+      if (page.style.height !== height) page.style.height = height
+    }
+    const scheduleUpdate = () => {
+      if (!frame) frame = requestAnimationFrame(updateHeight)
+    }
+
+    updateHeight()
+    const observer = new ResizeObserver(scheduleUpdate)
+    observer.observe(workspace)
+    observer.observe(page)
+    window.addEventListener('resize', scheduleUpdate)
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.visualViewport?.addEventListener('resize', scheduleUpdate)
+    window.visualViewport?.addEventListener('scroll', scheduleUpdate, {
+      passive: true,
+    })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', scheduleUpdate)
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.visualViewport?.removeEventListener('resize', scheduleUpdate)
+      window.visualViewport?.removeEventListener('scroll', scheduleUpdate)
+      if (frame) cancelAnimationFrame(frame)
+      page.style.removeProperty('height')
+    }
+  }, [props.fixedContent])
 
   let title: ReactNode = null
   let actions: ReactNode = null
@@ -81,7 +131,10 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 
   return (
     <PageFooterProvider container={footerContainer}>
-      <Main>
+      <Main
+        ref={pageRef}
+        className={props.fixedContent ? 'flex-none' : undefined}
+      >
         <div className='shrink-0 px-0 pt-3 pb-2.5 sm:pt-5 sm:pb-3'>
           {breadcrumb != null && (
             <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
@@ -106,7 +159,12 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
           </div>
         </div>
 
-        <div className='min-h-0 min-w-0 flex-1 px-0 pt-1 pb-3 sm:pt-1.5 sm:pb-4'>
+        <div
+          className={cn(
+            'min-h-0 min-w-0 flex-1 px-0 pt-1 pb-3 sm:pt-1.5 sm:pb-4',
+            props.fixedContent && 'overflow-hidden'
+          )}
+        >
           {content}
         </div>
 
