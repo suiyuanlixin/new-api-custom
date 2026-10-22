@@ -42,6 +42,7 @@ type SettingsPageProps<
   ) => ReactNode
   getSectionMeta: (sectionId: TSectionId) => {
     titleKey: string
+    fixedContent?: boolean
   }
   extraArgs?: TExtraArgs
   loadingMessage?: string
@@ -53,6 +54,7 @@ type SettingsPageProps<
 
 type SettingsPageFrameProps = {
   title: ReactNode
+  fixedContent?: boolean
   children: ReactNode
 }
 
@@ -67,7 +69,7 @@ function SettingsPageFrame(props: SettingsPageFrameProps) {
       actionsContainer={actionsContainer}
       titleStatusContainer={titleStatusContainer}
     >
-      <SectionPageLayout>
+      <SectionPageLayout fixedContent={props.fixedContent}>
         <SectionPageLayout.Title>
           <span className='inline-flex max-w-full min-w-0 items-center gap-2 align-middle'>
             <span className='truncate'>{props.title}</span>
@@ -130,7 +132,10 @@ export function SettingsPage<
 
   if (isLoading) {
     return (
-      <SettingsPageFrame title={t(sectionMeta.titleKey)}>
+      <SettingsPageFrame
+        title={t(sectionMeta.titleKey)}
+        fixedContent={sectionMeta.fixedContent}
+      >
         <div className='text-muted-foreground flex min-h-40 items-center justify-center text-sm'>
           {t(loadingMessage)}
         </div>
@@ -140,7 +145,10 @@ export function SettingsPage<
 
   if (isError && !data) {
     return (
-      <SettingsPageFrame title={t(sectionMeta.titleKey)}>
+      <SettingsPageFrame
+        title={t(sectionMeta.titleKey)}
+        fixedContent={sectionMeta.fixedContent}
+      >
         <ErrorState
           title={t('Failed to load settings')}
           onRetry={() => void refetch()}
@@ -156,7 +164,10 @@ export function SettingsPage<
   )
 
   return (
-    <SettingsPageFrame title={t(sectionMeta.titleKey)}>
+    <SettingsPageFrame
+      title={t(sectionMeta.titleKey)}
+      fixedContent={sectionMeta.fixedContent}
+    >
       {sectionContent}
     </SettingsPageFrame>
   )

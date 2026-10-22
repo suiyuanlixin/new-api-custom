@@ -105,6 +105,7 @@ const BILLING_SECTIONS = [
   {
     id: 'model-pricing',
     titleKey: 'Model Pricing',
+    fixedContent: true,
     build: (settings: BillingSettings) => (
       <RatioSettingsCard
         titleKey='Model Pricing'

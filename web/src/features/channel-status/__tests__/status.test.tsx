@@ -367,6 +367,7 @@ it('searches monitor names and both group labels, then resets combined status fi
   expect(screen.getByText('Showing 1 of 5 monitors')).toBeVisible()
 
   const reset = screen.getByRole('button', { name: 'Reset filters' })
+  expect(reset).toHaveClass('border-border')
   reset.focus()
   await user.keyboard('{Enter}')
   expect(search).toHaveValue('')
@@ -561,9 +562,7 @@ it('keeps the refresh action beside the title on mobile', async () => {
 
   expect(titleColumn).toHaveClass('min-w-0', 'flex-1')
   expect(titleColumn).not.toHaveClass('max-sm:basis-full')
-  expect(titleColumn?.parentElement).toBe(
-    refresh.parentElement?.parentElement
-  )
+  expect(titleColumn?.parentElement).toBe(refresh.parentElement?.parentElement)
 })
 
 it('keeps long category, monitor, and subgroup names readable by wrapping them', async () => {

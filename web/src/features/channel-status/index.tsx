@@ -232,7 +232,7 @@ export function ChannelStatus() {
                     </Select>
                     {(search || status !== 'all') && (
                       <Button
-                        variant='ghost'
+                        variant='outline'
                         size='sm'
                         onClick={() => {
                           setSearch('')
