@@ -159,10 +159,10 @@ it('renders the redemption purchase link as a prominent wallet action', () => {
 
   const link = screen.getByRole('link', { name: /获取兑换码.*点此获取/ })
   expect(link).toHaveAttribute('href', 'https://example.com/redeem')
-  expect(link).toHaveClass('min-h-[66px]', 'rounded-lg', 'border-warning/60')
+  expect(link).toHaveClass('min-h-[66px]', 'rounded-lg', 'border-amber-500/60')
   expect(link).toHaveTextContent('获取兑换码')
   expect(link).toHaveTextContent('购买兑换码后，在下方输入即可添加余额。')
   expect(link).toHaveTextContent('点此获取')
   expect(screen.getByLabelText('兑换码')).toBeVisible()
-  expect(link.querySelector('svg')).toBeNull()
+  expect(link.querySelector('svg')).toBeTruthy()
 })

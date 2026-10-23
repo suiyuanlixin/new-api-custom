@@ -16,13 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Loader2, Receipt, WalletCards } from 'lucide-react'
+import { Gift, Loader2, Receipt, WalletCards } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -528,9 +529,12 @@ export function RechargeFormCard({
               href={topupLink}
               target='_blank'
               rel='noopener noreferrer'
-              className='group border-warning/60 bg-warning/[0.12] hover:bg-warning/[0.18] focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
+              className='focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-lg border border-amber-500/60 bg-amber-500/10 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
             >
               <span className='flex min-w-0 items-center gap-3'>
+                <IconBadge tone='warning' size='title'>
+                  <Gift />
+                </IconBadge>
                 <span className='flex min-w-0 flex-col gap-0.5'>
                   <span className='text-foreground text-sm font-semibold'>
                     {t('Get a Redemption Code')}
@@ -540,7 +544,7 @@ export function RechargeFormCard({
                   </span>
                 </span>
               </span>
-              <span className='bg-warning group-hover:bg-warning/90 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white transition-colors'>
+              <span className='inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-amber-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-amber-700'>
                 {t('Get one here')}
               </span>
             </a>
