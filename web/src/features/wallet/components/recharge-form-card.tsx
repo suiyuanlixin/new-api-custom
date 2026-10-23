@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Gift, ExternalLink, Loader2, Receipt, WalletCards } from 'lucide-react'
+import { Gift, Loader2, Receipt, WalletCards } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
@@ -524,53 +524,49 @@ export function RechargeFormCard({
               htmlFor='redemption-code'
               className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
             >
-              {t('Have a Code?')}
+              {t('Redeem codes')}
             </Label>
-          </div>
-          <div className='grid grid-cols-[minmax(0,1fr)_auto] gap-2'>
-            <Input
-              id='redemption-code'
-              value={redemptionCode}
-              onChange={(e) => onRedemptionCodeChange(e.target.value)}
-              placeholder={t('Enter your redemption code')}
-              className='h-9 min-w-0'
-            />
-            <Button
-              onClick={onRedeem}
-              disabled={redeeming}
-              variant='outline'
-              className='h-9 px-4'
-            >
-              {redeeming && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
-              {t('Redeem')}
-            </Button>
           </div>
           {topupLink && (
             <a
               href={topupLink}
               target='_blank'
               rel='noopener noreferrer'
-              className='group bg-muted/20 hover:bg-primary/[0.04] focus-visible:outline-ring border-muted hover:border-primary/35 flex min-h-[72px] items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
+              className='group border-warning/60 bg-warning/[0.12] hover:bg-warning/[0.18] focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
             >
               <span className='flex min-w-0 items-center gap-3'>
-                <IconBadge tone='primary' size='title'>
-                  <Gift />
-                </IconBadge>
                 <span className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-foreground text-sm font-medium'>
-                    {t('Need a redemption code?')}
+                  <span className='text-foreground text-sm font-semibold'>
+                    {t('Get a Redemption Code')}
                   </span>
-                  <span className='text-muted-foreground group-hover:text-primary text-xs underline-offset-4 group-hover:underline'>
-                    {t('Get one here')}
+                  <span className='text-muted-foreground text-xs'>
+                    {t('Purchase a code to add balance, then enter it below.')}
                   </span>
                 </span>
               </span>
-              <ExternalLink
-                className='text-muted-foreground group-hover:text-primary size-4 shrink-0 transition-colors'
-                aria-hidden='true'
-              />
+              <span className='bg-warning text-warning-foreground group-hover:bg-warning/90 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors'>
+                {t('Get one here')}
+              </span>
             </a>
           )}
+          <div className='grid grid-cols-[minmax(0,1fr)_auto] gap-2'>
+            <Input
+              id='redemption-code'
+              value={redemptionCode}
+              onChange={(e) => onRedemptionCodeChange(e.target.value)}
+              placeholder={t('Enter your redemption code')}
+              className='bg-muted/30 h-9 min-w-0 rounded-full px-3.5'
+            />
+            <Button
+              onClick={onRedeem}
+              disabled={redeeming}
+              variant='outline'
+              className='h-9 rounded-full px-4'
+            >
+              {redeeming && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+              {t('Redeem')}
+            </Button>
+          </div>
         </div>
       ) : (
         <Alert className='border-t'>
