@@ -16,14 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Gift, Loader2, Receipt, WalletCards } from 'lucide-react'
+import { Loader2, Receipt, WalletCards } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -516,10 +515,7 @@ export function RechargeFormCard({
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
         <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
-          <div className='flex items-center gap-2'>
-            <IconBadge tone='warning' size='xs'>
-              <Gift />
-            </IconBadge>
+          <div>
             <Label
               htmlFor='redemption-code'
               className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
@@ -532,7 +528,7 @@ export function RechargeFormCard({
               href={topupLink}
               target='_blank'
               rel='noopener noreferrer'
-              className='group border-warning/60 bg-warning/[0.12] hover:bg-warning/[0.18] focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
+              className='group border-warning/60 bg-warning/[0.12] hover:bg-warning/[0.18] focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
             >
               <span className='flex min-w-0 items-center gap-3'>
                 <span className='flex min-w-0 flex-col gap-0.5'>
@@ -544,7 +540,7 @@ export function RechargeFormCard({
                   </span>
                 </span>
               </span>
-              <span className='bg-warning text-warning-foreground group-hover:bg-warning/90 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors'>
+              <span className='bg-warning group-hover:bg-warning/90 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white transition-colors'>
                 {t('Get one here')}
               </span>
             </a>
