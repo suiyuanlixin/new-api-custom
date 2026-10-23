@@ -103,6 +103,8 @@ it('keeps recharge full width without a subscription placeholder while availabil
   renderWalletContent(<Wallet />)
   const grid = document.querySelector('#wallet-add-funds')?.parentElement
   expect(grid).toBeInTheDocument()
+  expect(grid?.parentElement).toHaveClass('w-full')
+  expect(grid?.parentElement).not.toHaveClass('max-w-7xl')
   expect(grid?.children).toHaveLength(1)
   expect(grid).not.toHaveClass(
     'xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]'

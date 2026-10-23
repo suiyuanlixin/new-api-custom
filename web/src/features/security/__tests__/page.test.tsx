@@ -156,6 +156,20 @@ async function renderPage(path = '/security') {
 }
 
 describe('security page migration', () => {
+  it.each(['/profile', '/security'])(
+    'uses the full console content width on %s',
+    async (path) => {
+      await renderPage(path)
+      const main = screen.getByRole('main')
+      const content =
+        path === '/profile'
+          ? main.firstElementChild?.firstElementChild
+          : main.children[1]?.firstElementChild
+      expect(content).toHaveClass('w-full')
+      expect(content).not.toHaveClass('max-w-7xl')
+    }
+  )
+
   it('places account management on the left and verification and privacy on the right', async () => {
     await renderPage()
     const login = await screen.findByRole('region', {
