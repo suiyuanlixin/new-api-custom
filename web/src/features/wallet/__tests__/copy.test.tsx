@@ -125,3 +125,40 @@ it.each([
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
   }
 )
+
+it('renders the redemption purchase link as a prominent wallet action', () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RechargeFormCard
+        topupInfo={{
+          enable_online_topup: false,
+          enable_stripe_topup: false,
+          pay_methods: [],
+          min_topup: 1,
+          stripe_min_topup: 1,
+          amount_options: [],
+          discount: {},
+        }}
+        presetAmounts={[]}
+        selectedPreset={null}
+        topupAmount={1}
+        paymentAmount={0}
+        calculating={false}
+        paymentLoading={null}
+        redemptionCode=''
+        redeeming={false}
+        topupLink='https://example.com/redeem'
+        onSelectPreset={vi.fn()}
+        onTopupAmountChange={vi.fn()}
+        onPaymentMethodSelect={vi.fn()}
+        onRedemptionCodeChange={vi.fn()}
+        onRedeem={vi.fn()}
+      />
+    </I18nextProvider>
+  )
+
+  const link = screen.getByRole('link', { name: /需要兑换码.*点此获取/ })
+  expect(link).toHaveAttribute('href', 'https://example.com/redeem')
+  expect(link).toHaveClass('min-h-[72px]', 'rounded-lg', 'border-muted')
+  expect(link.querySelector('svg')).toBeTruthy()
+})

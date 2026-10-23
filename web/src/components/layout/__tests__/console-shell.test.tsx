@@ -542,42 +542,84 @@ it('keeps the public page frame full width with the same mobile gutter', async (
   ).toHaveClass('px-4', 'max-md:max-w-none')
 })
 
-it('hands off the mobile sidebar to search and closes navigation after selecting a page', async () => {
-  mockMobileViewport()
-  const router = await renderConsole()
-  const user = userEvent.setup()
-  const pageSearch = screen.getByRole('button', { name: 'Search console' })
-  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
-  let sidebar = await screen.findByRole('dialog', { name: 'Sidebar' })
-  expect(
-    within(sidebar).getByRole('heading', { name: 'Console' })
-  ).toBeVisible()
-  await user.click(
-    within(sidebar).getByRole('button', { name: 'Search console' })
-  )
-  const search = await screen.findByRole('dialog', { name: 'Search console' })
-  await waitFor(() =>
+it.each([390, 720])(
+  'uses inline documentation-style mobile navigation with one title at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    const router = await renderConsole()
+    const user = userEvent.setup()
+    const pageSearch = screen.getByRole('button', { name: 'Search console' })
+    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
+    expect(toggle).toHaveTextContent('API Keys')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveClass(
+      'aria-expanded:bg-transparent',
+      'hover:bg-transparent'
+    )
     expect(
       screen.queryByRole('dialog', { name: 'Sidebar' })
     ).not.toBeInTheDocument()
-  )
-  await user.keyboard('{Escape}')
-  await waitFor(() => expect(search).not.toBeInTheDocument())
-  expect(pageSearch).toHaveFocus()
-  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
-  sidebar = await screen.findByRole('dialog', { name: 'Sidebar' })
-  await user.click(within(sidebar).getByRole('link', { name: 'Profile' }))
-  await waitFor(() => expect(router.state.location.pathname).toBe('/profile'))
-  await waitFor(() =>
+    expect(screen.getAllByRole('heading', { name: 'Console' })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('button', { name: 'Search console' })
+    ).toHaveLength(1)
+    const navigation = screen.getByRole('navigation', { name: 'Console' })
+    expect(navigation).toBeVisible()
+    expect(toggle.closest('[data-slot=console-workspace]')).toContainElement(
+      navigation
+    )
+    await user.click(pageSearch)
+    const search = await screen.findByRole('dialog', { name: 'Search console' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(search).not.toBeInTheDocument())
+    expect(pageSearch).toHaveFocus()
+    await user.click(toggle)
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Console' })).getByRole(
+        'link',
+        { name: 'Profile' }
+      )
+    )
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('Profile')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  )
-  // Closing a drawer must not unregister the persistent page search trigger.
-  await user.click(pageSearch)
-  const dialog = await screen.findByRole('dialog', { name: 'Search console' })
-  await user.keyboard('{Escape}')
-  await waitFor(() => expect(dialog).not.toBeInTheDocument())
-  expect(pageSearch).toHaveFocus()
-})
+    // Navigation does not unregister the persistent page search trigger.
+    await user.click(pageSearch)
+    const dialog = await screen.findByRole('dialog', { name: 'Search console' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(pageSearch).toHaveFocus()
+  }
+)
+
+it.each([390, 1280])(
+  'matches the header avatar and action button sizes at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    await renderConsole()
+    const header = screen.getByRole('banner')
+    for (const trigger of within(header).getAllByRole('button', {
+      name: 'Alice',
+    })) {
+      expect(trigger).toHaveClass('size-9', 'p-0')
+      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass('size-9')
+      expect(trigger.querySelector('[data-slot=avatar-fallback]')).toHaveClass(
+        'text-sm'
+      )
+    }
+    await userEvent
+      .setup()
+      .click(within(header).getAllByRole('button', { name: 'Alice' })[0])
+    expect(
+      await screen.findByRole('menuitem', { name: 'Profile' })
+    ).toBeVisible()
+  }
+)
 
 it('keeps keyboard search open, reports no matches, and resets the query when reopened', async () => {
   await renderConsole()

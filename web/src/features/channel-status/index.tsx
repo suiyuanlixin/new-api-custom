@@ -233,7 +233,6 @@ export function ChannelStatus() {
                     {(search || status !== 'all') && (
                       <Button
                         variant='outline'
-                        size='sm'
                         onClick={() => {
                           setSearch('')
                           setStatus('all')

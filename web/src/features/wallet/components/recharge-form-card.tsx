@@ -546,18 +546,30 @@ export function RechargeFormCard({
             </Button>
           </div>
           {topupLink && (
-            <p className='text-muted-foreground text-xs'>
-              {t('Need a redemption code?')}{' '}
-              <a
-                href={topupLink}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='inline-flex items-center gap-1 underline-offset-4 hover:underline'
-              >
-                {t('Get one here')}
-                <ExternalLink className='h-3 w-3' />
-              </a>
-            </p>
+            <a
+              href={topupLink}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='group bg-muted/20 hover:bg-primary/[0.04] focus-visible:outline-ring border-muted hover:border-primary/35 flex min-h-[72px] items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
+            >
+              <span className='flex min-w-0 items-center gap-3'>
+                <IconBadge tone='primary' size='title'>
+                  <Gift />
+                </IconBadge>
+                <span className='flex min-w-0 flex-col gap-0.5'>
+                  <span className='text-foreground text-sm font-medium'>
+                    {t('Need a redemption code?')}
+                  </span>
+                  <span className='text-muted-foreground group-hover:text-primary text-xs underline-offset-4 group-hover:underline'>
+                    {t('Get one here')}
+                  </span>
+                </span>
+              </span>
+              <ExternalLink
+                className='text-muted-foreground group-hover:text-primary size-4 shrink-0 transition-colors'
+                aria-hidden='true'
+              />
+            </a>
           )}
         </div>
       ) : (
