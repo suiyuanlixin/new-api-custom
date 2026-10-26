@@ -64,14 +64,14 @@ export function ProfileDropdown() {
             <Button
               variant='ghost'
               size='icon-lg'
-              className='relative rounded-full p-0'
+              className='relative mx-0.5 rounded-full p-0'
               aria-label={displayName}
             />
           }
         >
-          <Avatar className='size-9'>
+          <Avatar className='size-6'>
             <AvatarFallback
-              className={`${avatarFallbackClassName} text-sm`}
+              className={`${avatarFallbackClassName} text-[11px]`}
               style={avatarFallbackStyle}
             >
               {avatarFallback}

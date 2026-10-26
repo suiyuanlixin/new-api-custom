@@ -598,7 +598,7 @@ it.each([390, 720])(
 )
 
 it.each([390, 1280])(
-  'matches the header avatar and action button sizes at %ipx',
+  'balances avatar spacing while keeping a 24px avatar and 36px button at %ipx',
   async (width) => {
     mockMobileViewport(width)
     await renderConsole()
@@ -606,10 +606,10 @@ it.each([390, 1280])(
     for (const trigger of within(header).getAllByRole('button', {
       name: 'Alice',
     })) {
-      expect(trigger).toHaveClass('size-9', 'p-0')
-      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass('size-9')
+      expect(trigger).toHaveClass('size-9', 'p-0', 'mx-0.5')
+      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass('size-6')
       expect(trigger.querySelector('[data-slot=avatar-fallback]')).toHaveClass(
-        'text-sm'
+        'text-[11px]'
       )
     }
     await userEvent
