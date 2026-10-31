@@ -123,12 +123,10 @@ func GetGroupsEnabledModels(groups []string) []string {
 }
 
 // GetUserGroupRatio 获取用户使用某个分组的倍率
+// userID 用户ID，专属规则优先于用户分组规则
 // userGroup 用户分组
 // group 需要获取倍率的分组
-func GetUserGroupRatio(userGroup, group string) float64 {
-	ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group)
-	if ok {
-		return ratio
-	}
-	return ratio_setting.GetGroupRatio(group)
+func GetUserGroupRatio(userID int, userGroup, group string) float64 {
+	ratio, _ := ratio_setting.ResolveGroupRatio(userID, userGroup, group)
+	return ratio
 }

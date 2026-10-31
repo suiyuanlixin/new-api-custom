@@ -40,6 +40,7 @@ import zhTW from '@/i18n/locales/zh-TW.json'
 import zhCN from '@/i18n/locales/zh.json'
 import { Route as DocumentationRoute } from '@/routes/docs'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DocsContent } from '..'
 import { docsSearchSchema } from '../lib/search'
@@ -48,6 +49,7 @@ const queryClients: QueryClient[] = []
 const localeResources = { en, fr, ja, ru, vi: viLocale, zhCN, zhTW }
 
 beforeEach(() => {
+  useSystemConfigStore.getState().setConfig({ systemName: 'OmniRouter' })
   window.localStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   useAuthStore.getState().auth.reset()
@@ -121,6 +123,34 @@ async function renderPage(initialEntry = '/docs', pending?: Promise<void>) {
 }
 
 describe('documentation center', () => {
+  it('uses the configured name throughout documentation and reacts to changes with a spaced Chinese title', async () => {
+    const { i18n, router } = await renderPage('/docs?page=chatgpt')
+    await act(async () => {
+      useSystemConfigStore.getState().setConfig({ systemName: 'Aurora Hub' })
+    })
+    expect(
+      screen.getByRole('heading', { name: 'Add Aurora Hub in CC Switch' })
+    ).toBeVisible()
+    expect(screen.getByText('Aurora Hub', { exact: true })).toBeVisible()
+    expect(document.body).not.toHaveTextContent('OmniRouter')
+    await act(async () => {
+      useSystemConfigStore
+        .getState()
+        .setConfig({ systemName: '  OmniRouter  ' })
+      await i18n.changeLanguage('zhCN')
+      await router.navigate({ to: '/docs', search: { page: 'features' } })
+    })
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'OmniRouter 功能指南' })
+    ).toBeVisible()
+    await act(async () => {
+      useSystemConfigStore.getState().setConfig({ systemName: '' })
+    })
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'New API 功能指南' })
+    ).toBeVisible()
+  })
+
   it('keeps the sidebar title and navigation evenly spaced while the documentation route loads', async () => {
     let finishLoading!: () => void
     const pending = new Promise<void>((resolve) => {
@@ -547,7 +577,10 @@ describe('documentation center', () => {
       expect(
         screen.getByRole('heading', {
           level: 1,
-          name: resource.translation['OmniRouter feature guide'],
+          name: resource.translation['{{systemName}} feature guide'].replaceAll(
+            '{{systemName}}',
+            'OmniRouter'
+          ),
         })
       ).toBeVisible()
       expect(

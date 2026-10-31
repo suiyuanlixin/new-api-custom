@@ -16,14 +16,169 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUserGroupRatioDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env)
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.Token{}, &model.Log{}, &model.Task{}))
+			savedConfig := config.GlobalConfig.ExportAllConfigs()
+			previousRules := ratio_setting.UserGroupRatio2JSONString()
+			previousUnit, previousBatch, previousLog := common.QuotaPerUnit, common.BatchUpdateEnabled, common.LogConsumeEnabled
+			common.QuotaPerUnit, common.BatchUpdateEnabled, common.LogConsumeEnabled = 500000, false, true
+			t.Cleanup(func() {
+				require.NoError(t, config.GlobalConfig.LoadFromDB(savedConfig))
+				require.NoError(t, ratio_setting.UpdateUserGroupRatioByJSONString(previousRules))
+				common.QuotaPerUnit, common.BatchUpdateEnabled, common.LogConsumeEnabled = previousUnit, previousBatch, previousLog
+			})
+			for key, value := range map[string]string{
+				"GroupRatio":                           `{"Default":1,"premium":2,"vip":1}`,
+				"GroupGroupRatio":                      `{"vip":{"premium":0.8}}`,
+				"UserUsableGroups":                     `{"Default":"Standard","premium":"Premium"}`,
+				"quota_setting.pre_consume_multiplier": "1",
+				"quota_setting.trust_quota_usd":        "0",
+			} {
+				require.NoError(t, model.UpdateOption(key, value))
+			}
+			user := model.User{Username: "personal-ratio", Group: "vip", Quota: 100000, AffCode: "personal-ratio"}
+			require.NoError(t, db.Create(&user).Error)
+			token := model.Token{UserId: user.Id, Key: "personal-ratio-token", RemainQuota: 100000}
+			require.NoError(t, db.Create(&token).Error)
+			rules := fmt.Sprintf(`{"%d":{"premium":0.3,"Default":0}}`, user.Id)
+			var response struct{ Success bool }
+			modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: ratio_setting.UserGroupRatioOption, Value: rules}, &response)
+			require.True(t, response.Success)
+			var persisted model.Option
+			require.NoError(t, db.First(&persisted, &model.Option{Key: ratio_setting.UserGroupRatioOption}).Error)
+			assert.Equal(t, rules, persisted.Value)
+			// Startup reload twice must preserve both the option and explicit zero.
+			for range 2 {
+				require.NoError(t, ratio_setting.UpdateUserGroupRatioByJSONString("{}"))
+				model.InitOptionMap()
+				ratio, special := ratio_setting.ResolveGroupRatio(user.Id, "vip", "premium")
+				assert.Equal(t, 0.3, ratio)
+				assert.True(t, special)
+				ratio, special = ratio_setting.ResolveGroupRatio(user.Id, "vip", common.DefaultGroup)
+				assert.Zero(t, ratio)
+				assert.True(t, special)
+			}
+			for _, invalid := range []string{"null", "[]", `{"alice":{"premium":0.3}}`, `{"0":{}}`, `{"01":{}}`, `{"1":null}`, `{"1":{"premium":null}}`, `{"1":{"premium":-1}}`, `{"1":{"auto":0.2}}`, `{"1":{"premium":1e309}}`} {
+				response.Success = true
+				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: ratio_setting.UserGroupRatioOption, Value: invalid}, &response)
+				assert.False(t, response.Success, invalid)
+				require.NoError(t, db.First(&persisted, &model.Option{Key: ratio_setting.UserGroupRatioOption}).Error)
+				assert.Equal(t, rules, persisted.Value)
+				ratio, _ := ratio_setting.ResolveGroupRatio(user.Id, "vip", "premium")
+				assert.Equal(t, 0.3, ratio)
+			}
+			// Prices shown to this user agree with prices used by the relay.
+			for _, handler := range []gin.HandlerFunc{GetPricing, GetUserGroups} {
+				recorder := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(recorder)
+				ctx.Set("id", user.Id)
+				ctx.Request = httptest.NewRequest(http.MethodGet, "/api/pricing", nil)
+				handler(ctx)
+				var result map[string]any
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result))
+				if ratios, ok := result["group_ratio"].(map[string]any); ok {
+					assert.Equal(t, 0.3, ratios["premium"])
+					assert.Equal(t, float64(0), ratios[common.DefaultGroup])
+				} else {
+					groups := result["data"].(map[string]any)
+					assert.Equal(t, 0.3, groups["premium"].(map[string]any)["ratio"])
+				}
+			}
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			ctx.Set("token_quota", token.RemainQuota)
+			info := &relaycommon.RelayInfo{UserId: user.Id, UserGroup: "vip", UsingGroup: "premium", OriginModelName: "personal-ratio-model", TokenId: token.Id, TokenKey: token.Key, ForcePreConsume: true, BillingRequestInput: &billingexpr.RequestInput{}}
+			info.UserSetting.BillingPreference = "wallet_only"
+			// Legacy and per-call paths share the user-ID resolver.
+			require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"personal-ratio-model":1}`))
+			price, err := helper.ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+			require.NoError(t, err)
+			assert.Equal(t, 300, price.QuotaToPreConsume)
+			assert.Equal(t, 0.3, price.GroupRatioInfo.GroupSpecialRatio)
+			require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"personal-ratio-model":0.01}`))
+			price, err = helper.ModelPriceHelperPerCall(ctx, info)
+			require.NoError(t, err)
+			assert.Equal(t, 1500, price.Quota)
+			require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+				"billing_setting.billing_mode": `{"personal-ratio-model":"tiered_expr"}`,
+				"billing_setting.billing_expr": `{"personal-ratio-model":"tier(\"base\", p * 2 + c * 4)"}`,
+			}))
+			price, err = helper.ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+			require.NoError(t, err)
+			assert.Equal(t, 300, price.QuotaToPreConsume)
+			require.Nil(t, service.PreConsumeBilling(ctx, price.QuotaToPreConsume, info))
+			// A later admin change must not change an in-flight request's snapshot.
+			require.NoError(t, model.UpdateOption(ratio_setting.UserGroupRatioOption, "{}"))
+			ok, actual, _ := service.TryTieredSettle(info, billingexpr.TokenParams{P: 1000, C: 100, Len: 1000})
+			require.True(t, ok)
+			assert.Equal(t, 360, actual)
+			require.NoError(t, info.Billing.Settle(actual))
+			require.NoError(t, info.Billing.Settle(actual))
+			require.NoError(t, db.First(&user, user.Id).Error)
+			require.NoError(t, db.First(&token, token.Id).Error)
+			assert.Equal(t, 100000-actual, user.Quota)
+			assert.Equal(t, 100000-actual, token.RemainQuota)
+			// Missing personal rules fall back to group rules, then base pricing.
+			ctx.Set("auto_group", "Default")
+			assert.Equal(t, 1.0, helper.HandleGroupRatio(ctx, info).GroupRatio)
+			ctx.Set("auto_group", "premium")
+			assert.Equal(t, 0.8, helper.HandleGroupRatio(ctx, info).GroupRatio)
+			info.UserGroup = "other"
+			assert.Equal(t, 2.0, helper.HandleGroupRatio(ctx, info).GroupRatio)
+			// Realtime audio must also use the personal override, not the base 2x.
+			require.NoError(t, model.UpdateOption(ratio_setting.UserGroupRatioOption, rules))
+			delete(ctx.Keys, "auto_group")
+			info.UserGroup = "vip"
+			info.UsePrice = false
+			info.UsingGroup = "premium"
+			info.OriginModelName = "personal-ratio-model"
+			require.NoError(t, service.PreWssConsumeQuota(ctx, info, &dto.RealtimeUsage{InputTokens: 1000, InputTokenDetails: dto.InputTokenDetails{TextTokens: 1000}}))
+			require.NoError(t, db.First(&user, user.Id).Error)
+			assert.Equal(t, 100000-actual-300, user.Quota)
+
+			// Async token settlement keeps the submitted personal ratio after edits.
+			task := model.Task{UserId: user.Id, TaskID: "personal-ratio-task", Group: "premium", PrivateData: model.TaskPrivateData{
+				TokenId: token.Id, BillingSource: service.BillingSourceWallet,
+				BillingContext: &model.TaskBillingContext{OriginModelName: "personal-ratio-model", ModelRatio: 1, GroupRatio: 0.3},
+			}}
+			require.NoError(t, db.Create(&task).Error)
+			require.NoError(t, model.UpdateOption(ratio_setting.UserGroupRatioOption, fmt.Sprintf(`{"%d":{"premium":0.6}}`, user.Id)))
+			require.True(t, service.RecalculateTaskQuotaByTokens(ctx, &task, 1000))
+			assert.Equal(t, 300, task.Quota)
+			require.NoError(t, db.First(&user, user.Id).Error)
+			assert.Equal(t, 100000-actual-600, user.Quota)
+			// An explicitly free submitted task stays free, even if current rules charge.
+			task.TaskID, task.ID, task.Quota = "personal-free-task", 0, 0
+			task.PrivateData.BillingContext.GroupRatio = 0
+			require.NoError(t, db.Create(&task).Error)
+			require.True(t, service.RecalculateTaskQuotaByTokens(ctx, &task, 1000))
+			assert.Zero(t, task.Quota)
+			// Rules are tied to the immutable ID, not an account's current username.
+			require.NoError(t, db.Model(&user).Update("username", "personal-renamed").Error)
+			ratio, _ := ratio_setting.ResolveGroupRatio(user.Id, "vip", "premium")
+			assert.Equal(t, 0.6, ratio)
+			ratio, _ = ratio_setting.ResolveGroupRatio(user.Id+1, "vip", "premium")
+			assert.Equal(t, 0.8, ratio)
+		})
+	}
+}
 
 func TestUpdateOptionRejectsInvalidTaskBillingExpressions(t *testing.T) {
 	const pluginKey = "billing-save-probe"

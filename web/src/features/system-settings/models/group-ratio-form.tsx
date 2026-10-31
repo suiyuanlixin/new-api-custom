@@ -70,6 +70,7 @@ type GroupFormValues = {
   TopupGroupRatio: string
   UserUsableGroups: string
   GroupGroupRatio: string
+  UserGroupRatio?: string
   AutoGroups: string
   MaxTokenAutoGroups: number
   DefaultUseAutoGroup: boolean
@@ -171,6 +172,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             topupGroupRatio={values.TopupGroupRatio ?? ''}
             userUsableGroups={values.UserUsableGroups ?? ''}
             groupGroupRatio={values.GroupGroupRatio ?? ''}
+            userGroupRatio={values.UserGroupRatio ?? '{}'}
             autoGroups={values.AutoGroups ?? ''}
             maxTokenAutoGroupsField={
               <FormField
@@ -329,6 +331,35 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                     {`{ targetGroup: ratio }`}{' '}
                     {t(
                       'to override billing when a user in one group uses a token of another group.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='UserGroupRatio'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {t(
+                      'User-specific ratios (user ID → billing group → ratio)'
+                    )}
+                  </FormLabel>
+                  <FormControl>
+                    <JsonCodeEditor
+                      value={field.value ?? '{}'}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      textareaRef={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'User-specific ratios override group rules for the selected billing group. Ratios replace each other; they are not multiplied. Other groups keep their existing pricing.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -539,7 +570,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                   {t('Find the ratio.')}
                 </span>{' '}
                 {t(
-                  'Look for a special ratio rule matching this user group and this billing group. If one exists, use its ratio. Otherwise use the billing group base ratio from the pricing table.'
+                  'Find a user-specific rule first, then a user-group rule, then the billing group base ratio. Use only the first matching ratio.'
                 )}
               </li>
               <li>

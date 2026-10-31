@@ -17,10 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { useUpdateOption } from '@/features/system-settings/hooks/use-update-option'
 import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import {
@@ -82,6 +83,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   queryClients.splice(0).forEach((client) => client.clear())
   apiClient.get = originalGet
@@ -90,6 +92,55 @@ afterEach(() => {
 })
 
 describe('shared status query deduplication', () => {
+  test('refreshes the configured system name after saving it in the console', async () => {
+    stubStatusEndpoint('Before')
+    const client = createQueryClient()
+    const put = vi.spyOn(api, 'put').mockImplementation(async () => {
+      stubStatusEndpoint('Aurora Hub')
+      return { data: { success: true } }
+    })
+    const hook = renderHook(
+      () => ({ status: useStatus(), update: useUpdateOption() }),
+      { wrapper: wrapper(client) }
+    )
+    await waitFor(() =>
+      expect(hook.result.current.status.status?.system_name).toBe('Before')
+    )
+    await act(async () => {
+      await hook.result.current.update.mutateAsync({
+        key: 'SystemName',
+        value: 'Aurora Hub',
+      })
+    })
+    await waitFor(() =>
+      expect(useSystemConfigStore.getState().config.systemName).toBe(
+        'Aurora Hub'
+      )
+    )
+    expect(put).toHaveBeenCalledWith('/api/option/', {
+      key: 'SystemName',
+      value: 'Aurora Hub',
+    })
+  })
+
+  test('invalidates personalized price and group displays after saving user ratios', async () => {
+    const client = createQueryClient()
+    client.setQueryData(['pricing'], { group_ratio: { Default: 1 } })
+    client.setQueryData(['user-groups'], { Default: { ratio: 1 } })
+    vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+    const hook = renderHook(() => useUpdateOption(), {
+      wrapper: wrapper(client),
+    })
+    await act(async () => {
+      await hook.result.current.mutateAsync({
+        key: 'UserGroupRatio',
+        value: '{"42":{"Default":0.5}}',
+      })
+    })
+    expect(client.getQueryState(['pricing'])?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['user-groups'])?.isInvalidated).toBe(true)
+  })
+
   test.each(['cold', 'stale'] as const)(
     'deduplicates %s cache requests across guards and hook consumers',
     async (cacheState) => {

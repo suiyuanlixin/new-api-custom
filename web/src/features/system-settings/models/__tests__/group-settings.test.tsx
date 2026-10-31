@@ -39,6 +39,7 @@ const defaults = {
   TopupGroupRatio: '{"vip":1.2}',
   UserUsableGroups: '{"default":"Standard access","vip":"Premium access"}',
   GroupGroupRatio: '{}',
+  UserGroupRatio: '{}',
   AutoGroups: '["default","vip"]',
   MaxTokenAutoGroups: 5,
   DefaultUseAutoGroup: false,
@@ -50,6 +51,7 @@ const schema = z.object({
   TopupGroupRatio: z.string(),
   UserUsableGroups: z.string(),
   GroupGroupRatio: z.string(),
+  UserGroupRatio: z.string().optional(),
   AutoGroups: z.string(),
   MaxTokenAutoGroups: positiveIntegerSchema('Enter a positive integer'),
   DefaultUseAutoGroup: z.boolean(),
@@ -57,8 +59,8 @@ const schema = z.object({
 })
 
 function Fixture(props: {
-  onSave?: (values: typeof defaults) => Promise<void>
-  initial?: Partial<typeof defaults>
+  onSave?: (values: z.infer<typeof schema>) => Promise<void>
+  initial?: Partial<z.infer<typeof schema>>
   isSaving?: boolean
 }) {
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
@@ -79,6 +81,86 @@ function Fixture(props: {
 }
 
 describe('group settings workspace', () => {
+  it('adds a user ID rule, preserves zero ratios, edits and removes it without changing group overrides', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
+    render(
+      <Fixture
+        onSave={onSave}
+        initial={{ GroupGroupRatio: '{"vip":{"default":0.8}}' }}
+      />
+    )
+    await user.click(screen.getByRole('tab', { name: 'Special ratio rules' }))
+    await user.click(screen.getByRole('button', { name: 'Add user ID' }))
+    let dialog = screen.getByRole('dialog', { name: 'Add user ID' })
+    const id = within(dialog).getByLabelText('User ID')
+    await user.type(id, 'alice')
+    expect(within(dialog).getByRole('button', { name: /^Add$/ })).toBeDisabled()
+    await user.clear(id)
+    await user.type(id, '42')
+    await user.click(within(dialog).getByRole('button', { name: /^Add$/ }))
+    const rules = screen
+      .getByRole('button', { name: 'Rules for 42' })
+      .closest('[data-slot=collapsible]')
+    expect(rules).not.toBeNull()
+    await user.click(
+      within(rules as HTMLElement).getByRole('button', {
+        name: 'Add ratio override',
+      })
+    )
+    dialog = await screen.findByRole('dialog', { name: 'Add ratio override' })
+    await user.click(within(dialog).getByRole('combobox'))
+    await user.click(await screen.findByRole('option', { name: /^default$/ }))
+    const ratio = within(dialog).getByRole('spinbutton', { name: 'Ratio' })
+    fireEvent.change(ratio, { target: { value: '-1' } })
+    expect(within(dialog).getByRole('button', { name: /^Add$/ })).toBeDisabled()
+    fireEvent.change(ratio, { target: { value: '0' } })
+    await user.click(within(dialog).getByRole('button', { name: /^Add$/ }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(
+      JSON.parse(onSave.mock.calls.at(-1)?.[0].UserGroupRatio ?? '{}')
+    ).toEqual({
+      '42': { default: 0 },
+    })
+    expect(
+      JSON.parse(onSave.mock.calls.at(-1)?.[0].GroupGroupRatio ?? '{}')
+    ).toEqual({
+      vip: { default: 0.8 },
+    })
+    await user.click(
+      within(rules as HTMLElement).getByRole('button', { name: 'Edit' })
+    )
+    dialog = await screen.findByRole('dialog', { name: 'Edit ratio override' })
+    fireEvent.change(
+      within(dialog).getByRole('spinbutton', { name: 'Ratio' }),
+      { target: { value: '0.35' } }
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Update' }))
+    await user.click(screen.getByRole('button', { name: 'Switch to JSON' }))
+    await user.click(screen.getByRole('button', { name: 'Switch to Visual' }))
+    expect(screen.getByRole('button', { name: 'Rules for 42' })).toBeVisible()
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+    expect(
+      JSON.parse(onSave.mock.calls.at(-1)?.[0].UserGroupRatio ?? '{}')
+    ).toEqual({
+      '42': { default: 0.35 },
+    })
+    await user.click(screen.getByRole('button', { name: 'Remove 42' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(3))
+    expect(
+      JSON.parse(onSave.mock.calls.at(-1)?.[0].UserGroupRatio ?? '{}')
+    ).toEqual({})
+  })
+
   it('filters by description and clears search without discarding edits', async () => {
     const user = userEvent.setup()
     render(<Fixture />)
@@ -117,7 +199,7 @@ describe('group settings workspace', () => {
 
   it('prepends consecutive new groups and saves them without changing existing settings', async () => {
     const user = userEvent.setup()
-    const onSave = vi.fn(async (_values: typeof defaults) => {})
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
     render(<Fixture onSave={onSave} />)
 
     await user.click(screen.getByRole('button', { name: 'Add group' }))
@@ -128,7 +210,9 @@ describe('group settings workspace', () => {
         .map((input) => input.value)
     ).toEqual(['group_2', 'group_1', 'default', 'vip'])
 
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved = onSave.mock.calls[0][0]
     expect(JSON.parse(saved.GroupRatio)).toEqual({
@@ -184,7 +268,7 @@ describe('group settings workspace', () => {
 
   it('reorders and removes auto groups with named controls and saves across sections', async () => {
     const user = userEvent.setup()
-    const onSave = vi.fn(async (_values: typeof defaults) => {})
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
     render(<Fixture onSave={onSave} />)
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     const list = screen.getByRole('list', { name: 'Auto group order' })
@@ -201,7 +285,9 @@ describe('group settings workspace', () => {
     expect(screen.getByRole('button', { name: 'Move vip up' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Move vip down' })).toBeDisabled()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
@@ -213,7 +299,7 @@ describe('group settings workspace', () => {
 
   it('reorders from the drag handle with arrow keys, preserves unknown groups and saves the new order', async () => {
     const user = userEvent.setup()
-    const onSave = vi.fn(async (_values: typeof defaults) => {})
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
     render(
       <Fixture
         onSave={onSave}
@@ -244,7 +330,9 @@ describe('group settings workspace', () => {
     )
     expect(screen.getByText('Not in pricing table')).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(JSON.parse(onSave.mock.calls[0][0].AutoGroups)).toEqual([
       'vip',
@@ -276,7 +364,7 @@ describe('group settings workspace', () => {
 
   it('opens the auto section and focuses its invalid limit when saving from another section', async () => {
     const user = userEvent.setup()
-    const onSave = vi.fn(async (_values: typeof defaults) => {})
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
     render(<Fixture onSave={onSave} />)
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     fireEvent.change(
@@ -286,7 +374,9 @@ describe('group settings workspace', () => {
       { target: { value: '0' } }
     )
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() =>
       expect(
         screen.getByRole('tab', { name: 'Auto group order' })
@@ -320,7 +410,9 @@ describe('group settings workspace', () => {
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
     await user.click(screen.getByRole('tab', { name: 'Special ratio rules' }))
     expect(
-      screen.getByText('Base group ratios apply until you add an override.')
+      screen.getAllByText(
+        'Base group ratios apply until you add an override.'
+      )[0]
     ).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     expect(screen.getByText('No auto groups configured')).toBeVisible()

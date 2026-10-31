@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
+import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
+
 import type { DocsPage } from './search'
 
 export type DocumentationSection = {
@@ -46,14 +48,19 @@ export type DocumentationPage = {
   note?: string
   sections: DocumentationSection[]
 }
-export function getDocumentation(t: TFunction): DocumentationPage[] {
+export function getDocumentation(
+  t: TFunction,
+  systemName = DEFAULT_SYSTEM_NAME
+): DocumentationPage[] {
+  const siteName = systemName.trim() || DEFAULT_SYSTEM_NAME
   return [
     {
       id: 'features',
-      title: t('OmniRouter feature guide'),
+      title: t('{{systemName}} feature guide', { systemName: siteName }),
       group: t('Getting started'),
       intro: t(
-        'OmniRouter brings model access, API keys, usage, and account management together. Start with a key, choose an available model, and connect the client you already use.'
+        '{{systemName}} brings model access, API keys, usage, and account management together. Start with a key, choose an available model, and connect the client you already use.',
+        { systemName: siteName }
       ),
       sections: [
         {
@@ -202,7 +209,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
       title: t('ChatGPT setup'),
       group: t('Setup guides'),
       intro: t(
-        'Use CC Switch to save OmniRouter as a provider, switch configurations, and connect your coding assistant without editing configuration files by hand.'
+        'Use CC Switch to save {{systemName}} as a provider, switch configurations, and connect your coding assistant without editing configuration files by hand.',
+        { systemName: siteName }
       ),
       note: t(
         'This guide configures the Codex client through the Codex tab in CC Switch. It does not change the provider used by conversations on chatgpt.com.'
@@ -218,7 +226,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
               { client: 'Codex' }
             ),
             t(
-              'Sign in to OmniRouter, open API Keys, and create a key for this client. Check its group, available quota, expiration, and model restrictions.'
+              'Sign in to {{systemName}}, open API Keys, and create a key for this client. Check its group, available quota, expiration, and model restrictions.',
+              { systemName: siteName }
             ),
             t(
               'Open Model Square and copy an exact model ID that your key can access. Use a model that supports the client’s API protocol.'
@@ -228,7 +237,7 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
         },
         {
           id: 'provider',
-          title: t('Add OmniRouter in CC Switch'),
+          title: t('Add {{systemName}} in CC Switch', { systemName: siteName }),
           paragraphs: [
             t(
               'The Codex API URL includes /v1. Do not append /responses to this field.'
@@ -236,11 +245,12 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
           ],
           steps: [
             t(
-              'Select {{client}} in CC Switch. Choose Add Provider, select a custom provider, and enter OmniRouter as its name.',
-              { client: 'Codex' }
+              'Select {{client}} in CC Switch. Choose Add Provider, select a custom provider, and enter {{systemName}} as its name.',
+              { client: 'Codex', systemName: siteName }
             ),
             t(
-              'Paste the API URL below and your OmniRouter API key into the provider form. Keep the key private; never paste it into a public screenshot or repository.'
+              'Paste the API URL below and your {{systemName}} API key into the provider form. Keep the key private; never paste it into a public screenshot or repository.',
+              { systemName: siteName }
             ),
             t(
               'Set the model to the exact ID copied from Model Square. Use the OpenAI Responses protocol for Codex.'
@@ -262,7 +272,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
               'Open a new terminal or restart the client, then start a new conversation. An existing session may still use the previous configuration.'
             ),
             t(
-              'Send a short test message. Open Usage Logs in OmniRouter to confirm the model, result, and usage for the request.'
+              'Send a short test message. Open Usage Logs in {{systemName}} to confirm the model, result, and usage for the request.',
+              { systemName: siteName }
             ),
           ],
           extra: 'troubleshoot',
@@ -274,7 +285,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
       title: t('Claude Code setup'),
       group: t('Setup guides'),
       intro: t(
-        'Use CC Switch to save OmniRouter as a provider, switch configurations, and connect your coding assistant without editing configuration files by hand.'
+        'Use CC Switch to save {{systemName}} as a provider, switch configurations, and connect your coding assistant without editing configuration files by hand.',
+        { systemName: siteName }
       ),
       note: undefined,
       sections: [
@@ -288,7 +300,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
               { client: 'Claude Code' }
             ),
             t(
-              'Sign in to OmniRouter, open API Keys, and create a key for this client. Check its group, available quota, expiration, and model restrictions.'
+              'Sign in to {{systemName}}, open API Keys, and create a key for this client. Check its group, available quota, expiration, and model restrictions.',
+              { systemName: siteName }
             ),
             t(
               'Open Model Square and copy an exact model ID that your key can access. Use a model that supports the client’s API protocol.'
@@ -298,7 +311,7 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
         },
         {
           id: 'provider',
-          title: t('Add OmniRouter in CC Switch'),
+          title: t('Add {{systemName}} in CC Switch', { systemName: siteName }),
           paragraphs: [
             t(
               'Use the server address above for Claude Code. Do not append /v1 or /v1/messages to this field.'
@@ -306,11 +319,12 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
           ],
           steps: [
             t(
-              'Select {{client}} in CC Switch. Choose Add Provider, select a custom provider, and enter OmniRouter as its name.',
-              { client: 'Claude Code' }
+              'Select {{client}} in CC Switch. Choose Add Provider, select a custom provider, and enter {{systemName}} as its name.',
+              { client: 'Claude Code', systemName: siteName }
             ),
             t(
-              'Paste the API URL below and your OmniRouter API key into the provider form. Keep the key private; never paste it into a public screenshot or repository.'
+              'Paste the API URL below and your {{systemName}} API key into the provider form. Keep the key private; never paste it into a public screenshot or repository.',
+              { systemName: siteName }
             ),
             t(
               'Set the Claude model fields to model IDs available to your key. Use the Anthropic Messages protocol; the client adds /v1/messages to the server address.'
@@ -332,7 +346,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
               'Open a new terminal or restart the client, then start a new conversation. An existing session may still use the previous configuration.'
             ),
             t(
-              'Send a short test message. Open Usage Logs in OmniRouter to confirm the model, result, and usage for the request.'
+              'Send a short test message. Open Usage Logs in {{systemName}} to confirm the model, result, and usage for the request.',
+              { systemName: siteName }
             ),
           ],
           extra: 'troubleshoot',
@@ -367,7 +382,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
           paragraphs: [],
           steps: [
             t(
-              'Name the provider OmniRouter and paste the URL for the selected protocol.'
+              'Name the provider {{systemName}} and paste the URL for the selected protocol.',
+              { systemName: siteName }
             ),
             t(
               'Paste a model API key from API Keys into the API key field. Do not use your login password or a management access token.'
@@ -429,7 +445,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
           title: t('Do I need a ChatGPT or Claude subscription?'),
           paragraphs: [
             t(
-              'OmniRouter API access is separate from ChatGPT and Claude consumer subscriptions. Check your OmniRouter quota; a subscription to another service does not add quota here.'
+              '{{systemName}} API access is separate from ChatGPT and Claude consumer subscriptions. Check your {{systemName}} quota; a subscription to another service does not add quota here.',
+              { systemName: siteName }
             ),
           ],
           steps: [],
@@ -497,7 +514,8 @@ export function getDocumentation(t: TFunction): DocumentationPage[] {
       title: t('Error explanations'),
       group: t('FAQ'),
       intro: t(
-        'Status codes may come from OmniRouter or an upstream provider. Check the response message and Usage Logs; the same code can have different causes.'
+        'Status codes may come from {{systemName}} or an upstream provider. Check the response message and Usage Logs; the same code can have different causes.',
+        { systemName: siteName }
       ),
       sections: [
         {

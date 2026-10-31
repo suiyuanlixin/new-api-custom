@@ -47,16 +47,15 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		relayInfo.UsingGroup = autoGroup.(string)
 	}
 
-	// check user group special ratio
-	userGroupRatio, ok := ratio_setting.GetGroupGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup)
+	// Personal rules take precedence over user-group rules and the base ratio.
+	groupRatio, ok := ratio_setting.ResolveGroupRatio(relayInfo.UserId, relayInfo.UserGroup, relayInfo.UsingGroup)
 	if ok {
-		// user group special ratio
-		groupRatioInfo.GroupSpecialRatio = userGroupRatio
-		groupRatioInfo.GroupRatio = userGroupRatio
+		groupRatioInfo.GroupSpecialRatio = groupRatio
+		groupRatioInfo.GroupRatio = groupRatio
 		groupRatioInfo.HasSpecialRatio = true
 	} else {
 		// normal group ratio
-		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
+		groupRatioInfo.GroupRatio = groupRatio
 	}
 
 	return groupRatioInfo

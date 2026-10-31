@@ -99,6 +99,7 @@ type GroupRatioVisualEditorProps = {
   topupGroupRatio: string
   userUsableGroups: string
   groupGroupRatio: string
+  userGroupRatio?: string
   autoGroups: string
   maxTokenAutoGroupsField: ReactNode
   groupSpecialUsableGroup: string
@@ -274,6 +275,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   topupGroupRatio,
   userUsableGroups,
   groupGroupRatio,
+  userGroupRatio = '{}',
   autoGroups,
   maxTokenAutoGroupsField,
   groupSpecialUsableGroup,
@@ -375,11 +377,19 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
         />
       </TabsContent>
       <TabsContent value='overrides' keepMounted>
-        <GroupOverrideRules
-          registry={registry}
-          groupGroupRatio={groupGroupRatio}
-          onChange={onChange}
-        />
+        <div className='space-y-4'>
+          <GroupOverrideRules
+            registry={registry}
+            groupGroupRatio={groupGroupRatio}
+            onChange={onChange}
+          />
+          <GroupOverrideRules
+            registry={registry}
+            groupGroupRatio={userGroupRatio}
+            onChange={onChange}
+            scope='user'
+          />
+        </div>
       </TabsContent>
       <TabsContent value='visibility' keepMounted>
         <GroupSpecialUsableRulesEditor
@@ -791,14 +801,17 @@ type GroupOverrideRulesProps = {
   registry: RegistryEntry[]
   groupGroupRatio: string
   onChange: (field: string, value: string) => void
+  scope?: 'group' | 'user'
 }
 
 function GroupOverrideRules({
   registry,
   groupGroupRatio,
   onChange,
+  scope = 'group',
 }: GroupOverrideRulesProps) {
   const { t } = useTranslation()
+  const perUser = scope === 'user'
   const [userGroupDialogOpen, setUserGroupDialogOpen] = useState(false)
   const [userGroupInput, setUserGroupInput] = useState<string | null>(null)
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false)
@@ -832,13 +845,23 @@ function GroupOverrideRules({
 
   const emitMap = useCallback(
     (map: Record<string, Record<string, number>>) => {
-      onChange('GroupGroupRatio', JSON.stringify(map, null, 2))
+      onChange(
+        perUser ? 'UserGroupRatio' : 'GroupGroupRatio',
+        JSON.stringify(map, null, 2)
+      )
     },
-    [onChange]
+    [onChange, perUser]
   )
 
   const handleUserGroupSave = useCallback(() => {
     if (!userGroupInput) return
+    if (
+      perUser &&
+      (!/^[1-9]\d*$/.test(userGroupInput) ||
+        !Number.isSafeInteger(Number(userGroupInput)))
+    ) {
+      return
+    }
     const map = parseNestedRatioMap(groupGroupRatio)
     if (!map[userGroupInput]) {
       map[userGroupInput] = {}
@@ -846,7 +869,7 @@ function GroupOverrideRules({
     emitMap(map)
     setUserGroupDialogOpen(false)
     setUserGroupInput(null)
-  }, [userGroupInput, groupGroupRatio, emitMap])
+  }, [userGroupInput, groupGroupRatio, emitMap, perUser])
 
   const handleUserGroupDelete = useCallback(
     (userGroup: string) => {
@@ -906,11 +929,17 @@ function GroupOverrideRules({
   return (
     <Card className={sectionCardClassName}>
       <CardHeader className={sectionHeaderClassName}>
-        <CardTitle>{t('Special ratio rules')}</CardTitle>
+        <CardTitle>
+          {perUser ? t('User-specific ratios') : t('Special ratio rules')}
+        </CardTitle>
         <CardDescription>
-          {t(
-            'Each rule reads as a sentence: users of one group pay a special ratio when billed as another group. Without a rule, the billing group base ratio applies.'
-          )}
+          {perUser
+            ? t(
+                'User-specific ratios override group rules for the selected billing group. Ratios replace each other; they are not multiplied. Other groups keep their existing pricing.'
+              )
+            : t(
+                'Each rule reads as a sentence: users of one group pay a special ratio when billed as another group. Without a rule, the billing group base ratio applies.'
+              )}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -923,15 +952,19 @@ function GroupOverrideRules({
             size='sm'
           >
             <Plus className='mr-2 h-4 w-4' />
-            {t('Add user group')}
+            {perUser ? t('Add user ID') : t('Add user group')}
           </Button>
           {groupGroupRatioList.length === 0 && (
             <EmptyState
               className='min-h-40'
               title={t('No special ratios configured')}
-              description={t(
-                'Base group ratios apply until you add an override.'
-              )}
+              description={
+                perUser
+                  ? t(
+                      'Find a user-specific rule first, then a user-group rule, then the billing group base ratio. Use only the first matching ratio.'
+                    )
+                  : t('Base group ratios apply until you add an override.')
+              }
             />
           )}
           {groupGroupRatioList.length > 0 && (
@@ -956,14 +989,17 @@ function GroupOverrideRules({
                           aria-hidden='true'
                         />
                         <span className='min-w-0 truncate font-semibold'>
-                          {userGroupData.userGroup}
+                          {perUser
+                            ? t('User #{{id}}', { id: userGroupData.userGroup })
+                            : userGroupData.userGroup}
                         </span>
-                        {!registryNames.includes(userGroupData.userGroup) && (
-                          <AlertTriangle
-                            className='text-destructive h-4 w-4'
-                            aria-label={t('Not in pricing table')}
-                          />
-                        )}
+                        {!perUser &&
+                          !registryNames.includes(userGroupData.userGroup) && (
+                            <AlertTriangle
+                              className='text-destructive h-4 w-4'
+                              aria-label={t('Not in pricing table')}
+                            />
+                          )}
                         <span className='text-muted-foreground text-sm'>
                           {t('{{count}} override', {
                             count: userGroupData.overrides.length,
@@ -1090,10 +1126,14 @@ function GroupOverrideRules({
       <Dialog
         open={userGroupDialogOpen}
         onOpenChange={setUserGroupDialogOpen}
-        title={t('Add user group')}
-        description={t(
-          'Create a new user group to configure ratio overrides for.'
-        )}
+        title={perUser ? t('Add user ID') : t('Add user group')}
+        description={
+          perUser
+            ? t(
+                'Enter a user ID from User Management. Usernames can change; IDs remain stable.'
+              )
+            : t('Create a new user group to configure ratio overrides for.')
+        }
         contentHeight='auto'
         bodyClassName='space-y-4'
         footer={
@@ -1104,7 +1144,15 @@ function GroupOverrideRules({
             >
               {t('Cancel')}
             </Button>
-            <Button onClick={handleUserGroupSave} disabled={!userGroupInput}>
+            <Button
+              onClick={handleUserGroupSave}
+              disabled={
+                !userGroupInput ||
+                (perUser &&
+                  (!/^[1-9]\d*$/.test(userGroupInput) ||
+                    !Number.isSafeInteger(Number(userGroupInput))))
+              }
+            >
               {t('Add')}
             </Button>
           </>
@@ -1112,14 +1160,25 @@ function GroupOverrideRules({
       >
         <div className='space-y-4 py-4'>
           <div className='space-y-2'>
-            <Label>{t('User group name')}</Label>
-            <GroupNameSelect
-              className='w-full'
-              options={registryNames}
-              value={userGroupInput}
-              placeholder={t('Select a group')}
-              onValueChange={setUserGroupInput}
-            />
+            <Label htmlFor={perUser ? 'ratio-user-id' : undefined}>
+              {perUser ? t('User ID') : t('User group name')}
+            </Label>
+            {perUser ? (
+              <Input
+                id='ratio-user-id'
+                inputMode='numeric'
+                value={userGroupInput ?? ''}
+                onChange={(event) => setUserGroupInput(event.target.value)}
+              />
+            ) : (
+              <GroupNameSelect
+                className='w-full'
+                options={registryNames}
+                value={userGroupInput}
+                placeholder={t('Select a group')}
+                onValueChange={setUserGroupInput}
+              />
+            )}
           </div>
         </div>
       </Dialog>
@@ -1132,6 +1191,7 @@ function GroupOverrideRules({
         userGroup={overrideUserGroup}
         groupOptions={registryNames}
         baseRatioByName={baseRatioByName}
+        perUser={perUser}
       />
     </Card>
   )
@@ -1145,6 +1205,7 @@ type GroupOverrideDialogProps = {
   userGroup: string | null
   groupOptions: string[]
   baseRatioByName: Map<string, number>
+  perUser?: boolean
 }
 
 function GroupOverrideDialog({
@@ -1155,6 +1216,7 @@ function GroupOverrideDialog({
   userGroup,
   groupOptions,
   baseRatioByName,
+  perUser = false,
 }: GroupOverrideDialogProps) {
   const { t } = useTranslation()
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
@@ -1172,11 +1234,23 @@ function GroupOverrideDialog({
   }, [editData, open])
 
   const baseRatio = targetGroup ? baseRatioByName.get(targetGroup) : undefined
+  const validRatio =
+    ratio.trim() !== '' && Number.isFinite(Number(ratio)) && Number(ratio) >= 0
+  let description = t(
+    'Configure a custom ratio for when users use a specific token group.'
+  )
+  if (perUser) description = t('User #{{id}}', { id: userGroup })
+  else if (userGroup) {
+    description = t(
+      'Configure a custom ratio for "{{userGroup}}" users when using a specific token group.',
+      { userGroup }
+    )
+  }
 
   const handleSave = () => {
     if (!targetGroup || !ratio.trim()) return
-    const parsedRatio = Number.parseFloat(ratio)
-    if (Number.isNaN(parsedRatio)) return
+    const parsedRatio = Number(ratio)
+    if (!Number.isFinite(parsedRatio) || parsedRatio < 0) return
 
     onSave(targetGroup, parsedRatio, editData?.targetGroup)
     setTargetGroup(null)
@@ -1188,16 +1262,7 @@ function GroupOverrideDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={editData ? t('Edit ratio override') : t('Add ratio override')}
-      description={
-        userGroup
-          ? t(
-              'Configure a custom ratio for "{{userGroup}}" users when using a specific token group.',
-              { userGroup }
-            )
-          : t(
-              'Configure a custom ratio for when users use a specific token group.'
-            )
-      }
+      description={description}
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
@@ -1205,7 +1270,7 @@ function GroupOverrideDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('Cancel')}
           </Button>
-          <Button onClick={handleSave}>
+          <Button onClick={handleSave} disabled={!targetGroup || !validRatio}>
             {editData ? t('Update') : t('Add')}
           </Button>
         </>
@@ -1228,6 +1293,10 @@ function GroupOverrideDialog({
         <div className='space-y-2'>
           <Label>{t('Ratio')}</Label>
           <Input
+            aria-label={t('Ratio')}
+            type='number'
+            min={0}
+            step='any'
             value={ratio}
             onChange={(e) => {
               const val = e.target.value

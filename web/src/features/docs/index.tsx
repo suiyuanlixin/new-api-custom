@@ -30,6 +30,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { useStatus } from '@/hooks/use-status'
+import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { DocsArticle } from './components/article'
 import { DocsNavigation } from './components/navigation'
@@ -50,6 +51,7 @@ export function DocsContent() {
   const { page } = useSearch({ from: '/docs' })
   const hash = useLocation({ select: (location) => location.hash })
   const { status } = useStatus()
+  const { systemName } = useSystemConfig()
   const [navigationOpen, setNavigationOpen] = useState(false)
   const configuredAddress =
     typeof status?.server_address === 'string'
@@ -59,7 +61,7 @@ export function DocsContent() {
     /\/+$/,
     ''
   )
-  const pages = useMemo(() => getDocumentation(t), [t])
+  const pages = useMemo(() => getDocumentation(t, systemName), [t, systemName])
   const pageIndex = pages.findIndex((item) => item.id === page)
   const current = pages[pageIndex]
   const previous = pages[pageIndex - 1]

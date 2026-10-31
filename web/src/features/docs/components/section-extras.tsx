@@ -21,6 +21,8 @@ import { ArrowUpRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { useSystemConfig } from '@/hooks/use-system-config'
+import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
 
 import type { DocumentationSection } from '../lib/content'
 import type { DocsPage } from '../lib/search'
@@ -32,6 +34,7 @@ export function SectionExtras(props: {
   serverUrl: string
 }) {
   const { t } = useTranslation()
+  const { systemName } = useSystemConfig()
   const extra = props.section.extra
   if (extra === 'guides') {
     return (
@@ -98,7 +101,10 @@ export function SectionExtras(props: {
   if (extra === 'provider') {
     return (
       <>
-        <EndpointValue label={t('Provider name')} value='OmniRouter' />
+        <EndpointValue
+          label={t('Provider name')}
+          value={systemName.trim() || DEFAULT_SYSTEM_NAME}
+        />
         <EndpointValue
           label={t('API URL')}
           value={props.serverUrl + (props.pageId === 'chatgpt' ? '/v1' : '')}

@@ -405,14 +405,12 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 		return false
 	}
 
-	groupRatio := ratio_setting.GetGroupRatio(group)
-	userGroupRatio, hasUserGroupRatio := ratio_setting.GetGroupGroupRatio(group, group)
-
 	var finalGroupRatio float64
-	if hasUserGroupRatio {
-		finalGroupRatio = userGroupRatio
+	if billing := task.PrivateData.BillingContext; billing != nil {
+		// Keep the submission's resolved ratio, including an explicit free rule.
+		finalGroupRatio = billing.GroupRatio
 	} else {
-		finalGroupRatio = groupRatio
+		finalGroupRatio, _ = ratio_setting.ResolveGroupRatio(task.UserId, group, group)
 	}
 
 	// 计算 OtherRatios 乘积（视频折扣、时长等）
