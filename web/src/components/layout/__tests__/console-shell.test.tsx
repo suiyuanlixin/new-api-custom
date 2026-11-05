@@ -26,6 +26,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -81,6 +82,7 @@ afterAll(() => {
 })
 
 function mockMobileViewport(width = 390) {
+  const listeners = new Set<() => void>()
   vi.stubGlobal('innerWidth', width)
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
@@ -91,10 +93,21 @@ function mockMobileViewport(width = 390) {
     onchange: null,
     addListener: vi.fn(),
     removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: vi.fn((_type: string, listener: () => void) => {
+      listeners.add(listener)
+    }),
+    removeEventListener: vi.fn((_type: string, listener: () => void) => {
+      listeners.delete(listener)
+    }),
     dispatchEvent: vi.fn(),
   }))
+  return (nextWidth: number) => {
+    width = nextWidth
+    vi.stubGlobal('innerWidth', width)
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+  }
 }
 
 beforeEach(() => {
@@ -512,8 +525,19 @@ it.each([390, 720])(
       .closest('[data-slot=card]')
     const search = screen.getByRole('button', { name: 'Search console' })
     expect(card).toContainElement(search)
-    expect(card).toHaveClass('py-3')
-    expect(search).toHaveClass('h-11', 'w-full', 'rounded-xl')
+    expect(card).toHaveClass('py-2')
+    expect(search).toHaveClass('size-9')
+    expect(search).not.toHaveClass('w-full', 'h-11')
+    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
+    expect(search.parentElement).toContainElement(toggle)
+    expect(search.parentElement).toHaveClass('flex', 'shrink-0', 'gap-1')
+    expect(search.parentElement?.parentElement).toHaveClass(
+      'flex-row',
+      'justify-between'
+    )
+    expect(
+      card?.parentElement?.querySelectorAll('[data-slot=card]')
+    ).toHaveLength(1)
     expect(document.querySelector('[data-slot=console-workspace]')).toHaveClass(
       'px-4'
     )
@@ -534,6 +558,25 @@ it.each([390, 720])(
   }
 )
 
+it('closes the mobile directory when resized to a desktop sidebar', async () => {
+  const resize = mockMobileViewport(390)
+  await renderConsole()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Sidebar' })
+  resize(1280)
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(screen.getByRole('button', { name: 'Search console' })).toHaveClass(
+    'h-11'
+  )
+  expect(document.querySelector('[data-sidebar=content]')).toBeInTheDocument()
+  resize(390)
+  expect(
+    screen.getByRole('button', { name: 'Toggle sidebar' })
+  ).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
 it('keeps the public page frame full width with the same mobile gutter', async () => {
   mockMobileViewport(720)
   await renderConsole(true)
@@ -543,41 +586,41 @@ it('keeps the public page frame full width with the same mobile gutter', async (
 })
 
 it.each([390, 720])(
-  'uses inline documentation-style mobile navigation with one title at %ipx',
+  'opens a scrollable mobile directory dialog beside search and closes it on navigation at %ipx',
   async (width) => {
     mockMobileViewport(width)
     const router = await renderConsole()
     const user = userEvent.setup()
     const pageSearch = screen.getByRole('button', { name: 'Search console' })
     const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
-    expect(toggle).toHaveTextContent('API Keys')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    toggle.focus()
-    await user.keyboard('{Enter}')
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle).toHaveClass(
-      'aria-expanded:bg-transparent',
-      'hover:bg-transparent'
-    )
-    expect(
-      screen.queryByRole('dialog', { name: 'Sidebar' })
-    ).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: 'Console' })).toHaveLength(1)
     expect(
       screen.getAllByRole('button', { name: 'Search console' })
     ).toHaveLength(1)
+    expect(toggle).toHaveClass('size-9')
+    expect(toggle.querySelector('svg')).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const directory = await screen.findByRole('dialog', { name: 'Sidebar' })
+    expect(directory).toHaveClass('overflow-y-auto')
+    expect(directory).toHaveTextContent('API Keys')
     const navigation = screen.getByRole('navigation', { name: 'Console' })
     expect(navigation).toBeVisible()
-    expect(toggle.closest('[data-slot=console-workspace]')).toContainElement(
-      navigation
-    )
-    await user.click(pageSearch)
+    expect(directory).toContainElement(navigation)
+    expect(
+      toggle.closest('[data-slot=console-workspace]')
+    ).not.toContainElement(navigation)
+    await user.keyboard('{Control>}k{/Control}')
     const search = await screen.findByRole('dialog', { name: 'Search console' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(search).not.toBeInTheDocument())
     expect(pageSearch).toHaveFocus()
     await user.click(toggle)
+    await screen.findByRole('dialog', { name: 'Sidebar' })
     await user.click(
       within(screen.getByRole('navigation', { name: 'Console' })).getByRole(
         'link',
@@ -586,8 +629,18 @@ it.each([390, 720])(
     )
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile'))
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('Profile')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    )
+    expect(toggle).toHaveFocus()
+    await user.click(toggle)
+    const reopened = await screen.findByRole('dialog', { name: 'Sidebar' })
+    expect(
+      within(reopened).getByRole('link', { name: 'Profile' })
+    ).toHaveAttribute('data-active')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(reopened).not.toBeInTheDocument())
+    expect(toggle).toHaveFocus()
     // Navigation does not unregister the persistent page search trigger.
     await user.click(pageSearch)
     const dialog = await screen.findByRole('dialog', { name: 'Search console' })

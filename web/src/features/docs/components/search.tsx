@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
-import { FileText } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { FileText, Search } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -39,11 +39,24 @@ import { cn } from '@/lib/utils'
 
 import type { DocumentationPage } from '../lib/content'
 
-export function DocsSearch(props: { pages: DocumentationPage[] }) {
+export function DocsSearch(props: {
+  pages: DocumentationPage[]
+  compact?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const onOpenChange = props.onOpenChange
+  const handleOpenChange = useCallback(
+    (value: boolean) => {
+      setOpen(value)
+      if (!value) setQuery('')
+      onOpenChange?.(value)
+    },
+    [onOpenChange]
+  )
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (
@@ -52,12 +65,12 @@ export function DocsSearch(props: { pages: DocumentationPage[] }) {
         event.key.toLowerCase() === 'k'
       ) {
         event.preventDefault()
-        setOpen(true)
+        handleOpenChange(true)
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [handleOpenChange])
 
   const terms = query
     .normalize('NFKD')
@@ -101,81 +114,82 @@ export function DocsSearch(props: { pages: DocumentationPage[] }) {
     })
     .slice(0, 16)
 
-  return (
-    <SearchField>
-      <Dialog
-        open={open}
-        onOpenChange={(value) => {
-          setOpen(value)
-          if (!value) setQuery('')
-        }}
-        title={t('Search documentation')}
-        description={t(
-          'Search titles, steps, API endpoints, and answers in the current language.'
-        )}
-        trigger={
-          <Button
-            variant='ghost'
-            className={cn(
-              searchFieldControlClassName,
+  const dialog = (
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={t('Search documentation')}
+      description={t(
+        'Search titles, steps, API endpoints, and answers in the current language.'
+      )}
+      trigger={
+        <Button
+          variant='ghost'
+          size={props.compact ? 'icon-lg' : undefined}
+          className={cn(
+            !props.compact && searchFieldControlClassName,
+            !props.compact &&
               'text-muted-foreground/50 justify-start hover:text-muted-foreground/50 aria-expanded:bg-background dark:aria-expanded:bg-background'
-            )}
-            aria-label={t('Search documentation')}
-          >
+          )}
+          aria-label={t('Search documentation')}
+        >
+          {props.compact ? (
+            <Search className='size-4' aria-hidden='true' />
+          ) : (
             <span className='truncate'>{t('Search')}</span>
-          </Button>
-        }
-        contentClassName='sm:max-w-xl'
-        bodyClassName='p-0'
-      >
-        <Command shouldFilter={false}>
-          <CommandInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder={t('Search documentation')}
-            aria-label={t('Search documentation')}
-          />
-          <CommandList className='max-h-[min(55svh,26rem)]'>
-            <CommandEmpty>{t('No results found.')}</CommandEmpty>
-            <CommandGroup>
-              {results.map((result) => (
-                <CommandItem
-                  key={`${result.page}/${result.hash}`}
-                  value={`${result.page}/${result.hash}`}
-                  className='items-start gap-3 py-3'
-                  onSelect={() => {
-                    setOpen(false)
-                    setQuery('')
-                    void navigate({
-                      to: '/docs',
-                      search: { page: result.page },
-                      hash: result.hash,
-                    })
-                  }}
-                >
-                  <FileText
-                    className='text-muted-foreground mt-0.5 size-4 shrink-0'
-                    aria-hidden='true'
-                  />
-                  <span className='min-w-0'>
-                    {result.hash && (
-                      <span className='text-muted-foreground mb-1 block text-xs'>
-                        {result.pageTitle}
-                      </span>
-                    )}
-                    <span className='block font-medium wrap-anywhere'>
-                      {result.title}
+          )}
+        </Button>
+      }
+      contentClassName='sm:max-w-xl'
+      bodyClassName='p-0'
+    >
+      <Command shouldFilter={false}>
+        <CommandInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder={t('Search documentation')}
+          aria-label={t('Search documentation')}
+        />
+        <CommandList className='max-h-[min(55svh,26rem)]'>
+          <CommandEmpty>{t('No results found.')}</CommandEmpty>
+          <CommandGroup>
+            {results.map((result) => (
+              <CommandItem
+                key={`${result.page}/${result.hash}`}
+                value={`${result.page}/${result.hash}`}
+                className='items-start gap-3 py-3'
+                onSelect={() => {
+                  handleOpenChange(false)
+                  void navigate({
+                    to: '/docs',
+                    search: { page: result.page },
+                    hash: result.hash,
+                  })
+                }}
+              >
+                <FileText
+                  className='text-muted-foreground mt-0.5 size-4 shrink-0'
+                  aria-hidden='true'
+                />
+                <span className='min-w-0'>
+                  {result.hash && (
+                    <span className='text-muted-foreground mb-1 block text-xs'>
+                      {result.pageTitle}
                     </span>
-                    <span className='text-muted-foreground mt-1 line-clamp-2 text-xs leading-5 wrap-anywhere'>
-                      {result.text}
-                    </span>
+                  )}
+                  <span className='block font-medium wrap-anywhere'>
+                    {result.title}
                   </span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </Dialog>
-    </SearchField>
+                  <span className='text-muted-foreground mt-1 line-clamp-2 text-xs leading-5 wrap-anywhere'>
+                    {result.text}
+                  </span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </Dialog>
   )
+  return props.compact ? dialog : <SearchField>{dialog}</SearchField>
 }

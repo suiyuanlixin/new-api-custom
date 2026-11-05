@@ -17,19 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MobileSectionNavigation } from '@/components/mobile-section-navigation'
 import { Search } from '@/components/search'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import { Card, CardHeader } from '@/components/ui/card'
 import {
   Sidebar,
   SidebarContent,
@@ -55,8 +49,8 @@ export function AppSidebar() {
 
   // Keep the navigation compact when opening search from its trigger or shortcut.
   useEffect(() => {
-    if (searchOpen) setOpenMobile(false)
-  }, [searchOpen, setOpenMobile])
+    if (searchOpen || !isMobile) setOpenMobile(false)
+  }, [searchOpen, isMobile, setOpenMobile])
 
   const navigation = (
     <>
@@ -75,40 +69,25 @@ export function AppSidebar() {
     )
 
     return (
-      <aside aria-label={t('Console')} className='flex min-w-0 flex-col gap-4'>
-        <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
-          <CardHeader className='gap-3 px-3'>
-            <h2 className='px-2 text-lg font-semibold'>{t('Console')}</h2>
-            <Search />
-          </CardHeader>
-        </Card>
-        <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
-          <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
-            <Collapsible open={openMobile} onOpenChange={setOpenMobile}>
-              <CollapsibleTrigger
-                ref={navigationTriggerRef}
-                render={
-                  <Button
-                    variant='ghost'
-                    className='h-auto w-full justify-between gap-3 px-3 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent'
-                  />
-                }
-                aria-label={t('Toggle sidebar')}
-              >
-                <span className='min-w-0 wrap-anywhere'>
-                  {activeSubItem?.title ?? activeItem?.title ?? t('Console')}
-                </span>
-                <ChevronDown className='size-4 shrink-0' aria-hidden='true' />
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <nav aria-label={t('Console')} className='border-t pt-3'>
-                  {view && <SidebarViewHeader view={view} />}
-                  {navigation}
-                </nav>
-              </CollapsibleContent>
-            </Collapsible>
-          </CardContent>
-        </Card>
+      <aside aria-label={t('Console')} className='min-w-0'>
+        <MobileSectionNavigation
+          title={t('Console')}
+          currentTitle={
+            activeSubItem?.title ?? activeItem?.title ?? t('Console')
+          }
+          navigationLabel={t('Toggle sidebar')}
+          dialogTitle={t('Sidebar')}
+          search={<Search compact />}
+          open={openMobile}
+          onOpenChange={setOpenMobile}
+          triggerRef={navigationTriggerRef}
+          finalFocus={searchOpen ? false : navigationTriggerRef}
+        >
+          <nav aria-label={t('Console')}>
+            {view && <SidebarViewHeader view={view} />}
+            {navigation}
+          </nav>
+        </MobileSectionNavigation>
       </aside>
     )
   }

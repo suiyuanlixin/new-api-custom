@@ -32,19 +32,28 @@ export function DocsLoadingSkeleton() {
         aria-label={t('Loading...')}
         className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'
       >
-        <aside aria-hidden='true' className='mb-6 min-w-0 lg:mb-0'>
+        <aside aria-hidden='true' className='mb-4 min-w-0 lg:mb-0'>
           <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
-            <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
-              <CardHeader className='gap-3 px-3'>
+            <Card
+              data-card-hover='false'
+              className='gap-0 py-2 shadow-sm lg:py-3'
+            >
+              <CardHeader className='flex flex-row items-center justify-between gap-2 px-3 lg:grid lg:gap-3'>
                 <div className='px-2'>
                   <Skeleton className='h-7 w-14' />
                 </div>
-                <Skeleton className='h-11 w-full rounded-xl' />
+                <div className='flex shrink-0 items-center gap-1 lg:hidden'>
+                  <Skeleton className='size-9 rounded-lg' />
+                  <Skeleton className='size-9 rounded-lg' />
+                </div>
+                <Skeleton className='hidden h-11 w-full rounded-xl lg:block' />
               </CardHeader>
             </Card>
-            <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
+            <Card
+              data-card-hover='false'
+              className='hidden gap-0 py-2 shadow-sm lg:flex'
+            >
               <CardContent className='max-h-[calc(100svh-17rem)] overflow-hidden px-2'>
-                <Skeleton className='mx-3 my-2 h-5 max-w-full lg:hidden' />
                 <div className='hidden space-y-3 lg:block'>
                   {[
                     { id: 'getting-started', count: 2 },

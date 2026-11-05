@@ -17,18 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useLocation, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
-import { Button } from '@/components/ui/button'
+import { MobileSectionNavigation } from '@/components/mobile-section-navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -53,6 +49,15 @@ export function DocsContent() {
   const { status } = useStatus()
   const { systemName } = useSystemConfig()
   const [navigationOpen, setNavigationOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const compact = useMediaQuery('(max-width: 1023px)')
+  const handleSearchOpenChange = useCallback((open: boolean) => {
+    setSearchOpen(open)
+    if (open) setNavigationOpen(false)
+  }, [])
+  useEffect(() => {
+    if (!compact) setNavigationOpen(false)
+  }, [compact])
   const configuredAddress =
     typeof status?.server_address === 'string'
       ? status.server_address.trim()
@@ -69,52 +74,48 @@ export function DocsContent() {
 
   return (
     <div className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'>
-      <aside aria-label={t('Docs')} className='mb-6 min-w-0 lg:mb-0'>
-        <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
-          <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
-            <CardHeader className='gap-3 px-3'>
-              <CardTitle className='px-2 text-lg font-semibold'>
-                {t('Docs')}
-              </CardTitle>
-              <DocsSearch pages={pages} />
-            </CardHeader>
-          </Card>
-          <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
-            <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
-              <div className='hidden lg:block'>
+      <aside aria-label={t('Docs')} className='mb-4 min-w-0 lg:mb-0'>
+        {compact ? (
+          <MobileSectionNavigation
+            title={t('Docs')}
+            currentTitle={current.title}
+            navigationLabel={t('Browse documentation')}
+            dialogTitle={t('Documentation navigation')}
+            search={
+              <DocsSearch
+                pages={pages}
+                compact
+                onOpenChange={handleSearchOpenChange}
+              />
+            }
+            open={navigationOpen}
+            onOpenChange={setNavigationOpen}
+            finalFocus={searchOpen ? false : undefined}
+          >
+            <DocsNavigation
+              pages={pages}
+              currentPage={page}
+              mobile
+              onNavigate={() => setNavigationOpen(false)}
+            />
+          </MobileSectionNavigation>
+        ) : (
+          <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
+            <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
+              <CardHeader className='gap-3 px-3'>
+                <CardTitle className='px-2 text-lg font-semibold'>
+                  {t('Docs')}
+                </CardTitle>
+                <DocsSearch pages={pages} />
+              </CardHeader>
+            </Card>
+            <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
+              <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
                 <DocsNavigation pages={pages} currentPage={page} />
-              </div>
-              <Collapsible
-                open={navigationOpen}
-                onOpenChange={setNavigationOpen}
-                className='lg:hidden'
-              >
-                <CollapsibleTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      className='h-auto w-full justify-between gap-3 px-3 py-2 text-left whitespace-normal hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent'
-                    />
-                  }
-                  aria-label={t('Browse documentation')}
-                >
-                  <span className='min-w-0 wrap-anywhere'>{current.title}</span>
-                  <ChevronDown className='size-4 shrink-0' aria-hidden='true' />
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <div className='border-t pt-3'>
-                    <DocsNavigation
-                      pages={pages}
-                      currentPage={page}
-                      mobile
-                      onNavigate={() => setNavigationOpen(false)}
-                    />
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </aside>
       <div className='min-w-0'>
         <article

@@ -24,7 +24,15 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
@@ -47,6 +55,32 @@ import { docsSearchSchema } from '../lib/search'
 
 const queryClients: QueryClient[] = []
 const localeResources = { en, fr, ja, ru, vi: viLocale, zhCN, zhTW }
+
+function mockCompactViewport(width: number) {
+  const listeners = new Set<() => void>()
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches:
+      query.includes('prefers-reduced-motion') ||
+      (query.includes('max-width') && width < 1024),
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn((_type: string, listener: () => void) => {
+      listeners.add(listener)
+    }),
+    removeEventListener: vi.fn((_type: string, listener: () => void) => {
+      listeners.delete(listener)
+    }),
+    dispatchEvent: vi.fn(),
+  }))
+  return (nextWidth: number) => {
+    width = nextWidth
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+  }
+}
 
 beforeEach(() => {
   useSystemConfigStore.getState().setConfig({ systemName: 'OmniRouter' })
@@ -243,29 +277,129 @@ describe('documentation center', () => {
     expect(screen.getByText('https://newapi.example.test')).toBeVisible()
   })
 
-  it('expands mobile navigation with the keyboard and closes it after choosing an article', async () => {
-    const user = userEvent.setup()
+  it.each([390, 720, 900])(
+    'keeps mobile search and directory icons in one row and navigates through a dialog at %ipx',
+    async (width) => {
+      mockCompactViewport(width)
+      const user = userEvent.setup()
+      await renderPage()
+      const search = screen.getByRole('button', {
+        name: 'Search documentation',
+      })
+      const trigger = await screen.findByRole('button', {
+        name: 'Browse documentation',
+      })
+      expect(search).toHaveClass('size-9')
+      expect(search).not.toHaveClass('w-full', 'h-11')
+      expect(trigger).toHaveClass('size-9')
+      expect(search.parentElement).toContainElement(trigger)
+      expect(search.parentElement?.parentElement).toHaveClass(
+        'flex-row',
+        'justify-between'
+      )
+      expect(
+        screen.queryByRole('navigation', {
+          name: 'Mobile documentation navigation',
+        })
+      ).not.toBeInTheDocument()
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      trigger.focus()
+      await user.keyboard('{Enter}')
+      expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Documentation navigation',
+      })
+      expect(dialog).toHaveClass('overflow-y-auto')
+      fireEvent.scroll(dialog, { target: { scrollTop: 180 } })
+      expect(dialog).toBeVisible()
+      const nav = screen.getByRole('navigation', {
+        name: 'Mobile documentation navigation',
+      })
+      expect(dialog).toContainElement(nav)
+      expect(
+        within(nav).getByRole('link', { name: 'OmniRouter feature guide' })
+      ).toHaveAttribute('aria-current', 'page')
+      await user.click(within(nav).getByRole('link', { name: 'Agent setup' }))
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Agent setup' })
+      ).toBeVisible()
+      await waitFor(() => expect(dialog).not.toBeInTheDocument())
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(trigger).toHaveFocus()
+      await user.click(trigger)
+      const reopened = await screen.findByRole('dialog', {
+        name: 'Documentation navigation',
+      })
+      expect(
+        within(reopened).getByRole('link', { name: 'Agent setup' })
+      ).toHaveAttribute('aria-current', 'page')
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(reopened).not.toBeInTheDocument())
+      expect(trigger).toHaveFocus()
+      await user.click(search)
+      const searchDialog = await screen.findByRole('dialog', {
+        name: 'Search documentation',
+      })
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(searchDialog).not.toBeInTheDocument())
+      expect(search).toHaveFocus()
+    }
+  )
+
+  it('switches from the mobile directory to one search dialog using the shortcut', async () => {
+    mockCompactViewport(390)
     await renderPage()
-    const trigger = await screen.findByRole('button', {
-      name: 'Browse documentation',
-    })
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    trigger.focus()
-    await user.keyboard('{Enter}')
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(trigger).toHaveClass(
-      'aria-expanded:bg-transparent',
-      'hover:bg-transparent',
-      'dark:hover:bg-transparent'
+    const user = userEvent.setup()
+    const search = screen.getByRole('button', { name: 'Search documentation' })
+    await user.click(
+      screen.getByRole('button', { name: 'Browse documentation' })
     )
-    const nav = screen.getByRole('navigation', {
-      name: 'Mobile documentation navigation',
+    await screen.findByRole('dialog', { name: 'Documentation navigation' })
+    await user.keyboard('{Control>}k{/Control}')
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Search documentation',
     })
-    await user.click(within(nav).getByRole('link', { name: 'Agent setup' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Documentation navigation' })
+      ).not.toBeInTheDocument()
+    )
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await user.type(within(dialog).getByRole('combobox'), '529')
+    await user.click(await within(dialog).findByRole('option', { name: /529/ }))
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Agent setup' })
+      await screen.findByRole('table', { name: 'Error explanations' })
     ).toBeVisible()
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(search).toHaveFocus()
+  })
+
+  it('restores desktop navigation on resize and does not reopen the mobile directory', async () => {
+    const resize = mockCompactViewport(390)
+    await renderPage()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('button', { name: 'Browse documentation' })
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Documentation navigation',
+    })
+    resize(1280)
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(
+      screen.getByRole('navigation', { name: 'Documentation navigation' })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Search documentation' })
+    ).toHaveClass('h-11', 'w-full')
+    expect(
+      screen.queryByRole('button', { name: 'Browse documentation' })
+    ).not.toBeInTheDocument()
+    resize(390)
+    expect(
+      screen.getByRole('button', { name: 'Browse documentation' })
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('falls back to the feature guide for an unknown article', async () => {
