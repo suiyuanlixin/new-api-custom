@@ -20,6 +20,9 @@ import (
 
 func setupChannelSelectAutoGroupsTest(t *testing.T) *gorm.DB {
 	t.Helper()
+	wasEnabled := setting.AutoGroupEnabled
+	setting.AutoGroupEnabled = true
+	t.Cleanup(func() { setting.AutoGroupEnabled = wasEnabled })
 
 	originalDB := model.DB
 	originalMemoryCacheEnabled := common.MemoryCacheEnabled
@@ -105,7 +108,7 @@ func TestCacheGetRandomSatisfiedChannelUsesTokenAutoGroupsWhenGlobalAutoIsEmpty(
 	retry := 0
 	param := &RetryParam{
 		Ctx:         ctx,
-		TokenGroup:  "auto",
+		TokenGroup:  common.AutoGroup,
 		ModelName:   modelName,
 		RequestPath: "/v1/chat/completions",
 		Retry:       &retry,
@@ -126,4 +129,32 @@ func TestCacheGetRandomSatisfiedChannelUsesTokenAutoGroupsWhenGlobalAutoIsEmpty(
 	assert.Equal(t, 2102, second.Id)
 	assert.Equal(t, "default", selectedGroup)
 	assert.Equal(t, "default", common.GetContextKeyString(ctx, constant.ContextKeyAutoGroup))
+}
+
+func TestManuallyNamedAutoGroupsUseOnlyTheirOwnChannels(t *testing.T) {
+	db := setupChannelSelectAutoGroupsTest(t)
+	const name = "ordinary-auto-model"
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"auto":1,"Auto":2,"vip":3}`))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"lower","Auto":"title","vip":"backup"}`))
+	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["vip"]`))
+	createChannelSelectAutoGroupsChannel(t, db, 2201, "auto", name)
+	createChannelSelectAutoGroupsChannel(t, db, 2202, "Auto", name)
+	createChannelSelectAutoGroupsChannel(t, db, 2203, "vip", name)
+	model.InitChannelCache()
+	for _, enabled := range []bool{false, true} {
+		setting.AutoGroupEnabled = enabled
+		for i, group := range []string{"auto", "Auto"} {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			common.SetContextKey(ctx, constant.ContextKeyUserGroup, "vip")
+			common.SetContextKey(ctx, constant.ContextKeyTokenCrossGroupRetry, true)
+			retry := 0
+			channel, selected, err := CacheGetRandomSatisfiedChannel(&RetryParam{Ctx: ctx, TokenGroup: group, ModelName: name, Retry: &retry})
+			require.NoError(t, err)
+			require.NotNil(t, channel)
+			assert.Equal(t, 2201+i, channel.Id)
+			assert.Equal(t, group, selected)
+			_, present := common.GetContextKey(ctx, constant.ContextKeyAutoGroup)
+			assert.False(t, present)
+		}
+	}
 }

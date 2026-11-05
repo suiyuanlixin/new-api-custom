@@ -42,6 +42,7 @@ import {
 import { getGroups } from '@/features/users/api'
 import { useMediaQuery } from '@/hooks'
 import { getUserGroups } from '@/lib/api'
+import { AUTO_GROUP } from '@/lib/constants'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
@@ -142,7 +143,7 @@ export function CommonLogsFilterBar<TData>(
       ? (adminGroups?.data ?? [])
       : Object.keys(userGroups?.data ?? {})
     return groups
-      .filter((group) => group !== 'auto')
+      .filter((group) => group !== AUTO_GROUP)
       .map((group) => ({ label: group, value: group }))
   }, [isAdmin, adminGroups, userGroups])
 

@@ -30,6 +30,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 import {
@@ -59,7 +60,7 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
     () =>
       props.options.filter(
         (option) =>
-          option.value !== 'auto' && !props.value.includes(option.value)
+          option.value !== AUTO_GROUP && !props.value.includes(option.value)
       ),
     [props.options, props.value]
   )

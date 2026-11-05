@@ -17,6 +17,9 @@ var autoGroups = []string{
 
 var DefaultUseAutoGroup = false
 
+var AutoGroupEnabled = false
+var AutoGroupDescription = "Automatic routing"
+
 var maxTokenAutoGroups atomic.Int64
 
 func init() {

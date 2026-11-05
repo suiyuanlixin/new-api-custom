@@ -61,7 +61,7 @@ function FilterFixture() {
 
 async function renderFilter(
   initialEntry = '/usage-logs/common',
-  groups: Record<string, { desc: string; ratio: number }> | null = {
+  groups: Record<string, { desc: string; ratio: number | string }> | null = {
     default: { desc: '', ratio: 1 },
     premium: { desc: '', ratio: 2 },
   }
@@ -266,18 +266,20 @@ it('lets mobile users select a long group name inside the filter drawer and subm
 })
 
 it.each([1, 10])(
-  'excludes only auto from group choices for role %s',
+  'excludes built-in Auto while keeping manually named auto groups for role %s',
   async (role) => {
     useAuthStore.getState().auth.setUser({ id: 1, username: 'viewer', role })
     const router = await renderFilter('/usage-logs/common', {
       auto: { desc: '', ratio: 1 },
+      '@Auto': { desc: '', ratio: 'Auto' },
       'auto-team': { desc: '', ratio: 1 },
     })
     const input = screen.getByRole('combobox', { name: 'Group' })
     await userEvent.click(input)
     const option = await screen.findByRole('option', { name: 'auto-team' })
+    expect(screen.getByRole('option', { name: 'auto' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('option', { name: 'auto' })
+      screen.queryByRole('option', { name: '@Auto' })
     ).not.toBeInTheDocument()
     await userEvent.click(option)
     await userEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -287,14 +289,14 @@ it.each([1, 10])(
   }
 )
 
-it('keeps historical auto values editable when auto is the only available group', async () => {
+it('keeps ordinary auto values selectable and editable when auto is the only available group', async () => {
   const router = await renderFilter('/usage-logs/common?group=auto', {
     auto: { desc: '', ratio: 1 },
   })
   const input = screen.getByRole('combobox', { name: 'Group' })
   expect(input).toHaveValue('auto')
   await userEvent.click(input)
-  expect(screen.queryByRole('option', { name: 'auto' })).not.toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'auto' })).toBeInTheDocument()
   await userEvent.clear(input)
   await userEvent.type(input, 'retired')
   await userEvent.click(screen.getByRole('button', { name: 'Search' }))

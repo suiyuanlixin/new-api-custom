@@ -46,7 +46,7 @@ func ParseUserGroupRatios(value string) (map[string]map[string]float64, error) {
 		}
 		parsed[id] = make(map[string]float64, len(groups))
 		for group, ratio := range groups {
-			if strings.TrimSpace(group) == "" || group != strings.TrimSpace(group) || group == "auto" || ratio == nil || *ratio < 0 || math.IsNaN(*ratio) || math.IsInf(*ratio, 0) {
+			if strings.TrimSpace(group) == "" || group != strings.TrimSpace(group) || group == common.AutoGroup || ratio == nil || *ratio < 0 || math.IsNaN(*ratio) || math.IsInf(*ratio, 0) {
 				return nil, common.NewMessage("User ratios require billing group names and finite non-negative ratios")
 			}
 			parsed[id][group] = *ratio

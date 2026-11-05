@@ -4,11 +4,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -16,8 +21,116 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBuiltinAutoSwitchDatabaseMatrix(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env)
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.Token{}))
+			previousEnabled, previousDesc := setting.AutoGroupEnabled, setting.AutoGroupDescription
+			previousGroups, previousUsable := setting.AutoGroups2JsonString(), setting.UserUsableGroups2JSONString()
+			previousRatios := ratio_setting.GroupRatio2JSONString()
+			t.Cleanup(func() {
+				setting.AutoGroupEnabled, setting.AutoGroupDescription = previousEnabled, previousDesc
+				require.NoError(t, setting.UpdateAutoGroupsByJsonString(previousGroups))
+				require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(previousUsable))
+				require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousRatios))
+			})
+			// Manually entering any spelling never activates built-in routing.
+			require.NoError(t, model.UpdateOption("GroupRatio", `{"Default":1,"auto":0.8,"Auto":1.2,"@Auto":9}`))
+			require.NoError(t, model.UpdateOption("UserUsableGroups", `{"Default":"Default","auto":"plain lower","Auto":"plain title","@Auto":"injected"}`))
+			require.NoError(t, model.UpdateOption("AutoGroups", `["Default","auto","Auto","@Auto"]`))
+			require.NoError(t, model.UpdateOption("AutoGroupEnabled", "false"))
+			user := model.User{Username: "auto-switch-user", Group: common.DefaultGroup, Status: common.UserStatusEnabled, Quota: 100000, AffCode: "auto-switch"}
+			require.NoError(t, db.Create(&user).Error)
+			groups := service.GetUserUsableGroups(user.Group)
+			assert.NotContains(t, groups, common.AutoGroup)
+			assert.Contains(t, groups, "auto")
+			assert.Contains(t, groups, "Auto")
+			assert.Empty(t, service.GetUserAutoGroup(user.Group))
+			request := baseAutoTokenRequest("builtin-disabled")
+			ctx, rec := newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", request, user.Id)
+			AddToken(ctx)
+			assert.False(t, decodeAPIResponse(t, rec).Success)
+			// The switch and description are ordinary persisted options, reloaded twice.
+			for key, value := range map[string]string{"AutoGroupEnabled": "true", "AutoGroupDescription": "Ordered primary and backup groups"} {
+				var response struct{ Success bool }
+				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: key, Value: value}, &response)
+				require.True(t, response.Success)
+			}
+			for range 2 {
+				setting.AutoGroupEnabled, setting.AutoGroupDescription = false, ""
+				model.InitOptionMap()
+				assert.True(t, setting.AutoGroupEnabled)
+				assert.Equal(t, "Ordered primary and backup groups", setting.AutoGroupDescription)
+			}
+			assert.Equal(t, []string{"Default", "auto", "Auto"}, service.GetUserAutoGroup(user.Group))
+			ctx, rec = newTokenAutoGroupsAuthenticatedContext(t, http.MethodGet, "/api/user/self/groups", nil, user.Id)
+			GetUserGroups(ctx)
+			var response struct {
+				Success bool
+				Data    map[string]map[string]any
+			}
+			require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+			assert.Equal(t, "Auto", response.Data[common.AutoGroup]["ratio"])
+			assert.Equal(t, setting.AutoGroupDescription, response.Data[common.AutoGroup]["desc"])
+			assert.Equal(t, 0.8, response.Data["auto"]["ratio"])
+			assert.Equal(t, 1.2, response.Data["Auto"]["ratio"])
+			ctx, rec = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", baseAutoTokenRequest("builtin-enabled"), user.Id)
+			AddToken(ctx)
+			require.True(t, decodeAPIResponse(t, rec).Success)
+			var builtin model.Token
+			require.NoError(t, db.Where("name = ?", "builtin-enabled").First(&builtin).Error)
+			assert.Equal(t, common.AutoGroup, builtin.Group)
+			// Ordinary same-name tokens must clear Auto-only state and use one group.
+			for _, name := range []string{"auto", "Auto"} {
+				req := baseAutoTokenRequest("ordinary-" + name)
+				req["group"], req["auto_groups"] = name, []string{"Default"}
+				ctx, rec = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", req, user.Id)
+				AddToken(ctx)
+				require.True(t, decodeAPIResponse(t, rec).Success)
+				var token model.Token
+				require.NoError(t, db.Where("name = ?", req["name"]).First(&token).Error)
+				assert.False(t, token.CrossGroupRetry)
+				assert.Empty(t, token.AutoGroups)
+				ctx, _ = gin.CreateTestContext(httptest.NewRecorder())
+				common.SetContextKey(ctx, constant.ContextKeyUserGroup, user.Group)
+				common.SetContextKey(ctx, constant.ContextKeyTokenGroup, name)
+				resolved, err := getModelListGroups(ctx)
+				require.NoError(t, err)
+				assert.Equal(t, []string{name}, resolved.ownerGroups)
+			}
+			// Disable after token issuance: auth, model expansion and routing all deny it.
+			require.NoError(t, model.UpdateOption("AutoGroupEnabled", "false"))
+			router := gin.New()
+			router.Use(middleware.TokenAuth())
+			router.GET("/v1/models", func(c *gin.Context) { c.JSON(200, gin.H{"success": true}) })
+			rec = httptest.NewRecorder()
+			httpReq := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+			httpReq.Header.Set("Authorization", "Bearer sk-"+builtin.Key)
+			router.ServeHTTP(rec, httpReq)
+			assert.Equal(t, http.StatusForbidden, rec.Code)
+			ctx, _ = gin.CreateTestContext(httptest.NewRecorder())
+			common.SetContextKey(ctx, constant.ContextKeyUserGroup, user.Group)
+			common.SetContextKey(ctx, constant.ContextKeyTokenAutoGroups, []string{"Default"})
+			retry := 0
+			_, _, err := service.CacheGetRandomSatisfiedChannel(&service.RetryParam{Ctx: ctx, TokenGroup: common.AutoGroup, ModelName: "probe", Retry: &retry})
+			require.Error(t, err)
+			assert.Empty(t, service.GetRequestAutoGroups(ctx, user.Group))
+			assert.Error(t, model.UpdateOption("AutoGroupEnabled", "yes"))
+			assert.Error(t, model.UpdateOption("AutoGroupDescription", strings.Repeat("x", 513)))
+		})
+	}
+}
+
 func configureTokenAutoGroupsTest(t *testing.T, maxCount string, autoGroups string) {
 	t.Helper()
+	wasEnabled := setting.AutoGroupEnabled
+	setting.AutoGroupEnabled = true
+	t.Cleanup(func() { setting.AutoGroupEnabled = wasEnabled })
 	originalMax := setting.GetMaxTokenAutoGroups()
 	originalAutoGroups := setting.AutoGroups2JsonString()
 	originalUsableGroups := setting.UserUsableGroups2JSONString()
@@ -59,7 +172,7 @@ func baseAutoTokenRequest(name string) map[string]any {
 		"expired_time":      -1,
 		"remain_quota":      0,
 		"unlimited_quota":   true,
-		"group":             "auto",
+		"group":             common.AutoGroup,
 		"cross_group_retry": true,
 	}
 }
@@ -144,9 +257,9 @@ func TestUpdateTokenAutoGroupsTriStateAndNonAutoCleanup(t *testing.T) {
 		expectedAutoGroups string
 		expectedRetry      bool
 	}{
-		{name: "omitted preserves", group: "auto", expectedAutoGroups: `["vip","default"]`, expectedRetry: true},
-		{name: "null inherits", includeField: true, value: nil, group: "auto", expectedRetry: true},
-		{name: "empty inherits", includeField: true, value: []string{}, group: "auto", expectedRetry: true},
+		{name: "omitted preserves", group: common.AutoGroup, expectedAutoGroups: `["vip","default"]`, expectedRetry: true},
+		{name: "null inherits", includeField: true, value: nil, group: common.AutoGroup, expectedRetry: true},
+		{name: "empty inherits", includeField: true, value: []string{}, group: common.AutoGroup, expectedRetry: true},
 		{name: "non auto clears and disables retry", includeField: true, value: []string{"vip"}, group: "default"},
 	}
 
@@ -155,7 +268,7 @@ func TestUpdateTokenAutoGroupsTriStateAndNonAutoCleanup(t *testing.T) {
 			configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
 			user := setupTokenAutoGroupsControllerTest(t)
 			token := seedToken(t, model.DB, user.Id, "update-auto", "update-auto-key")
-			token.Group = "auto"
+			token.Group = common.AutoGroup
 			token.CrossGroupRetry = true
 			require.NoError(t, token.SetAutoGroups([]string{"vip", "default"}))
 			require.NoError(t, model.DB.Save(token).Error)
@@ -192,7 +305,7 @@ func TestAddTokenRejectsInvalidAutoGroups(t *testing.T) {
 	}{
 		{name: "over limit", maxCount: "1", groups: []string{"default", "vip"}},
 		{name: "duplicate", maxCount: "5", groups: []string{"default", "default"}},
-		{name: "auto pseudo group", maxCount: "5", groups: []string{"auto"}},
+		{name: "auto pseudo group", maxCount: "5", groups: []string{common.AutoGroup}},
 		{name: "unavailable", maxCount: "5", groups: []string{"missing"}},
 	}
 

@@ -75,7 +75,7 @@ func TestUserGroupRatioDatabaseMatrix(t *testing.T) {
 				assert.Zero(t, ratio)
 				assert.True(t, special)
 			}
-			for _, invalid := range []string{"null", "[]", `{"alice":{"premium":0.3}}`, `{"0":{}}`, `{"01":{}}`, `{"1":null}`, `{"1":{"premium":null}}`, `{"1":{"premium":-1}}`, `{"1":{"auto":0.2}}`, `{"1":{"premium":1e309}}`} {
+			for _, invalid := range []string{"null", "[]", `{"alice":{"premium":0.3}}`, `{"0":{}}`, `{"01":{}}`, `{"1":null}`, `{"1":{"premium":null}}`, `{"1":{"premium":-1}}`, `{"1":{"@Auto":0.2}}`, `{"1":{"premium":1e309}}`} {
 				response.Success = true
 				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: ratio_setting.UserGroupRatioOption, Value: invalid}, &response)
 				assert.False(t, response.Success, invalid)

@@ -65,7 +65,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
-import { DEFAULT_GROUP } from '@/lib/constants'
+import { AUTO_GROUP, DEFAULT_GROUP } from '@/lib/constants'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -165,17 +165,23 @@ export function ApiKeysMutateDrawer({
   const models = modelsData?.data || []
   const groups = useMemo<ApiKeyGroupOption[]>(
     () =>
-      Object.entries(groupsData?.data || {}).map(([key, info]) => ({
-        value: key,
-        label: key,
-        desc: info.desc ? translateServerText(t, info.desc) : key,
-        ratio: info.ratio,
-      })),
+      Object.entries(groupsData?.data || {}).map(([key, info]) => {
+        let description = key
+        if (key === AUTO_GROUP) description = info.desc ?? ''
+        else if (info.desc) description = translateServerText(t, info.desc)
+        return {
+          value: key,
+          label: key === AUTO_GROUP ? 'Auto' : key,
+          desc: description,
+          ratio: info.ratio,
+        }
+      }),
     [groupsData, t]
   )
-  const backendHasAuto = groups.some((g) => g.value === 'auto')
+  const backendHasAuto = groups.some((g) => g.value === AUTO_GROUP)
   const availableAutoGroupNames = useMemo(
-    () => groups.filter((group) => group.value !== 'auto').map((g) => g.value),
+    () =>
+      groups.filter((group) => group.value !== AUTO_GROUP).map((g) => g.value),
     [groups]
   )
   const globalAutoGroups = useMemo(() => {
@@ -280,7 +286,7 @@ export function ApiKeysMutateDrawer({
         groups[0]?.value ??
         ''
       form.setValue('group', fallback)
-      if (currentGroup === 'auto') {
+      if (currentGroup === AUTO_GROUP) {
         form.setValue('auto_groups', [])
         form.setValue('auto_groups_mode', 'inherit')
         form.setValue('cross_group_retry', false)
@@ -427,7 +433,7 @@ export function ApiKeysMutateDrawer({
                         value={field.value}
                         onValueChange={(group) => {
                           field.onChange(group)
-                          if (group === 'auto') {
+                          if (group === AUTO_GROUP) {
                             form.setValue('cross_group_retry', true, {
                               shouldDirty: true,
                             })
@@ -445,7 +451,7 @@ export function ApiKeysMutateDrawer({
                 )}
               />
 
-              {selectedGroup === 'auto' && (
+              {selectedGroup === AUTO_GROUP && (
                 <FormField
                   control={form.control}
                   name='auto_groups'
@@ -486,7 +492,7 @@ export function ApiKeysMutateDrawer({
                 />
               )}
 
-              {selectedGroup === 'auto' && (
+              {selectedGroup === AUTO_GROUP && (
                 <FormField
                   control={form.control}
                   name='cross_group_retry'

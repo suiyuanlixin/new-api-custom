@@ -79,8 +79,8 @@ func (p *RetryParam) ResetRetryNextTry() {
 // CacheGetRandomSatisfiedChannel tries to get a random channel that satisfies the requirements.
 // 尝试获取一个满足要求的随机渠道。
 //
-// For "auto" tokenGroup with cross-group Retry enabled:
-// 对于启用了跨分组重试的 "auto" tokenGroup：
+// For the built-in Auto token group with cross-group Retry enabled:
+// 对于启用了跨分组重试的内置 Auto 分组：
 //
 //   - Each group will exhaust all its priorities before moving to the next group.
 //     每个分组会用完所有优先级后才会切换到下一个分组。
@@ -118,10 +118,10 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
 	filters := GetChannelConstraints(param.Ctx).Filters
 
-	if param.TokenGroup == "auto" {
+	if param.TokenGroup == common.AutoGroup {
 		autoGroups := GetRequestAutoGroups(param.Ctx, userGroup)
 		if len(autoGroups) == 0 {
-			return nil, selectGroup, errors.New("auto groups is not enabled")
+			return nil, selectGroup, errors.New("Auto routing is disabled or has no available groups")
 		}
 
 		// startGroupIndex: the group index to start searching from
@@ -318,7 +318,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 				affinitySatisfied, _ = model.ChannelSatisfiesFilters(preferred, modelName, constraints.Filters)
 			}
 			if affinitySatisfied {
-				if usingGroup == "auto" {
+				if usingGroup == common.AutoGroup {
 					userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 					for _, g := range GetRequestAutoGroups(c, userGroup) {
 						if model.IsChannelEnabledForGroupModel(g, modelName, preferred.Id) {
@@ -351,8 +351,8 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		channel, selectGroup, err = CacheGetRandomSatisfiedChannel(retry)
 		if err != nil {
 			showGroup := usingGroup
-			if usingGroup == "auto" {
-				showGroup = fmt.Sprintf("auto(%s)", selectGroup)
+			if usingGroup == common.AutoGroup {
+				showGroup = fmt.Sprintf("Auto(%s)", selectGroup)
 			}
 			return nil, selectGroup, &ChannelSelectError{
 				StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorGetChannelFailed,

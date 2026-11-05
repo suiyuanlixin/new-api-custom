@@ -38,6 +38,11 @@ func GetUserUsableGroups(userGroup string) map[string]string {
 			groupsCopy[userGroup] = "User group"
 		}
 	}
+	// Built-in routing is controlled only by its own switch, never by group JSON.
+	delete(groupsCopy, common.AutoGroup)
+	if setting.AutoGroupEnabled {
+		groupsCopy[common.AutoGroup] = setting.AutoGroupDescription
+	}
 	return groupsCopy
 }
 
@@ -47,7 +52,7 @@ func GroupInUserUsableGroups(userGroup, groupName string) bool {
 }
 
 func IsUserSelectableGroup(userGroup, groupName string) bool {
-	if groupName == "" || groupName == "auto" {
+	if groupName == "" || groupName == common.AutoGroup {
 		return false
 	}
 	return GroupInUserUsableGroups(userGroup, groupName) && ratio_setting.ContainsGroupRatio(groupName)
@@ -55,6 +60,9 @@ func IsUserSelectableGroup(userGroup, groupName string) bool {
 
 // GetUserAutoGroup 根据用户分组获取自动分组设置
 func GetUserAutoGroup(userGroup string) []string {
+	if !setting.AutoGroupEnabled {
+		return []string{}
+	}
 	autoGroups := make([]string, 0)
 	seen := make(map[string]struct{})
 	for _, group := range setting.GetAutoGroups() {
@@ -96,6 +104,9 @@ func FilterUserTokenAutoGroups(userGroup string, groups []string) []string {
 // The absence of the context value means that the token inherits the complete
 // global Auto list; a present (even empty) value is an explicit token snapshot.
 func GetRequestAutoGroups(c *gin.Context, userGroup string) []string {
+	if !setting.AutoGroupEnabled {
+		return []string{}
+	}
 	value, ok := common.GetContextKey(c, constant.ContextKeyTokenAutoGroups)
 	if !ok {
 		return GetUserAutoGroup(userGroup)

@@ -58,8 +58,8 @@ await i18n.use(initReactI18next).init({
 
 const options = [
   {
-    value: 'auto',
-    label: 'auto',
+    value: '@Auto',
+    label: '@Auto',
     desc: 'Global automatic routing',
     ratio: '自动',
   },
@@ -67,13 +67,13 @@ const options = [
   { value: 'vip', label: 'vip', desc: 'Priority group', ratio: 3 },
 ]
 
-function Harness(props: { initialValue: string }) {
+function Harness(props: { initialValue: string; groups?: typeof options }) {
   const [value, setValue] = useState(props.initialValue)
 
   return (
     <I18nextProvider i18n={i18n}>
       <ApiKeyGroupCombobox
-        options={options}
+        options={props.groups ?? options}
         value={value}
         onValueChange={setValue}
       />
@@ -97,9 +97,50 @@ function getCommandItem(label: string): HTMLElement {
 }
 
 describe('API key group combobox Auto effect', () => {
+  test('pins only the built-in Auto option first and leaves manually named groups ordinary', () => {
+    setReducedMotion(false)
+    render(
+      <Harness
+        initialValue='auto'
+        groups={[
+          {
+            value: 'auto',
+            label: 'auto',
+            desc: 'Ordinary lower-case group',
+            ratio: 0.8,
+          },
+          {
+            value: 'Auto',
+            label: 'Auto',
+            desc: 'Ordinary title-case group',
+            ratio: 1.2,
+          },
+          ...options,
+        ]}
+      />
+    )
+    const trigger = getTrigger()
+    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
+    fireEvent.click(trigger)
+    const choices = [...document.querySelectorAll('[data-slot=command-item]')]
+    expect(choices[0]).toHaveAttribute('data-auto-group-effect', 'option')
+    expect(choices[0]).toHaveTextContent('Global automatic routing')
+    for (const description of [
+      'Ordinary lower-case group',
+      'Ordinary title-case group',
+    ]) {
+      const item = getCommandItem(description)
+      expect(item).not.toHaveAttribute('data-auto-group-effect')
+      expect(item.querySelector('[data-auto-group-flow-border]')).toBeNull()
+    }
+    fireEvent.click(getCommandItem('Ordinary title-case group'))
+    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
+    expect(screen.getByTestId('selected-group')).toHaveTextContent('Auto')
+  })
+
   test('uses the compact table capsules in the selected group and dropdown options', () => {
     setReducedMotion(false)
-    render(<Harness initialValue='auto' />)
+    render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
@@ -116,9 +157,7 @@ describe('API key group combobox Auto effect', () => {
       'auto-group-flow-border'
     )
 
-    const triggerRatio = within(trigger)
-      .getByText('Auto')
-      .closest('[data-slot="badge"]')
+    const triggerRatio = trigger.querySelector('[data-slot="badge"]')
     expect(triggerRatio).toHaveTextContent('Auto')
     expect(triggerRatio).not.toHaveTextContent('Ratio')
     expect(triggerRatio).not.toHaveTextContent('x')
@@ -145,9 +184,7 @@ describe('API key group combobox Auto effect', () => {
     expect(
       autoOption.querySelector('[data-auto-group-flow-border]')
     ).toBeInTheDocument()
-    const optionRatio = within(autoOption)
-      .getByText('Auto')
-      .closest('[data-slot="badge"]')
+    const optionRatio = autoOption.querySelector('[data-slot="badge"]')
     expect(optionRatio).toHaveTextContent('Auto')
     expect(optionRatio).not.toHaveTextContent('Ratio')
     expect(
@@ -177,7 +214,7 @@ describe('API key group combobox Auto effect', () => {
 
   test('keeps search and selection behavior while leaving normal groups unstyled', async () => {
     setReducedMotion(false)
-    const { container } = render(<Harness initialValue='auto' />)
+    const { container } = render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
     fireEvent.click(trigger)
@@ -207,18 +244,18 @@ describe('API key group combobox Auto effect', () => {
 
   test('preserves the static Auto treatment but omits moving layers for reduced motion', async () => {
     setReducedMotion(true)
-    render(<Harness initialValue='auto' />)
+    render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
-    expect(within(trigger).getByText('Auto')).toBeInTheDocument()
+    expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
 
     fireEvent.click(trigger)
     const autoOption = getCommandItem('Global automatic routing')
     expect(autoOption).toHaveAttribute('data-auto-group-effect', 'option')
     expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBe(null)
-    expect(within(autoOption).getByText('Auto')).toBeInTheDocument()
+    expect(within(autoOption).getAllByText('Auto')).toHaveLength(2)
     setReducedMotion(false)
   })
 })

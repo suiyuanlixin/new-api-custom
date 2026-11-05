@@ -64,7 +64,7 @@ function CellHarness(props: {
 describe('API key group table cell', () => {
   test('keeps the group and compact localized multiplier together with one subtle flowing edge', () => {
     const { container } = render(
-      <CellHarness group='auto' ratio='自动' crossGroupRetry />
+      <CellHarness group='@Auto' ratio='自动' crossGroupRetry />
     )
     const group = screen.getByText('Cross-group')
     const multiplier = screen
@@ -85,14 +85,14 @@ describe('API key group table cell', () => {
 
   test('keeps the automatic tag visible but static when reduced motion is requested', () => {
     const { container } = render(
-      <CellHarness group='auto' ratio='Auto' shouldReduceMotion />
+      <CellHarness group='@Auto' ratio='Auto' shouldReduceMotion />
     )
     expect(screen.getByText('Auto')).toBeInTheDocument()
     expect(container.querySelector('[data-auto-group-flow-border]')).toBeNull()
   })
 
   test('does not invent a multiplier while automatic ratio data is unavailable', () => {
-    render(<CellHarness group='auto' />)
+    render(<CellHarness group='@Auto' />)
     expect(screen.getByText('Cross-group')).toBeInTheDocument()
     expect(screen.queryByText('Auto')).not.toBeInTheDocument()
   })

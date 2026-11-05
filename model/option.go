@@ -131,6 +131,8 @@ func InitOptionMap() {
 	common.OptionMap["TopupGroupRatio"] = common.TopupGroupRatio2JSONString()
 	common.OptionMap["Chats"] = setting.Chats2JsonString()
 	common.OptionMap["AutoGroups"] = setting.AutoGroups2JsonString()
+	common.OptionMap["AutoGroupEnabled"] = strconv.FormatBool(setting.AutoGroupEnabled)
+	common.OptionMap["AutoGroupDescription"] = setting.AutoGroupDescription
 	common.OptionMap["DefaultUseAutoGroup"] = strconv.FormatBool(setting.DefaultUseAutoGroup)
 	common.OptionMap["MaxTokenAutoGroups"] = strconv.Itoa(setting.GetMaxTokenAutoGroups())
 	common.OptionMap["PayMethods"] = operation_setting.PayMethods2JsonString()
@@ -233,6 +235,12 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == "AutoGroupEnabled" && value != "true" && value != "false" {
+		return common.NewMessage("Invalid parameters")
+	}
+	if key == "AutoGroupDescription" && len([]rune(value)) > 512 {
+		return common.NewMessage("Auto description must be at most 512 characters")
+	}
 	if key == ratio_setting.UserGroupRatioOption {
 		_, err := ratio_setting.ParseUserGroupRatios(value)
 		return err
@@ -280,6 +288,9 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
+	if key == "AutoGroupEnabled" || key == "AutoGroupDescription" {
+		return UpdateOptionsBulk(map[string]string{key: value})
+	}
 	if key == ratio_setting.UserGroupRatioOption {
 		return UpdateOptionsBulk(map[string]string{key: value})
 	}
@@ -498,6 +509,8 @@ func updateOptionMap(key string, value string) (err error) {
 			system_setting.WorkerAllowHttpImageRequestEnabled = boolValue
 		case "DefaultUseAutoGroup":
 			setting.DefaultUseAutoGroup = boolValue
+		case "AutoGroupEnabled":
+			setting.AutoGroupEnabled = boolValue
 		case "ExposeRatioEnabled":
 			ratio_setting.SetExposeRatioEnabled(boolValue)
 		}
@@ -533,6 +546,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = setting.UpdateChatsByJsonString(value)
 	case "AutoGroups":
 		err = setting.UpdateAutoGroupsByJsonString(value)
+	case "AutoGroupDescription":
+		setting.AutoGroupDescription = value
 	case "MaxTokenAutoGroups":
 		err = setting.UpdateMaxTokenAutoGroups(value)
 	case "CustomCallbackAddress":

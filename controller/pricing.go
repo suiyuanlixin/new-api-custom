@@ -41,6 +41,7 @@ func GetPricing(c *gin.Context) {
 	usableGroup := map[string]string{}
 	groupRatio := map[string]float64{}
 	maps.Copy(groupRatio, ratio_setting.GetGroupRatioCopy())
+	delete(groupRatio, common.AutoGroup)
 	var group string
 	if exists {
 		user, err := model.GetUserCache(userId.(int))

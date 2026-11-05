@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 import { StatusBadge, type StatusBadgeProps } from './status-badge'
@@ -92,7 +93,7 @@ export function GroupBadge(props: GroupBadgeProps) {
     ...badgeProps
   } = props
   const groupName = group?.trim()
-  const isAutoGroup = groupName === 'auto'
+  const isAutoGroup = groupName === AUTO_GROUP
   const isEmptyGroup = !groupName
   const isSpecialGroup = isAutoGroup || isEmptyGroup
   const label = getGroupLabel({

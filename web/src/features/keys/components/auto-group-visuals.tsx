@@ -20,6 +20,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GroupBadge, GroupMultiplierBadge } from '@/components/group-badge'
+import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 export type GroupRatio = number | string | null | undefined
@@ -109,7 +110,7 @@ export function AutoGroupBadge(props: { shouldReduceMotion: boolean }) {
       effect='badge'
       shouldReduceMotion={props.shouldReduceMotion}
     >
-      <GroupBadge group='auto' />
+      <GroupBadge group={AUTO_GROUP} />
     </AutoGroupFrame>
   )
 }

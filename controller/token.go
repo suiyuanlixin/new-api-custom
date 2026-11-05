@@ -90,6 +90,10 @@ func getTokenRequestUserGroup(c *gin.Context) (string, error) {
 }
 
 func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) bool {
+	if !setting.AutoGroupEnabled {
+		common.ApiErrorT(c, "Auto routing is disabled")
+		return false
+	}
 	if len(groups) == 0 {
 		if err := token.SetAutoGroups(nil); err != nil {
 			common.ApiError(c, err)
@@ -333,7 +337,7 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
 		return
 	}
-	if token.Group == "auto" {
+	if token.Group == common.AutoGroup {
 		if !setTokenAutoGroups(c, &token, request.AutoGroups.Groups) {
 			return
 		}
@@ -460,8 +464,12 @@ func UpdateToken(c *gin.Context) {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
 		cleanToken.Group = token.Group
+		if token.Group == common.AutoGroup && !setting.AutoGroupEnabled {
+			common.ApiErrorT(c, "Auto routing is disabled")
+			return
+		}
 		cleanToken.CrossGroupRetry = token.CrossGroupRetry
-		if token.Group != "auto" {
+		if token.Group != common.AutoGroup {
 			cleanToken.CrossGroupRetry = false
 			_ = cleanToken.SetAutoGroups(nil)
 		} else if request.AutoGroups.Set {

@@ -43,6 +43,8 @@ const defaults = {
   AutoGroups: '["default","vip"]',
   MaxTokenAutoGroups: 5,
   DefaultUseAutoGroup: false,
+  AutoGroupEnabled: false,
+  AutoGroupDescription: '',
   GroupSpecialUsableGroup: '{}',
 }
 
@@ -55,6 +57,8 @@ const schema = z.object({
   AutoGroups: z.string(),
   MaxTokenAutoGroups: positiveIntegerSchema('Enter a positive integer'),
   DefaultUseAutoGroup: z.boolean(),
+  AutoGroupEnabled: z.boolean().optional(),
+  AutoGroupDescription: z.string().optional(),
   GroupSpecialUsableGroup: z.string(),
 })
 
@@ -81,6 +85,39 @@ function Fixture(props: {
 }
 
 describe('group settings workspace', () => {
+  it('saves the dedicated Auto switch and description separately from ordinary group settings', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
+    render(<Fixture onSave={onSave} />)
+    await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
+    const toggle = screen.getByRole('switch', { name: 'Enable Auto routing' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await user.type(
+      screen.getByRole('textbox', { name: 'Auto group description' }),
+      'Primary then backup'
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(onSave.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        AutoGroupEnabled: true,
+        AutoGroupDescription: 'Primary then backup',
+        GroupRatio: defaults.GroupRatio,
+        UserUsableGroups: defaults.UserUsableGroups,
+      })
+    )
+    await user.click(screen.getByRole('button', { name: 'Switch to JSON' }))
+    expect(
+      screen.getByRole('switch', { name: 'Enable Auto routing' })
+    ).toBeChecked()
+    expect(
+      screen.getByRole('textbox', { name: 'Auto group description' })
+    ).toHaveValue('Primary then backup')
+  })
+
   it('adds a user ID rule, preserves zero ratios, edits and removes it without changing group overrides', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
@@ -279,7 +316,7 @@ describe('group settings workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Move vip up' }))
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('vip')
     await user.click(
-      screen.getByRole('switch', { name: 'Default to auto groups' })
+      screen.getByRole('switch', { name: 'Default to Auto groups' })
     )
     await user.click(screen.getByRole('button', { name: 'Remove default' }))
     expect(screen.getByRole('button', { name: 'Move vip up' })).toBeDisabled()
@@ -415,7 +452,7 @@ describe('group settings workspace', () => {
       )[0]
     ).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
-    expect(screen.getByText('No auto groups configured')).toBeVisible()
+    expect(screen.getByText('No Auto groups configured')).toBeVisible()
   })
 
   it('preserves pricing edits when switching between visual and JSON editors', async () => {

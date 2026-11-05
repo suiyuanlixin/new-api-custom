@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { DEFAULT_GROUP } from '@/lib/constants'
+import { AUTO_GROUP, DEFAULT_GROUP } from '@/lib/constants'
 
 import type { PricingModel } from '../types'
 import {
@@ -311,7 +311,9 @@ function groupFactor(
  * row for each enabled group, sorted alphabetically.
  */
 export function buildGroupPerformance(model: PricingModel): GroupPerformance[] {
-  const groups = (model.enable_groups ?? []).filter((g) => g && g !== 'auto')
+  const groups = (model.enable_groups ?? []).filter(
+    (g) => g && g !== AUTO_GROUP
+  )
   const targets = groups.length > 0 ? groups : [DEFAULT_GROUP]
   const profile = PROFILE_BY_NAME(model.model_name)
   const spec = PROFILE_SPECS[profile]
@@ -808,7 +810,9 @@ export type RateLimit = {
 
 /** Build per-group RPM / TPM / RPD limits for the model. */
 export function buildRateLimits(model: PricingModel): RateLimit[] {
-  const groups = (model.enable_groups ?? []).filter((g) => g && g !== 'auto')
+  const groups = (model.enable_groups ?? []).filter(
+    (g) => g && g !== AUTO_GROUP
+  )
   const targets = groups.length > 0 ? groups : [DEFAULT_GROUP]
   const cat = apiCategoryOf(model)
   const baseSeed = hashStringToSeed(`${model.model_name}:rl`)

@@ -95,6 +95,7 @@ type GroupRatioVisualEditorProps = {
   section: GroupSettingsSection
   onSectionChange: (section: GroupSettingsSection) => void
   defaultUseAutoGroupField: ReactNode
+  autoSettingsFields?: ReactNode
   groupRatio: string
   topupGroupRatio: string
   userUsableGroups: string
@@ -271,6 +272,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   section,
   onSectionChange,
   defaultUseAutoGroupField,
+  autoSettingsFields,
   groupRatio,
   topupGroupRatio,
   userUsableGroups,
@@ -309,7 +311,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   const autoGroupsList = useMemo(() => {
     return safeJsonParse<string[]>(autoGroups, {
       fallback: [],
-      context: 'auto groups',
+      context: 'Auto groups',
     })
   }, [autoGroups])
 
@@ -404,7 +406,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
             <CardTitle>{t('Auto group order')}</CardTitle>
             <CardDescription>
               {t(
-                'Priority order for tokens in the auto group. The system tries groups from top to bottom.'
+                'Priority order for tokens in the Auto group. The system tries groups from top to bottom.'
               )}
             </CardDescription>
           </CardHeader>
@@ -420,7 +422,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
               {autoGroupsList.length === 0 ? (
                 <EmptyState
                   className='min-h-40'
-                  title={t('No auto groups configured')}
+                  title={t('No Auto groups configured')}
                   description={t(
                     'Add groups in the order they should be tried.'
                   )}
@@ -457,6 +459,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
               )}
             </div>
             <div className='bg-muted/20 flex min-w-0 flex-col gap-4 self-start rounded-lg border p-4'>
+              {autoSettingsFields}
               {defaultUseAutoGroupField}
               <Separator />
               {maxTokenAutoGroupsField}

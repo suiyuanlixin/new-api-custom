@@ -45,7 +45,7 @@ const baseApiKey: ApiKey = {
   expired_time: -1,
   created_time: 1,
   accessed_time: 0,
-  group: 'auto',
+  group: '@Auto',
   auto_groups: null,
   cross_group_retry: true,
   model_limits_enabled: false,
@@ -65,7 +65,7 @@ describe('API key Auto group form mapping', () => {
   test('creates an Auto token that inherits the global order', () => {
     const defaults = getApiKeyFormDefaultValues(true)
 
-    expect(defaults.group).toBe('auto')
+    expect(defaults.group).toBe('@Auto')
     expect(defaults.auto_groups_mode).toBe('inherit')
     expect(defaults.auto_groups).toEqual([])
     expect(transformFormDataToPayload(defaults).auto_groups).toEqual([])

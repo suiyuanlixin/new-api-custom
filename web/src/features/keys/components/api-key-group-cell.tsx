@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks'
+import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 import { GroupRatioBadge, type GroupRatio } from './auto-group-visuals'
@@ -43,7 +44,7 @@ export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
   const isMobile = useMediaQuery('(max-width: 640px)')
 
   const group = props.group?.trim() || ''
-  if (group !== 'auto') {
+  if (group !== AUTO_GROUP) {
     const ratio =
       group && typeof props.ratio === 'number' ? props.ratio : undefined
     return (
@@ -70,7 +71,7 @@ export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
       <TooltipTrigger
         render={
           <BadgeCell
-            data-api-key-group-cell='auto'
+            data-api-key-group-cell='Auto'
             tabIndex={0}
             className={cn(
               'ml-0 gap-3 overflow-visible text-xs',

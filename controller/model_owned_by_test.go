@@ -88,6 +88,9 @@ func TestGetModelListGroupsUsesExplicitTokenGroup(t *testing.T) {
 }
 
 func TestGetModelListGroupsUsesFilteredTokenAutoGroupsSnapshot(t *testing.T) {
+	previousEnabled := setting.AutoGroupEnabled
+	setting.AutoGroupEnabled = true
+	t.Cleanup(func() { setting.AutoGroupEnabled = previousEnabled })
 	originalMax := setting.GetMaxTokenAutoGroups()
 	originalUsableGroups := setting.UserUsableGroups2JSONString()
 	originalRatios := ratio_setting.GroupRatio2JSONString()
@@ -103,7 +106,7 @@ func TestGetModelListGroupsUsesFilteredTokenAutoGroupsSnapshot(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
-	common.SetContextKey(ctx, constant.ContextKeyTokenGroup, "auto")
+	common.SetContextKey(ctx, constant.ContextKeyTokenGroup, common.AutoGroup)
 	common.SetContextKey(ctx, constant.ContextKeyTokenAutoGroups, []string{"vip", "default"})
 
 	groups, err := getModelListGroups(ctx)

@@ -35,6 +35,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks'
+import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 import {
@@ -70,13 +71,17 @@ export function ApiKeyGroupCombobox({
   const [searchValue, setSearchValue] = useState('')
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const selectedOption = options.find((option) => option.value === value)
-  const isAutoSelected = selectedOption?.value === 'auto'
+  const isAutoSelected = selectedOption?.value === AUTO_GROUP
 
   const filteredOptions = useMemo(() => {
     const search = searchValue.trim().toLowerCase()
-    if (!search) return options
+    const ordered = [...options].sort(
+      (left, right) =>
+        Number(right.value === AUTO_GROUP) - Number(left.value === AUTO_GROUP)
+    )
+    if (!search) return ordered
 
-    return options.filter((option) => {
+    return ordered.filter((option) => {
       const ratioText = String(option.ratio ?? '').toLowerCase()
       return (
         option.value.toLowerCase().includes(search) ||
@@ -121,7 +126,9 @@ export function ApiKeyGroupCombobox({
         <span className='flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3'>
           <span className='min-w-0'>
             <span className='block truncate font-medium'>
-              {selectedOption?.label || placeholder || t('Select a group')}
+              {isAutoSelected
+                ? t('Auto')
+                : selectedOption?.label || placeholder || t('Select a group')}
             </span>
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
@@ -158,7 +165,7 @@ export function ApiKeyGroupCombobox({
             <CommandEmpty>{t('No group found.')}</CommandEmpty>
             <CommandGroup>
               {filteredOptions.map((option) => {
-                const isAutoOption = option.value === 'auto'
+                const isAutoOption = option.value === AUTO_GROUP
 
                 return (
                   <CommandItem
@@ -189,7 +196,7 @@ export function ApiKeyGroupCombobox({
                     />
                     <span className='min-w-0 flex-1'>
                       <span className='block truncate font-medium'>
-                        {option.label}
+                        {isAutoOption ? t('Auto') : option.label}
                       </span>
                       {option.desc && (
                         <span className='text-muted-foreground block truncate text-xs'>

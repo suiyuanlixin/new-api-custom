@@ -44,6 +44,8 @@ const STATUS_RELATED_KEYS = new Set([
   'oidc.display_name',
   'ServerAddress',
   'SystemName',
+  'AutoGroupEnabled',
+  'DefaultUseAutoGroup',
   'passkey.enabled',
   'passkey.rp_id',
   'passkey.legacy_rp_ids',
@@ -63,9 +65,17 @@ export function useUpdateOption() {
         // Always refresh system-options
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
 
-        if (variables.key === 'UserGroupRatio') {
+        if (
+          [
+            'UserGroupRatio',
+            'AutoGroupEnabled',
+            'AutoGroupDescription',
+            'AutoGroups',
+          ].includes(variables.key)
+        ) {
           queryClient.invalidateQueries({ queryKey: ['pricing'] })
           queryClient.invalidateQueries({ queryKey: ['user-groups'] })
+          queryClient.invalidateQueries({ queryKey: ['token-auto-groups'] })
         }
 
         // If updating frontend-display-related config, also refresh status

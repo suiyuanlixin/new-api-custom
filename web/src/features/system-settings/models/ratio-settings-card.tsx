@@ -36,6 +36,7 @@ import {
   type ModelPricingConfig,
 } from '@/features/model-pricing/api'
 import { pricingOptions } from '@/features/model-pricing/pricing'
+import { AUTO_GROUP } from '@/lib/constants'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
@@ -152,7 +153,7 @@ const createGroupSchema = (t: Translate) =>
               ([group, ratio]) =>
                 group.trim() !== '' &&
                 group.trim() === group &&
-                group !== 'auto' &&
+                group !== AUTO_GROUP &&
                 typeof ratio === 'number' &&
                 Number.isFinite(ratio) &&
                 ratio >= 0
@@ -170,6 +171,11 @@ const createGroupSchema = (t: Translate) =>
     }),
     MaxTokenAutoGroups: positiveIntegerSchema(t('Enter a positive integer')),
     DefaultUseAutoGroup: z.boolean(),
+    AutoGroupEnabled: z.boolean().optional(),
+    AutoGroupDescription: z
+      .string()
+      .max(512, t('Auto description must be at most 512 characters'))
+      .optional(),
     GroupSpecialUsableGroup: createJsonStringField(t),
   })
 
@@ -276,6 +282,8 @@ export function RatioSettingsCard({
     AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
     MaxTokenAutoGroups: groupDefaults.MaxTokenAutoGroups,
     DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
+    AutoGroupEnabled: groupDefaults.AutoGroupEnabled ?? false,
+    AutoGroupDescription: groupDefaults.AutoGroupDescription ?? '',
     GroupSpecialUsableGroup: normalizeJsonString(
       groupDefaults.GroupSpecialUsableGroup
     ),
@@ -370,6 +378,8 @@ export function RatioSettingsCard({
       AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
       MaxTokenAutoGroups: groupDefaults.MaxTokenAutoGroups,
       DefaultUseAutoGroup: groupDefaults.DefaultUseAutoGroup,
+      AutoGroupEnabled: groupDefaults.AutoGroupEnabled ?? false,
+      AutoGroupDescription: groupDefaults.AutoGroupDescription ?? '',
       GroupSpecialUsableGroup: normalizeJsonString(
         groupDefaults.GroupSpecialUsableGroup
       ),
@@ -452,6 +462,8 @@ export function RatioSettingsCard({
         AutoGroups: normalizeJsonString(values.AutoGroups),
         MaxTokenAutoGroups: values.MaxTokenAutoGroups,
         DefaultUseAutoGroup: values.DefaultUseAutoGroup,
+        AutoGroupEnabled: values.AutoGroupEnabled ?? false,
+        AutoGroupDescription: values.AutoGroupDescription ?? '',
         GroupSpecialUsableGroup: normalizeJsonString(
           values.GroupSpecialUsableGroup
         ),

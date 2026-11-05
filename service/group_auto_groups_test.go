@@ -16,6 +16,9 @@ import (
 
 func configureRequestAutoGroupsTest(t *testing.T) {
 	t.Helper()
+	wasEnabled := setting.AutoGroupEnabled
+	setting.AutoGroupEnabled = true
+	t.Cleanup(func() { setting.AutoGroupEnabled = wasEnabled })
 	originalMax := setting.GetMaxTokenAutoGroups()
 	originalAutoGroups := setting.AutoGroups2JsonString()
 	originalUsableGroups := setting.UserUsableGroups2JSONString()

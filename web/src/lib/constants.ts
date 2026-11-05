@@ -23,6 +23,9 @@ For commercial licensing, please contact support@quantumnous.com
 // System Configuration Defaults
 export const DEFAULT_GROUP = 'Default' as const
 export const DEFAULT_SYSTEM_NAME = 'New API'
+
+// Separate the built-in option from administrator-created auto/Auto groups.
+export const AUTO_GROUP = '@Auto'
 export const DEFAULT_LOGO = '/logo.png'
 
 // LocalStorage Keys

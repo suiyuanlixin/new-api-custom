@@ -75,7 +75,7 @@ function Harness(props: { initialGroups?: string[] }) {
         value={groups}
         mode={mode}
         options={[
-          { value: 'auto', label: 'auto' },
+          { value: '@Auto', label: '@Auto' },
           { value: 'default', label: 'default', ratio: 1 },
           { value: 'vip', label: 'vip', ratio: 2 },
           { value: 'team', label: 'team', ratio: 3 },
@@ -102,7 +102,7 @@ function InheritanceHarness(props: { globalOptions?: typeof globalOptions }) {
       <AutoGroupOrderEditor
         value={groups}
         mode={mode}
-        options={[{ value: 'auto', label: 'auto' }, ...globalOptions]}
+        options={[{ value: '@Auto', label: '@Auto' }, ...globalOptions]}
         globalOptions={props.globalOptions ?? globalOptions}
         maxCount={2}
         onChange={(value) => {
@@ -125,7 +125,7 @@ function CustomEmptyHarness() {
       <AutoGroupOrderEditor
         value={groups}
         mode={mode}
-        options={[{ value: 'auto', label: 'auto' }, ...globalOptions]}
+        options={[{ value: '@Auto', label: '@Auto' }, ...globalOptions]}
         globalOptions={globalOptions}
         maxCount={2}
         onChange={(value) => {

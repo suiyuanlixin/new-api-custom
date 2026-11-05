@@ -44,6 +44,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetContent,
@@ -74,6 +75,8 @@ type GroupFormValues = {
   AutoGroups: string
   MaxTokenAutoGroups: number
   DefaultUseAutoGroup: boolean
+  AutoGroupEnabled?: boolean
+  AutoGroupDescription?: string
   GroupSpecialUsableGroup: string
 }
 
@@ -174,6 +177,55 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             groupGroupRatio={values.GroupGroupRatio ?? ''}
             userGroupRatio={values.UserGroupRatio ?? '{}'}
             autoGroups={values.AutoGroups ?? ''}
+            autoSettingsFields={
+              <>
+                <FormField
+                  control={form.control}
+                  name='AutoGroupEnabled'
+                  render={({ field }) => (
+                    <SettingsSwitchItem>
+                      <SettingsSwitchContent>
+                        <FormLabel>{t('Enable Auto routing')}</FormLabel>
+                        <FormDescription>
+                          {t(
+                            'Show the built-in Auto option first in API key groups. Manually named groups do not enable Auto routing.'
+                          )}
+                        </FormDescription>
+                      </SettingsSwitchContent>
+                      <FormControl>
+                        <Switch
+                          checked={field.value ?? false}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </SettingsSwitchItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='AutoGroupDescription'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Auto group description')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value ?? ''}
+                          maxLength={512}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Shown below the built-in Auto option when choosing an API key group.'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Separator />
+              </>
+            }
             maxTokenAutoGroupsField={
               <FormField
                 control={form.control}
@@ -209,10 +261,10 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                 render={({ field }) => (
                   <SettingsSwitchItem>
                     <SettingsSwitchContent>
-                      <FormLabel>{t('Default to auto groups')}</FormLabel>
+                      <FormLabel>{t('Default to Auto groups')}</FormLabel>
                       <FormDescription>
                         {t(
-                          'If default auto group is enabled, newly created tokens start with auto instead of an empty group.'
+                          'If default Auto group is enabled, newly created tokens start with Auto instead of an empty group.'
                         )}
                       </FormDescription>
                     </SettingsSwitchContent>
@@ -233,6 +285,40 @@ export const GroupRatioForm = memo(function GroupRatioForm({
           />
         ) : (
           <SettingsForm onSubmit={form.handleSubmit(onSave)}>
+            <FormField
+              control={form.control}
+              name='AutoGroupEnabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Enable Auto routing')}</FormLabel>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='AutoGroupDescription'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Auto group description')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={field.value ?? ''}
+                      maxLength={512}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name='GroupRatio'
@@ -385,7 +471,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Priority order for tokens in the auto group. The system tries groups from top to bottom.'
+                      'Priority order for tokens in the Auto group. The system tries groups from top to bottom.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -449,10 +535,10 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               render={({ field }) => (
                 <SettingsSwitchItem>
                   <SettingsSwitchContent>
-                    <FormLabel>{t('Default to auto groups')}</FormLabel>
+                    <FormLabel>{t('Default to Auto groups')}</FormLabel>
                     <FormDescription>
                       {t(
-                        'If default auto group is enabled, newly created tokens start with auto instead of an empty group.'
+                        'If default Auto group is enabled, newly created tokens start with Auto instead of an empty group.'
                       )}
                     </FormDescription>
                   </SettingsSwitchContent>
@@ -562,7 +648,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                   {t('Find the billing group.')}
                 </span>{' '}
                 {t(
-                  'Use the group set on the token. If the token has no group, use the user group. The auto group tries the configured groups from top to bottom.'
+                  'Use the group set on the token. If the token has no group, use the user group. The Auto group tries the configured groups from top to bottom.'
                 )}
               </li>
               <li>
@@ -750,13 +836,13 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
               <AccordionContent className='space-y-3'>
                 <p className='text-muted-foreground text-sm leading-6'>
                   {t(
-                    'When a token uses the auto group, the system tries groups from top to bottom until it finds an available group.'
+                    'When a token uses the Auto group, the system tries groups from top to bottom until it finds an available group.'
                   )}
                 </p>
                 <GuideCodeBlock>{`["Default", "vip"]`}</GuideCodeBlock>
                 <p className='text-muted-foreground text-sm leading-6'>
                   {t(
-                    'If default auto group is enabled, newly created tokens start with auto instead of an empty group.'
+                    'If default Auto group is enabled, newly created tokens start with Auto instead of an empty group.'
                   )}
                 </p>
               </AccordionContent>
