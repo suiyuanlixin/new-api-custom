@@ -776,6 +776,7 @@
     "Auto refresh (5s)": "Автообновление (5 с)",
     "Auto routing is disabled": "Маршрутизация Auto отключена",
     "Auto Sync Upstream Models": "Автоматическая синхронизация моделей провайдера",
+    "Auto_routing": "Auto",
     "Auto-disable channel": "Автоотключение канала",
     "Auto-disable disabled": "Автоотключение выключено",
     "Auto-disable enabled": "Автоотключение включено",

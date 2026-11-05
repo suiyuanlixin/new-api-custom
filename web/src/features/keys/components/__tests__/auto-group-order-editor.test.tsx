@@ -203,103 +203,31 @@ describe('Auto group order editor', () => {
       'Using the complete global Auto order (3 groups)'
     )
 
-    const inheritedItems = container.querySelectorAll(
-      '[data-slot="global-auto-order"] > li'
-    )
-    expect(
-      [...inheritedItems].map(
-        (item) =>
-          item.querySelector('[data-slot="global-auto-order-name"]')
-            ?.textContent
-      )
-    ).toEqual(['VIP', 'Default', 'Team'])
+    expect(findButton(container, 'Move vip down')).toBeEnabled()
   })
 
-  test('shows the complete inherited order with metadata beyond the custom limit', () => {
+  test('edits the complete inherited order without truncating it to the custom limit', () => {
     const { container } = render(<InheritanceHarness />)
-
     expect(container).toHaveTextContent(
       'Using the complete global Auto order (3 groups)'
     )
-    expect(container).not.toHaveTextContent('0 / 2 groups selected')
-
-    const order = container.querySelector<HTMLOListElement>(
-      '[data-slot="global-auto-order"]'
+    expect(within(container).getByTestId('order')).toBeEmptyDOMElement()
+    expect(within(container).getByTestId('mode')).toHaveTextContent('inherit')
+    expect(findButton(container, 'Move team down')).toBeDisabled()
+    expect(within(container).getByRole('combobox')).toBeDisabled()
+    fireEvent.click(findButton(container, 'Move vip down'))
+    expect(within(container).getByTestId('order')).toHaveTextContent(
+      'default,vip,team'
     )
-    if (!order) {
-      throw new Error('Expected inherited Auto group order')
-    }
-    expect(order).toHaveClass('overflow-y-auto', 'flex-wrap')
-
-    const items = [...order.querySelectorAll('li')]
-    expect(items.length).toBe(3)
-    expect(
-      order.querySelectorAll('[data-slot="global-auto-order-connector"]').length
-    ).toBe(2)
-    expect(
-      items.map((item) => ({
-        index: item.querySelector('[data-slot="global-auto-order-index"]')
-          ?.textContent,
-        name: item.querySelector('[data-slot="global-auto-order-name"]')
-          ?.textContent,
-        title: item
-          .querySelector('[data-slot="global-auto-order-chip"]')
-          ?.getAttribute('title'),
-        description: item.querySelector(
-          '[data-slot="global-auto-order-description"]'
-        )?.textContent,
-        ratio: item.querySelector('[data-slot="badge"]')?.textContent,
-      }))
-    ).toEqual([
-      {
-        index: '1',
-        name: 'VIP',
-        title: 'Priority access',
-        description: 'Priority access',
-        ratio: '3x',
-      },
-      {
-        index: '2',
-        name: 'Default',
-        title: 'Standard access',
-        description: 'Standard access',
-        ratio: '1x',
-      },
-      {
-        index: '3',
-        name: 'Team',
-        title: 'Shared access',
-        description: 'Shared access',
-        ratio: '2x',
-      },
-    ])
-
-    for (const item of items) {
-      const chip = item.querySelector('[data-slot="global-auto-order-chip"]')
-      expect(chip).toBeInTheDocument()
-      const description = item.querySelector(
-        '[data-slot="global-auto-order-description"]'
-      )
-      expect(description).toHaveClass('sr-only')
-    }
-
-    expect(
-      items[0]?.querySelector('[data-slot="global-auto-order-connector"]')
-    ).toBe(null)
-    for (const item of items.slice(1)) {
-      const connector = item.querySelector(
-        '[data-slot="global-auto-order-connector"]'
-      )
-      expect(connector).toHaveAttribute('aria-hidden', 'true')
-    }
-
-    expect(container.querySelector('[aria-label^="Drag "]')).toBe(null)
-    expect(container.querySelector('[aria-label^="Move "]')).toBe(null)
-    expect(container.querySelector('[aria-label^="Remove "]')).toBe(null)
-
-    expect(
-      within(container).getByRole('button', { name: 'Restore global Auto' })
-    ).toBeDisabled()
+    expect(within(container).getByTestId('mode')).toHaveTextContent('custom')
+    fireEvent.click(findButton(container, 'Remove team'))
+    expect(within(container).getByTestId('order')).toHaveTextContent(
+      'default,vip'
+    )
+    fireEvent.click(findButton(container, 'Restore global Auto'))
+    expect(within(container).getByTestId('order')).toBeEmptyDOMElement()
+    expect(within(container).getByTestId('mode')).toHaveTextContent('inherit')
+    expect(findButton(container, 'Move vip up')).toBeDisabled()
   })
 
   test('shows an explicit empty state when the global Auto order has no groups', () => {
@@ -334,22 +262,26 @@ describe('Auto group order editor', () => {
     fireEvent.click(restoreButton)
 
     expect(within(container).getByTestId('mode')).toHaveTextContent('inherit')
-    expect(
-      container.querySelector('[data-slot="global-auto-order"]')
-    ).toBeInTheDocument()
+    expect(findButton(container, 'Move vip down')).toBeEnabled()
   })
 
-  test('adding a group from inheritance explicitly creates a custom order', () => {
-    const { container } = render(<InheritanceHarness />)
-
-    fireEvent.click(within(container).getByRole('combobox'))
-    fireEvent.click(getCommandItem('VIP'))
-
-    expect(within(container).getByTestId('mode')).toHaveTextContent('custom')
-    expect(within(container).getByTestId('order')).toHaveTextContent('vip')
-    expect(container.querySelector('[data-slot="global-auto-order"]')).toBe(
-      null
+  test('adding to an inherited chain preserves its existing groups', () => {
+    const { container } = render(
+      <InheritanceHarness globalOptions={globalOptions.slice(0, 1)} />
     )
+    fireEvent.click(within(container).getByRole('combobox'))
+    fireEvent.click(getCommandItem('Default'))
+    expect(within(container).getByTestId('mode')).toHaveTextContent('custom')
+    expect(within(container).getByTestId('order')).toHaveTextContent(
+      'vip,default'
+    )
+  })
+
+  test('removing an inherited group creates a custom order with the remaining groups', () => {
+    const { container } = render(<InheritanceHarness />)
+    fireEvent.click(findButton(container, 'Remove default'))
+    expect(within(container).getByTestId('mode')).toHaveTextContent('custom')
+    expect(within(container).getByTestId('order')).toHaveTextContent('vip,team')
   })
 
   test('removing the last custom group does not silently enable inheritance', () => {

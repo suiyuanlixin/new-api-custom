@@ -127,7 +127,7 @@ export function ApiKeyGroupCombobox({
           <span className='min-w-0'>
             <span className='block truncate font-medium'>
               {isAutoSelected
-                ? t('Auto')
+                ? t('Auto', { context: 'routing' })
                 : selectedOption?.label || placeholder || t('Select a group')}
             </span>
             {selectedOption?.desc && (
@@ -171,22 +171,9 @@ export function ApiKeyGroupCombobox({
                   <CommandItem
                     key={option.value}
                     value={option.value}
-                    data-auto-group-effect={isAutoOption ? 'option' : undefined}
                     onSelect={() => handleSelect(option.value)}
-                    className={cn(
-                      'data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors',
-                      isAutoOption &&
-                        cn(
-                          AUTO_GROUP_FRAME_CLASS_NAME,
-                          'border-primary/35 data-[selected=true]:border-primary/55'
-                        )
-                    )}
+                    className='data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors'
                   >
-                    {isAutoOption && (
-                      <AutoGroupFlowBorder
-                        shouldReduceMotion={shouldReduceMotion}
-                      />
-                    )}
                     <Check
                       aria-hidden='true'
                       className={cn(
@@ -196,7 +183,9 @@ export function ApiKeyGroupCombobox({
                     />
                     <span className='min-w-0 flex-1'>
                       <span className='block truncate font-medium'>
-                        {isAutoOption ? t('Auto') : option.label}
+                        {isAutoOption
+                          ? t('Auto', { context: 'routing' })
+                          : option.label}
                       </span>
                       {option.desc && (
                         <span className='text-muted-foreground block truncate text-xs'>
@@ -204,11 +193,7 @@ export function ApiKeyGroupCombobox({
                         </span>
                       )}
                     </span>
-                    <GroupRatioBadge
-                      ratio={option.ratio}
-                      isAuto={isAutoOption}
-                      shouldReduceMotion={shouldReduceMotion}
-                    />
+                    <GroupRatioBadge ratio={option.ratio} />
                   </CommandItem>
                 )
               })}

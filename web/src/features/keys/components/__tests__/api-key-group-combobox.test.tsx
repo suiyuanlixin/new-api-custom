@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 
+import zh from '@/i18n/locales/zh.json'
+
 let shouldReduceMotion = false
 const reducedMotionMediaQuery = window.matchMedia('(prefers-reduced-motion)')
 Object.defineProperty(reducedMotionMediaQuery, 'matches', {
@@ -97,6 +99,31 @@ function getCommandItem(label: string): HTMLElement {
 }
 
 describe('API key group combobox Auto effect', () => {
+  test('keeps the built-in Auto title in Chinese while settings use Chinese wording', async () => {
+    const chinese = createInstance()
+    await chinese.use(initReactI18next).init({
+      lng: 'zh',
+      resources: { zh },
+    })
+    render(
+      <I18nextProvider i18n={chinese}>
+        <ApiKeyGroupCombobox
+          options={options}
+          value='@Auto'
+          onValueChange={() => {}}
+        />
+      </I18nextProvider>
+    )
+    const trigger = getTrigger()
+    expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
+    fireEvent.click(trigger)
+    expect(
+      within(getCommandItem('Global automatic routing')).getAllByText('Auto')
+    ).toHaveLength(2)
+    expect(chinese.t('Enable Auto routing')).toBe('自动选择分组')
+    expect(chinese.t('Auto')).toBe('自动')
+  })
+
   test('pins only the built-in Auto option first and leaves manually named groups ordinary', () => {
     setReducedMotion(false)
     render(
@@ -123,7 +150,7 @@ describe('API key group combobox Auto effect', () => {
     expect(trigger).not.toHaveAttribute('data-auto-group-effect')
     fireEvent.click(trigger)
     const choices = [...document.querySelectorAll('[data-slot=command-item]')]
-    expect(choices[0]).toHaveAttribute('data-auto-group-effect', 'option')
+    expect(choices[0]).not.toHaveAttribute('data-auto-group-effect')
     expect(choices[0]).toHaveTextContent('Global automatic routing')
     for (const description of [
       'Ordinary lower-case group',
@@ -177,19 +204,16 @@ describe('API key group combobox Auto effect', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
     const autoOption = getCommandItem('Global automatic routing')
-    expect(autoOption).toHaveAttribute('data-auto-group-effect', 'option')
+    expect(autoOption).not.toHaveAttribute('data-auto-group-effect')
     expect(autoOption).toHaveAttribute('aria-selected', 'true')
     expect(autoOption).not.toHaveClass('bg-linear-to-r')
-    expect(autoOption).toHaveClass('overflow-visible')
-    expect(
-      autoOption.querySelector('[data-auto-group-flow-border]')
-    ).toBeInTheDocument()
+    expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBeNull()
     const optionRatio = autoOption.querySelector('[data-slot="badge"]')
     expect(optionRatio).toHaveTextContent('Auto')
     expect(optionRatio).not.toHaveTextContent('Ratio')
     expect(
       optionRatio?.querySelector('[data-auto-group-flow-border]')
-    ).toHaveClass('auto-group-flow-border-subtle')
+    ).toBeNull()
 
     const defaultOption = getCommandItem('User group')
     expect(defaultOption).not.toHaveAttribute('data-auto-group-effect')
@@ -253,9 +277,27 @@ describe('API key group combobox Auto effect', () => {
 
     fireEvent.click(trigger)
     const autoOption = getCommandItem('Global automatic routing')
-    expect(autoOption).toHaveAttribute('data-auto-group-effect', 'option')
+    expect(autoOption).not.toHaveAttribute('data-auto-group-effect')
     expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBe(null)
     expect(within(autoOption).getAllByText('Auto')).toHaveLength(2)
     setReducedMotion(false)
+  })
+
+  test('shows the moving border only after choosing Auto, never inside the dropdown', () => {
+    setReducedMotion(false)
+    render(<Harness initialValue='default' />)
+    const trigger = getTrigger()
+    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
+
+    fireEvent.click(trigger)
+    const autoOption = getCommandItem('Global automatic routing')
+    expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBeNull()
+    fireEvent.click(autoOption)
+
+    expect(screen.getByTestId('selected-group')).toHaveTextContent('@Auto')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      trigger.querySelector('[data-auto-group-flow-border]')
+    ).not.toBeNull()
   })
 })

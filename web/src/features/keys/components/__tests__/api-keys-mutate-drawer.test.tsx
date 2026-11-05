@@ -220,9 +220,11 @@ describe('API keys mutate drawer Auto group integration', () => {
     ).toBe(true)
     expect(
       [
-        ...document.querySelectorAll('[data-slot="global-auto-order-name"]'),
-      ].map((item) => item.textContent)
-    ).toEqual(['vip', 'default'])
+        ...getControlByLabel('Auto group order').querySelectorAll(
+          'button[aria-label^="Drag "]'
+        ),
+      ].map((item) => item.getAttribute('aria-label'))
+    ).toEqual(['Drag vip to reorder', 'Drag default to reorder'])
     expect(findButton('Restore global Auto', true).disabled).toBe(true)
 
     changeInput(getControlByLabel('Name'), 'batch')
@@ -244,14 +246,7 @@ describe('API keys mutate drawer Auto group integration', () => {
     installApiFixtures(createdPayloads)
     await renderCreateDrawer()
 
-    const autoOrderControl = getControlByLabel('Auto group order')
-    const addGroupTrigger = autoOrderControl.querySelector<HTMLButtonElement>(
-      'button[role="combobox"]'
-    )
-    if (!addGroupTrigger) {
-      throw new Error('Expected Auto group order combobox')
-    }
-    selectComboboxOption(addGroupTrigger, 'Priority access')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove default' }))
 
     expect(
       document.querySelector('button[aria-label="Remove vip"]')

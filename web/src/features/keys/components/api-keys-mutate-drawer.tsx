@@ -475,14 +475,10 @@ export function ApiKeysMutateDrawer({
                               shouldDirty: true,
                               shouldValidate: false,
                             })
-                            form.setValue(
-                              'auto_groups',
-                              value.groups.slice(0, maxAutoGroups),
-                              {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              }
-                            )
+                            form.setValue('auto_groups', value.groups, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
                           }}
                         />
                       </FormControl>

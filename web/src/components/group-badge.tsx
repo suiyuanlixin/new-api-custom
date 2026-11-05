@@ -71,11 +71,11 @@ function getGroupLabel(params: {
   groupName?: string
   isAutoGroup: boolean
   isEmptyGroup: boolean
-  t: (key: string) => string
+  t: (key: string, options?: { context: string }) => string
 }): string {
   if (params.labelOverride) return params.labelOverride
   if (params.isEmptyGroup) return params.t('User Group')
-  if (params.isAutoGroup) return params.t('Auto')
+  if (params.isAutoGroup) return params.t('Auto', { context: 'routing' })
   return params.groupName ?? ''
 }
 

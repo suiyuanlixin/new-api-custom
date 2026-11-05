@@ -16,8 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import { Reorder } from 'motion/react'
 import { useMemo, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -55,35 +53,42 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
   const maxCount =
     Number.isInteger(props.maxCount) && props.maxCount > 0 ? props.maxCount : 5
   const isInheriting = props.mode === 'inherit'
-  const atLimit = props.value.length >= maxCount
+  const displayedGroups = useMemo(
+    () =>
+      isInheriting
+        ? props.globalOptions.map((option) => option.value)
+        : props.value,
+    [isInheriting, props.globalOptions, props.value]
+  )
+  const atLimit = displayedGroups.length >= maxCount
   const candidates = useMemo(
     () =>
       props.options.filter(
         (option) =>
-          option.value !== AUTO_GROUP && !props.value.includes(option.value)
+          option.value !== AUTO_GROUP && !displayedGroups.includes(option.value)
       ),
-    [props.options, props.value]
+    [props.options, displayedGroups]
   )
 
   const handleAdd = (group: string) => {
-    if (atLimit || props.value.includes(group)) return
+    if (atLimit || displayedGroups.includes(group)) return
     props.onChange({
-      groups: [...props.value, group],
+      groups: [...displayedGroups, group],
       mode: 'custom',
     })
   }
 
   const handleRemove = (group: string) => {
     props.onChange({
-      groups: props.value.filter((item) => item !== group),
+      groups: displayedGroups.filter((item) => item !== group),
       mode: 'custom',
     })
   }
 
   const handleMove = (index: number, direction: 'up' | 'down') => {
     const targetIndex = direction === 'up' ? index - 1 : index + 1
-    if (targetIndex < 0 || targetIndex >= props.value.length) return
-    const next = [...props.value]
+    if (targetIndex < 0 || targetIndex >= displayedGroups.length) return
+    const next = [...displayedGroups]
     ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
     props.onChange({ groups: next, mode: 'custom' })
   }
@@ -147,56 +152,6 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
         </Empty>
       )}
 
-      {isInheriting && props.globalOptions.length > 0 && (
-        <ol
-          data-slot='global-auto-order'
-          aria-label={t('Inherit global Auto order')}
-          className='flex max-h-24 flex-wrap content-start gap-1.5 overflow-y-auto'
-        >
-          {props.globalOptions.map((option, index) => (
-            <li key={option.value} className='flex min-w-0 items-center gap-1'>
-              {index > 0 && (
-                <HugeiconsIcon
-                  icon={ArrowRight01Icon}
-                  strokeWidth={2}
-                  aria-hidden='true'
-                  data-slot='global-auto-order-connector'
-                  className='text-muted-foreground size-3.5 shrink-0'
-                />
-              )}
-              <span
-                data-slot='global-auto-order-chip'
-                title={option.desc}
-                className='bg-muted/30 flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1'
-              >
-                <span
-                  data-slot='global-auto-order-index'
-                  aria-hidden='true'
-                  className='bg-primary/10 text-primary flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums'
-                >
-                  {index + 1}
-                </span>
-                <span
-                  data-slot='global-auto-order-name'
-                  className='max-w-40 truncate text-xs font-medium'
-                >
-                  {option.label}
-                </span>
-                {option.desc && (
-                  <span
-                    data-slot='global-auto-order-description'
-                    className='sr-only'
-                  >
-                    {option.desc}
-                  </span>
-                )}
-                <GroupRatioBadge ratio={option.ratio} />
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
       {!isInheriting && props.value.length === 0 && (
         <Empty className='min-h-24 border'>
           <EmptyHeader>
@@ -210,22 +165,28 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
         </Empty>
       )}
 
-      {!isInheriting && props.value.length > 0 && (
+      {displayedGroups.length > 0 && (
         <Reorder.Group
           axis='y'
-          values={props.value}
+          values={displayedGroups}
           onReorder={(groups) => props.onChange({ groups, mode: 'custom' })}
           className='flex flex-col gap-2'
         >
-          {props.value.map((group, index) => (
+          {displayedGroups.map((group, index) => (
             <AutoGroupOrderItem
               key={group}
               group={group}
               index={index}
-              count={props.value.length}
+              count={displayedGroups.length}
               onMove={handleMove}
               onRemove={handleRemove}
-            />
+            >
+              <GroupRatioBadge
+                ratio={
+                  props.options.find((option) => option.value === group)?.ratio
+                }
+              />
+            </AutoGroupOrderItem>
           ))}
         </Reorder.Group>
       )}
