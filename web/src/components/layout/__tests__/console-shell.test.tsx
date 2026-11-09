@@ -121,7 +121,12 @@ beforeEach(() => {
   })
   useSystemConfigStore.getState().setLoading(false)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data: '' } })
+  vi.spyOn(api, 'get').mockImplementation(async (url) => ({
+    data: {
+      success: true,
+      data: url === '/api/option/model_pricing/issues' ? [] : '',
+    },
+  }))
 })
 
 afterEach(() => {
@@ -673,6 +678,19 @@ it.each([390, 1280])(
     ).toBeVisible()
   }
 )
+
+it('unmounts the custom console workspace when the user signs out', async () => {
+  await renderConsole()
+  expect(screen.getByText('Key management content')).toBeVisible()
+  expect(document.querySelector('[data-slot=console-workspace]')).toBeVisible()
+
+  act(() => useAuthStore.getState().auth.reset())
+
+  await waitFor(() => {
+    expect(screen.queryByText('Key management content')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-slot=console-workspace]')).toBeNull()
+  })
+})
 
 it('keeps keyboard search open, reports no matches, and resets the query when reopened', async () => {
   await renderConsole()

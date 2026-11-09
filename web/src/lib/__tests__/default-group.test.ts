@@ -33,6 +33,7 @@ import {
   transformUserToFormDefaults,
 } from '@/features/users/lib/user-form'
 import type { User } from '@/features/users/types'
+import { AUTO_GROUP } from '@/lib/constants'
 
 describe('default group behavior', () => {
   const channelData = {
@@ -115,6 +116,6 @@ describe('default group behavior', () => {
 
   it('keeps API keys inheriting the user group unless Auto is enabled', () => {
     expect(getApiKeyFormDefaultValues(false).group).toBe('')
-    expect(getApiKeyFormDefaultValues(true).group).toBe('auto')
+    expect(getApiKeyFormDefaultValues(true).group).toBe(AUTO_GROUP)
   })
 })
