@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, GitCompareArrows } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -46,6 +46,7 @@ import { ModelBillingModeBadge } from './model-billing-mode-badge'
 export interface ModelCardProps {
   model: PricingModel
   onClick: (modelName: string) => void
+  onCompare?: (modelName: string) => void
   priceRate?: number
   usdExchangeRate?: number
   tokenUnit?: TokenUnit
@@ -294,6 +295,17 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           )}
         </div>
         <Actions className='shrink-0 gap-2'>
+          {props.onCompare && (
+            <Action
+              variant='outline'
+              size='icon'
+              className='size-8 p-1'
+              label={t('Compare model')}
+              onClick={() => props.onCompare?.(props.model.model_name)}
+            >
+              <GitCompareArrows aria-hidden className='size-4' />
+            </Action>
+          )}
           <CopyButton
             value={props.model.model_name}
             tooltip={t('Copy model name')}

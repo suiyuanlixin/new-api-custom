@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo, useState } from 'react'
 
 import { PublicLayout } from '@/components/layout'
@@ -36,6 +37,7 @@ import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
+  const navigate = useNavigate()
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -124,6 +126,24 @@ export function Pricing() {
         <ModelCardGrid
           models={filteredModels}
           onModelClick={handleModelClick}
+          onModelCompare={(modelName) => {
+            void navigate({
+              to: '/pricing/compare',
+              search: {
+                first: modelName,
+                search: searchInput || undefined,
+                sort: sortBy,
+                vendor: vendorFilter,
+                quotaType: quotaTypeFilter,
+                endpointType: endpointTypeFilter,
+                tag: tagFilter,
+                view: viewMode,
+                group: groupFilter,
+                tokenUnit,
+                rechargePrice: showRechargePrice,
+              },
+            })
+          }}
           priceRate={priceRate}
           usdExchangeRate={usdExchangeRate}
           tokenUnit={tokenUnit}

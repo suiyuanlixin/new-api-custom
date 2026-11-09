@@ -29,6 +29,7 @@ import { ModelCard } from './model-card'
 export interface ModelCardGridProps {
   models: PricingModel[]
   onModelClick: (modelName: string) => void
+  onModelCompare?: (modelName: string) => void
   priceRate?: number
   usdExchangeRate?: number
   tokenUnit?: TokenUnit
@@ -68,6 +69,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
             showRechargePrice={props.showRechargePrice}
             selectedGroup={props.selectedGroup}
             onClick={props.onModelClick}
+            onCompare={props.onModelCompare}
           />
         ))}
       </div>
