@@ -249,7 +249,7 @@ describe('model comparison', () => {
     ])
     const trigger = await screen.findByRole('combobox', { name: 'First model' })
     expect(trigger).not.toHaveClass('min-h-48')
-    expect(trigger).toHaveClass('h-auto', 'rounded-lg')
+    expect(trigger).toHaveClass('h-auto', 'rounded-xl')
     const selectedIcon = trigger.querySelector('[data-model-icon]')
     expect(catalogIcon).toHaveClass('size-10', '[&_svg]:size-7!')
     expect(selectedIcon).toHaveClass('size-10', '[&_svg]:size-7!')
@@ -259,7 +259,9 @@ describe('model comparison', () => {
       'size-10',
       '[&_svg]:size-7!'
     )
-    expect(option).toHaveClass('rounded-lg', 'bg-popover')
+    expect(option).toHaveClass('rounded-xl', 'bg-card', 'border-border')
+    expect(trigger.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
+    expect(option.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
     expect(option.closest('[data-slot=command-list]')).toHaveClass('px-0')
     expect(option.closest('[data-slot=command-group]')).toHaveClass('px-1')
   })
@@ -354,7 +356,12 @@ describe('model comparison', () => {
     expect(
       screen.queryByRole('option', { name: 'model-a' })
     ).not.toBeInTheDocument()
-    expect(option).toHaveClass('p-0', 'rounded-lg', '[&>svg]:hidden')
+    expect(option).toHaveClass(
+      'p-0',
+      'rounded-xl',
+      'border-border',
+      '[&>svg]:hidden'
+    )
     expect(
       within(option).getByRole('heading', { name: 'premium-model' })
     ).toBeVisible()
@@ -414,7 +421,15 @@ describe('model comparison', () => {
     })
     vi.stubGlobal('innerWidth', 390)
     const user = userEvent.setup()
-    await renderComparison('/pricing/compare?first=model-a')
+    await renderComparison('/pricing/compare?first=model-a&firstGroup=premium')
+    const group = await screen.findByRole('combobox', {
+      name: 'First model group',
+    })
+    const multiplier = within(group).getByText('3x')
+    expect(multiplier).toBeVisible()
+    expect(multiplier.closest('[data-slot=badge]')?.parentElement).toHaveClass(
+      'shrink-0'
+    )
     const second = await screen.findByRole('combobox', { name: 'Second model' })
     await user.click(second)
     const drawer = await screen.findByRole('dialog', { name: 'Select Model' })

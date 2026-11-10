@@ -58,10 +58,11 @@ export function CommandMenu() {
       finalFocus={() => triggerRef.current ?? navigationTriggerRef.current}
       title={t('Search console')}
       description={t('Search pages and settings available to your account.')}
-      contentClassName='sm:max-w-xl'
+      contentClassName='px-3 sm:max-w-xl sm:px-3'
+      headerClassName='px-1'
       bodyClassName='p-0'
     >
-      <Command label={t('Search console')}>
+      <Command label={t('Search console')} layout='search-dialog'>
         <CommandInput
           autoFocus
           placeholder={t('Search console')}

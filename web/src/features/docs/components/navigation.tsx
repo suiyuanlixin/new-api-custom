@@ -34,10 +34,8 @@ type DocsNavigationProps = {
 export function DocsNavigation(props: DocsNavigationProps) {
   const { t } = useTranslation()
   const groups = [...new Set(props.pages.map((page) => page.group))]
-  const linkClassName = cn(
-    'block rounded-lg px-2 py-2 text-sm leading-relaxed wrap-anywhere transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-    props.mobile && 'px-3'
-  )
+  const linkClassName =
+    'block rounded-lg px-3 py-2 text-sm leading-relaxed wrap-anywhere transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
 
   return (
     <nav
@@ -50,12 +48,7 @@ export function DocsNavigation(props: DocsNavigationProps) {
     >
       {groups.map((group) => (
         <section key={group}>
-          <h2
-            className={cn(
-              'text-muted-foreground px-2 py-1.5 text-xs font-medium',
-              props.mobile && 'px-3'
-            )}
-          >
+          <h2 className='text-muted-foreground px-3 py-1.5 text-xs font-medium'>
             {group}
           </h2>
           <ul className='space-y-1'>
@@ -84,12 +77,7 @@ export function DocsNavigation(props: DocsNavigationProps) {
         </section>
       ))}
       <section>
-        <h2
-          className={cn(
-            'text-muted-foreground px-2 py-1.5 text-xs font-medium',
-            props.mobile && 'px-3'
-          )}
-        >
+        <h2 className='text-muted-foreground px-3 py-1.5 text-xs font-medium'>
           {t('Legal')}
         </h2>
         <ul className='space-y-1'>

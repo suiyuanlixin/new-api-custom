@@ -316,8 +316,6 @@ describe('documentation center', () => {
         name: 'Mobile documentation navigation',
       })
       expect(dialog).toContainElement(nav)
-      expect(within(nav).getAllByRole('heading')[0]).toHaveClass('px-3')
-      expect(within(nav).getAllByRole('link')[0]).toHaveClass('px-3')
       expect(
         within(nav).getByRole('link', { name: 'OmniRouter feature guide' })
       ).toHaveAttribute('aria-current', 'page')
@@ -564,6 +562,16 @@ describe('documentation center', () => {
     await renderPage()
     const sidebar = await screen.findByRole('complementary', { name: 'Docs' })
     expect(
+      within(sidebar)
+        .getByRole('button', { name: 'Search documentation' })
+        .closest('[data-slot=card-header]')
+    ).toHaveClass('px-3')
+    const directory = within(sidebar).getByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    expect(within(directory).getAllByRole('heading')[0]).toHaveClass('px-3')
+    expect(within(directory).getAllByRole('link')[0]).toHaveClass('px-3')
+    expect(
       within(sidebar).getByRole('button', { name: 'Search documentation' })
     ).toBeVisible()
     expect(
@@ -576,24 +584,31 @@ describe('documentation center', () => {
     ).toHaveLength(1)
   })
 
-  it('keeps documentation search inset narrow and aligns the directory with its title', async () => {
+  it('narrows the search dialog input inset and aligns results with the dialog title', async () => {
     await renderPage()
-    const sidebar = await screen.findByRole('complementary', { name: 'Docs' })
-    const search = within(sidebar).getByRole('button', {
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', { name: 'Search documentation' })
+      )
+    const dialog = await screen.findByRole('dialog', {
       name: 'Search documentation',
     })
-    const header = search.closest('[data-slot=card-header]')
-    expect(header).toHaveClass('px-2')
-    expect(header?.querySelector('[data-slot=card-title]')).toHaveClass('px-2')
-    const navigation = within(sidebar).getByRole('navigation', {
-      name: 'Documentation navigation',
-    })
-    expect(navigation.closest('[data-slot=card-content]')).toHaveClass('px-2')
-    for (const heading of within(navigation).getAllByRole('heading')) {
-      expect(heading).toHaveClass('px-2')
-    }
-    for (const link of within(navigation).getAllByRole('link')) {
-      expect(link).toHaveClass('px-2')
+    expect(dialog).toHaveClass('px-3', 'sm:px-3')
+    expect(
+      within(dialog)
+        .getByRole('heading', { name: 'Search documentation' })
+        .closest('[data-slot=dialog-header]')
+    ).toHaveClass('px-1')
+    const command = dialog.querySelector('[data-slot=command]')
+    expect(command).toHaveAttribute('data-layout', 'search-dialog')
+    expect(command).toHaveClass(
+      'p-0',
+      '[&_[data-slot=command-input-wrapper]]:px-0',
+      '[&_[data-slot=command-group]]:px-0'
+    )
+    for (const option of within(dialog).getAllByRole('option')) {
+      expect(option).toHaveClass('px-2')
     }
   })
 

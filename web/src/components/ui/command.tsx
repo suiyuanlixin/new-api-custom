@@ -35,13 +35,19 @@ import { cn } from '@/lib/utils'
 
 function Command({
   className,
+  layout = 'default',
   ...props
-}: React.ComponentProps<typeof CommandPrimitive>) {
+}: React.ComponentProps<typeof CommandPrimitive> & {
+  layout?: 'default' | 'search-dialog'
+}) {
   return (
     <CommandPrimitive
       data-slot='command'
+      data-layout={layout}
       className={cn(
         'bg-popover text-popover-foreground flex size-full flex-col overflow-hidden rounded-xl! p-1',
+        layout === 'search-dialog' &&
+          'p-0 [&_[data-slot=command-input-wrapper]]:px-0 [&_[data-slot=command-group]]:px-0',
         className
       )}
       {...props}

@@ -132,7 +132,7 @@ export function ApiKeyGroupCombobox({
           <AutoGroupFlowBorder shouldReduceMotion={shouldReduceMotion} />
         )}
         <span className='flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3'>
-          <span className='min-w-0'>
+          <span className='min-w-0 flex-1'>
             <span className='block truncate font-medium'>
               {isAutoSelected
                 ? t('Auto', { context: 'routing' })
@@ -144,7 +144,7 @@ export function ApiKeyGroupCombobox({
               </span>
             )}
           </span>
-          <span className='hidden sm:block'>
+          <span className='shrink-0'>
             <GroupRatioBadge
               ratio={selectedOption?.ratio}
               isAuto={isAutoSelected}

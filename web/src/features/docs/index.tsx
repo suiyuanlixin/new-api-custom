@@ -102,7 +102,7 @@ export function DocsContent() {
         ) : (
           <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
             <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
-              <CardHeader className='gap-3 px-2'>
+              <CardHeader className='gap-3 px-3'>
                 <CardTitle className='px-2 text-lg font-semibold'>
                   {t('Docs')}
                 </CardTitle>

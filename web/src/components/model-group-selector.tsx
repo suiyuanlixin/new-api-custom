@@ -304,7 +304,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
           isMobile
             ? 'h-full flex-1 rounded-lg border-0 bg-transparent'
             : 'rounded-lg',
-          renderOption && 'rounded-lg! bg-popover'
+          renderOption && 'rounded-xl! bg-popover'
         )}
         filter={() => 1}
         shouldFilter={false}
@@ -356,7 +356,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                       'hover:bg-accent',
                       'data-[selected=true]:bg-accent',
                       renderOption &&
-                        'bg-popover mb-2 block rounded-lg border border-transparent p-0 data-current:border-primary/30 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-muted/60 [&>svg]:hidden'
+                        'bg-card mb-2 block rounded-xl border border-border p-0 data-current:border-primary/50 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-muted/60 [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (

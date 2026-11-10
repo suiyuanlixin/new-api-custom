@@ -23,7 +23,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 
@@ -109,6 +109,27 @@ test('regular users only find their own console pages in search', async () => {
   )
   for (const entry of [...adminEntries, ...superAdminEntries]) {
     expect(entries).not.toContain(entry)
+  }
+})
+
+test('uses narrower search input insets and aligns result icons and group labels with the dialog title', async () => {
+  await searchEntriesFor(ROLE.USER)
+  const dialog = screen.getByRole('dialog', { name: 'Search console' })
+  expect(dialog).toHaveClass('px-3', 'sm:px-3')
+  expect(
+    within(dialog)
+      .getByRole('heading', { name: 'Search console' })
+      .closest('[data-slot=dialog-header]')
+  ).toHaveClass('px-1')
+  const command = dialog.querySelector('[data-slot=command]')
+  expect(command).toHaveAttribute('data-layout', 'search-dialog')
+  expect(command).toHaveClass(
+    'p-0',
+    '[&_[data-slot=command-input-wrapper]]:px-0',
+    '[&_[data-slot=command-group]]:px-0'
+  )
+  for (const option of within(dialog).getAllByRole('option')) {
+    expect(option).toHaveClass('px-2')
   }
 })
 

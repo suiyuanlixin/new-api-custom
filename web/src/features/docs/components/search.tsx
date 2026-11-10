@@ -140,10 +140,11 @@ export function DocsSearch(props: {
           )}
         </Button>
       }
-      contentClassName='sm:max-w-xl'
+      contentClassName='px-3 sm:max-w-xl sm:px-3'
+      headerClassName='px-1'
       bodyClassName='p-0'
     >
-      <Command shouldFilter={false}>
+      <Command shouldFilter={false} layout='search-dialog'>
         <CommandInput
           value={query}
           onValueChange={setQuery}

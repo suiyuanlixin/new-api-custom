@@ -99,6 +99,34 @@ function getCommandItem(label: string): HTMLElement {
 }
 
 describe('API key group combobox Auto effect', () => {
+  test.each([0, 0.8, 3])(
+    'keeps the selected multiplier %s visible on mobile and lets long group descriptions shrink',
+    (ratio) => {
+      render(
+        <Harness
+          initialValue='vip'
+          groups={[
+            {
+              value: 'vip',
+              label: 'VIP',
+              desc: 'Priority access with a very long description that must truncate',
+              ratio,
+            },
+          ]}
+        />
+      )
+      const trigger = getTrigger()
+      const badge = trigger.querySelector('[data-slot=badge]')
+      expect(badge).toHaveTextContent(`${ratio}x`)
+      expect(badge?.parentElement).not.toHaveClass('hidden')
+      expect(badge?.parentElement).toHaveClass('shrink-0')
+      expect(
+        within(trigger).getByText(
+          'Priority access with a very long description that must truncate'
+        ).parentElement
+      ).toHaveClass('min-w-0', 'flex-1')
+    }
+  )
   test('keeps the built-in Auto title in Chinese while settings use Chinese wording', async () => {
     const chinese = createInstance()
     await chinese.use(initReactI18next).init({
