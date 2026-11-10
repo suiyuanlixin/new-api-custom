@@ -250,6 +250,12 @@ describe('model comparison', () => {
     const trigger = await screen.findByRole('combobox', { name: 'First model' })
     expect(trigger).not.toHaveClass('min-h-48')
     expect(trigger).toHaveClass('h-auto', 'rounded-xl')
+    const emptyTrigger = screen.getByRole('combobox', { name: 'Second model' })
+    expect(emptyTrigger).toHaveClass('h-auto', 'rounded-xl')
+    expect(emptyTrigger).not.toHaveClass('min-h-48')
+    expect(
+      within(emptyTrigger).getByText('Choose a model').parentElement
+    ).not.toHaveClass('min-h-48')
     const selectedIcon = trigger.querySelector('[data-model-icon]')
     expect(catalogIcon).toHaveClass('size-10', '[&_svg]:size-7!')
     expect(selectedIcon).toHaveClass('size-10', '[&_svg]:size-7!')
@@ -662,6 +668,13 @@ describe('comparison price items', () => {
     expect(within(input).getByText('$0.65').parentElement).toHaveTextContent(
       'Full input length <= 200,000'
     )
+    for (const amount of ['$1.3', '$0.65']) {
+      expect(within(input).getByText(amount).parentElement).toHaveClass(
+        'py-3',
+        'first:pt-0',
+        'last:pb-0'
+      )
+    }
   })
 
   it('shows task enum conditions and request multipliers with their prices', () => {

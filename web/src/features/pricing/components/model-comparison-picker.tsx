@@ -26,7 +26,6 @@ import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
 } from '@/features/keys/components/api-key-group-combobox'
-import { cn } from '@/lib/utils'
 
 import { FILTER_ALL } from '../constants'
 import type { PricingModel } from '../types'
@@ -105,10 +104,7 @@ export function ModelComparisonPicker(props: {
             nativeButton={false}
             role='combobox'
             variant='outline'
-            className={cn(
-              'bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto w-full overflow-hidden rounded-xl p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0',
-              !props.model && 'min-h-48'
-            )}
+            className='bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto w-full overflow-hidden rounded-xl p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
           >
             {props.model ? (
               <ModelCard
@@ -126,7 +122,7 @@ export function ModelComparisonPicker(props: {
             ) : (
               <div
                 id={`${props.id}-error`}
-                className='flex min-h-48 flex-col items-center justify-center gap-3 px-5 py-7 text-center'
+                className='flex flex-col items-center justify-center gap-3 px-5 py-7 text-center'
               >
                 <Plus aria-hidden className='text-muted-foreground size-6' />
                 <span className='font-medium'>{t('Choose a model')}</span>
