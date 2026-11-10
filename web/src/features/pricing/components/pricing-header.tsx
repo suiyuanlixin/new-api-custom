@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +25,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 import { SearchBar } from './search-bar'
 
-type PricingHeaderProps =
+type PricingHeaderProps = {
+  title?: string
+  description?: string
+} & (
+  | { children: ReactNode; loading?: false }
   | { loading: true }
   | {
       loading?: false
@@ -33,9 +38,40 @@ type PricingHeaderProps =
       onSearchChange: (value: string) => void
       onClearSearch: () => void
     }
+)
 
 export function PricingHeader(props: PricingHeaderProps) {
   const { t } = useTranslation()
+  let actions: ReactNode
+  if ('children' in props) {
+    actions = props.children
+  } else if (props.loading) {
+    actions = (
+      <>
+        <Skeleton aria-hidden='true' className='h-7.5 w-56 max-w-full' />
+        <Skeleton aria-hidden='true' className='h-11 w-full rounded-xl' />
+      </>
+    )
+  } else {
+    actions = (
+      <>
+        <Badge
+          variant='outline'
+          className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
+        >
+          {t('This site currently has {{count}} models enabled', {
+            count: props.count,
+          })}
+        </Badge>
+        <SearchBar
+          value={props.searchInput}
+          onChange={props.onSearchChange}
+          onClear={props.onClearSearch}
+          placeholder={t('Search model name, provider, endpoint, or tag...')}
+        />
+      </>
+    )
+  }
   return (
     <header
       aria-busy={props.loading || undefined}
@@ -48,40 +84,16 @@ export function PricingHeader(props: PricingHeaderProps) {
         <div className='grid min-w-0 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-8'>
           <div className='min-w-0 space-y-3'>
             <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
-              {t('Model Square')}
+              {props.title ?? t('Model Square')}
             </h1>
             <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
-              {t(
-                'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
-              )}
+              {props.description ??
+                t(
+                  'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
+                )}
             </p>
           </div>
-          <div className='min-w-0 space-y-3'>
-            {props.loading ? (
-              <Skeleton aria-hidden='true' className='h-7.5 w-56 max-w-full' />
-            ) : (
-              <Badge
-                variant='outline'
-                className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
-              >
-                {t('This site currently has {{count}} models enabled', {
-                  count: props.count,
-                })}
-              </Badge>
-            )}
-            {props.loading ? (
-              <Skeleton aria-hidden='true' className='h-11 w-full rounded-xl' />
-            ) : (
-              <SearchBar
-                value={props.searchInput}
-                onChange={props.onSearchChange}
-                onClear={props.onClearSearch}
-                placeholder={t(
-                  'Search model name, provider, endpoint, or tag...'
-                )}
-              />
-            )}
-          </div>
+          <div className='min-w-0 space-y-3'>{actions}</div>
         </div>
       </Card>
     </header>

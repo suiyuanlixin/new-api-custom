@@ -144,6 +144,174 @@ afterEach(() => {
 })
 
 describe('model comparison', () => {
+  it('keeps the displayed group filter when replacing a model restored with an unsupported group', async () => {
+    const user = userEvent.setup()
+    await renderComparison(
+      '/pricing/compare?first=model-a&firstGroup=premium',
+      [
+        model({ enable_groups: ['default'] }),
+        model({
+          id: 2,
+          model_name: 'premium-model',
+          enable_groups: ['premium'],
+        }),
+      ]
+    )
+    expect(
+      await screen.findByRole('combobox', { name: 'First model group' })
+    ).toHaveValue('All Groups')
+    await user.click(screen.getByRole('combobox', { name: 'First model' }))
+    await user.click(screen.getByRole('option', { name: 'premium-model' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'First model' })
+      ).toHaveTextContent('premium-model')
+    )
+    expect(
+      screen.getByRole('combobox', { name: 'First model group' })
+    ).toHaveValue('All Groups')
+  })
+
+  it('uses the model square header and page width while keeping group selectors above the model cards', async () => {
+    await renderComparison('/pricing/compare?first=model-a&second=model-b')
+    const title = await screen.findByRole('heading', {
+      name: 'Model comparison',
+    })
+    expect(title.closest('header')).toHaveClass('pt-5', 'sm:pt-7')
+    expect(title.closest('.max-w-\\[1800px\\]')).not.toBeNull()
+    const section = screen.getByRole('region', { name: 'Models to compare' })
+    expect(
+      within(section)
+        .getAllByRole('combobox')
+        .map((control) => control.getAttribute('aria-label'))
+    ).toEqual([
+      'First model group',
+      'First model',
+      'Second model group',
+      'Second model',
+    ])
+    expect(
+      within(section).queryByRole('button', { name: 'Copy model name' })
+    ).not.toBeInTheDocument()
+    expect(
+      within(section).queryByRole('button', { name: 'Details' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: 'Model Group' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('filters the model dropdown by the group selected first and renders compact catalog cards with search', async () => {
+    const user = userEvent.setup()
+    await renderComparison('/pricing/compare', [
+      model({ enable_groups: ['default'] }),
+      model({
+        id: 2,
+        model_name: 'premium-model',
+        enable_groups: ['premium'],
+        description: 'Premium description',
+        tags: 'tag',
+        supported_endpoint_types: ['openai'],
+      }),
+    ])
+    await user.click(
+      await screen.findByRole('combobox', { name: 'First model group' })
+    )
+    await user.click(screen.getByRole('option', { name: 'premium' }))
+    await user.click(screen.getByRole('combobox', { name: 'First model' }))
+    const option = await screen.findByRole('option', { name: 'premium-model' })
+    expect(
+      screen.queryByRole('option', { name: 'model-a' })
+    ).not.toBeInTheDocument()
+    expect(
+      within(option).getByRole('heading', { name: 'premium-model' })
+    ).toBeVisible()
+    expect(within(option).getByText('Premium description')).toBeVisible()
+    expect(within(option).getByText('$6')).toBeVisible()
+    expect(within(option).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(option).queryByText('Groups')).not.toBeInTheDocument()
+    expect(within(option).queryByText('Endpoints')).not.toBeInTheDocument()
+    expect(within(option).queryByText('Tags')).not.toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Search models...'), 'missing')
+    expect(await screen.findByText('No model found.')).toBeVisible()
+    await user.clear(screen.getByPlaceholderText('Search models...'))
+    await user.click(screen.getByRole('option', { name: 'premium-model' }))
+    expect(
+      screen.getByRole('combobox', { name: 'First model' })
+    ).toHaveTextContent('premium-model')
+  })
+
+  it('limits groups to the selected model and restores the full group list when the model is cleared', async () => {
+    const user = userEvent.setup()
+    await renderComparison('/pricing/compare?first=model-a', [
+      model({ enable_groups: ['default'] }),
+      model({ id: 2, model_name: 'premium-model', enable_groups: ['premium'] }),
+    ])
+    await user.click(
+      await screen.findByRole('combobox', { name: 'First model group' })
+    )
+    expect(screen.getByRole('option', { name: 'default' })).toBeVisible()
+    expect(
+      screen.queryByRole('option', { name: 'premium' })
+    ).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(
+      screen.getAllByRole('button', { name: 'Clear selection' })[0]
+    )
+    await user.click(
+      screen.getByRole('combobox', { name: 'First model group' })
+    )
+    expect(await screen.findByRole('option', { name: 'premium' })).toBeVisible()
+  })
+
+  it('preserves independent model groups through URL restoration and model swapping', async () => {
+    const user = userEvent.setup()
+    const router = await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default'
+    )
+    const table = await screen.findByRole('table', {
+      name: 'Model price comparison',
+    })
+    const input = within(table).getByRole('row', { name: /^Input / })
+    expect(
+      within(input)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual(['Input', '$6/ 1M tokens', '$4/ 1M tokensLower price'])
+    await user.click(screen.getByRole('button', { name: 'Swap models' }))
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        first: 'model-b',
+        second: 'model-a',
+        firstGroup: 'default',
+        secondGroup: 'premium',
+      })
+    )
+    expect(
+      screen.getByRole('combobox', { name: 'First model group' })
+    ).toHaveValue('default')
+    expect(
+      screen.getByRole('combobox', { name: 'Second model group' })
+    ).toHaveValue('premium')
+  })
+
+  it('falls back to all supported groups when a restored group does not contain the selected model', async () => {
+    await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium',
+      [
+        model({ enable_groups: ['default'] }),
+        model({ id: 2, model_name: 'model-b' }),
+      ]
+    )
+    expect(
+      await screen.findByRole('combobox', { name: 'First model group' })
+    ).toHaveValue('All Groups')
+    const input = screen.getByRole('row', { name: /^Input / })
+    expect(input).toHaveTextContent('$2')
+    expect(
+      within(input).queryByText('Unavailable in this group')
+    ).not.toBeInTheDocument()
+  })
   it('shows loading feedback until the pricing request resolves', async () => {
     let resolvePricing!: (result: unknown) => void
     vi.spyOn(api, 'get').mockImplementationOnce(
@@ -172,6 +340,10 @@ describe('model comparison', () => {
     const second = screen.getByRole('combobox', { name: 'Second model' })
     await user.click(second)
     const drawer = await screen.findByRole('dialog', { name: 'Select Model' })
+    await user.type(
+      within(drawer).getByPlaceholderText('Search models...'),
+      'model-b'
+    )
     expect(
       within(drawer).queryByRole('option', { name: 'model-a' })
     ).not.toBeInTheDocument()
@@ -185,19 +357,17 @@ describe('model comparison', () => {
     expect(second).toHaveAttribute('aria-expanded', 'false')
     expect(within(second).getByText('model-b')).not.toHaveClass('hidden')
     expect(
-      screen.getByRole('region', { name: 'Models to compare' })
+      screen
+        .getByRole('region', { name: 'Models to compare' })
+        .querySelector('.grid')
     ).toHaveClass('grid-cols-1', 'md:grid-cols-2')
-    await user.click(screen.getByRole('combobox', { name: 'Model Group' }))
-    const groups = await screen.findByRole('dialog', { name: 'Choose Group' })
-    await user.click(within(groups).getByRole('button', { name: 'premium' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('combobox', { name: 'First model group' })
     )
+    await user.click(await screen.findByRole('option', { name: 'premium' }))
     expect(
-      within(screen.getByRole('combobox', { name: 'Model Group' })).getByText(
-        'premium'
-      )
-    ).not.toHaveClass('hidden')
+      screen.getByRole('combobox', { name: 'First model group' })
+    ).toHaveValue('premium')
   })
   it('places the compare action before existing card actions and activates it with the keyboard', async () => {
     const user = userEvent.setup()
@@ -259,7 +429,7 @@ describe('model comparison', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent)
-    ).toEqual(['Comparison item', 'model-b', 'model-a'])
+    ).toEqual(['Comparison item', 'model-bpremium', 'model-apremium'])
     await user.click(screen.getByRole('button', { name: '/1M' }))
     await waitFor(() => expect(input).toHaveTextContent('$3'))
     await user.click(screen.getByRole('button', { name: 'Standard' }))
@@ -275,7 +445,7 @@ describe('model comparison', () => {
     })
   })
 
-  it('restores both model selections from the URL and changes the common group price', async () => {
+  it('restores both model selections from the URL and changes only the selected model group price', async () => {
     const user = userEvent.setup()
     await renderComparison('/pricing/compare?first=model-a&second=model-b')
     const table = await screen.findByRole('table', {
@@ -289,9 +459,12 @@ describe('model comparison', () => {
     ).toHaveTextContent('model-b')
     const input = within(table).getByRole('row', { name: /^Input / })
     expect(input).toHaveTextContent('$2')
-    await user.click(screen.getByRole('combobox', { name: 'Model Group' }))
+    await user.click(
+      screen.getByRole('combobox', { name: 'Second model group' })
+    )
     await user.click(screen.getByRole('option', { name: 'premium' }))
     await waitFor(() => expect(input).toHaveTextContent('$12'))
+    expect(input).toHaveTextContent('$2')
   })
 
   it.each([
@@ -350,6 +523,37 @@ describe('model comparison', () => {
 })
 
 describe('comparison price semantics', () => {
+  it('applies each selected group to dynamic usage prices independently', () => {
+    render(
+      <ModelComparisonTable
+        models={[
+          model({
+            billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", u("seconds") * 0.4)',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          }),
+          model({
+            id: 2,
+            model_name: 'model-b',
+            billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", u("seconds") * 0.4)',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          }),
+        ]}
+        selectedGroups={['premium', 'default']}
+        options={{}}
+      />
+    )
+    const row = screen.getByRole('row', { name: /^Pricing / })
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('1.2/s')
+    expect(cells[2]).toHaveTextContent('0.4/s')
+  })
+
   it('preserves zero prices and highlights the lower price while keeping long model names inside a scrollable table', () => {
     const longName = `provider/${'very-long-model-name-'.repeat(10)}`
     render(

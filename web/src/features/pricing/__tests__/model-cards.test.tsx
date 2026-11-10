@@ -82,6 +82,37 @@ afterEach(() => {
 })
 
 describe('model cards', () => {
+  it('gives all three card actions matching icon sizes, colors and padding', () => {
+    render(
+      <ModelCard model={pricingModel()} onClick={vi.fn()} onCompare={vi.fn()} />
+    )
+
+    for (const name of ['Compare model', 'Copy model name', 'Details']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveClass(
+        'size-8',
+        'p-1',
+        'text-muted-foreground',
+        'hover:text-foreground'
+      )
+      expect(button.querySelector('svg')).toHaveClass('size-4')
+    }
+  })
+
+  it('keeps the matching icon size when copying a model name shows success feedback', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    render(
+      <ModelCard model={pricingModel()} onClick={vi.fn()} onCompare={vi.fn()} />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Copy model name' }))
+
+    expect(writeText).toHaveBeenCalledWith('example-model')
+    const copied = await screen.findByRole('button', { name: 'Copied' })
+    expect(copied.querySelector('svg')).toHaveClass('size-4', 'text-success')
+  })
+
   it('opens details without showing a tooltip on hover, focus or click', async () => {
     const user = userEvent.setup()
     const onClick = vi.fn()
@@ -244,7 +275,7 @@ describe('model cards', () => {
     expect(details.parentElement).toHaveClass('gap-2')
     expect(copy).toHaveClass('size-8', 'border-border')
     expect(details).toHaveClass('size-8', 'border-border')
-    expect(details.querySelector('svg')).toHaveClass('size-4.5')
+    expect(details.querySelector('svg')).toHaveClass('size-4')
     expect(
       heading
         .closest('[data-slot=card]')

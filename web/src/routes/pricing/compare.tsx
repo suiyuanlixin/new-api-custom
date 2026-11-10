@@ -27,6 +27,8 @@ export const Route = createFileRoute('/pricing/compare')({
   validateSearch: z.object({
     first: z.string().optional(),
     second: z.string().optional(),
+    firstGroup: z.string().optional(),
+    secondGroup: z.string().optional(),
     search: z.string().optional(),
     sort: z.string().optional(),
     vendor: z.string().optional(),

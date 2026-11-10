@@ -25,17 +25,16 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
-import { GroupSelector } from '@/components/model-group-selector'
 import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 import { DEFAULT_TOKEN_UNIT, EXCLUDED_GROUPS, FILTER_ALL } from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
 import { ModelComparisonPicker } from './model-comparison-picker'
 import { ModelComparisonTable } from './model-comparison-table'
+import { PricingHeader } from './pricing-header'
 
 export function ModelComparison() {
   const { t } = useTranslation()
@@ -48,36 +47,38 @@ export function ModelComparison() {
       model.model_name === search.second &&
       model.model_name !== first?.model_name
   )
-  const group = search.group || FILTER_ALL
-  const tokenUnit = search.tokenUnit ?? DEFAULT_TOKEN_UNIT
-  const showRechargePrice = search.rechargePrice ?? false
-  const modelOptions = useMemo(
+  const groups = useMemo(
     () =>
-      data.models
-        .map((model) => ({
-          value: model.model_name,
-          label: model.model_name,
-          category: model.vendor_name,
-          description: model.description,
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
+      Object.keys(data.usableGroup)
+        .filter((group) => !EXCLUDED_GROUPS.includes(group))
+        .sort((a, b) => a.localeCompare(b)),
+    [data.usableGroup]
+  )
+  const selectedGroups = [first, second].map((model, index) => {
+    const requested =
+      (index === 0 ? search.firstGroup : search.secondGroup) ?? search.group
+    if (
+      requested &&
+      groups.includes(requested) &&
+      (!model || model.enable_groups.includes(requested))
+    ) {
+      return requested
+    }
+    return FILTER_ALL
+  }) as [string, string]
+  const sortedModels = useMemo(
+    () =>
+      [...data.models].sort((a, b) => a.model_name.localeCompare(b.model_name)),
     [data.models]
   )
-  const groupOptions = useMemo(
-    () => [
-      { value: FILTER_ALL, label: t('Best available price') },
-      ...Object.entries(data.usableGroup)
-        .filter(([name]) => !EXCLUDED_GROUPS.includes(name))
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, details]) => ({
-          value: name,
-          label: name,
-          ratio: data.groupRatio[name],
-          desc: details.desc,
-        })),
-    ],
-    [data.usableGroup, data.groupRatio, t]
-  )
+  const tokenUnit = search.tokenUnit ?? DEFAULT_TOKEN_UNIT
+  const showRechargePrice = search.rechargePrice ?? false
+  const options = {
+    tokenUnit,
+    showRechargePrice,
+    priceRate: data.priceRate,
+    usdExchangeRate: data.usdExchangeRate,
+  }
   const backSearch = {
     search: search.search,
     sort: search.sort,
@@ -93,239 +94,258 @@ export function ModelComparison() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <PageTransition className='mx-auto w-full max-w-6xl space-y-5 px-4 pt-20 pb-10 sm:pt-24 md:px-6'>
-        <Button
-          variant='ghost'
-          size='sm'
-          role='link'
-          render={<Link to='/pricing' search={backSearch} />}
+      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-16 pb-8 sm:pt-20 sm:pb-10 md:px-6 xl:px-8'>
+        <PricingHeader
+          title={t('Model comparison')}
+          description={t(
+            'Compare model prices side by side to find the right fit for your workload.'
+          )}
         >
-          <ArrowLeft aria-hidden className='size-4' />
-          {t('Back to Model Square')}
-        </Button>
-        <header className='flex items-start gap-4'>
-          <div
-            className='bg-primary/5 flex size-12 shrink-0 items-center justify-center rounded-xl border'
-            aria-hidden
-          >
-            <GitCompareArrows className='size-6' />
-          </div>
-          <div className='space-y-2'>
-            <h1 className='text-2xl font-semibold tracking-tight sm:text-3xl'>
-              {t('Model comparison')}
-            </h1>
-            <p className='text-muted-foreground text-sm leading-6'>
-              {t(
-                'Compare model prices side by side to find the right fit for your workload.'
-              )}
-            </p>
-          </div>
-        </header>
-        {data.isLoading && <LoadingState />}
-        {!data.isLoading && data.error && (
-          <ErrorState
-            onRetry={() => {
-              void data.refetch()
-            }}
-          />
-        )}
-        {!data.isLoading && !data.error && data.models.length === 0 && (
-          <EmptyState title={t('No models available')} />
-        )}
-        {!data.isLoading && !data.error && data.models.length > 0 && (
-          <>
-            <section
-              aria-label={t('Models to compare')}
-              className='relative grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6'
+          <div className='flex lg:justify-end'>
+            <Button
+              variant='outline'
+              role='link'
+              render={<Link to='/pricing' search={backSearch} />}
             >
-              <ModelComparisonPicker
-                id='comparison-first'
-                label={t('First model')}
-                model={first}
-                unavailable={Boolean(search.first && !first)}
-                options={modelOptions.filter(
-                  (option) => option.value !== second?.model_name
-                )}
-                onChange={(name) => {
-                  void navigate({
-                    search: (previous) => ({ ...previous, first: name }),
-                    replace: true,
-                  })
-                }}
-              />
-              <ModelComparisonPicker
-                id='comparison-second'
-                label={t('Second model')}
-                model={second}
-                unavailable={Boolean(
-                  search.second &&
-                  search.second !== first?.model_name &&
-                  !second
-                )}
-                options={modelOptions.filter(
-                  (option) => option.value !== first?.model_name
-                )}
-                onChange={(name) => {
-                  void navigate({
-                    search: (previous) => ({ ...previous, second: name }),
-                    replace: true,
-                  })
-                }}
-              />
-              <Button
-                variant='outline'
-                size='icon'
-                className='absolute top-1/2 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 rounded-full md:flex'
-                aria-label={t('Swap models')}
-                disabled={!first || !second}
-                onClick={() => {
-                  void navigate({
-                    search: (previous) => ({
-                      ...previous,
-                      first: search.second,
-                      second: search.first,
-                    }),
-                    replace: true,
-                  })
-                }}
+              <ArrowLeft aria-hidden className='size-4' />
+              {t('Back to Model Square')}
+            </Button>
+          </div>
+        </PricingHeader>
+        <main className='space-y-4'>
+          {data.isLoading && <LoadingState />}
+          {!data.isLoading && data.error && (
+            <ErrorState
+              onRetry={() => {
+                void data.refetch()
+              }}
+            />
+          )}
+          {!data.isLoading && !data.error && data.models.length === 0 && (
+            <EmptyState title={t('No models available')} />
+          )}
+          {!data.isLoading && !data.error && data.models.length > 0 && (
+            <>
+              <section
+                aria-label={t('Models to compare')}
+                className='bg-card rounded-xl border p-4 sm:p-5'
               >
-                <ArrowLeftRight aria-hidden className='size-4' />
-              </Button>
-            </section>
-            <Card className='gap-4 shadow-none'>
-              <CardHeader className='flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center'>
-                <div className='space-y-1'>
-                  <CardTitle>{t('Price comparison')}</CardTitle>
-                  <p className='text-muted-foreground text-xs'>
-                    {t(
-                      'Use the same group and display settings for both models.'
-                    )}
-                  </p>
-                </div>
-                <div className='flex flex-wrap gap-2'>
-                  <ToggleGroup
+                <div className='mb-4 flex items-center justify-between gap-3 border-b pb-4'>
+                  <h2 className='text-sm font-semibold'>
+                    {t('Models to compare')}
+                  </h2>
+                  <Button
                     variant='outline'
                     size='sm'
-                    aria-label={t('Price display mode')}
-                    value={[showRechargePrice ? 'recharge' : 'standard']}
-                    onValueChange={(values) => {
-                      if (values.length) {
-                        void navigate({
-                          search: (previous) => ({
-                            ...previous,
-                            rechargePrice: values[0] === 'recharge',
-                          }),
-                          replace: true,
-                        })
-                      }
-                    }}
-                  >
-                    <ToggleGroupItem value='standard'>
-                      {t('Standard')}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value='recharge'>
-                      {t('Recharge')}
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <ToggleGroup
-                    variant='outline'
-                    size='sm'
-                    aria-label={t('Token unit')}
-                    value={[tokenUnit]}
-                    onValueChange={(values) => {
-                      const value = values[0]
-                      if (value === 'M' || value === 'K') {
-                        void navigate({
-                          search: (previous) => ({
-                            ...previous,
-                            tokenUnit: value,
-                          }),
-                          replace: true,
-                        })
-                      }
-                    }}
-                  >
-                    <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
-                    <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-              </CardHeader>
-              <CardContent className='space-y-5'>
-                <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3'>
-                  <Label htmlFor='comparison-group' className='shrink-0'>
-                    {t('Model Group')}
-                  </Label>
-                  <GroupSelector
-                    showLabel
-                    id='comparison-group'
-                    aria-label={t('Model Group')}
-                    groups={groupOptions}
-                    selectedGroup={group}
-                    className='w-full justify-between sm:w-56'
-                    onGroupChange={(value) => {
+                    disabled={!first || !second}
+                    onClick={() => {
                       void navigate({
-                        search: (previous) => ({ ...previous, group: value }),
+                        search: (previous) => ({
+                          ...previous,
+                          first: search.second,
+                          second: search.first,
+                          firstGroup: selectedGroups[1],
+                          secondGroup: selectedGroups[0],
+                        }),
+                        replace: true,
+                      })
+                    }}
+                  >
+                    <ArrowLeftRight aria-hidden className='size-3.5' />
+                    {t('Swap models')}
+                  </Button>
+                </div>
+                <div className='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'>
+                  <ModelComparisonPicker
+                    id='comparison-first'
+                    label={t('First model')}
+                    model={first}
+                    unavailable={Boolean(search.first && !first)}
+                    models={sortedModels.filter(
+                      (model) => model.model_name !== second?.model_name
+                    )}
+                    groups={groups}
+                    selectedGroup={selectedGroups[0]}
+                    options={options}
+                    onModelChange={(name) => {
+                      void navigate({
+                        search: (previous) => ({
+                          ...previous,
+                          first: name,
+                          firstGroup: selectedGroups[0],
+                        }),
+                        replace: true,
+                      })
+                    }}
+                    onGroupChange={(group) => {
+                      void navigate({
+                        search: (previous) => ({
+                          ...previous,
+                          firstGroup: group,
+                          first:
+                            group === FILTER_ALL ||
+                            first?.enable_groups.includes(group)
+                              ? previous.first
+                              : undefined,
+                        }),
+                        replace: true,
+                      })
+                    }}
+                  />
+                  <ModelComparisonPicker
+                    id='comparison-second'
+                    label={t('Second model')}
+                    model={second}
+                    unavailable={Boolean(
+                      search.second &&
+                      search.second !== first?.model_name &&
+                      !second
+                    )}
+                    models={sortedModels.filter(
+                      (model) => model.model_name !== first?.model_name
+                    )}
+                    groups={groups}
+                    selectedGroup={selectedGroups[1]}
+                    options={options}
+                    onModelChange={(name) => {
+                      void navigate({
+                        search: (previous) => ({
+                          ...previous,
+                          second: name,
+                          secondGroup: selectedGroups[1],
+                        }),
+                        replace: true,
+                      })
+                    }}
+                    onGroupChange={(group) => {
+                      void navigate({
+                        search: (previous) => ({
+                          ...previous,
+                          secondGroup: group,
+                          second:
+                            group === FILTER_ALL ||
+                            second?.enable_groups.includes(group)
+                              ? previous.second
+                              : undefined,
+                        }),
                         replace: true,
                       })
                     }}
                   />
                 </div>
-                {group === FILTER_ALL && (
-                  <p className='text-muted-foreground text-xs'>
-                    {t(
-                      'Best available price uses the lowest group price for each model. The selected groups may differ.'
-                    )}
-                  </p>
-                )}
-                {first && second ? (
-                  <>
-                    <ModelComparisonTable
-                      models={[first, second]}
-                      options={{
-                        tokenUnit,
-                        showRechargePrice,
-                        priceRate: data.priceRate,
-                        usdExchangeRate: data.usdExchangeRate,
-                        selectedGroup: group,
+              </section>
+              <Card className='gap-4 shadow-none'>
+                <CardHeader className='flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center'>
+                  <div className='space-y-1'>
+                    <CardTitle>{t('Price comparison')}</CardTitle>
+                    <p className='text-muted-foreground text-xs'>
+                      {t('Prices use the group selected for each model.')}
+                    </p>
+                  </div>
+                  <div className='flex flex-wrap gap-2'>
+                    <ToggleGroup
+                      variant='outline'
+                      size='sm'
+                      aria-label={t('Price display mode')}
+                      value={[showRechargePrice ? 'recharge' : 'standard']}
+                      onValueChange={(values) => {
+                        if (values.length) {
+                          void navigate({
+                            search: (previous) => ({
+                              ...previous,
+                              rechargePrice: values[0] === 'recharge',
+                            }),
+                            replace: true,
+                          })
+                        }
                       }}
+                    >
+                      <ToggleGroupItem value='standard'>
+                        {t('Standard')}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value='recharge'>
+                        {t('Recharge')}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    <ToggleGroup
+                      variant='outline'
+                      size='sm'
+                      aria-label={t('Token unit')}
+                      value={[tokenUnit]}
+                      onValueChange={(values) => {
+                        const value = values[0]
+                        if (value === 'M' || value === 'K') {
+                          void navigate({
+                            search: (previous) => ({
+                              ...previous,
+                              tokenUnit: value,
+                            }),
+                            replace: true,
+                          })
+                        }
+                      }}
+                    >
+                      <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
+                      <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </CardHeader>
+                <CardContent className='space-y-5'>
+                  {selectedGroups.includes(FILTER_ALL) && (
+                    <p className='text-muted-foreground text-xs'>
+                      {t(
+                        'Best available price uses the lowest group price for each model. The selected groups may differ.'
+                      )}
+                    </p>
+                  )}
+                  {first && second ? (
+                    <>
+                      <ModelComparisonTable
+                        models={[first, second]}
+                        selectedGroups={selectedGroups}
+                        options={options}
+                      />
+                      <div className='flex flex-wrap gap-3'>
+                        {[first, second].map((model, index) => (
+                          <Button
+                            key={model.model_name}
+                            variant='outline'
+                            role='link'
+                            className='max-w-full'
+                            render={
+                              <Link
+                                to='/pricing/$modelId'
+                                params={{ modelId: model.model_name }}
+                                search={{
+                                  ...backSearch,
+                                  group: selectedGroups[index],
+                                }}
+                              />
+                            }
+                          >
+                            <span className='truncate'>
+                              {t('Details')}: {model.model_name}
+                            </span>
+                          </Button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <EmptyState
+                      icon={GitCompareArrows}
+                      title={t('Choose two models to compare')}
+                      description={
+                        data.models.length < 2
+                          ? t('At least two models are needed for comparison.')
+                          : t('Select a model above to compare its pricing.')
+                      }
                     />
-                    <div className='flex flex-wrap gap-3'>
-                      {[first, second].map((model) => (
-                        <Button
-                          key={model.model_name}
-                          variant='outline'
-                          role='link'
-                          className='max-w-full'
-                          render={
-                            <Link
-                              to='/pricing/$modelId'
-                              params={{ modelId: model.model_name }}
-                              search={backSearch}
-                            />
-                          }
-                        >
-                          <span className='truncate'>
-                            {t('Details')}: {model.model_name}
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <EmptyState
-                    icon={GitCompareArrows}
-                    title={t('Choose two models to compare')}
-                    description={
-                      data.models.length < 2
-                        ? t('At least two models are needed for comparison.')
-                        : t('Select a model above to compare its pricing.')
-                    }
-                  />
-                )}
-              </CardContent>
-            </Card>
-          </>
-        )}
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </main>
       </PageTransition>
     </PublicLayout>
   )

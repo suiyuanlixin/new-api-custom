@@ -43,17 +43,23 @@ type ComparisonRow = { id: string; label: string; values: ReactNode[] }
 export function ModelComparisonTable(props: {
   models: [PricingModel, PricingModel]
   options: ModelPriceCellOptions
+  selectedGroups?: [string, string]
 }) {
   const { t } = useTranslation()
   // The shared price formatters read the current currency configuration.
   useSystemConfigStore((state) => state.config.currency)
   const options = props.options
   const tokenUnit = options.tokenUnit ?? 'M'
+  const modelOptions = props.models.map((_, index) => ({
+    ...options,
+    selectedGroup:
+      props.selectedGroups?.[index] ?? options.selectedGroup ?? FILTER_ALL,
+  }))
   const available = props.models.map(
-    (model) =>
-      !options.selectedGroup ||
-      options.selectedGroup === FILTER_ALL ||
-      model.enable_groups.includes(options.selectedGroup)
+    (model, index) =>
+      !modelOptions[index].selectedGroup ||
+      modelOptions[index].selectedGroup === FILTER_ALL ||
+      model.enable_groups.includes(modelOptions[index].selectedGroup)
   )
   const conditional = props.models.some(
     (model) =>
@@ -67,22 +73,22 @@ export function ModelComparisonTable(props: {
     rows.push({
       id: 'pricing',
       label: t('Pricing'),
-      values: props.models.map((model) => (
+      values: props.models.map((model, index) => (
         <ModelPriceCell
           key={model.model_name}
           model={model}
-          options={options}
+          options={modelOptions[index]}
         />
       )),
     })
     rows.push({
       id: 'cache',
       label: t('Cache Read'),
-      values: props.models.map((model) => (
+      values: props.models.map((model, index) => (
         <CachedPriceCell
           key={model.model_name}
           model={model}
-          options={options}
+          options={modelOptions[index]}
         />
       )),
     })
@@ -103,7 +109,8 @@ export function ModelComparisonTable(props: {
         if ((metric.type === 'request') !== (model.quota_type === 1)) {
           return null
         }
-        const ratio = getDisplayGroupRatio(model, options.selectedGroup)
+        const selectedGroup = modelOptions[index].selectedGroup
+        const ratio = getDisplayGroupRatio(model, selectedGroup)
         const price =
           metric.type === 'request'
             ? (model.model_price ?? Number.NaN) * ratio
@@ -116,7 +123,7 @@ export function ModelComparisonTable(props: {
                 options.showRechargePrice,
                 options.priceRate,
                 options.usdExchangeRate,
-                options.selectedGroup
+                selectedGroup
               )
             : formatPrice(
                 model,
@@ -125,7 +132,7 @@ export function ModelComparisonTable(props: {
                 options.showRechargePrice,
                 options.priceRate,
                 options.usdExchangeRate,
-                options.selectedGroup
+                selectedGroup
               )
         return { price, formatted }
       })
@@ -180,15 +187,6 @@ export function ModelComparisonTable(props: {
   }
 
   rows.push({
-    id: 'groups',
-    label: t('Groups'),
-    values: props.models.map((model) => (
-      <span key={model.model_name} className='break-words whitespace-normal'>
-        {model.enable_groups.join(', ') || '—'}
-      </span>
-    )),
-  })
-  rows.push({
     id: 'endpoints',
     label: t('Endpoints'),
     values: props.models.map((model) => (
@@ -226,6 +224,13 @@ export function ModelComparisonTable(props: {
             header: (
               <span className='font-mono break-all whitespace-normal'>
                 {model.model_name}
+                {props.selectedGroups && (
+                  <span className='text-muted-foreground mt-1 block text-xs font-normal'>
+                    {props.selectedGroups[index] === FILTER_ALL
+                      ? t('All Groups')
+                      : props.selectedGroups[index]}
+                  </span>
+                )}
               </span>
             ),
             cellClassName: 'align-top whitespace-normal',

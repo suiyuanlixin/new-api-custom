@@ -45,7 +45,8 @@ import { ModelBillingModeBadge } from './model-billing-mode-badge'
 
 export interface ModelCardProps {
   model: PricingModel
-  onClick: (modelName: string) => void
+  onClick?: (modelName: string) => void
+  compact?: boolean
   onCompare?: (modelName: string) => void
   priceRate?: number
   usdExchangeRate?: number
@@ -266,7 +267,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   }
 
   return (
-    <Card className='hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors'>
+    <Card
+      className={cn(
+        'hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors',
+        props.compact && 'h-auto gap-2 py-3'
+      )}
+    >
       <CardHeader className='flex flex-row items-start gap-3'>
         <div
           aria-hidden
@@ -294,42 +300,46 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             </p>
           )}
         </div>
-        <Actions className='shrink-0 gap-2'>
-          {props.onCompare && (
+        {!props.compact && (
+          <Actions className='shrink-0 gap-2'>
+            {props.onCompare && (
+              <Action
+                variant='outline'
+                size='icon'
+                className='size-8 p-1'
+                label={t('Compare model')}
+                onClick={() => props.onCompare?.(props.model.model_name)}
+              >
+                <GitCompareArrows aria-hidden className='size-4' />
+              </Action>
+            )}
+            <CopyButton
+              value={props.model.model_name}
+              tooltip={t('Copy model name')}
+              variant='outline'
+              className='text-muted-foreground hover:text-foreground size-8 p-1'
+              iconClassName='size-4'
+            />
             <Action
               variant='outline'
               size='icon'
               className='size-8 p-1'
-              label={t('Compare model')}
-              onClick={() => props.onCompare?.(props.model.model_name)}
+              label={t('Details')}
+              onClick={() => props.onClick?.(props.model.model_name || '')}
             >
-              <GitCompareArrows aria-hidden className='size-4' />
+              <ChevronRight aria-hidden className='size-4' />
             </Action>
-          )}
-          <CopyButton
-            value={props.model.model_name}
-            tooltip={t('Copy model name')}
-            variant='outline'
-            className='size-8'
-            iconClassName='size-3.5'
-          />
-          <Action
-            variant='outline'
-            size='icon'
-            className='size-8 p-1'
-            label={t('Details')}
-            onClick={() => props.onClick(props.model.model_name || '')}
-          >
-            <ChevronRight aria-hidden className='size-4.5' />
-          </Action>
-        </Actions>
+          </Actions>
+        )}
       </CardHeader>
-      <CardContent className='flex flex-1 flex-col gap-3'>
+      <CardContent
+        className={cn('flex flex-1 flex-col gap-3', props.compact && 'gap-2')}
+      >
         <div className='flex min-w-0 flex-col gap-1.5'>
           <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
             {props.model.description || t('No description available.')}
           </p>
-          {tags.length > 0 && (
+          {!props.compact && tags.length > 0 && (
             <div
               role='group'
               aria-label={t('Tags')}
@@ -366,7 +376,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             {priceSummary}
           </div>
         </div>
-        {(groups.length > 0 || endpoints.length > 0) && (
+        {!props.compact && (groups.length > 0 || endpoints.length > 0) && (
           <dl
             className={cn(
               'grid min-w-0 grid-cols-2 gap-3 text-xs',

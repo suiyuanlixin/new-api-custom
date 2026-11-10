@@ -88,6 +88,9 @@ interface ModelSelectorProps extends Pick<
   'id' | 'aria-label' | 'aria-describedby' | 'aria-invalid'
 > {
   showLabel?: boolean
+  renderOption?: (model: ModelOption) => React.ReactNode
+  popupClassName?: string
+  searchOnMobile?: boolean
   selectedModel: string
   models: ModelOption[]
   onModelChange: (value: string) => void
@@ -222,6 +225,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     onModelChange,
     className,
     disabled = false,
+    renderOption,
+    popupClassName,
+    searchOnMobile = false,
     ...triggerProps
   }) => {
     const { t } = useTranslation()
@@ -293,7 +299,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         filter={() => 1}
         shouldFilter={false}
       >
-        {!isMobile && (
+        {(!isMobile || searchOnMobile) && (
           <CommandInput
             placeholder={t('Search models...')}
             className='h-9'
@@ -305,37 +311,38 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         <CommandList
           className={isMobile ? '!max-h-full flex-1 p-2' : 'max-h-[300px]'}
         >
-          {Object.keys(filteredModels).length === 0 ? (
-            <div className='text-muted-foreground px-3 py-6 text-xs'>
-              {t('No model found.')}
-            </div>
-          ) : (
-            Object.entries(filteredModels).map(
-              ([category, categoryModels], categoryIndex) => (
-                <CommandGroup key={category}>
-                  {categoryIndex > 0 && (
-                    <div className='border-border my-1 border-t' />
+          {Object.entries(filteredModels).map(
+            ([category, categoryModels], categoryIndex) => (
+              <CommandGroup key={category}>
+                {categoryIndex > 0 && (
+                  <div className='border-border my-1 border-t' />
+                )}
+                <div
+                  className={cn(
+                    'text-muted-foreground px-2 py-1 font-medium',
+                    isMobile ? 'text-xs' : 'text-[10px]'
                   )}
-                  <div
+                >
+                  {t('{{category}} Models', { category })}
+                </div>
+                {categoryModels.map((model) => (
+                  <CommandItem
+                    key={model.value}
+                    value={model.value}
+                    aria-label={model.label}
+                    onSelect={handleModelChange}
                     className={cn(
-                      'text-muted-foreground px-2 py-1 font-medium',
-                      isMobile ? 'text-xs' : 'text-[10px]'
+                      'mb-0.5 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
+                      'transition-all duration-200',
+                      'hover:bg-accent',
+                      'data-[selected=true]:bg-accent',
+                      renderOption &&
+                        'block p-1 data-[selected=true]:ring-2 data-[selected=true]:ring-ring/50'
                     )}
                   >
-                    {t('{{category}} Models', { category })}
-                  </div>
-                  {categoryModels.map((model) => (
-                    <CommandItem
-                      key={model.value}
-                      value={model.value}
-                      onSelect={handleModelChange}
-                      className={cn(
-                        'mb-0.5 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
-                        'transition-all duration-200',
-                        'hover:bg-accent',
-                        'data-[selected=true]:bg-accent'
-                      )}
-                    >
+                    {renderOption ? (
+                      renderOption(model)
+                    ) : (
                       <div className='flex min-w-0 flex-1 items-center gap-1'>
                         <div
                           className={cn(
@@ -354,10 +361,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                           )}
                         />
                       </div>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
             )
           )}
         </CommandList>
@@ -401,7 +408,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
           }
         />
         <PopoverContent
-          className='bg-popover z-40 w-[90vw] max-w-[20em] rounded-lg border p-0 !shadow-none sm:w-[20em]'
+          className={cn(
+            'bg-popover z-40 w-[90vw] max-w-[20em] rounded-lg border p-0 !shadow-none sm:w-[20em]',
+            popupClassName
+          )}
           align='start'
           side='bottom'
           sideOffset={4}
