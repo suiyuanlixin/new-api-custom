@@ -16,244 +16,227 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { FILTER_ALL } from '../constants'
 import {
-  isDynamicPricingModel,
-  isUnconfiguredTaskUsageModel,
-} from '../lib/dynamic-price'
-import { getDisplayGroupRatio } from '../lib/model-helpers'
-import {
-  calculateTokenPrice,
-  formatPrice,
-  formatRequestPrice,
-} from '../lib/price'
-import type { PriceType, PricingModel } from '../types'
-import { CachedPriceCell } from './cached-price-cell'
-import { ModelPriceCell, type ModelPriceCellOptions } from './model-price-cell'
+  getComparisonPrices,
+  type ComparisonPrice,
+} from '../lib/comparison-pricing'
+import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
+import type { PricingModel } from '../types'
+import type { ModelPriceCellOptions } from './model-price-cell'
 
-type ComparisonRow = { id: string; label: string; values: ReactNode[] }
+type ComparisonRow = {
+  id: string
+  label: string
+  unit: string
+  prices: (ComparisonPrice | undefined)[]
+}
 
 export function ModelComparisonTable(props: {
   models: [PricingModel, PricingModel]
   options: ModelPriceCellOptions
   selectedGroups?: [string, string]
 }) {
-  const { t } = useTranslation()
-  // The shared price formatters read the current currency configuration.
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   useSystemConfigStore((state) => state.config.currency)
-  const options = props.options
-  const tokenUnit = options.tokenUnit ?? 'M'
-  const modelOptions = props.models.map((_, index) => ({
-    ...options,
-    selectedGroup:
-      props.selectedGroups?.[index] ?? options.selectedGroup ?? FILTER_ALL,
-  }))
-  const available = props.models.map(
-    (model, index) =>
-      !modelOptions[index].selectedGroup ||
-      modelOptions[index].selectedGroup === FILTER_ALL ||
-      model.enable_groups.includes(modelOptions[index].selectedGroup)
-  )
-  const conditional = props.models.some(
-    (model) =>
-      isDynamicPricingModel(model) ||
-      isUnconfiguredTaskUsageModel(model) ||
-      Boolean(model.billing_plugin_variants?.length)
-  )
-  const rows: ComparisonRow[] = []
-
-  if (conditional) {
-    rows.push({
-      id: 'pricing',
-      label: t('Pricing'),
-      values: props.models.map((model, index) => (
-        <ModelPriceCell
-          key={model.model_name}
-          model={model}
-          options={modelOptions[index]}
-        />
-      )),
+  const summaries = props.models.map((model, index) =>
+    getComparisonPrices(model, {
+      ...props.options,
+      selectedGroup:
+        props.selectedGroups?.[index] ?? props.options.selectedGroup,
     })
-    rows.push({
-      id: 'cache',
-      label: t('Cache Read'),
-      values: props.models.map((model, index) => (
-        <CachedPriceCell
-          key={model.model_name}
-          model={model}
-          options={modelOptions[index]}
-        />
-      )),
-    })
-  } else {
-    const metrics: { type: PriceType | 'request'; label: string }[] = [
-      { type: 'input', label: t('Input') },
-      { type: 'output', label: t('Output') },
-      { type: 'cache', label: t('Cache Read') },
-      { type: 'create_cache', label: t('Cache Creation') },
-      { type: 'image', label: t('Image Input') },
-      { type: 'audio_input', label: t('Audio Input') },
-      { type: 'audio_output', label: t('Audio Output') },
-      { type: 'request', label: t('Per-request') },
-    ]
-    for (const metric of metrics) {
-      const prices = props.models.map((model, index) => {
-        if (!available[index]) return null
-        if ((metric.type === 'request') !== (model.quota_type === 1)) {
-          return null
-        }
-        const selectedGroup = modelOptions[index].selectedGroup
-        const ratio = getDisplayGroupRatio(model, selectedGroup)
-        const price =
-          metric.type === 'request'
-            ? (model.model_price ?? Number.NaN) * ratio
-            : calculateTokenPrice(model, metric.type, ratio)
-        if (!Number.isFinite(price) || price < 0) return null
-        const formatted =
-          metric.type === 'request'
-            ? formatRequestPrice(
-                model,
-                options.showRechargePrice,
-                options.priceRate,
-                options.usdExchangeRate,
-                selectedGroup
-              )
-            : formatPrice(
-                model,
-                metric.type,
-                tokenUnit,
-                options.showRechargePrice,
-                options.priceRate,
-                options.usdExchangeRate,
-                selectedGroup
-              )
-        return { price, formatted }
-      })
-      if (prices.every((price) => price === null)) continue
-      rows.push({
-        id: metric.type,
-        label: metric.label,
-        values: prices.map((price, index) => {
-          if (!price) {
-            return (
-              <span
-                key={props.models[index].model_name}
-                aria-label={t('Not available')}
-              >
-                —
-              </span>
-            )
-          }
-          const other = prices[1 - index]
-          const lower = other != null && price.price < other.price
-          return (
-            <div
-              key={props.models[index].model_name}
-              className='flex flex-wrap items-baseline gap-2'
-            >
-              <span className='font-mono font-semibold tabular-nums'>
-                {price.formatted}
-              </span>
-              <span className='text-muted-foreground text-xs'>
-                /{' '}
-                {metric.type === 'request'
-                  ? t('request')
-                  : t('{{unit}} tokens', {
-                      unit: tokenUnit === 'K' ? '1K' : '1M',
-                    })}
-              </span>
-              {lower && <Badge variant='secondary'>{t('Lower price')}</Badge>}
-            </div>
-          )
-        }),
-      })
-    }
-    if (rows.length === 0) {
-      rows.push({
-        id: 'unset',
-        label: t('Pricing'),
-        values: props.models.map((model) => (
-          <span key={model.model_name}>{t('Unset price')}</span>
-        )),
-      })
+  )
+  const rows = new Map<string, ComparisonRow>()
+  for (const [index, summary] of summaries.entries()) {
+    for (const price of summary.entries) {
+      const label = price.schemaLabel
+        ? taskPriceLabel(price.description, price.label, i18n.language)
+        : t(price.label)
+      let unit = price.unit
+      if (unit.endsWith(' tokens')) {
+        unit = t('{{unit}} tokens', { unit: unit.split(' ')[0] })
+      } else {
+        unit = taskUsageUnitLabel(
+          { unit: price.unit, unitLabel: price.unitLabel },
+          i18n.language,
+          t(price.unit)
+        )
+      }
+      const row = rows.get(price.key) ?? {
+        id: price.key,
+        label,
+        unit,
+        prices: [undefined, undefined],
+      }
+      row.prices[index] = price
+      rows.set(price.key, row)
     }
   }
-
-  rows.push({
-    id: 'endpoints',
-    label: t('Endpoints'),
-    values: props.models.map((model) => (
-      <span key={model.model_name} className='break-words whitespace-normal'>
-        {model.supported_endpoint_types?.join(', ') || '—'}
-      </span>
-    )),
-  })
+  const notices = [
+    ...new Set(
+      summaries.flatMap((summary) => (summary.notice ? [summary.notice] : []))
+    ),
+  ]
 
   return (
-    <div className='space-y-3'>
-      {conditional && (
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Conditional prices depend on usage, provider, and billing rules. Open model details for the full pricing breakdown.'
-          )}
-        </p>
-      )}
-      <StaticDataTable
+    <div className='space-y-4'>
+      <StaticDataTable<ComparisonRow>
+        className='rounded-xl'
         tableProps={{ 'aria-label': t('Model price comparison') }}
-        tableClassName='min-w-[600px] table-fixed'
+        tableClassName='min-w-[600px] table-fixed [&_td]:px-5 [&_td]:py-5 [&_th]:h-auto [&_th]:px-5 [&_th]:py-5 [&_[data-comparison-price]]:font-mono [&_[data-comparison-price]]:text-lg [&_[data-comparison-price]]:font-semibold'
         columns={[
           {
             id: 'metric',
-            header: t('Comparison item'),
-            className: 'w-36',
-            cell: (row: ComparisonRow) => (
-              <span className='text-muted-foreground whitespace-normal'>
-                {row.label}
-              </span>
+            header: t('Billing item'),
+            className: 'w-[28%]',
+            cellClassName: 'align-middle whitespace-normal',
+            cell: (row) => (
+              <div className='space-y-1.5'>
+                <span className='font-medium'>{row.label}</span>{' '}
+                <span
+                  data-table-text='secondary'
+                  className='text-muted-foreground block text-xs'
+                >
+                  / {row.unit}
+                </span>
+              </div>
             ),
           },
           ...props.models.map((model, index) => ({
             id: `model-${index}`,
             header: (
-              <span className='font-mono break-all whitespace-normal'>
-                {model.model_name}
-                {props.selectedGroups && (
-                  <span className='text-muted-foreground mt-1 block text-xs font-normal'>
-                    {props.selectedGroups[index] === FILTER_ALL
-                      ? t('All Groups')
-                      : props.selectedGroups[index]}
-                  </span>
-                )}
-              </span>
+              <div className='space-y-1.5'>
+                <span className='block font-mono break-all whitespace-normal'>
+                  {model.model_name}
+                </span>
+                <span
+                  data-table-text='secondary'
+                  className='text-muted-foreground block text-xs font-normal'
+                >
+                  {(props.selectedGroups?.[index] ??
+                    props.options.selectedGroup ??
+                    FILTER_ALL) === FILTER_ALL
+                    ? t('Best available price')
+                    : (props.selectedGroups?.[index] ??
+                      props.options.selectedGroup)}
+                </span>
+              </div>
             ),
-            cellClassName: 'align-top whitespace-normal',
+            cellClassName: (row: ComparisonRow) => {
+              const price = row.prices[index]
+              const other = row.prices[1 - index]
+              return cn(
+                'align-middle whitespace-normal',
+                price?.comparable &&
+                  other?.comparable &&
+                  price.max < other.min &&
+                  'bg-success/5'
+              )
+            },
             cell: (row: ComparisonRow) => {
-              if (
-                !available[index] &&
-                row.id !== 'groups' &&
-                row.id !== 'endpoints'
-              ) {
+              const price = row.prices[index]
+              const other = row.prices[1 - index]
+              if (!price) {
                 return (
-                  <span className='text-muted-foreground'>
-                    {t('Unavailable in this group')}
+                  <span className='text-muted-foreground text-sm'>
+                    {summaries[index].entries.length === 0 &&
+                    summaries[index].notice
+                      ? t(summaries[index].notice)
+                      : '—'}
                   </span>
                 )
               }
-              return row.values[index]
+              const lower =
+                price.comparable && other?.comparable && price.max < other.min
+              const equal =
+                price.comparable && other?.comparable && price.min === other.min
+              return (
+                <div className='space-y-2.5'>
+                  <span
+                    data-comparison-price
+                    className={cn(
+                      'block font-mono text-lg font-semibold break-words tabular-nums',
+                      lower && 'text-success'
+                    )}
+                  >
+                    {price.formatted}
+                  </span>
+                  {price.comparable &&
+                    other?.comparable &&
+                    Math.max(price.max, other.max) > 0 && (
+                      <div
+                        aria-hidden
+                        className='bg-muted h-1.5 max-w-48 overflow-hidden rounded-full'
+                      >
+                        <div
+                          className={cn(
+                            'h-full rounded-full',
+                            lower ? 'bg-success/60' : 'bg-foreground/20'
+                          )}
+                          style={{
+                            width: `${(price.max / Math.max(price.max, other.max)) * 100}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                  {lower && (
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                      <Badge
+                        variant='secondary'
+                        className='bg-success/10 text-success'
+                      >
+                        {t('Lower price')}
+                      </Badge>
+                      <span
+                        data-table-text='secondary'
+                        className='text-success text-xs'
+                      >
+                        {t('Lower by {{percent}}%', {
+                          percent: formatNumber(
+                            (1 - price.max / other.min) * 100,
+                            locale
+                          ),
+                        })}
+                      </span>
+                    </div>
+                  )}
+                  {equal && (
+                    <span
+                      data-table-text='secondary'
+                      className='text-muted-foreground block text-xs'
+                    >
+                      {t('Same price')}
+                    </span>
+                  )}
+                </div>
+              )
             },
           })),
         ]}
-        data={rows}
+        data={[...rows.values()]}
         getRowKey={(row) => row.id}
+        emptyContent={
+          <span className='text-muted-foreground'>
+            {notices.map((notice) => t(notice)).join(' · ') || t('Unset price')}
+          </span>
+        }
       />
-      <p className='text-muted-foreground text-xs'>
+      {notices.map((notice) => (
+        <p key={notice} className='text-muted-foreground text-xs leading-6'>
+          {t(notice)}
+        </p>
+      ))}
+      <p className='text-muted-foreground text-xs leading-6'>
         {t(
           'A dash means that this price item is not available. Only prices with the same billing unit are highlighted.'
         )}

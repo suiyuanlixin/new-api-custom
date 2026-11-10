@@ -24,8 +24,16 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18next from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
@@ -38,9 +46,14 @@ import {
 } from '@/stores/system-config-store'
 
 import { Pricing } from '..'
-import { ModelCard } from '../components/model-card'
 import { ModelComparison } from '../components/model-comparison'
+import { ModelComparisonEstimator } from '../components/model-comparison-estimator'
 import { ModelComparisonTable } from '../components/model-comparison-table'
+import {
+  estimateComparisonCost,
+  getComparisonPrices,
+} from '../lib/comparison-pricing'
+import type { ExtraTokenValues } from '../lib/tier-expr'
 import type { PricingModel } from '../types'
 
 const clients: QueryClient[] = []
@@ -129,6 +142,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  void i18next.changeLanguage('en')
   clients.splice(0).forEach((client) => client.clear())
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
   vi.unstubAllGlobals()
@@ -143,43 +157,37 @@ afterEach(() => {
   }
 })
 
-describe('model comparison', () => {
-  it('keeps the displayed group filter when replacing a model restored with an unsupported group', async () => {
-    const user = userEvent.setup()
-    await renderComparison(
-      '/pricing/compare?first=model-a&firstGroup=premium',
-      [
-        model({ enable_groups: ['default'] }),
-        model({
-          id: 2,
-          model_name: 'premium-model',
-          enable_groups: ['premium'],
-        }),
-      ]
-    )
-    expect(
-      await screen.findByRole('combobox', { name: 'First model group' })
-    ).toHaveValue('All Groups')
-    await user.click(screen.getByRole('combobox', { name: 'First model' }))
-    await user.click(screen.getByRole('option', { name: 'premium-model' }))
-    await waitFor(() =>
-      expect(
-        screen.getByRole('combobox', { name: 'First model' })
-      ).toHaveTextContent('premium-model')
-    )
-    expect(
-      screen.getByRole('combobox', { name: 'First model group' })
-    ).toHaveValue('All Groups')
-  })
+const zeroExtras: ExtraTokenValues = {
+  cacheReadTokens: 0,
+  cacheCreateTokens: 0,
+  cacheCreate1hTokens: 0,
+  cacheCreate12hTokens: 0,
+  imageTokens: 0,
+  imageCacheTokens: 0,
+  imageOutputTokens: 0,
+  audioInputTokens: 0,
+  audioOutputTokens: 0,
+}
 
-  it('uses the model square header and page width while keeping group selectors above the model cards', async () => {
-    await renderComparison('/pricing/compare?first=model-a&second=model-b')
+describe('model comparison', () => {
+  it('uses matching section titles, full-width stacked group and card selectors, and one clear action', async () => {
+    const router = await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium'
+    )
     const title = await screen.findByRole('heading', {
       name: 'Model comparison',
     })
     expect(title.closest('header')).toHaveClass('pt-5', 'sm:pt-7')
-    expect(title.closest('.max-w-\\[1800px\\]')).not.toBeNull()
+    expect(
+      screen.queryByRole('heading', { name: 'First model' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Second model' })
+    ).not.toBeInTheDocument()
     const section = screen.getByRole('region', { name: 'Models to compare' })
+    expect(
+      within(section).getByRole('heading', { name: 'Models to compare' })
+    ).toHaveClass('text-base', 'font-medium')
     expect(
       within(section)
         .getAllByRole('combobox')
@@ -190,24 +198,52 @@ describe('model comparison', () => {
       'Second model group',
       'Second model',
     ])
+    const trigger = screen.getByRole('combobox', { name: 'First model' })
     expect(
-      within(section).queryByRole('button', { name: 'Copy model name' })
+      within(trigger).getByRole('heading', { name: 'model-a' })
+    ).toBeVisible()
+    expect(trigger.querySelector('[data-slot=card]')).toHaveAttribute(
+      'data-card-hover',
+      'false'
+    )
+    expect(trigger.querySelector('[data-slot=card]')?.parentElement).toBe(
+      trigger
+    )
+    expect(
+      trigger.querySelector(
+        '[data-slot=card-header] svg.lucide-chevrons-up-down'
+      )
+    ).not.toBeNull()
+    expect(within(trigger).queryByRole('button')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Swap models' })
     ).not.toBeInTheDocument()
     expect(
-      within(section).queryByRole('button', { name: 'Details' })
-    ).not.toBeInTheDocument()
+      screen.getAllByRole('button', { name: 'Clear selection' })
+    ).toHaveLength(1)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Clear selection' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('table', { name: 'Model price comparison' })
+      ).not.toBeInTheDocument()
+    )
+    expect(router.state.location.search.first).toBeUndefined()
+    expect(router.state.location.search.second).toBeUndefined()
     expect(
-      screen.queryByRole('combobox', { name: 'Model Group' })
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'Clear selection' })
+    ).toBeDisabled()
   })
 
-  it('filters the model dropdown by the group selected first and renders compact catalog cards with search', async () => {
+  it('filters model cards by the group selected first and supports searching and keyboard selection', async () => {
     const user = userEvent.setup()
     await renderComparison('/pricing/compare', [
       model({ enable_groups: ['default'] }),
       model({
         id: 2,
         model_name: 'premium-model',
+        vendor_name: 'Example',
         enable_groups: ['premium'],
         description: 'Premium description',
         tags: 'tag',
@@ -223,25 +259,39 @@ describe('model comparison', () => {
     expect(
       screen.queryByRole('option', { name: 'model-a' })
     ).not.toBeInTheDocument()
+    expect(option).toHaveClass('p-0', 'rounded-xl', '[&>svg]:hidden')
     expect(
       within(option).getByRole('heading', { name: 'premium-model' })
     ).toBeVisible()
     expect(within(option).getByText('Premium description')).toBeVisible()
     expect(within(option).getByText('$6')).toBeVisible()
+    expect(option.querySelector('[data-slot=card]')).toHaveAttribute(
+      'data-card-hover',
+      'false'
+    )
     expect(within(option).queryByRole('button')).not.toBeInTheDocument()
     expect(within(option).queryByText('Groups')).not.toBeInTheDocument()
     expect(within(option).queryByText('Endpoints')).not.toBeInTheDocument()
     expect(within(option).queryByText('Tags')).not.toBeInTheDocument()
+    expect(screen.getByText('Other Models')).toHaveClass(
+      'text-sm',
+      'font-semibold'
+    )
     await user.type(screen.getByPlaceholderText('Search models...'), 'missing')
     expect(await screen.findByText('No model found.')).toBeVisible()
     await user.clear(screen.getByPlaceholderText('Search models...'))
-    await user.click(screen.getByRole('option', { name: 'premium-model' }))
+    await user.keyboard('{ArrowDown}{Enter}')
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'First model' })
+      ).toHaveTextContent('premium-model')
+    )
     expect(
       screen.getByRole('combobox', { name: 'First model' })
-    ).toHaveTextContent('premium-model')
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('limits groups to the selected model and restores the full group list when the model is cleared', async () => {
+  it('limits group choices to the selected model and restores all groups after clearing', async () => {
     const user = userEvent.setup()
     await renderComparison('/pricing/compare?first=model-a', [
       model({ enable_groups: ['default'] }),
@@ -255,79 +305,14 @@ describe('model comparison', () => {
       screen.queryByRole('option', { name: 'premium' })
     ).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
-    await user.click(
-      screen.getAllByRole('button', { name: 'Clear selection' })[0]
-    )
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
     await user.click(
       screen.getByRole('combobox', { name: 'First model group' })
     )
     expect(await screen.findByRole('option', { name: 'premium' })).toBeVisible()
   })
 
-  it('preserves independent model groups through URL restoration and model swapping', async () => {
-    const user = userEvent.setup()
-    const router = await renderComparison(
-      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default'
-    )
-    const table = await screen.findByRole('table', {
-      name: 'Model price comparison',
-    })
-    const input = within(table).getByRole('row', { name: /^Input / })
-    expect(
-      within(input)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent)
-    ).toEqual(['Input', '$6/ 1M tokens', '$4/ 1M tokensLower price'])
-    await user.click(screen.getByRole('button', { name: 'Swap models' }))
-    await waitFor(() =>
-      expect(router.state.location.search).toMatchObject({
-        first: 'model-b',
-        second: 'model-a',
-        firstGroup: 'default',
-        secondGroup: 'premium',
-      })
-    )
-    expect(
-      screen.getByRole('combobox', { name: 'First model group' })
-    ).toHaveValue('default')
-    expect(
-      screen.getByRole('combobox', { name: 'Second model group' })
-    ).toHaveValue('premium')
-  })
-
-  it('falls back to all supported groups when a restored group does not contain the selected model', async () => {
-    await renderComparison(
-      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium',
-      [
-        model({ enable_groups: ['default'] }),
-        model({ id: 2, model_name: 'model-b' }),
-      ]
-    )
-    expect(
-      await screen.findByRole('combobox', { name: 'First model group' })
-    ).toHaveValue('All Groups')
-    const input = screen.getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('$2')
-    expect(
-      within(input).queryByText('Unavailable in this group')
-    ).not.toBeInTheDocument()
-  })
-  it('shows loading feedback until the pricing request resolves', async () => {
-    let resolvePricing!: (result: unknown) => void
-    vi.spyOn(api, 'get').mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolvePricing = resolve
-        })
-    )
-    await renderComparison('/pricing/compare', null)
-    expect(await screen.findByText('Loading...')).toBeVisible()
-    resolvePricing({ data: { success: true, data: [], vendors: [] } })
-    expect(await screen.findByText('No models available')).toBeVisible()
-    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
-  })
-
-  it('keeps model names visible on mobile and uses the shared drawer to select the second model', async () => {
+  it('uses a searchable mobile drawer with card options and restores focus after choosing', async () => {
     Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
       configurable: true,
       value: vi.fn(),
@@ -335,9 +320,7 @@ describe('model comparison', () => {
     vi.stubGlobal('innerWidth', 390)
     const user = userEvent.setup()
     await renderComparison('/pricing/compare?first=model-a')
-    const first = await screen.findByRole('combobox', { name: 'First model' })
-    expect(within(first).getByText('model-a')).not.toHaveClass('hidden')
-    const second = screen.getByRole('combobox', { name: 'Second model' })
+    const second = await screen.findByRole('combobox', { name: 'Second model' })
     await user.click(second)
     const drawer = await screen.findByRole('dialog', { name: 'Select Model' })
     await user.type(
@@ -355,35 +338,11 @@ describe('model comparison', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
     expect(second).toHaveAttribute('aria-expanded', 'false')
-    expect(within(second).getByText('model-b')).not.toHaveClass('hidden')
-    expect(
-      screen
-        .getByRole('region', { name: 'Models to compare' })
-        .querySelector('.grid')
-    ).toHaveClass('grid-cols-1', 'md:grid-cols-2')
-    await user.click(
-      screen.getByRole('combobox', { name: 'First model group' })
-    )
-    await user.click(await screen.findByRole('option', { name: 'premium' }))
-    expect(
-      screen.getByRole('combobox', { name: 'First model group' })
-    ).toHaveValue('premium')
-  })
-  it('places the compare action before existing card actions and activates it with the keyboard', async () => {
-    const user = userEvent.setup()
-    const compare = vi.fn()
-    const details = vi.fn()
-    render(<ModelCard model={model()} onClick={details} onCompare={compare} />)
-    const button = screen.getByRole('button', { name: 'Compare model' })
-    expect(screen.getAllByRole('button')[0]).toBe(button)
-    await user.tab()
-    expect(button).toHaveFocus()
-    await user.keyboard('{Enter}')
-    expect(compare).toHaveBeenCalledWith('model-a')
-    expect(details).not.toHaveBeenCalled()
+    expect(second).toHaveTextContent('model-b')
+    expect(second).toHaveFocus()
   })
 
-  it('carries card price settings into comparison and updates prices after selecting a different second model', async () => {
+  it('carries catalog settings into selection, price rows and the shared estimator', async () => {
     const user = userEvent.setup()
     const router = await renderComparison(
       '/pricing/?group=premium&tokenUnit=K&rechargePrice=true'
@@ -400,14 +359,8 @@ describe('model comparison', () => {
       tokenUnit: 'K',
       rechargePrice: true,
     })
-    expect(screen.getByRole('button', { name: 'Swap models' })).toBeDisabled()
-
     await user.click(screen.getByRole('combobox', { name: 'Second model' }))
-    const search = screen.getByPlaceholderText('Search models...')
-    await user.type(search, 'model-b')
-    expect(
-      screen.queryByRole('option', { name: 'model-a' })
-    ).not.toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Search models...'), 'model-b')
     await user.keyboard('{ArrowDown}{Enter}')
     const table = await screen.findByRole('table', {
       name: 'Model price comparison',
@@ -415,21 +368,7 @@ describe('model comparison', () => {
     const input = within(table).getByRole('row', { name: /^Input / })
     expect(input).toHaveTextContent('$0.003')
     expect(input).toHaveTextContent('$0.006')
-    expect(
-      screen.getByRole('combobox', { name: 'Second model' })
-    ).toHaveAttribute('aria-expanded', 'false')
-    await user.click(screen.getByRole('button', { name: 'Swap models' }))
-    await waitFor(() =>
-      expect(router.state.location.search).toMatchObject({
-        first: 'model-b',
-        second: 'model-a',
-      })
-    )
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((cell) => cell.textContent)
-    ).toEqual(['Comparison item', 'model-bpremium', 'model-apremium'])
+    expect(within(input).getByText('Lower by 50%')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '/1M' }))
     await waitFor(() => expect(input).toHaveTextContent('$3'))
     await user.click(screen.getByRole('button', { name: 'Standard' }))
@@ -445,26 +384,21 @@ describe('model comparison', () => {
     })
   })
 
-  it('restores both model selections from the URL and changes only the selected model group price', async () => {
+  it('restores independent groups from the URL and changes only one price column', async () => {
     const user = userEvent.setup()
-    await renderComparison('/pricing/compare?first=model-a&second=model-b')
-    const table = await screen.findByRole('table', {
-      name: 'Model price comparison',
-    })
-    expect(
-      screen.getByRole('combobox', { name: 'First model' })
-    ).toHaveTextContent('model-a')
-    expect(
-      screen.getByRole('combobox', { name: 'Second model' })
-    ).toHaveTextContent('model-b')
-    const input = within(table).getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('$2')
+    await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default'
+    )
+    const row = await screen.findByRole('row', { name: /^Input / })
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('$6')
+    expect(cells[2]).toHaveTextContent('$4')
     await user.click(
       screen.getByRole('combobox', { name: 'Second model group' })
     )
     await user.click(screen.getByRole('option', { name: 'premium' }))
-    await waitFor(() => expect(input).toHaveTextContent('$12'))
-    expect(input).toHaveTextContent('$2')
+    await waitFor(() => expect(cells[2]).toHaveTextContent('$12'))
+    expect(cells[1]).toHaveTextContent('$6')
   })
 
   it.each([
@@ -488,7 +422,7 @@ describe('model comparison', () => {
       'Choose two models to compare',
     ],
   ] as const)(
-    'shows an actionable empty state for %s without inventing prices',
+    'shows an actionable state for %s',
     async (_, models, entry, message) => {
       await renderComparison(entry, [...models])
       expect(await screen.findByText(message)).toBeVisible()
@@ -498,7 +432,7 @@ describe('model comparison', () => {
       if (models.length === 1) {
         expect(
           screen.getByRole('combobox', { name: 'Second model' })
-        ).toBeDisabled()
+        ).toHaveAttribute('aria-disabled', 'true')
       }
       if (entry.includes('removed')) {
         expect(
@@ -508,11 +442,17 @@ describe('model comparison', () => {
     }
   )
 
-  it('shows a retry action after the pricing request fails and recovers when it succeeds', async () => {
-    const request = vi
-      .spyOn(api, 'get')
-      .mockRejectedValueOnce(new Error('pricing unavailable'))
+  it('shows loading, then a retry action on request failure, and recovers', async () => {
+    let rejectPricing!: (reason: Error) => void
+    const request = vi.spyOn(api, 'get').mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectPricing = reject
+        })
+    )
     await renderComparison('/pricing/compare', null)
+    expect(await screen.findByText('Loading...')).toBeVisible()
+    rejectPricing(new Error('unavailable'))
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
     request.mockResolvedValueOnce({
       data: { success: true, data: [], vendors: [] },
@@ -522,67 +462,243 @@ describe('model comparison', () => {
   })
 })
 
-describe('comparison price semantics', () => {
-  it('applies each selected group to dynamic usage prices independently', () => {
+describe('comparison price items', () => {
+  it('keeps five-minute and thirty-minute cache writes in separate comparison rows', () => {
     render(
       <ModelComparisonTable
         models={[
           model({
             billing_mode: 'tiered_expr',
-            billing_expr: 'tier("base", u("seconds") * 0.4)',
-            billing_usage_schema: {
-              seconds: { type: 'number', unit: 'second' },
-            },
+            billing_expr: 'tier("base", p * 2 + c * 6 + cc * 2.5 + cc1h * 4)',
           }),
           model({
             id: 2,
             model_name: 'model-b',
             billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", p * 2 + c * 6 + cc * 3 + cc12h * 6)',
+          }),
+        ]}
+        options={{}}
+      />
+    )
+    const fiveMinutes = screen.getByRole('row', {
+      name: /^Cache Write \(5m\) /,
+    })
+    const thirtyMinutes = screen.getByRole('row', {
+      name: /^Cache Write \(30m\) /,
+    })
+    expect(fiveMinutes).toHaveTextContent('$2.5')
+    expect(thirtyMinutes).toHaveTextContent('$3')
+    expect(
+      within(fiveMinutes).queryByText('Lower price')
+    ).not.toBeInTheDocument()
+    expect(
+      within(thirtyMinutes).queryByText('Lower price')
+    ).not.toBeInTheDocument()
+  })
+  it('never falls back to legacy ratios when expression pricing is unconfigured', () => {
+    expect(
+      getComparisonPrices(
+        model({ billing_mode: 'tiered_expr', billing_expr: '' }),
+        {}
+      )
+    ).toEqual({ entries: [], notice: 'Not configured' })
+  })
+  it.each(['zhCN', 'zhTW', 'en', 'fr', 'ja', 'ru', 'vi', 'invalid_locale'])(
+    'formats the price difference safely in interface language %s',
+    async (language) => {
+      await act(async () => {
+        await i18next.changeLanguage(language)
+      })
+      render(
+        <ModelComparisonTable
+          models={[
+            model(),
+            model({ id: 2, model_name: 'model-b', model_ratio: 3 }),
+          ]}
+          options={{}}
+        />
+      )
+      const row = screen.getByRole('row', { name: /^Input / })
+      expect(row).toHaveTextContent(/Lower by 66[.,]67%/)
+      await act(async () => {
+        await i18next.changeLanguage('en')
+      })
+      expect(row).toHaveTextContent('Lower by 66.67%')
+    }
+  )
+
+  it('keeps equal-priced cache reads and legacy cache TTLs visible and formats task token prices in the selected token unit', () => {
+    expect(
+      getComparisonPrices(
+        model({
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", p * 2 + c * 6 + cr * 2)',
+        }),
+        {}
+      ).entries.some((entry) => entry.label === 'Cache Read')
+    ).toBe(true)
+    expect(
+      getComparisonPrices(
+        model({ model_name: 'claude-model', create_cache_ratio: 1.25 }),
+        {}
+      ).entries.find((entry) => entry.label === 'Cache Write (1h)')
+    ).toMatchObject({ min: 4, formatted: '$4' })
+    expect(
+      getComparisonPrices(
+        model({
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", u("tokens") * 70 / 1000000)',
+          billing_usage_schema: { tokens: { type: 'number', unit: 'token' } },
+        }),
+        { tokenUnit: 'K' }
+      ).entries[0]
+    ).toMatchObject({ min: 0.07, formatted: '$0.07', unit: '1K tokens' })
+  })
+
+  it('includes every provider variant and refuses to rank partial provider prices as a definite cheaper option', () => {
+    const result = getComparisonPrices(
+      model({
+        billing_plugin_variants: [
+          {
+            plugin_key: 'a',
+            plugin_name: 'A',
             billing_expr: 'tier("base", u("seconds") * 0.4)',
             billing_usage_schema: {
               seconds: { type: 'number', unit: 'second' },
             },
-          }),
-        ]}
-        selectedGroups={['premium', 'default']}
-        options={{}}
-      />
+          },
+          {
+            plugin_key: 'b',
+            plugin_name: 'B',
+            billing_expr: 'tier("base", u("seconds") * 0.8)',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          },
+          {
+            plugin_key: 'c',
+            plugin_name: 'C',
+            billing_expr: '',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          },
+        ],
+      }),
+      {}
     )
-    const row = screen.getByRole('row', { name: /^Pricing / })
-    const cells = within(row).getAllByRole('cell')
-    expect(cells[1]).toHaveTextContent('1.2/s')
-    expect(cells[2]).toHaveTextContent('0.4/s')
+    expect(result.entries[0]).toMatchObject({
+      min: 0.4,
+      max: 0.8,
+      formatted: '$0.4 – $0.8',
+      comparable: false,
+    })
+    expect(result.notice).toBe('Not configured for some providers')
   })
 
-  it('preserves zero prices and highlights the lower price while keeping long model names inside a scrollable table', () => {
-    const longName = `provider/${'very-long-model-name-'.repeat(10)}`
+  it('aligns dynamic and legacy input, output and every configured cache item without endpoints or a pricing catch-all row', () => {
+    const dynamic = model({
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'tier("base", p * 2 + c * 6 + cr * 0 + cc * 2.5 + cc1h * 4 + cc12h * 5 + img_cr * 0.2 + img_o * 10)',
+    })
     render(
       <ModelComparisonTable
         models={[
-          model({ model_name: longName, cache_ratio: 0 }),
+          dynamic,
           model({
             id: 2,
             model_name: 'model-b',
             model_ratio: 2,
             cache_ratio: 0.5,
+            create_cache_ratio: 1.25,
           }),
         ]}
-        options={{ tokenUnit: 'M', selectedGroup: 'premium' }}
+        options={{}}
       />
     )
-    const table = screen.getByRole('table', { name: 'Model price comparison' })
-    const cache = within(table).getByRole('row', { name: /^Cache Read / })
-    expect(cache).toHaveTextContent('$0')
-    expect(cache).toHaveTextContent('$6')
-    expect(within(cache).getByText('Lower price')).toBeVisible()
+    for (const name of [
+      'Input',
+      'Output',
+      'Cache Read',
+      'Cache Write (5m)',
+      'Cache Write (1h)',
+      'Cache Write (12h)',
+      'Image Cache',
+      'Image Out',
+    ]) {
+      expect(
+        screen.getByRole('row', {
+          name: new RegExp(`^${name.replaceAll(/[()]/g, '\\$&')} /`),
+        })
+      ).toBeVisible()
+    }
     expect(
-      within(table).getByRole('columnheader', { name: longName })
-    ).toHaveTextContent(longName)
-    expect(table).toHaveClass('min-w-[600px]')
+      screen.queryByRole('row', { name: /^Pricing / })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Endpoints')).not.toBeInTheDocument()
+    const cache = screen.getByRole('row', { name: /^Cache Read / })
+    expect(cache).toHaveTextContent('$0')
+    expect(within(cache).getByText('Lower by 100%')).toBeVisible()
+    const table = screen.getByRole('table', { name: 'Model price comparison' })
+    expect(table).toHaveClass('[&_td]:py-5', '[&_td]:px-5')
     expect(table.parentElement).toHaveClass('overflow-x-auto')
   })
 
-  it('does not compare token prices with per-request prices', () => {
+  it('includes fields configured only in later tiers and shows ranges without claiming a cheaper conditional price', () => {
+    const prices = getComparisonPrices(
+      model({
+        billing_mode: 'tiered_expr',
+        billing_expr:
+          'len > 100 ? tier("long", p * 8 + c * 12 + cc1h * 6) : tier("short", p * 2 + c * 4)',
+      }),
+      {}
+    )
+    expect(
+      prices.entries.find((entry) => entry.label === 'Input')
+    ).toMatchObject({ min: 2, max: 8, comparable: false })
+    expect(
+      prices.entries.some((entry) => entry.label === 'Cache Write (1h)')
+    ).toBe(true)
+  })
+
+  it('separates task quantity units from token or per-request prices and never invents unconfigured prices', () => {
+    render(
+      <ModelComparisonTable
+        models={[
+          model({
+            billing_mode: 'tiered_expr',
+            billing_expr: 'tier("base", u("seconds") * 0.4)',
+            billing_usage_schema: {
+              seconds: {
+                type: 'number',
+                unit: 'second',
+                description: { en: 'Video generation unit price' },
+              },
+            },
+          }),
+          model({
+            id: 2,
+            model_name: 'unconfigured',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          }),
+        ]}
+        options={{ tokenUnit: 'K' }}
+      />
+    )
+    const row = screen.getByRole('row', {
+      name: /^Video generation unit price /,
+    })
+    expect(row).toHaveTextContent('$0.4')
+    expect(row).toHaveTextContent('/ second')
+    expect(row).toHaveTextContent('Not configured')
+    expect(screen.queryByText('Lower price')).not.toBeInTheDocument()
+  })
+
+  it('keeps token and per-request prices in separate rows', () => {
     render(
       <ModelComparisonTable
         models={[
@@ -598,52 +714,214 @@ describe('comparison price semantics', () => {
       />
     )
     expect(screen.queryByText('Lower price')).not.toBeInTheDocument()
-    const request = screen.getByRole('row', { name: /^Per-request / })
-    expect(request).toHaveTextContent('$0.01')
-    expect(request).toHaveTextContent('/ request')
+    expect(
+      screen.getByRole('row', { name: /^Per-request / })
+    ).toHaveTextContent('$0.01')
   })
 
-  it('marks a model unavailable instead of falling back to its cheapest group', () => {
+  it('marks unavailable groups and preserves long model names in the header', () => {
+    const name = `provider/${'long-model-name-'.repeat(10)}`
     render(
       <ModelComparisonTable
         models={[
           model(),
-          model({ id: 2, model_name: 'model-b', enable_groups: ['default'] }),
+          model({ id: 2, model_name: name, enable_groups: ['default'] }),
         ]}
         options={{ selectedGroup: 'premium' }}
       />
     )
-    const input = screen.getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('$6')
-    expect(input).toHaveTextContent('Unavailable in this group')
-    expect(within(input).queryByText('Lower price')).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^Input / })).toHaveTextContent(
+      'Unavailable in this group'
+    )
+    expect(
+      screen.getByRole('columnheader', { name: new RegExp(name) })
+    ).toHaveTextContent(name)
   })
+})
 
-  it('uses the existing dynamic display and never substitutes legacy ratio prices for unconfigured usage billing', () => {
-    render(
-      <ModelComparisonTable
+describe('shared token estimator', () => {
+  it.each([
+    ['cacheCreate1hTokens', 0.0032],
+    ['cacheCreate12hTokens', 0.004],
+  ] as const)(
+    'bills %s at the long-cache fallback when neither cache price is explicit',
+    (field, expected) => {
+      const result = estimateComparisonCost(
+        model({
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", p * 2 + c * 6)',
+        }),
+        0,
+        0,
+        { ...zeroExtras, [field]: 1000 },
+        {}
+      )
+      expect(result.cost).toBeCloseTo(expected, 10)
+    }
+  )
+  it('keeps entered cache quantities visible after switching to models without separate cache prices', () => {
+    const { rerender } = render(
+      <ModelComparisonEstimator
         models={[
-          model({
-            billing_mode: 'tiered_expr',
-            billing_expr: 'tier("base", u("seconds") * 0.4)',
-            billing_usage_schema: {
-              seconds: { type: 'number', unit: 'second' },
-            },
-          }),
-          model({
-            id: 2,
-            model_name: 'unconfigured',
-            billing_usage_schema: {
-              seconds: { type: 'number', unit: 'second' },
-            },
-          }),
+          model({ cache_ratio: 0.1 }),
+          model({ id: 2, model_name: 'model-b' }),
         ]}
-        options={{ tokenUnit: 'K' }}
+        selectedGroups={['default', 'default']}
+        options={{}}
       />
     )
-    expect(screen.getByText(/0\.4/)).toBeVisible()
-    expect(screen.getByText('Not configured')).toBeVisible()
-    expect(screen.queryByText('Lower price')).not.toBeInTheDocument()
-    expect(screen.queryByText('$0.002')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Cache Read'), {
+      target: { value: '1000' },
+    })
+    rerender(
+      <ModelComparisonEstimator
+        models={[model(), model({ id: 2, model_name: 'model-b' })]}
+        selectedGroups={['default', 'default']}
+        options={{}}
+      />
+    )
+    expect(screen.getByLabelText('Cache Read')).toHaveValue(1000)
+    const results = screen.getByLabelText('Estimated cost comparison')
+    expect(
+      within(results).getByRole('region', { name: 'model-a' })
+    ).toHaveTextContent('$0.01')
+  })
+  it('estimates both model costs from shared inputs, highlights savings and changes both results when usage changes', async () => {
+    render(
+      <ModelComparisonEstimator
+        models={[
+          model(),
+          model({ id: 2, model_name: 'model-b', model_ratio: 2 }),
+        ]}
+        selectedGroups={['default', 'default']}
+        options={{}}
+      />
+    )
+    const results = screen.getByLabelText('Estimated cost comparison')
+    expect(
+      within(results).getByRole('region', { name: 'model-a' })
+    ).toHaveTextContent('$0.008')
+    expect(
+      within(results).getByRole('region', { name: 'model-b' })
+    ).toHaveTextContent('$0.016')
+    expect(within(results).getByText('Save $0.008 (50%)')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Input tokens'), {
+      target: { value: '2000' },
+    })
+    expect(
+      within(results).getByRole('region', { name: 'model-a' })
+    ).toHaveTextContent('$0.01')
+    expect(
+      within(results).getByRole('region', { name: 'model-b' })
+    ).toHaveTextContent('$0.02')
+    fireEvent.change(screen.getByLabelText('Input tokens'), {
+      target: { value: '-1' },
+    })
+    expect(
+      within(results).getAllByText(
+        'Enter valid token counts between 0 and 2147483647.'
+      )
+    ).toHaveLength(2)
+  })
+
+  it('uses tier evaluation, cache TTLs, full length, group ratios and recharge conversion exactly once', () => {
+    const priced = model({
+      billing_mode: 'tiered_expr',
+      billing_expr:
+        'len > 1000 ? tier("long", p * 4 + c * 12 + cr * 0.2 + cc * 5 + cc1h * 8) : tier("short", p * 2 + c * 6 + cr * 0.1 + cc * 2.5 + cc1h * 4)',
+    })
+    const result = estimateComparisonCost(
+      priced,
+      500,
+      100,
+      { ...zeroExtras, cacheReadTokens: 500, cacheCreate1hTokens: 100 },
+      {
+        selectedGroup: 'premium',
+        showRechargePrice: true,
+        priceRate: 0.5,
+        usdExchangeRate: 1,
+      }
+    )
+    expect(result.tier).toBe('long')
+    expect(result.cost).toBeCloseTo(0.00615, 10)
+    expect(
+      estimateComparisonCost(priced, 500, 100, zeroExtras, {}, undefined, 2000)
+    ).toMatchObject({ tier: 'long', cost: 0.0032 })
+  })
+
+  it('uses the same cached usage fairly when one model lacks separate cache pricing', () => {
+    const cached = model({
+      billing_mode: 'tiered_expr',
+      billing_expr: 'p * 2 + cr * 0.2 + c * 6',
+    })
+    const uncached = model({
+      billing_mode: 'tiered_expr',
+      billing_expr: 'p * 2 + c * 6',
+    })
+    const extras = { ...zeroExtras, cacheReadTokens: 1000 }
+    expect(estimateComparisonCost(cached, 0, 0, extras, {}).cost).toBeCloseTo(
+      0.0002
+    )
+    expect(estimateComparisonCost(uncached, 0, 0, extras, {}).cost).toBeCloseTo(
+      0.002
+    )
+  })
+
+  it.each([-1, 0.5, 2147483648, Number.POSITIVE_INFINITY])(
+    'rejects invalid token quantity %s without returning a charge',
+    (quantity) => {
+      expect(
+        estimateComparisonCost(model(), quantity, 0, zeroExtras, {})
+      ).toEqual({ error: 'Enter valid token counts between 0 and 2147483647.' })
+    }
+  )
+
+  it('preserves zero-priced and fixed-per-request estimates and refuses missing request context or task usage', () => {
+    expect(
+      estimateComparisonCost(
+        model({ model_ratio: 0 }),
+        1000,
+        1000,
+        zeroExtras,
+        {}
+      ).cost
+    ).toBe(0)
+    expect(
+      estimateComparisonCost(
+        model({ quota_type: 1, model_price: 0.01 }),
+        1000,
+        1000,
+        zeroExtras,
+        {}
+      ).cost
+    ).toBe(0.01)
+    expect(
+      estimateComparisonCost(
+        model({
+          billing_mode: 'tiered_expr',
+          billing_expr:
+            'param("fast") == true ? tier("fast", fixed(1)) : tier("standard", fixed(0.1))',
+        }),
+        1,
+        1,
+        zeroExtras,
+        {}
+      )
+    ).toEqual({
+      error: 'Additional request context is required to estimate this price.',
+    })
+    expect(
+      estimateComparisonCost(
+        model({
+          billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+        }),
+        1,
+        1,
+        zeroExtras,
+        {}
+      )
+    ).toEqual({
+      error: 'Token estimation is not available for this billing mode.',
+    })
   })
 })

@@ -16,15 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { X } from 'lucide-react'
+import { ChevronsUpDown, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { EmptyState } from '@/components/empty-state'
 import { ModelSelector } from '@/components/model-group-selector'
 import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
-import { Label } from '@/components/ui/label'
+import {
+  ApiKeyGroupCombobox,
+  type ApiKeyGroupOption,
+} from '@/features/keys/components/api-key-group-combobox'
 
 import { FILTER_ALL } from '../constants'
 import type { PricingModel } from '../types'
@@ -37,18 +38,16 @@ export function ModelComparisonPicker(props: {
   model?: PricingModel
   unavailable: boolean
   models: PricingModel[]
-  groups: string[]
+  groups: ApiKeyGroupOption[]
   selectedGroup: string
   options: ModelPriceCellOptions
   onModelChange: (name: string | undefined) => void
   onGroupChange: (group: string) => void
 }) {
   const { t } = useTranslation()
-  const groupOptions = props.groups
-    .filter(
-      (group) => !props.model || props.model.enable_groups.includes(group)
-    )
-    .map((group) => ({ value: group, label: group }))
+  const groupOptions = props.groups.filter(
+    (group) => !props.model || props.model.enable_groups.includes(group.value)
+  )
   const models = useMemo(
     () =>
       props.models.filter(
@@ -75,95 +74,80 @@ export function ModelComparisonPicker(props: {
 
   return (
     <div className='min-w-0 space-y-3'>
-      <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-muted-foreground text-sm font-medium'>
-          {props.label}
-        </h2>
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-label={t('Clear selection')}
-          disabled={!props.model && !props.unavailable}
-          onClick={() => props.onModelChange(undefined)}
-        >
-          <X aria-hidden className='size-3.5' />
-        </Button>
-      </div>
-      <div className='grid min-w-0 gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'>
-        <div className='min-w-0 space-y-2'>
-          <Label htmlFor={`${props.id}-group`} className='text-xs'>
-            {t('Group')}
-          </Label>
-          <Combobox
-            id={`${props.id}-group`}
-            aria-label={t('{{model}} group', { model: props.label })}
-            options={[
-              { value: FILTER_ALL, label: t('All Groups') },
-              ...groupOptions,
-            ]}
-            value={props.selectedGroup}
-            onValueChange={(value) => {
-              if (value) props.onGroupChange(value)
-            }}
-            className='w-full'
-          />
-        </div>
-        <div className='min-w-0 space-y-2'>
-          <Label htmlFor={props.id} className='text-xs'>
-            {t('Model')}
-          </Label>
-          <ModelSelector
-            id={props.id}
-            showLabel
-            searchOnMobile
-            aria-label={props.label}
-            models={modelOptions}
-            selectedModel={props.model?.model_name ?? ''}
-            onModelChange={props.onModelChange}
-            className='w-full justify-between px-3 sm:w-full'
-            popupClassName='w-[min(90vw,440px)] max-w-[440px] sm:w-[440px]'
-            disabled={models.length === 0}
-            aria-invalid={props.unavailable || undefined}
-            aria-describedby={
-              props.unavailable ? `${props.id}-error` : undefined
-            }
-            renderOption={(option) => {
-              const model = modelMap.get(option.value)
-              return model ? (
-                <ModelCard
-                  model={model}
-                  compact
-                  {...props.options}
-                  selectedGroup={props.selectedGroup}
-                />
-              ) : null
-            }}
-          />
-        </div>
-      </div>
-      {props.model ? (
-        <ModelCard
-          model={props.model}
-          compact
-          {...props.options}
-          selectedGroup={props.selectedGroup}
-        />
-      ) : (
-        <div
-          id={`${props.id}-error`}
-          className='bg-muted/10 rounded-xl border border-dashed'
-        >
-          <EmptyState
-            className='min-h-48 py-5'
-            title={t('Choose a model')}
-            description={
-              props.unavailable
-                ? t('This model is no longer available. Choose another model.')
-                : t('Choose a group or search for a model to start comparing.')
-            }
-          />
-        </div>
-      )}
+      <ApiKeyGroupCombobox
+        id={`${props.id}-group`}
+        aria-label={t('{{model}} group', { model: props.label })}
+        options={[
+          { value: FILTER_ALL, label: t('All Groups') },
+          ...groupOptions,
+        ]}
+        value={props.selectedGroup}
+        onValueChange={props.onGroupChange}
+      />
+      <ModelSelector
+        id={props.id}
+        aria-label={props.label}
+        searchOnMobile
+        models={modelOptions}
+        selectedModel={props.model?.model_name ?? ''}
+        onModelChange={props.onModelChange}
+        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] sm:w-[var(--anchor-width)]'
+        disabled={models.length === 0}
+        aria-invalid={props.unavailable || undefined}
+        aria-describedby={props.unavailable ? `${props.id}-error` : undefined}
+        trigger={
+          <Button
+            render={<div />}
+            nativeButton={false}
+            role='combobox'
+            variant='outline'
+            className='bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto min-h-48 w-full overflow-hidden rounded-xl p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
+          >
+            {props.model ? (
+              <ModelCard
+                model={props.model}
+                compact
+                {...props.options}
+                selectedGroup={props.selectedGroup}
+                headerAction={
+                  <ChevronsUpDown
+                    aria-hidden
+                    className='text-muted-foreground mt-1 size-4 shrink-0'
+                  />
+                }
+              />
+            ) : (
+              <div
+                id={`${props.id}-error`}
+                className='flex min-h-48 flex-col items-center justify-center gap-3 px-5 py-7 text-center'
+              >
+                <Plus aria-hidden className='text-muted-foreground size-6' />
+                <span className='font-medium'>{t('Choose a model')}</span>
+                <span className='text-muted-foreground text-xs'>
+                  {props.unavailable
+                    ? t(
+                        'This model is no longer available. Choose another model.'
+                      )
+                    : t(
+                        'Choose a group or search for a model to start comparing.'
+                      )}
+                </span>
+              </div>
+            )}
+          </Button>
+        }
+        renderOption={(option) => {
+          const model = modelMap.get(option.value)
+          return model ? (
+            <ModelCard
+              model={model}
+              compact
+              {...props.options}
+              selectedGroup={props.selectedGroup}
+            />
+          ) : null
+        }}
+      />
     </div>
   )
 }

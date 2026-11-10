@@ -47,6 +47,7 @@ export interface ModelCardProps {
   model: PricingModel
   onClick?: (modelName: string) => void
   compact?: boolean
+  headerAction?: ReactNode
   onCompare?: (modelName: string) => void
   priceRate?: number
   usdExchangeRate?: number
@@ -268,9 +269,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
 
   return (
     <Card
+      data-card-hover={props.compact ? 'false' : undefined}
       className={cn(
         'hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors',
-        props.compact && 'h-auto gap-2 py-3'
+        props.compact &&
+          'h-auto gap-2 bg-transparent py-3 shadow-none ring-0 hover:ring-0'
       )}
     >
       <CardHeader className='flex flex-row items-start gap-3'>
@@ -331,6 +334,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             </Action>
           </Actions>
         )}
+        {props.headerAction}
       </CardHeader>
       <CardContent
         className={cn('flex flex-1 flex-col gap-3', props.compact && 'gap-2')}

@@ -89,6 +89,7 @@ interface ModelSelectorProps extends Pick<
 > {
   showLabel?: boolean
   renderOption?: (model: ModelOption) => React.ReactNode
+  trigger?: React.ReactElement<React.ComponentProps<typeof Button>>
   popupClassName?: string
   searchOnMobile?: boolean
   selectedModel: string
@@ -226,6 +227,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     className,
     disabled = false,
     renderOption,
+    trigger,
     popupClassName,
     searchOnMobile = false,
     ...triggerProps
@@ -234,6 +236,13 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     const [open, setOpen] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
     const isMobile = useIsMobile()
+    const customTrigger = trigger
+      ? React.cloneElement(trigger, {
+          ...triggerProps,
+          disabled,
+          'aria-expanded': open,
+        })
+      : null
 
     const currentModel = useMemo(
       () => models.find((m) => m.value === selectedModel),
@@ -309,7 +318,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         )}
         <CommandEmpty>{t('No model found.')}</CommandEmpty>
         <CommandList
-          className={isMobile ? '!max-h-full flex-1 p-2' : 'max-h-[300px]'}
+          className={cn(
+            isMobile ? '!max-h-full flex-1 p-2' : 'max-h-[420px]',
+            renderOption && 'p-2'
+          )}
         >
           {Object.entries(filteredModels).map(
             ([category, categoryModels], categoryIndex) => (
@@ -320,7 +332,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                 <div
                   className={cn(
                     'text-muted-foreground px-2 py-1 font-medium',
-                    isMobile ? 'text-xs' : 'text-[10px]'
+                    isMobile ? 'text-xs' : 'text-[10px]',
+                    renderOption &&
+                      'px-2 pt-4 pb-2 text-sm font-semibold tracking-wide'
                   )}
                 >
                   {t('{{category}} Models', { category })}
@@ -330,6 +344,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                     key={model.value}
                     value={model.value}
                     aria-label={model.label}
+                    data-current={selectedModel === model.value || undefined}
                     onSelect={handleModelChange}
                     className={cn(
                       'mb-0.5 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
@@ -337,7 +352,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                       'hover:bg-accent',
                       'data-[selected=true]:bg-accent',
                       renderOption &&
-                        'block p-1 data-[selected=true]:ring-2 data-[selected=true]:ring-ring/50'
+                        'bg-background mb-2 block rounded-xl border border-transparent p-0 data-current:border-primary/30 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-accent/60 [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (
@@ -374,13 +389,15 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     return isMobile ? (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild disabled={disabled}>
-          <ModelTriggerButton
-            {...triggerProps}
-            currentLabel={currentModel?.label || t('Model')}
-            triggerClassName={className}
-            isDisabled={disabled}
-            aria-expanded={open}
-          />
+          {customTrigger ?? (
+            <ModelTriggerButton
+              {...triggerProps}
+              currentLabel={currentModel?.label || t('Model')}
+              triggerClassName={className}
+              isDisabled={disabled}
+              aria-expanded={open}
+            />
+          )}
         </DrawerTrigger>
         <DrawerContent className='flex max-h-[80vh] min-h-[60vh] flex-col'>
           <DrawerHeader className='flex-shrink-0 pb-4'>
@@ -397,14 +414,17 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           disabled={disabled}
+          nativeButton={!customTrigger}
           render={
-            <ModelTriggerButton
-              {...triggerProps}
-              currentLabel={currentModel?.label || t('Model')}
-              triggerClassName={className}
-              isDisabled={disabled}
-              aria-expanded={open}
-            />
+            customTrigger ?? (
+              <ModelTriggerButton
+                {...triggerProps}
+                currentLabel={currentModel?.label || t('Model')}
+                triggerClassName={className}
+                isDisabled={disabled}
+                aria-expanded={open}
+              />
+            )
           }
         />
         <PopoverContent
@@ -768,7 +788,6 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
                   ? 'bg-primary/10 text-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               )}
-              disabled={disabled}
               key={group.value}
               onClick={() => handleGroupChange(group.value)}
               ref={isSelected ? selectedGroupOptionRef : undefined}

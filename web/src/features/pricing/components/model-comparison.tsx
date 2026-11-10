@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, ArrowLeftRight, GitCompareArrows } from 'lucide-react'
+import { ArrowLeft, X, GitCompareArrows } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,6 +32,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 import { DEFAULT_TOKEN_UNIT, EXCLUDED_GROUPS, FILTER_ALL } from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
+import { ModelComparisonEstimator } from './model-comparison-estimator'
 import { ModelComparisonPicker } from './model-comparison-picker'
 import { ModelComparisonTable } from './model-comparison-table'
 import { PricingHeader } from './pricing-header'
@@ -131,28 +132,26 @@ export function ModelComparison() {
                 className='bg-card rounded-xl border p-4 sm:p-5'
               >
                 <div className='mb-4 flex items-center justify-between gap-3 border-b pb-4'>
-                  <h2 className='text-sm font-semibold'>
+                  <h2 className='text-base leading-snug font-medium'>
                     {t('Models to compare')}
                   </h2>
                   <Button
                     variant='outline'
                     size='sm'
-                    disabled={!first || !second}
+                    disabled={!search.first && !search.second}
                     onClick={() => {
                       void navigate({
                         search: (previous) => ({
                           ...previous,
-                          first: search.second,
-                          second: search.first,
-                          firstGroup: selectedGroups[1],
-                          secondGroup: selectedGroups[0],
+                          first: undefined,
+                          second: undefined,
                         }),
                         replace: true,
                       })
                     }}
                   >
-                    <ArrowLeftRight aria-hidden className='size-3.5' />
-                    {t('Swap models')}
+                    <X aria-hidden className='size-3.5' />
+                    {t('Clear selection')}
                   </Button>
                 </div>
                 <div className='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'>
@@ -164,7 +163,12 @@ export function ModelComparison() {
                     models={sortedModels.filter(
                       (model) => model.model_name !== second?.model_name
                     )}
-                    groups={groups}
+                    groups={groups.map((group) => ({
+                      value: group,
+                      label: group,
+                      ratio: data.groupRatio[group],
+                      desc: data.usableGroup[group]?.desc,
+                    }))}
                     selectedGroup={selectedGroups[0]}
                     options={options}
                     onModelChange={(name) => {
@@ -204,7 +208,12 @@ export function ModelComparison() {
                     models={sortedModels.filter(
                       (model) => model.model_name !== first?.model_name
                     )}
-                    groups={groups}
+                    groups={groups.map((group) => ({
+                      value: group,
+                      label: group,
+                      ratio: data.groupRatio[group],
+                      desc: data.usableGroup[group]?.desc,
+                    }))}
                     selectedGroup={selectedGroups[1]}
                     options={options}
                     onModelChange={(name) => {
@@ -343,6 +352,13 @@ export function ModelComparison() {
                   )}
                 </CardContent>
               </Card>
+              {first && second && (
+                <ModelComparisonEstimator
+                  models={[first, second]}
+                  selectedGroups={selectedGroups}
+                  options={options}
+                />
+              )}
             </>
           )}
         </main>
