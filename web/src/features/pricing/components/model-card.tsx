@@ -273,13 +273,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       className={cn(
         'hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors',
         props.compact &&
-          'h-auto gap-2 bg-transparent py-3 shadow-none ring-0 hover:ring-0'
+          'h-auto gap-2 rounded-lg bg-transparent py-3 shadow-none ring-0 hover:ring-0'
       )}
     >
       <CardHeader className='flex flex-row items-start gap-3'>
         <div
           aria-hidden
-          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg'
+          data-model-icon
+          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg [&_img]:size-7! [&_svg]:size-7!'
         >
           {modelIcon || (
             <span className='text-muted-foreground text-sm font-bold'>

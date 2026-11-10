@@ -64,11 +64,27 @@ export function usePricingData(enabled = true) {
     })
   }, [data])
 
+  const usableGroup = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(data?.usable_group ?? {}).map(([group, info]) => [
+          group,
+          {
+            desc: typeof info === 'string' ? info : info.desc,
+            ratio:
+              data?.group_ratio[group] ??
+              (typeof info === 'string' ? 1 : info.ratio),
+          },
+        ])
+      ),
+    [data]
+  )
+
   return {
     models,
     vendors: data?.vendors ?? [],
     groupRatio: data?.group_ratio ?? {},
-    usableGroup: data?.usable_group ?? {},
+    usableGroup,
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
     isLoading,

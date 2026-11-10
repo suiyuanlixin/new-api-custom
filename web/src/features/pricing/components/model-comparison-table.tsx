@@ -32,6 +32,7 @@ import {
 } from '../lib/comparison-pricing'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
 import type { PricingModel } from '../types'
+import { ModelComparisonPriceCases } from './model-comparison-price-cases'
 import type { ModelPriceCellOptions } from './model-price-cell'
 
 type ComparisonRow = {
@@ -155,6 +156,9 @@ export function ModelComparisonTable(props: {
                       : '—'}
                   </span>
                 )
+              }
+              if (price.cases?.length) {
+                return <ModelComparisonPriceCases cases={price.cases} />
               }
               const lower =
                 price.comparable && other?.comparable && price.max < other.min

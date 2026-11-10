@@ -28,6 +28,7 @@ import { SearchBar } from './search-bar'
 type PricingHeaderProps = {
   title?: string
   description?: string
+  action?: ReactNode
 } & (
   | { children: ReactNode; loading?: false }
   | { loading: true }
@@ -55,14 +56,17 @@ export function PricingHeader(props: PricingHeaderProps) {
   } else {
     actions = (
       <>
-        <Badge
-          variant='outline'
-          className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
-        >
-          {t('This site currently has {{count}} models enabled', {
-            count: props.count,
-          })}
-        </Badge>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <Badge
+            variant='outline'
+            className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
+          >
+            {t('This site currently has {{count}} models enabled', {
+              count: props.count,
+            })}
+          </Badge>
+          {props.action}
+        </div>
         <SearchBar
           value={props.searchInput}
           onChange={props.onSearchChange}

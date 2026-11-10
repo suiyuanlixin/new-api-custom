@@ -27,8 +27,9 @@ import { PublicLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
 import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { TitledCard } from '@/components/ui/titled-card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { translateServerText } from '@/lib/server-error-message'
 
 import { DEFAULT_TOKEN_UNIT, EXCLUDED_GROUPS, FILTER_ALL } from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
@@ -127,34 +128,36 @@ export function ModelComparison() {
           )}
           {!data.isLoading && !data.error && data.models.length > 0 && (
             <>
-              <section
-                aria-label={t('Models to compare')}
-                className='bg-card rounded-xl border p-4 sm:p-5'
-              >
-                <div className='mb-4 flex items-center justify-between gap-3 border-b pb-4'>
-                  <h2 className='text-base leading-snug font-medium'>
-                    {t('Models to compare')}
-                  </h2>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    disabled={!search.first && !search.second}
-                    onClick={() => {
-                      void navigate({
-                        search: (previous) => ({
-                          ...previous,
-                          first: undefined,
-                          second: undefined,
-                        }),
-                        replace: true,
-                      })
-                    }}
-                  >
-                    <X aria-hidden className='size-3.5' />
-                    {t('Clear selection')}
-                  </Button>
-                </div>
-                <div className='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'>
+              <section aria-label={t('Model selection')}>
+                <TitledCard
+                  title={<h2>{t('Model selection')}</h2>}
+                  description={t(
+                    'Select a group and model on each side to compare prices.'
+                  )}
+                  disableHoverEffect
+                  className='shadow-none'
+                  contentClassName='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'
+                  action={
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={!search.first && !search.second}
+                      onClick={() => {
+                        void navigate({
+                          search: (previous) => ({
+                            ...previous,
+                            first: undefined,
+                            second: undefined,
+                          }),
+                          replace: true,
+                        })
+                      }}
+                    >
+                      <X aria-hidden className='size-3.5' />
+                      {t('Clear selection')}
+                    </Button>
+                  }
+                >
                   <ModelComparisonPicker
                     id='comparison-first'
                     label={t('First model')}
@@ -167,7 +170,10 @@ export function ModelComparison() {
                       value: group,
                       label: group,
                       ratio: data.groupRatio[group],
-                      desc: data.usableGroup[group]?.desc,
+                      desc: translateServerText(
+                        t,
+                        data.usableGroup[group]?.desc || group
+                      ),
                     }))}
                     selectedGroup={selectedGroups[0]}
                     options={options}
@@ -212,7 +218,10 @@ export function ModelComparison() {
                       value: group,
                       label: group,
                       ratio: data.groupRatio[group],
-                      desc: data.usableGroup[group]?.desc,
+                      desc: translateServerText(
+                        t,
+                        data.usableGroup[group]?.desc || group
+                      ),
                     }))}
                     selectedGroup={selectedGroups[1]}
                     options={options}
@@ -241,16 +250,15 @@ export function ModelComparison() {
                       })
                     }}
                   />
-                </div>
+                </TitledCard>
               </section>
-              <Card className='gap-4 shadow-none'>
-                <CardHeader className='flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center'>
-                  <div className='space-y-1'>
-                    <CardTitle>{t('Price comparison')}</CardTitle>
-                    <p className='text-muted-foreground text-xs'>
-                      {t('Prices use the group selected for each model.')}
-                    </p>
-                  </div>
+              <TitledCard
+                title={<h2>{t('Price comparison')}</h2>}
+                description={t('Prices use the group selected for each model.')}
+                disableHoverEffect
+                className='shadow-none'
+                contentClassName='space-y-5'
+                action={
                   <div className='flex flex-wrap gap-2'>
                     <ToggleGroup
                       variant='outline'
@@ -298,60 +306,59 @@ export function ModelComparison() {
                       <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
                     </ToggleGroup>
                   </div>
-                </CardHeader>
-                <CardContent className='space-y-5'>
-                  {selectedGroups.includes(FILTER_ALL) && (
-                    <p className='text-muted-foreground text-xs'>
-                      {t(
-                        'Best available price uses the lowest group price for each model. The selected groups may differ.'
-                      )}
-                    </p>
-                  )}
-                  {first && second ? (
-                    <>
-                      <ModelComparisonTable
-                        models={[first, second]}
-                        selectedGroups={selectedGroups}
-                        options={options}
-                      />
-                      <div className='flex flex-wrap gap-3'>
-                        {[first, second].map((model, index) => (
-                          <Button
-                            key={model.model_name}
-                            variant='outline'
-                            role='link'
-                            className='max-w-full'
-                            render={
-                              <Link
-                                to='/pricing/$modelId'
-                                params={{ modelId: model.model_name }}
-                                search={{
-                                  ...backSearch,
-                                  group: selectedGroups[index],
-                                }}
-                              />
-                            }
-                          >
-                            <span className='truncate'>
-                              {t('Details')}: {model.model_name}
-                            </span>
-                          </Button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <EmptyState
-                      icon={GitCompareArrows}
-                      title={t('Choose two models to compare')}
-                      description={
-                        data.models.length < 2
-                          ? t('At least two models are needed for comparison.')
-                          : t('Select a model above to compare its pricing.')
-                      }
+                }
+              >
+                {selectedGroups.includes(FILTER_ALL) && (
+                  <p className='text-muted-foreground text-xs'>
+                    {t(
+                      'Best available price uses the lowest group price for each model. The selected groups may differ.'
+                    )}
+                  </p>
+                )}
+                {first && second ? (
+                  <>
+                    <ModelComparisonTable
+                      models={[first, second]}
+                      selectedGroups={selectedGroups}
+                      options={options}
                     />
-                  )}
-                </CardContent>
-              </Card>
+                    <div className='flex flex-wrap gap-3'>
+                      {[first, second].map((model, index) => (
+                        <Button
+                          key={model.model_name}
+                          variant='outline'
+                          role='link'
+                          className='max-w-full'
+                          render={
+                            <Link
+                              to='/pricing/$modelId'
+                              params={{ modelId: model.model_name }}
+                              search={{
+                                ...backSearch,
+                                group: selectedGroups[index],
+                              }}
+                            />
+                          }
+                        >
+                          <span className='truncate'>
+                            {t('Details')}: {model.model_name}
+                          </span>
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <EmptyState
+                    icon={GitCompareArrows}
+                    title={t('Choose two models to compare')}
+                    description={
+                      data.models.length < 2
+                        ? t('At least two models are needed for comparison.')
+                        : t('Select a model above to compare its pricing.')
+                    }
+                  />
+                )}
+              </TitledCard>
               {first && second && (
                 <ModelComparisonEstimator
                   models={[first, second]}

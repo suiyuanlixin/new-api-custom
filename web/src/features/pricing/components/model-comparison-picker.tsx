@@ -26,6 +26,7 @@ import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
 } from '@/features/keys/components/api-key-group-combobox'
+import { cn } from '@/lib/utils'
 
 import { FILTER_ALL } from '../constants'
 import type { PricingModel } from '../types'
@@ -75,6 +76,7 @@ export function ModelComparisonPicker(props: {
   return (
     <div className='min-w-0 space-y-3'>
       <ApiKeyGroupCombobox
+        popupClassName='rounded-lg [&_[data-slot=command]]:rounded-lg!'
         id={`${props.id}-group`}
         aria-label={t('{{model}} group', { model: props.label })}
         options={[
@@ -91,7 +93,7 @@ export function ModelComparisonPicker(props: {
         models={modelOptions}
         selectedModel={props.model?.model_name ?? ''}
         onModelChange={props.onModelChange}
-        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] sm:w-[var(--anchor-width)]'
+        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] rounded-lg sm:w-[var(--anchor-width)]'
         disabled={models.length === 0}
         aria-invalid={props.unavailable || undefined}
         aria-describedby={props.unavailable ? `${props.id}-error` : undefined}
@@ -101,7 +103,10 @@ export function ModelComparisonPicker(props: {
             nativeButton={false}
             role='combobox'
             variant='outline'
-            className='bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto min-h-48 w-full overflow-hidden rounded-xl p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
+            className={cn(
+              'bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto w-full overflow-hidden rounded-lg p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0',
+              !props.model && 'min-h-48'
+            )}
           >
             {props.model ? (
               <ModelCard

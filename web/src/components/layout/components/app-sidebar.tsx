@@ -101,7 +101,7 @@ export function AppSidebar() {
       className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
     >
       <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
-        <CardHeader className='gap-3 px-3 group-data-[collapsible=icon]:px-1'>
+        <CardHeader className='gap-3 px-2 group-data-[collapsible=icon]:px-1'>
           <div className='flex items-center justify-between gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
             {!compact && (
               <h2 className='text-lg font-semibold'>{t('Console')}</h2>

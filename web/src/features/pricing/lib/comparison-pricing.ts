@@ -16,11 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { PriceType, PricingModel, TokenUnit } from '../types'
+import type {
+  BillingUsageSchema,
+  PriceType,
+  PricingModel,
+  TokenUnit,
+} from '../types'
 import {
   BILLING_PRICING_VARS,
   CLAUDE_CACHE_CREATION_1H_MULTIPLIER,
   OPENAI_CACHE_CREATION_12H_MULTIPLIER,
+  type ParsedTaskTier,
+  type ParsedTier,
 } from './billing-expr'
 import { compileBillingExpression } from './billing-expression/parser'
 import {
@@ -31,6 +38,7 @@ import {
   formatDynamicUnitPrice,
   formatTaskUsageUnitPrice,
   type DynamicPriceEntry,
+  type DynamicPricingTier,
 } from './dynamic-price'
 import { getDisplayGroupRatio } from './model-helpers'
 import { withPluginPricing } from './plugin-pricing'
@@ -56,6 +64,42 @@ export type ComparisonPrice = {
   max: number
   formatted: string
   comparable: boolean
+  cases?: ComparisonPriceCase[]
+}
+
+export type ComparisonPriceCase = {
+  formatted: string
+  conditionText?: string
+  taskTier?: ParsedTaskTier
+  usageSchema?: BillingUsageSchema
+  provider?: string
+  requestRules?: { condition: string; multiplier: number }[]
+}
+
+function getComparisonTierCondition(
+  tiers: DynamicPricingTier[],
+  index: number
+): string | undefined {
+  const tier = tiers[index] as ParsedTier
+  if (tier.conditionText) return tier.conditionText
+  const inverse = { '<': '>=', '<=': '>', '>': '<=', '>=': '<' }
+  const conditions = tiers.slice(0, index).flatMap((previous) => {
+    const tokenTier = previous as ParsedTier
+    if (!tokenTier.conditions.length || tokenTier.conditionText) return []
+    return [
+      `(${tokenTier.conditions.map((condition) => `${condition.var} ${inverse[condition.op]} ${condition.value}`).join(' || ')})`,
+    ]
+  })
+  if (tier.conditions.length) {
+    conditions.push(
+      tier.conditions
+        .map(
+          (condition) => `${condition.var} ${condition.op} ${condition.value}`
+        )
+        .join(' && ')
+    )
+  }
+  return conditions.join(' && ') || undefined
 }
 
 const LEGACY_COMPARISON_FIELDS: {
@@ -153,9 +197,21 @@ export function getComparisonPrices(
     return { entries: [], notice: 'Unavailable in this group' }
   }
   if (model.billing_plugin_variants?.length) {
-    const providers = model.billing_plugin_variants.map((variant) =>
-      getComparisonPrices(withPluginPricing(model, variant), options)
-    )
+    const providers = model.billing_plugin_variants.map((variant) => {
+      const prices = getComparisonPrices(
+        withPluginPricing(model, variant),
+        options
+      )
+      return {
+        ...prices,
+        entries: prices.entries.map((entry) => ({
+          ...entry,
+          cases: (entry.cases ?? [{ formatted: entry.formatted }]).map(
+            (item) => ({ ...item, provider: variant.plugin_name })
+          ),
+        })),
+      }
+    })
     const entries = mergeComparisonPrices(
       providers.flatMap((provider) => provider.entries)
     )
@@ -182,14 +238,25 @@ export function getComparisonPrices(
     groupRatioMultiplier: multiplier,
   }
   const summary = getDynamicPricingSummary(model, displayOptions)
-  let entries: DynamicPriceEntry[]
+  let entries: (DynamicPriceEntry & {
+    comparisonCase?: Omit<ComparisonPriceCase, 'formatted'>
+  })[]
   let conditional = false
   if (summary) {
     if (summary.isSpecialExpression) {
       return { entries: [], notice: 'Special billing expression' }
     }
     const tiers = getDynamicPricingTiers(model)
-    entries = tiers.flatMap((tier) => {
+    const compiled = compileBillingExpression(model.billing_expr ?? '')
+    const requestRules =
+      compiled.status === 'ready'
+        ? compiled.requestRules.map((rule) => ({
+            condition: rule.cond,
+            multiplier: rule.multiplier,
+          }))
+        : []
+    conditional = tiers.length > 1 || summary.hasRequestRules
+    entries = tiers.flatMap((tier, index) => {
       const tierEntries = getDynamicPriceEntries(tier, {
         ...displayOptions,
         usageSchema: model.billing_usage_schema,
@@ -210,9 +277,21 @@ export function getComparisonPrices(
           unit: 'token',
         })
       }
-      return tierEntries
+      return tierEntries.map((entry) => ({
+        ...entry,
+        comparisonCase: conditional
+          ? {
+              ...('unitPrices' in tier
+                ? {
+                    taskTier: tier as ParsedTaskTier,
+                    usageSchema: model.billing_usage_schema,
+                  }
+                : { conditionText: getComparisonTierCondition(tiers, index) }),
+              requestRules,
+            }
+          : undefined,
+      }))
     })
-    conditional = tiers.length > 1 || summary.hasRequestRules
   } else if (model.quota_type === 1) {
     entries = Number.isFinite(model.model_price)
       ? [
@@ -251,6 +330,14 @@ export function getComparisonPrices(
         max: value,
         formatted: format(entry.value, displayOptions),
         comparable: !conditional,
+        cases: entry.comparisonCase
+          ? [
+              {
+                ...entry.comparisonCase,
+                formatted: format(entry.value, displayOptions),
+              },
+            ]
+          : undefined,
       }
     })
   return {
@@ -279,6 +366,9 @@ function mergeComparisonPrices(prices: ComparisonPrice[]): ComparisonPrice[] {
     previous.max = Math.max(previous.max, price.max)
     previous.comparable =
       previous.comparable && price.comparable && previous.min === previous.max
+    if (price.cases) {
+      previous.cases = [...(previous.cases ?? []), ...price.cases]
+    }
   }
   return [...merged.values()]
 }

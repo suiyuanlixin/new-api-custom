@@ -252,6 +252,19 @@ it('uses a sidebar title and documentation search field while exposing only the 
   ).not.toBeInTheDocument()
 })
 
+it('keeps the console search inset narrow and aligns its title with navigation groups and items', async () => {
+  await renderConsole()
+  const title = screen.getByRole('heading', { name: 'Console' })
+  const search = screen.getByRole('button', { name: 'Search console' })
+  expect(search.closest('[data-slot=card-header]')).toHaveClass('px-2')
+  expect(title.parentElement).toHaveClass('px-2')
+  const sidebar = document.querySelector('[data-slot=sidebar]')
+  const group = sidebar?.querySelector('[data-sidebar=group]')
+  expect(group).toHaveClass('px-2')
+  expect(group?.querySelector('[data-sidebar=group-label]')).toHaveClass('px-2')
+  expect(group?.querySelector('[data-sidebar=menu-button]')).toHaveClass('p-2')
+})
+
 it('shrinks the shared header with the document flow and ignores independent sidebar or table scrolling', async () => {
   await renderConsole()
   const header = screen.getByRole('banner')

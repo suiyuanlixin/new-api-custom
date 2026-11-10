@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { GitCompareArrows } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { Button } from '@/components/ui/button'
 
 import {
   LoadingSkeleton,
@@ -37,6 +40,7 @@ import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
@@ -181,6 +185,33 @@ export function Pricing() {
       <div className='relative'>
         <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-16 pb-8 sm:pt-20 sm:pb-10 md:px-6 xl:px-8'>
           <PricingHeader
+            action={
+              <Button
+                variant='outline'
+                size='sm'
+                role='link'
+                render={
+                  <Link
+                    to='/pricing/compare'
+                    search={{
+                      search: searchInput || undefined,
+                      sort: sortBy,
+                      vendor: vendorFilter,
+                      group: groupFilter,
+                      quotaType: quotaTypeFilter,
+                      endpointType: endpointTypeFilter,
+                      tag: tagFilter,
+                      tokenUnit,
+                      rechargePrice: showRechargePrice,
+                      view: viewMode,
+                    }}
+                  />
+                }
+              >
+                <GitCompareArrows aria-hidden className='size-4' />
+                {t('Model comparison')}
+              </Button>
+            }
             count={models?.length || 0}
             searchInput={searchInput}
             onSearchChange={setSearchInput}

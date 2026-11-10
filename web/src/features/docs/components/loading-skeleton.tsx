@@ -38,7 +38,7 @@ export function DocsLoadingSkeleton() {
               data-card-hover='false'
               className='gap-0 py-2 shadow-sm lg:py-3'
             >
-              <CardHeader className='flex flex-row items-center justify-between gap-2 px-3 lg:grid lg:gap-3'>
+              <CardHeader className='flex flex-row items-center justify-between gap-2 px-3 lg:grid lg:gap-3 lg:px-2'>
                 <div className='px-2'>
                   <Skeleton className='h-7 w-14' />
                 </div>
@@ -62,11 +62,11 @@ export function DocsLoadingSkeleton() {
                     { id: 'legal', count: 2 },
                   ].map((group) => (
                     <div key={group.id}>
-                      <div className='px-3 py-1.5'>
+                      <div className='px-2 py-1.5'>
                         <Skeleton className='h-4 w-20' />
                       </div>
                       {Array.from({ length: group.count }, (_, item) => (
-                        <div key={item} className='px-3 py-2'>
+                        <div key={item} className='px-2 py-2'>
                           <Skeleton className='h-5 w-full' />
                         </div>
                       ))}

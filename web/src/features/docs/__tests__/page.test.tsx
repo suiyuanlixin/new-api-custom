@@ -316,6 +316,8 @@ describe('documentation center', () => {
         name: 'Mobile documentation navigation',
       })
       expect(dialog).toContainElement(nav)
+      expect(within(nav).getAllByRole('heading')[0]).toHaveClass('px-3')
+      expect(within(nav).getAllByRole('link')[0]).toHaveClass('px-3')
       expect(
         within(nav).getByRole('link', { name: 'OmniRouter feature guide' })
       ).toHaveAttribute('aria-current', 'page')
@@ -572,6 +574,27 @@ describe('documentation center', () => {
     expect(
       screen.getAllByRole('button', { name: 'Search documentation' })
     ).toHaveLength(1)
+  })
+
+  it('keeps documentation search inset narrow and aligns the directory with its title', async () => {
+    await renderPage()
+    const sidebar = await screen.findByRole('complementary', { name: 'Docs' })
+    const search = within(sidebar).getByRole('button', {
+      name: 'Search documentation',
+    })
+    const header = search.closest('[data-slot=card-header]')
+    expect(header).toHaveClass('px-2')
+    expect(header?.querySelector('[data-slot=card-title]')).toHaveClass('px-2')
+    const navigation = within(sidebar).getByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    expect(navigation.closest('[data-slot=card-content]')).toHaveClass('px-2')
+    for (const heading of within(navigation).getAllByRole('heading')) {
+      expect(heading).toHaveClass('px-2')
+    }
+    for (const link of within(navigation).getAllByRole('link')) {
+      expect(link).toHaveClass('px-2')
+    }
   })
 
   it('provides section links in the current article index', async () => {

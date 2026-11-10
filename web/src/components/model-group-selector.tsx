@@ -303,7 +303,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         className={cn(
           isMobile
             ? 'h-full flex-1 rounded-lg border-0 bg-transparent'
-            : 'rounded-lg'
+            : 'rounded-lg',
+          renderOption && 'rounded-lg! bg-popover'
         )}
         filter={() => 1}
         shouldFilter={false}
@@ -320,12 +321,15 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         <CommandList
           className={cn(
             isMobile ? '!max-h-full flex-1 p-2' : 'max-h-[420px]',
-            renderOption && 'p-2'
+            renderOption && 'px-0 py-1'
           )}
         >
           {Object.entries(filteredModels).map(
             ([category, categoryModels], categoryIndex) => (
-              <CommandGroup key={category}>
+              <CommandGroup
+                key={category}
+                className={renderOption ? 'px-1 py-0' : undefined}
+              >
                 {categoryIndex > 0 && (
                   <div className='border-border my-1 border-t' />
                 )}
@@ -352,7 +356,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                       'hover:bg-accent',
                       'data-[selected=true]:bg-accent',
                       renderOption &&
-                        'bg-background mb-2 block rounded-xl border border-transparent p-0 data-current:border-primary/30 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-accent/60 [&>svg]:hidden'
+                        'bg-popover mb-2 block rounded-lg border border-transparent p-0 data-current:border-primary/30 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-muted/60 [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (

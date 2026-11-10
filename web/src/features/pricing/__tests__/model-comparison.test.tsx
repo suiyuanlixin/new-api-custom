@@ -46,6 +46,7 @@ import {
 } from '@/stores/system-config-store'
 
 import { Pricing } from '..'
+import { ModelCard } from '../components/model-card'
 import { ModelComparison } from '../components/model-comparison'
 import { ModelComparisonEstimator } from '../components/model-comparison-estimator'
 import { ModelComparisonTable } from '../components/model-comparison-table'
@@ -98,8 +99,8 @@ async function renderComparison(
       vendors: [],
       group_ratio: { default: 1, premium: 3 },
       usable_group: {
-        default: { desc: '', ratio: 1 },
-        premium: { desc: '', ratio: 3 },
+        default: 'Standard access',
+        premium: 'Priority access',
       },
       supported_endpoint: {},
       auto_groups: [],
@@ -170,6 +171,98 @@ const zeroExtras: ExtraTokenValues = {
 }
 
 describe('model comparison', () => {
+  it('uses the same full-width divider and responsive header and content padding for all three sections', async () => {
+    await renderComparison('/pricing/compare?first=model-a&second=model-b')
+    for (const title of [
+      'Model selection',
+      'Price comparison',
+      'Token estimator',
+    ]) {
+      const label = await screen.findByText(title, { exact: true })
+      const header = label.closest('[data-slot=card-header]')
+      const card = label.closest('[data-slot=card]')
+      expect(header).toHaveClass(
+        'border-b',
+        'p-3',
+        '!pb-3',
+        'sm:p-5',
+        'sm:!pb-5'
+      )
+      expect(header?.parentElement).toBe(card)
+      expect(header).not.toHaveClass('mx-3', 'mx-4', 'mx-5')
+      expect(card).toHaveClass('gap-0', 'py-0')
+      expect(card).toHaveAttribute('data-card-hover', 'false')
+      expect(
+        card?.querySelector(':scope > [data-slot=card-content]')
+      ).toHaveClass('p-3', 'sm:p-5')
+      expect(label.closest('[data-slot=card-title]')).toHaveClass(
+        'text-lg',
+        'sm:text-xl'
+      )
+      expect(header?.querySelector('[data-slot=card-description]')).toHaveClass(
+        'text-xs',
+        'sm:text-sm'
+      )
+    }
+  })
+  it('opens comparison from the catalog header without choosing a model and preserves filters', async () => {
+    const router = await renderComparison('/pricing/?group=premium&tokenUnit=K')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('link', { name: 'Model comparison' })
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Model comparison' })
+    ).toBeVisible()
+    expect(router.state.location.search).toMatchObject({
+      group: 'premium',
+      tokenUnit: 'K',
+    })
+    expect(router.state.location.search.first).toBeUndefined()
+  })
+
+  it('shows the server group descriptions in the trigger and group options', async () => {
+    await renderComparison('/pricing/compare?first=model-a&firstGroup=premium')
+    const trigger = await screen.findByRole('combobox', {
+      name: 'First model group',
+    })
+    expect(trigger).toHaveTextContent('Priority access')
+    await userEvent.setup().click(trigger)
+    expect(screen.getByRole('option', { name: 'default' })).toHaveTextContent(
+      'Standard access'
+    )
+    expect(screen.getByRole('option', { name: 'premium' })).toHaveTextContent(
+      'Priority access'
+    )
+    const popup = screen
+      .getByRole('option', { name: 'default' })
+      .closest('[data-slot=popover-content]')
+    expect(popup).toHaveClass('rounded-lg')
+  })
+
+  it('keeps the selected card at natural height and uses matching icon dimensions in the catalog and selection', async () => {
+    render(<ModelCard model={model({ icon: 'Sub2API' })} />)
+    const catalogIcon = document.querySelector('[data-model-icon]')
+    await renderComparison('/pricing/compare?first=model-a', [
+      model({ icon: 'Sub2API' }),
+      model({ id: 2, model_name: 'model-b' }),
+    ])
+    const trigger = await screen.findByRole('combobox', { name: 'First model' })
+    expect(trigger).not.toHaveClass('min-h-48')
+    expect(trigger).toHaveClass('h-auto', 'rounded-lg')
+    const selectedIcon = trigger.querySelector('[data-model-icon]')
+    expect(catalogIcon).toHaveClass('size-10', '[&_svg]:size-7!')
+    expect(selectedIcon).toHaveClass('size-10', '[&_svg]:size-7!')
+    await userEvent.setup().click(trigger)
+    const option = screen.getByRole('option', { name: 'model-a' })
+    expect(option.querySelector('[data-model-icon]')).toHaveClass(
+      'size-10',
+      '[&_svg]:size-7!'
+    )
+    expect(option).toHaveClass('rounded-lg', 'bg-popover')
+    expect(option.closest('[data-slot=command-list]')).toHaveClass('px-0')
+    expect(option.closest('[data-slot=command-group]')).toHaveClass('px-1')
+  })
   it('uses matching section titles, full-width stacked group and card selectors, and one clear action', async () => {
     const router = await renderComparison(
       '/pricing/compare?first=model-a&second=model-b&firstGroup=premium'
@@ -184,10 +277,12 @@ describe('model comparison', () => {
     expect(
       screen.queryByRole('heading', { name: 'Second model' })
     ).not.toBeInTheDocument()
-    const section = screen.getByRole('region', { name: 'Models to compare' })
+    const section = screen.getByRole('region', { name: 'Model selection' })
     expect(
-      within(section).getByRole('heading', { name: 'Models to compare' })
-    ).toHaveClass('text-base', 'font-medium')
+      within(section)
+        .getByRole('heading', { name: 'Model selection' })
+        .closest('[data-slot=card-title]')
+    ).toHaveClass('text-lg', 'sm:text-xl', 'font-medium')
     expect(
       within(section)
         .getAllByRole('combobox')
@@ -259,7 +354,7 @@ describe('model comparison', () => {
     expect(
       screen.queryByRole('option', { name: 'model-a' })
     ).not.toBeInTheDocument()
-    expect(option).toHaveClass('p-0', 'rounded-xl', '[&>svg]:hidden')
+    expect(option).toHaveClass('p-0', 'rounded-lg', '[&>svg]:hidden')
     expect(
       within(option).getByRole('heading', { name: 'premium-model' })
     ).toBeVisible()
@@ -463,6 +558,84 @@ describe('model comparison', () => {
 })
 
 describe('comparison price items', () => {
+  it('annotates prices with both matching and excluded time periods', () => {
+    render(
+      <ModelComparisonTable
+        models={[
+          model({
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              'hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 18 ? tier("day", p * 1.3 + c * 5.2) : tier("night", p * 0.65 + c * 2.6)',
+          }),
+          model({ id: 2, model_name: 'model-b' }),
+        ]}
+        options={{}}
+      />
+    )
+    const input = screen.getByRole('row', { name: /^Input / })
+    const day = within(input).getByText('$1.3').parentElement
+    const night = within(input).getByText('$0.65').parentElement
+    expect(day).toHaveTextContent('09:00–18:00')
+    expect(day).toHaveTextContent('Asia/Shanghai')
+    expect(night).toHaveTextContent('Outside these times')
+    expect(night).toHaveTextContent('Asia/Shanghai')
+  })
+  it('shows each context tier beside its own price including the fallback context', () => {
+    render(
+      <ModelComparisonTable
+        models={[
+          model({
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              'len > 200000 ? tier("long", p * 1.3 + c * 5.2) : tier("short", p * 0.65 + c * 2.6)',
+          }),
+          model({ id: 2, model_name: 'model-b' }),
+        ]}
+        options={{}}
+      />
+    )
+    const input = screen.getByRole('row', { name: /^Input / })
+    expect(within(input).queryByText('$0.65 – $1.3')).not.toBeInTheDocument()
+    expect(within(input).getByText('$1.3').parentElement).toHaveTextContent(
+      'Full input length > 200,000'
+    )
+    expect(within(input).getByText('$0.65').parentElement).toHaveTextContent(
+      'Full input length <= 200,000'
+    )
+  })
+
+  it('shows task enum conditions and request multipliers with their prices', () => {
+    render(
+      <ModelComparisonTable
+        models={[
+          model({
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              'u("mode") == "pro" ? tier("pro", u("seconds") * 0.8) : tier("std", u("seconds") * 0.4)',
+            billing_usage_schema: {
+              mode: { enum: ['std', 'pro'] },
+              seconds: { type: 'number', unit: 'second' },
+            },
+          }),
+          model({
+            id: 2,
+            model_name: 'model-b',
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              '(tier("base", p * 2 + c * 6)) * (param("fast") == true ? 2 : 1)',
+          }),
+        ]}
+        options={{}}
+      />
+    )
+    expect(screen.getByText('$0.8').parentElement).toHaveTextContent(
+      'mode: pro'
+    )
+    expect(screen.getByText('$0.4').parentElement).toHaveTextContent(
+      'mode: std'
+    )
+    expect(screen.getAllByText(/param\("fast"\) == true.*× 2/)).toHaveLength(2)
+  })
   it('keeps five-minute and thirty-minute cache writes in separate comparison rows', () => {
     render(
       <ModelComparisonTable

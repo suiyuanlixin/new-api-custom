@@ -20,9 +20,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { TitledCard } from '@/components/ui/titled-card'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
@@ -86,155 +86,151 @@ export function ModelComparisonEstimator(props: {
   )
 
   return (
-    <Card data-card-hover='false' className='gap-5 shadow-none'>
-      <CardHeader className='space-y-1.5'>
-        <CardTitle>{t('Token estimator')}</CardTitle>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Enter the same token usage to compare both estimated costs, including selected groups and recharge settings.'
-          )}
-        </p>
-      </CardHeader>
-      <CardContent className='space-y-6'>
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <div className='space-y-2'>
-            <Label htmlFor='comparison-input-tokens'>{t('Input tokens')}</Label>
-            <Input
-              id='comparison-input-tokens'
-              type='number'
-              min={0}
-              max={2147483647}
-              step={1}
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-            />
-          </div>
-          <div className='space-y-2'>
-            <Label htmlFor='comparison-output-tokens'>
-              {t('Output tokens')}
-            </Label>
-            <Input
-              id='comparison-output-tokens'
-              type='number'
-              min={0}
-              max={2147483647}
-              step={1}
-              value={completion}
-              onChange={(event) => setCompletion(event.target.value)}
-            />
-          </div>
-          <div className='space-y-2'>
-            <Label htmlFor='comparison-full-length'>
-              {t('Full input length override')}
-            </Label>
-            <Input
-              id='comparison-full-length'
-              type='number'
-              min={0}
-              max={2147483647}
-              step={1}
-              value={length}
-              placeholder={t('Use the existing token total')}
-              onChange={(event) => setLength(event.target.value)}
-            />
-          </div>
-          {fields.map((field) => (
-            <div key={field.key} className='space-y-2'>
-              <Label htmlFor={`comparison-token-${field.key}`}>
-                {t(field.shortLabel)}
-              </Label>
-              <Input
-                id={`comparison-token-${field.key}`}
-                type='number'
-                min={0}
-                max={2147483647}
-                step={1}
-                value={extraDrafts[field.key] ?? '0'}
-                onChange={(event) =>
-                  setExtraDrafts((previous) => ({
-                    ...previous,
-                    [field.key]: event.target.value,
-                  }))
-                }
-              />
-            </div>
-          ))}
+    <TitledCard
+      title={<h2>{t('Token estimator')}</h2>}
+      description={t(
+        'Enter the same token usage to compare both estimated costs, including selected groups and recharge settings.'
+      )}
+      disableHoverEffect
+      className='shadow-none'
+      contentClassName='space-y-6'
+    >
+      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+        <div className='space-y-2'>
+          <Label htmlFor='comparison-input-tokens'>{t('Input tokens')}</Label>
+          <Input
+            id='comparison-input-tokens'
+            type='number'
+            min={0}
+            max={2147483647}
+            step={1}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+          />
         </div>
-        <p className='text-muted-foreground text-xs leading-6'>
-          {t(
-            'Input and output counts are uncached text tokens. Enter cache and media tokens separately; full context length is calculated automatically.'
-          )}
-        </p>
-        <div
-          aria-label={t('Estimated cost comparison')}
-          className='grid gap-4 md:grid-cols-2'
-          aria-live='polite'
-        >
-          {results.map((result, index) => {
-            const other = results[1 - index]
-            const lower =
-              result.cost !== undefined &&
-              other.cost !== undefined &&
-              result.cost < other.cost
-            return (
-              <section
-                key={props.models[index].model_name}
-                aria-label={props.models[index].model_name}
-                className={cn(
-                  'space-y-3 rounded-xl border p-5',
-                  lower ? 'border-success/30 bg-success/5' : 'bg-muted/20'
-                )}
-              >
-                <h3 className='font-mono text-sm break-all'>
-                  {props.models[index].model_name}
-                </h3>
-                <p className='text-muted-foreground text-xs'>
-                  {t('Estimated cost')}
+        <div className='space-y-2'>
+          <Label htmlFor='comparison-output-tokens'>{t('Output tokens')}</Label>
+          <Input
+            id='comparison-output-tokens'
+            type='number'
+            min={0}
+            max={2147483647}
+            step={1}
+            value={completion}
+            onChange={(event) => setCompletion(event.target.value)}
+          />
+        </div>
+        <div className='space-y-2'>
+          <Label htmlFor='comparison-full-length'>
+            {t('Full input length override')}
+          </Label>
+          <Input
+            id='comparison-full-length'
+            type='number'
+            min={0}
+            max={2147483647}
+            step={1}
+            value={length}
+            placeholder={t('Use the existing token total')}
+            onChange={(event) => setLength(event.target.value)}
+          />
+        </div>
+        {fields.map((field) => (
+          <div key={field.key} className='space-y-2'>
+            <Label htmlFor={`comparison-token-${field.key}`}>
+              {t(field.shortLabel)}
+            </Label>
+            <Input
+              id={`comparison-token-${field.key}`}
+              type='number'
+              min={0}
+              max={2147483647}
+              step={1}
+              value={extraDrafts[field.key] ?? '0'}
+              onChange={(event) =>
+                setExtraDrafts((previous) => ({
+                  ...previous,
+                  [field.key]: event.target.value,
+                }))
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <p className='text-muted-foreground text-xs leading-6'>
+        {t(
+          'Input and output counts are uncached text tokens. Enter cache and media tokens separately; full context length is calculated automatically.'
+        )}
+      </p>
+      <div
+        aria-label={t('Estimated cost comparison')}
+        className='grid gap-4 md:grid-cols-2'
+        aria-live='polite'
+      >
+        {results.map((result, index) => {
+          const other = results[1 - index]
+          const lower =
+            result.cost !== undefined &&
+            other.cost !== undefined &&
+            result.cost < other.cost
+          return (
+            <section
+              key={props.models[index].model_name}
+              aria-label={props.models[index].model_name}
+              className={cn(
+                'space-y-3 rounded-xl border p-5',
+                lower ? 'border-success/30 bg-success/5' : 'bg-muted/20'
+              )}
+            >
+              <h3 className='font-mono text-sm break-all'>
+                {props.models[index].model_name}
+              </h3>
+              <p className='text-muted-foreground text-xs'>
+                {t('Estimated cost')}
+              </p>
+              {result.error ? (
+                <p className='text-muted-foreground text-sm leading-6'>
+                  {t(result.error)}
                 </p>
-                {result.error ? (
-                  <p className='text-muted-foreground text-sm leading-6'>
-                    {t(result.error)}
-                  </p>
-                ) : (
-                  <p
-                    className={cn(
-                      'font-mono text-2xl font-semibold tabular-nums',
-                      lower && 'text-success'
-                    )}
-                  >
-                    {formatBillingCurrencyFromUSD(result.cost ?? 0, {
-                      digitsLarge: 4,
-                      digitsSmall: 6,
-                      abbreviate: false,
+              ) : (
+                <p
+                  className={cn(
+                    'font-mono text-2xl font-semibold tabular-nums',
+                    lower && 'text-success'
+                  )}
+                >
+                  {formatBillingCurrencyFromUSD(result.cost ?? 0, {
+                    digitsLarge: 4,
+                    digitsSmall: 6,
+                    abbreviate: false,
+                  })}
+                </p>
+              )}
+              {result.tier && (
+                <Badge variant='outline'>
+                  {t('Hit tier')}: {result.tier}
+                </Badge>
+              )}
+              {lower &&
+                other.cost !== undefined &&
+                result.cost !== undefined && (
+                  <p className='text-success text-sm'>
+                    {t('Save {{amount}} ({{percent}}%)', {
+                      amount: formatBillingCurrencyFromUSD(
+                        other.cost - result.cost,
+                        { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
+                      ),
+                      percent: formatNumber(
+                        (1 - result.cost / other.cost) * 100,
+                        locale
+                      ),
                     })}
                   </p>
                 )}
-                {result.tier && (
-                  <Badge variant='outline'>
-                    {t('Hit tier')}: {result.tier}
-                  </Badge>
-                )}
-                {lower &&
-                  other.cost !== undefined &&
-                  result.cost !== undefined && (
-                    <p className='text-success text-sm'>
-                      {t('Save {{amount}} ({{percent}}%)', {
-                        amount: formatBillingCurrencyFromUSD(
-                          other.cost - result.cost,
-                          { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
-                        ),
-                        percent: formatNumber(
-                          (1 - result.cost / other.cost) * 100,
-                          locale
-                        ),
-                      })}
-                    </p>
-                  )}
-              </section>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
+            </section>
+          )
+        })}
+      </div>
+    </TitledCard>
   )
 }
