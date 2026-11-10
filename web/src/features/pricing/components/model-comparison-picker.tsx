@@ -46,9 +46,11 @@ export function ModelComparisonPicker(props: {
   onGroupChange: (group: string) => void
 }) {
   const { t } = useTranslation()
-  const groupOptions = props.groups.filter(
-    (group) => !props.model || props.model.enable_groups.includes(group.value)
-  )
+  const groupOptions = props.groups.map((group) => ({
+    ...group,
+    section:
+      props.model && !props.model.enable_groups.includes(group.value) ? 1 : 0,
+  }))
   const models = useMemo(
     () =>
       props.models.filter(

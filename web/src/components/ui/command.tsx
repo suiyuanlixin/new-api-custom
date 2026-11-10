@@ -47,7 +47,7 @@ function Command({
       className={cn(
         'bg-popover text-popover-foreground flex size-full flex-col overflow-hidden rounded-xl! p-1',
         layout === 'search-dialog' &&
-          'p-0 [&_[data-slot=command-input-wrapper]]:px-0 [&_[data-slot=command-group]]:px-0',
+          'p-0 [&_[data-slot=command-input-wrapper]]:px-2 [&_[data-slot=command-group]]:px-0',
         className
       )}
       {...props}

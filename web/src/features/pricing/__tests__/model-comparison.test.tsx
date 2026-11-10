@@ -393,25 +393,70 @@ describe('model comparison', () => {
     ).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('limits group choices to the selected model and restores all groups after clearing', async () => {
+  it('puts supporting groups first and clears only the affected model when an unsupported group is selected', async () => {
     const user = userEvent.setup()
-    await renderComparison('/pricing/compare?first=model-a', [
-      model({ enable_groups: ['default'] }),
-      model({ id: 2, model_name: 'premium-model', enable_groups: ['premium'] }),
-    ])
+    const router = await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b',
+      [
+        model({ enable_groups: ['premium'] }),
+        model({ id: 2, model_name: 'model-b', enable_groups: ['default'] }),
+        model({
+          id: 3,
+          model_name: 'default-model',
+          enable_groups: ['default'],
+        }),
+      ]
+    )
     await user.click(
       await screen.findByRole('combobox', { name: 'First model group' })
     )
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('aria-label'))
+    ).toEqual(['All Groups', 'premium', 'default'])
+    expect(screen.getByRole('separator')).toBeVisible()
+    await user.type(screen.getByPlaceholderText('Search...'), 'Standard')
     expect(screen.getByRole('option', { name: 'default' })).toBeVisible()
     expect(
       screen.queryByRole('option', { name: 'premium' })
     ).not.toBeInTheDocument()
-    await user.keyboard('{Escape}')
-    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    await user.clear(screen.getByPlaceholderText('Search...'))
+    await user.click(screen.getByRole('option', { name: 'premium' }))
+    expect(router.state.location.search.first).toBe('model-a')
     await user.click(
       screen.getByRole('combobox', { name: 'First model group' })
     )
-    expect(await screen.findByRole('option', { name: 'premium' })).toBeVisible()
+    await user.click(screen.getByRole('option', { name: 'default' }))
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        firstGroup: 'default',
+        second: 'model-b',
+      })
+    )
+    expect(router.state.location.search.first).toBeUndefined()
+    expect(
+      screen.getByRole('combobox', { name: 'First model' })
+    ).toHaveTextContent('Choose a model')
+    expect(
+      screen.getByRole('combobox', { name: 'First model group' })
+    ).toHaveTextContent('default')
+    await user.click(
+      screen.getByRole('combobox', { name: 'First model group' })
+    )
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('aria-label'))
+    ).toEqual(['All Groups', 'default', 'premium'])
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('combobox', { name: 'First model' }))
+    expect(screen.getByRole('option', { name: 'default-model' })).toBeVisible()
+    expect(
+      screen.queryByRole('option', { name: 'model-a' })
+    ).not.toBeInTheDocument()
   })
 
   it('uses a searchable mobile drawer with card options and restores focus after choosing', async () => {

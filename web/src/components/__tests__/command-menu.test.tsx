@@ -112,10 +112,10 @@ test('regular users only find their own console pages in search', async () => {
   }
 })
 
-test('uses narrower search input insets and aligns result icons and group labels with the dialog title', async () => {
+test('aligns search input edges and result content with the title using roomier dialog insets', async () => {
   await searchEntriesFor(ROLE.USER)
   const dialog = screen.getByRole('dialog', { name: 'Search console' })
-  expect(dialog).toHaveClass('px-3', 'sm:px-3')
+  expect(dialog).toHaveClass('px-4', 'sm:px-5')
   expect(
     within(dialog)
       .getByRole('heading', { name: 'Search console' })
@@ -125,12 +125,14 @@ test('uses narrower search input insets and aligns result icons and group labels
   expect(command).toHaveAttribute('data-layout', 'search-dialog')
   expect(command).toHaveClass(
     'p-0',
-    '[&_[data-slot=command-input-wrapper]]:px-0',
+    '[&_[data-slot=command-input-wrapper]]:px-2',
     '[&_[data-slot=command-group]]:px-0'
   )
   for (const option of within(dialog).getAllByRole('option')) {
     expect(option).toHaveClass('px-2')
   }
+  const group = dialog.querySelector('[data-slot=command-group]')
+  expect(group).toHaveClass('**:[[cmdk-group-heading]]:px-2')
 })
 
 test('admins find admin pages in search but not super admin pages', async () => {

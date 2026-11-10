@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, ChevronsUpDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from '@/components/ui/command'
 import {
   Popover,
@@ -49,6 +50,7 @@ export type ApiKeyGroupOption = {
   label: string
   desc?: string
   ratio?: number | string
+  section?: number
 }
 
 type ApiKeyGroupComboboxProps = {
@@ -83,6 +85,7 @@ export function ApiKeyGroupCombobox({
     const search = searchValue.trim().toLowerCase()
     const ordered = [...options].sort(
       (left, right) =>
+        (left.section ?? 0) - (right.section ?? 0) ||
         Number(right.value === AUTO_GROUP) - Number(left.value === AUTO_GROUP)
     )
     if (!search) return ordered
@@ -175,38 +178,47 @@ export function ApiKeyGroupCombobox({
           <CommandList className='max-h-[360px]'>
             <CommandEmpty>{t('No group found.')}</CommandEmpty>
             <CommandGroup>
-              {filteredOptions.map((option) => {
+              {filteredOptions.map((option, index) => {
                 const isAutoOption = option.value === AUTO_GROUP
 
                 return (
-                  <CommandItem
-                    key={option.value}
-                    value={option.value}
-                    aria-label={option.label}
-                    onSelect={() => handleSelect(option.value)}
-                    className='data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors'
-                  >
-                    <Check
-                      aria-hidden='true'
-                      className={cn(
-                        'mt-0.5 size-4',
-                        value === option.value ? 'opacity-100' : 'opacity-0'
+                  <Fragment key={option.value}>
+                    {index > 0 &&
+                      (option.section ?? 0) !==
+                        (filteredOptions[index - 1].section ?? 0) && (
+                        <CommandSeparator
+                          role='separator'
+                          className='mx-0 my-1'
+                        />
                       )}
-                    />
-                    <span className='min-w-0 flex-1'>
-                      <span className='block truncate font-medium'>
-                        {isAutoOption
-                          ? t('Auto', { context: 'routing' })
-                          : option.label}
-                      </span>
-                      {option.desc && (
-                        <span className='text-muted-foreground block truncate text-xs'>
-                          {option.desc}
+                    <CommandItem
+                      value={option.value}
+                      aria-label={option.label}
+                      onSelect={() => handleSelect(option.value)}
+                      className='data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors'
+                    >
+                      <Check
+                        aria-hidden='true'
+                        className={cn(
+                          'mt-0.5 size-4',
+                          value === option.value ? 'opacity-100' : 'opacity-0'
+                        )}
+                      />
+                      <span className='min-w-0 flex-1'>
+                        <span className='block truncate font-medium'>
+                          {isAutoOption
+                            ? t('Auto', { context: 'routing' })
+                            : option.label}
                         </span>
-                      )}
-                    </span>
-                    <GroupRatioBadge ratio={option.ratio} />
-                  </CommandItem>
+                        {option.desc && (
+                          <span className='text-muted-foreground block truncate text-xs'>
+                            {option.desc}
+                          </span>
+                        )}
+                      </span>
+                      <GroupRatioBadge ratio={option.ratio} />
+                    </CommandItem>
+                  </Fragment>
                 )
               })}
             </CommandGroup>

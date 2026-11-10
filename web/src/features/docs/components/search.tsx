@@ -140,7 +140,7 @@ export function DocsSearch(props: {
           )}
         </Button>
       }
-      contentClassName='px-3 sm:max-w-xl sm:px-3'
+      contentClassName='px-4 sm:max-w-xl sm:px-5'
       headerClassName='px-1'
       bodyClassName='p-0'
     >

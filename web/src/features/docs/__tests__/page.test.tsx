@@ -584,7 +584,7 @@ describe('documentation center', () => {
     ).toHaveLength(1)
   })
 
-  it('narrows the search dialog input inset and aligns results with the dialog title', async () => {
+  it('aligns search input edges and results with the title using roomier dialog insets', async () => {
     await renderPage()
     await userEvent
       .setup()
@@ -594,7 +594,7 @@ describe('documentation center', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Search documentation',
     })
-    expect(dialog).toHaveClass('px-3', 'sm:px-3')
+    expect(dialog).toHaveClass('px-4', 'sm:px-5')
     expect(
       within(dialog)
         .getByRole('heading', { name: 'Search documentation' })
@@ -604,7 +604,7 @@ describe('documentation center', () => {
     expect(command).toHaveAttribute('data-layout', 'search-dialog')
     expect(command).toHaveClass(
       'p-0',
-      '[&_[data-slot=command-input-wrapper]]:px-0',
+      '[&_[data-slot=command-input-wrapper]]:px-2',
       '[&_[data-slot=command-group]]:px-0'
     )
     for (const option of within(dialog).getAllByRole('option')) {

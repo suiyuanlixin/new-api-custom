@@ -58,7 +58,7 @@ export function CommandMenu() {
       finalFocus={() => triggerRef.current ?? navigationTriggerRef.current}
       title={t('Search console')}
       description={t('Search pages and settings available to your account.')}
-      contentClassName='px-3 sm:max-w-xl sm:px-3'
+      contentClassName='px-4 sm:max-w-xl sm:px-5'
       headerClassName='px-1'
       bodyClassName='p-0'
     >
