@@ -69,6 +69,14 @@ export function ChannelStatus() {
   )
   const up = monitors.filter((monitor) => monitor.status === 1).length
   const down = monitors.filter((monitor) => monitor.status === 0).length
+  const availableStatuses = new Set(
+    monitors.map((monitor) =>
+      [0, 1, 2, 3].includes(monitor.status) ? String(monitor.status) : 'unknown'
+    )
+  )
+  // Reset during rendering so the trigger and results never use a removed option.
+  const activeStatus = availableStatuses.has(status) ? status : 'all'
+  if (status !== activeStatus) setStatus(activeStatus)
   const options = [
     { value: 'all', label: t('All statuses') },
     { value: '1', label: t('Operational') },
@@ -76,7 +84,9 @@ export function ChannelStatus() {
     { value: '2', label: t('Pending') },
     { value: '3', label: t('Maintenance') },
     { value: 'unknown', label: t('Unknown') },
-  ]
+  ].filter(
+    (option) => option.value === 'all' || availableStatuses.has(option.value)
+  )
   const summary = [
     {
       title: t('Total monitors'),
@@ -210,7 +220,7 @@ export function ChannelStatus() {
                       />
                     </InputGroup>
                     <Select
-                      value={status}
+                      value={activeStatus}
                       onValueChange={(value) => setStatus(value ?? 'all')}
                       items={options}
                     >
@@ -230,7 +240,7 @@ export function ChannelStatus() {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
-                    {(search || status !== 'all') && (
+                    {(search || activeStatus !== 'all') && (
                       <Button
                         variant='outline'
                         onClick={() => {
@@ -245,7 +255,7 @@ export function ChannelStatus() {
                   <MonitorGroups
                     groups={groups}
                     search={search}
-                    status={status}
+                    status={activeStatus}
                     onReset={() => {
                       setSearch('')
                       setStatus('all')
