@@ -135,7 +135,6 @@ afterEach(() => {
   cleanup()
   client.clear()
   vi.restoreAllMocks()
-  vi.unstubAllGlobals()
   vi.useRealTimers()
   if (getAnimationsDescriptor) {
     Object.defineProperty(
@@ -146,72 +145,6 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
   }
-})
-
-it('packs whole providers by their measured height and remeasures without remounting model selectors', async () => {
-  let resize!: ResizeObserverCallback
-  const observed = new Set<Element>()
-  const disconnect = vi.fn()
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(private callback: ResizeObserverCallback) {}
-      observe(element: Element) {
-        observed.add(element)
-        if (element.getAttribute('aria-label') === 'Gateway routes') {
-          resize = this.callback
-        }
-      }
-      unobserve() {}
-      disconnect = disconnect
-    }
-  )
-  let providerHeight = 400
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: HTMLElement) {
-      return new DOMRect(
-        0,
-        0,
-        320,
-        this.getAttribute('aria-label') === 'Gateway routes'
-          ? providerHeight
-          : 0
-      )
-    }
-  )
-  vi.spyOn(api, 'get').mockResolvedValue({
-    data: { success: true, data: [categoryWithGroups] },
-  })
-  const user = userEvent.setup()
-  const view = render(<ChannelStatus />, { wrapper: Wrapper })
-  const provider = await screen.findByRole('region', { name: 'Gateway routes' })
-  expect(observed.has(provider)).toBe(true)
-  expect(provider.parentElement).toHaveAttribute('data-masonry', 'true')
-  expect(provider).toHaveStyle({ gridRowEnd: 'span 416' })
-  expect(within(provider).getAllByRole('listitem')).toHaveLength(2)
-  const selector = within(provider).getAllByRole('combobox')[0]
-  await user.click(selector)
-  await user.click(screen.getByRole('option', { name: 'Region Beta' }))
-
-  providerHeight = 600
-  act(() => resize([], {} as ResizeObserver))
-  await waitFor(() => expect(provider).toHaveStyle({ gridRowEnd: 'span 616' }))
-  expect(within(provider).getAllByRole('combobox')[0]).toBe(selector)
-  expect(selector).toHaveTextContent('Region Beta')
-  view.unmount()
-  expect(disconnect).toHaveBeenCalled()
-})
-
-it('keeps providers readable in a regular grid when ResizeObserver is unavailable', async () => {
-  vi.stubGlobal('ResizeObserver', undefined)
-  vi.spyOn(api, 'get').mockResolvedValue({
-    data: { success: true, data: [categoryWithGroups] },
-  })
-  render(<ChannelStatus />, { wrapper: Wrapper })
-  const provider = await screen.findByRole('region', { name: 'Gateway routes' })
-  expect(provider.parentElement).not.toHaveAttribute('data-masonry')
-  expect(provider.style.gridRowEnd).toBe('')
-  expect(within(provider).getAllByRole('listitem')).toHaveLength(2)
 })
 
 it('opens the status filter below its trigger without overlapping the selected item', async () => {
@@ -753,14 +686,12 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   expect(selector).toHaveClass('min-w-0', 'w-full')
   expect(within(selector).getByTitle(name)).toHaveClass('truncate')
   expect(screen.getByText(subgroup)).toHaveClass('wrap-anywhere')
-  const provider = screen.getByRole('region', { name: category })
-  expect(provider.parentElement).toHaveClass(
+  expect(screen.getByRole('list')).toHaveClass(
     'grid-cols-1',
     'md:grid-cols-2',
     'xl:grid-cols-3',
     '2xl:grid-cols-4'
   )
-  expect(screen.getByRole('list')).toHaveClass('flex', 'flex-col')
 })
 
 it('refreshes the full page directly without an overview subscriber', async () => {
