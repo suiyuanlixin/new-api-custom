@@ -149,7 +149,9 @@ func TestUserGroupRatioDatabaseMatrix(t *testing.T) {
 			info.UsePrice = false
 			info.UsingGroup = "premium"
 			info.OriginModelName = "personal-ratio-model"
-			require.NoError(t, service.PreWssConsumeQuota(ctx, info, &dto.RealtimeUsage{InputTokens: 1000, InputTokenDetails: dto.InputTokenDetails{TextTokens: 1000}}))
+			realtimeQuota, err := service.PreWssConsumeQuota(ctx, info, &dto.RealtimeUsage{InputTokens: 1000, InputTokenDetails: dto.InputTokenDetails{TextTokens: 1000}})
+			require.NoError(t, err)
+			assert.Equal(t, 300, realtimeQuota)
 			require.NoError(t, db.First(&user, user.Id).Error)
 			assert.Equal(t, 100000-actual-300, user.Quota)
 
