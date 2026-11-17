@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,9 +18,11 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/pkg/rawdata"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -27,11 +31,132 @@ import (
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/rawdata_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func TestRawdataFileHTTPManagement(t *testing.T) {
+	admin, _ := setupAccessTokenAudit(t)
+	_, adminJWT := createAccessTokenTestSession(t, admin.Id, "rawdata-admin")
+	root := &model.User{Username: "rawdata-root", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1, AffCode: "rawdata-root"}
+	require.NoError(t, model.DB.Create(root).Error)
+	_, rootJWT := createAccessTokenTestSession(t, root.Id, "rawdata-root")
+	previous := *common.LogDir
+	*common.LogDir = t.TempDir()
+	t.Cleanup(func() { *common.LogDir = previous })
+	id := "2026-11-17/rawdata-080000.000000001-11111111-1111-4111-8111-111111111111.json"
+	file := filepath.Join(rawdata.Directory(), id)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0700))
+	body := "{\n\"Request\":{\"n\":0,\"key\":\"[REDACTED]\"},\"Response\":{\"extra\":true}}\n"
+	require.NoError(t, os.WriteFile(file, []byte(body), 0600))
+	router := gin.New()
+	group := router.Group("/api/option", middleware.RootAuth())
+	group.GET("/rawdata/files", ListRawdataFiles)
+	group.GET("/rawdata/file", DownloadRawdataFile)
+	group.DELETE("/rawdata/files", DeleteRawdataFiles)
+	deleteBody := `{"ids":["` + id + `"]}`
+	for _, credential := range []struct {
+		token  string
+		status int
+	}{{"", 401}, {adminJWT, 403}} {
+		for _, request := range []struct{ method, url string }{{"GET", "/api/option/rawdata/files"}, {"GET", "/api/option/rawdata/file?id=" + id}, {"DELETE", "/api/option/rawdata/files"}} {
+			res := accessTokenRequest(router, request.method, request.url, credential.token, "", deleteBody)
+			assert.Equal(t, credential.status, res.Code, res.Body.String())
+			assert.NotContains(t, res.Body.String(), body)
+			assert.FileExists(t, file)
+		}
+	}
+	res := accessTokenRequest(router, "GET", "/api/option/rawdata/files", rootJWT, "", "")
+	require.Equal(t, 200, res.Code, res.Body.String())
+	assert.Contains(t, res.Body.String(), id)
+	assert.NotContains(t, res.Body.String(), "REDACTED", "listing must not expose conversation bodies")
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/file?id="+id, rootJWT, "", "")
+	require.Equal(t, 200, res.Code, res.Body.String())
+	assert.Equal(t, body, res.Body.String())
+	assert.Contains(t, res.Header().Get("Content-Disposition"), "attachment;")
+	assert.Equal(t, "no-store", res.Header().Get("Cache-Control"))
+	assert.Equal(t, "nosniff", res.Header().Get("X-Content-Type-Options"))
+	for _, url := range []string{"/api/option/rawdata/file?id=../../secret.json", "/api/option/rawdata/files?p=-1", "/api/option/rawdata/files?page_size=101", "/api/option/rawdata/files?date=2026-02-30"} {
+		res = accessTokenRequest(router, "GET", url, rootJWT, "", "")
+		assert.Equal(t, 400, res.Code)
+		assert.NotContains(t, res.Body.String(), *common.LogDir)
+	}
+	res = accessTokenRequest(router, "DELETE", "/api/option/rawdata/files", rootJWT, "", `{"ids":["`+id+`","../secret"]}`)
+	assert.Equal(t, 400, res.Code)
+	assert.FileExists(t, file)
+	res = accessTokenRequest(router, "DELETE", "/api/option/rawdata/files", rootJWT, "", deleteBody)
+	require.Equal(t, 200, res.Code, res.Body.String())
+	assert.Contains(t, res.Body.String(), `"deleted":["`+id+`"]`)
+	assert.NoFileExists(t, file)
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/file?id="+id, rootJWT, "", "")
+	assert.Equal(t, 404, res.Code)
+	res = accessTokenRequest(router, "DELETE", "/api/option/rawdata/files", rootJWT, "", deleteBody)
+	assert.Equal(t, 200, res.Code)
+	assert.Contains(t, res.Body.String(), `"missing":["`+id+`"]`)
+}
+
+func TestRawdataOptionDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env)
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.SystemTask{}))
+			versionQuery := "SELECT version()"
+			if dialect.kind == "sqlite" {
+				versionQuery = "SELECT sqlite_version()"
+			}
+			var version string
+			require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
+			t.Logf("database: %s", version)
+			value := `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64}`
+			var result struct{ Success bool }
+			modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: value}, &result)
+			require.True(t, result.Success)
+			var stored model.Option
+			require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
+			assert.Equal(t, value, stored.Value)
+			for range 2 {
+				model.InitOptionMap()
+				assert.True(t, rawdata_setting.Get().Matches(12, "vip", "alias"))
+				assert.False(t, rawdata_setting.Get().Matches(13, "vip", "alias"))
+			}
+			for _, invalid := range []string{`null`, `{"enabled":true,"groups":[],"models":["alias"],"max_body_mb":64}`} {
+				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: invalid}, &result)
+				assert.False(t, result.Success)
+				require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
+				assert.Equal(t, value, stored.Value)
+			}
+			previousLogDir := *common.LogDir
+			*common.LogDir = t.TempDir()
+			t.Cleanup(func() { *common.LogDir = previousLogDir })
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, `{"unknown_field":123,"echo":"channel-secret"}`)
+			}))
+			defer upstream.Close()
+			for _, userID := range []int{12, 13} {
+				info := &relaycommon.RelayInfo{UserId: userID, UsingGroup: "vip", OriginModelName: "alias", ChannelMeta: &relaycommon.ChannelMeta{ApiKey: "channel-secret", UpstreamModelName: "vendor"}}
+				client := service.RawdataHTTPClient(upstream.Client(), info)
+				response, err := client.Post(upstream.URL, "application/json", strings.NewReader(`{"model":"vendor","extra":true}`))
+				require.NoError(t, err)
+				_, err = io.Copy(io.Discard, response.Body)
+				require.NoError(t, err)
+				require.NoError(t, response.Body.Close())
+			}
+			files, err := filepath.Glob(filepath.Join(*common.LogDir, "rawdata", "*", "*.json"))
+			require.NoError(t, err)
+			require.Len(t, files, 1)
+			logged, err := os.ReadFile(files[0])
+			require.NoError(t, err)
+			assert.NotContains(t, string(logged), "channel-secret")
+			assert.Contains(t, string(logged), `"unknown_field":123`)
+		})
+	}
+}
 
 func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 	t.Helper()

@@ -18,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/rawdata_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 
@@ -220,6 +221,12 @@ func UpdateOption(c *gin.Context) {
 	}
 	if option.Key == "TaskPublicAddress" && option.Value.(string) != "" {
 		if err := service.ValidateTaskArtifactBaseURL(option.Value.(string)); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	if option.Key == rawdata_setting.OptionKey {
+		if _, err := rawdata_setting.Parse(option.Value.(string)); err != nil {
 			common.ApiError(c, err)
 			return
 		}

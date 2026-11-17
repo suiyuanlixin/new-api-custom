@@ -1,0 +1,84 @@
+package controller
+
+import (
+	"errors"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"strconv"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/rawdata"
+	"github.com/gin-gonic/gin"
+)
+
+func ListRawdataFiles(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	page, pageErr := strconv.Atoi(c.DefaultQuery("p", "1"))
+	size, sizeErr := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if pageErr != nil || sizeErr != nil || page < 1 || page > 10000000 || size < 1 || size > 100 {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))
+		return
+	}
+	store := rawdata.FileStore{Directory: rawdata.Directory()}
+	result, err := store.List(c.Request.Context(), c.Query("date"), (page-1)*size, size)
+	if err != nil {
+		if errors.Is(err, rawdata.ErrInvalidFile) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))
+		} else {
+			common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Failed to list Rawdata files"))
+		}
+		return
+	}
+	common.ApiSuccess(c, result)
+}
+
+func DownloadRawdataFile(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
+	store := rawdata.FileStore{Directory: rawdata.Directory()}
+	id := c.Query("id")
+	file, err := store.Open(id)
+	if err != nil {
+		switch {
+		case errors.Is(err, rawdata.ErrInvalidFile):
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))
+		case errors.Is(err, fs.ErrNotExist):
+			common.ApiErrorStatus(c, http.StatusNotFound, common.NewMessage("Rawdata file no longer exists"))
+		default:
+			common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Failed to download Rawdata file"))
+		}
+		return
+	}
+	defer file.Close()
+	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(id)}))
+	c.Header("Content-Type", "application/json")
+	// Serve the existing sanitized bytes, with streaming and range support.
+	// A zero modification time prevents conditional responses retaining a copy.
+	http.ServeContent(c.Writer, c.Request, path.Base(id), time.Time{}, file)
+}
+
+func DeleteRawdataFiles(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var request struct {
+		IDs []string `json:"ids"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32*1024)
+	if common.DecodeJson(c.Request.Body, &request) != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))
+		return
+	}
+	store := rawdata.FileStore{Directory: rawdata.Directory()}
+	result, err := store.Delete(request.IDs)
+	if err != nil {
+		if errors.Is(err, rawdata.ErrInvalidFile) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))
+		} else {
+			common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Failed to delete Rawdata files"))
+		}
+		return
+	}
+	common.ApiSuccess(c, result)
+}

@@ -1,0 +1,223 @@
+package rawdata
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+)
+
+var ErrInvalidFile = errors.New("invalid rawdata file")
+var rawdataFilename = regexp.MustCompile(`^rawdata-[0-9]{6}\.[0-9]{9}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$`)
+
+func Directory() string {
+	logDirectory := *common.LogDir
+	if logDirectory == "" {
+		logDirectory = "./logs"
+	}
+	return filepath.Join(logDirectory, "rawdata")
+}
+
+type FileInfo struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Size      int64     `json:"size"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type FilePage struct {
+	Items     []FileInfo `json:"items"`
+	Total     int        `json:"total"`
+	TotalSize int64      `json:"total_size"`
+}
+
+type DeleteResult struct {
+	Deleted []string `json:"deleted"`
+	Missing []string `json:"missing"`
+	Failed  []string `json:"failed"`
+}
+
+// FileStore manages only completed recorder files. os.Root keeps all operations
+// inside the configured directory even if a path is replaced during a request.
+type FileStore struct{ Directory string }
+
+func fileTimestamp(id string) (time.Time, error) {
+	day, name, ok := strings.Cut(id, "/")
+	if !ok || !rawdataFilename.MatchString(name) {
+		return time.Time{}, ErrInvalidFile
+	}
+	stamp, err := time.Parse("2006-01-02/150405.000000000", day+"/"+name[8:24])
+	if err != nil || stamp.Format("2006-01-02") != day {
+		return time.Time{}, ErrInvalidFile
+	}
+	return stamp, nil
+}
+
+func (s FileStore) List(ctx context.Context, day string, offset, limit int) (FilePage, error) {
+	page := FilePage{Items: []FileInfo{}}
+	if offset < 0 || limit < 1 || limit > 100 {
+		return page, ErrInvalidFile
+	}
+	if day != "" {
+		date, err := time.Parse(time.DateOnly, day)
+		if err != nil || date.Format(time.DateOnly) != day {
+			return page, ErrInvalidFile
+		}
+	}
+	root, err := os.OpenRoot(s.Directory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return page, nil
+	}
+	if err != nil {
+		return page, err
+	}
+	defer root.Close()
+	days, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return page, err
+	}
+	var files []FileInfo
+	for _, dir := range days {
+		if !dir.IsDir() || (day != "" && dir.Name() != day) {
+			continue
+		}
+		if date, err := time.Parse(time.DateOnly, dir.Name()); err != nil || date.Format(time.DateOnly) != dir.Name() {
+			continue
+		}
+		entries, err := fs.ReadDir(root.FS(), dir.Name())
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return page, err
+		}
+		for _, entry := range entries {
+			if err := ctx.Err(); err != nil {
+				return page, err
+			}
+			id := dir.Name() + "/" + entry.Name()
+			stamp, err := fileTimestamp(id)
+			if err != nil || !entry.Type().IsRegular() {
+				continue
+			}
+			info, err := entry.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return page, err
+			}
+			if !info.Mode().IsRegular() {
+				continue
+			}
+			files = append(files, FileInfo{ID: id, Name: entry.Name(), Size: info.Size(), CreatedAt: stamp})
+			page.TotalSize += info.Size()
+		}
+	}
+	slices.SortFunc(files, func(a, b FileInfo) int { return strings.Compare(b.ID, a.ID) })
+	page.Total = len(files)
+	start := min(offset, len(files))
+	end := start + min(limit, len(files)-start)
+	page.Items = append(page.Items, files[start:end]...)
+	return page, nil
+}
+
+// Validate the date directory and file as well as the identifier. Symlinks and
+// special files are never presented as downloadable or removable recordings.
+func recordingInfo(root *os.Root, id string) (fs.FileInfo, error) {
+	if _, err := fileTimestamp(id); err != nil {
+		return nil, err
+	}
+	day, _, _ := strings.Cut(id, "/")
+	dir, err := root.Lstat(day)
+	if err != nil {
+		return nil, err
+	}
+	if !dir.IsDir() {
+		return nil, ErrInvalidFile
+	}
+	info, err := root.Lstat(id)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, ErrInvalidFile
+	}
+	return info, nil
+}
+
+func (s FileStore) Open(id string) (*os.File, error) {
+	if _, err := fileTimestamp(id); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(s.Directory)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	info, err := recordingInfo(root, id)
+	if err != nil {
+		return nil, err
+	}
+	file, err := root.Open(id)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		_ = file.Close()
+		return nil, ErrInvalidFile
+	}
+	return file, nil
+}
+
+func (s FileStore) Delete(ids []string) (DeleteResult, error) {
+	result := DeleteResult{Deleted: []string{}, Missing: []string{}, Failed: []string{}}
+	if len(ids) == 0 || len(ids) > 100 {
+		return result, ErrInvalidFile
+	}
+	// Validate the entire batch before removing anything.
+	for _, id := range ids {
+		if _, err := fileTimestamp(id); err != nil {
+			return result, err
+		}
+	}
+	root, err := os.OpenRoot(s.Directory)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return result, err
+	}
+	if root != nil {
+		defer root.Close()
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if root == nil {
+			result.Missing = append(result.Missing, id)
+			continue
+		}
+		_, err := recordingInfo(root, id)
+		if err == nil {
+			err = root.Remove(id)
+		}
+		switch {
+		case err == nil:
+			result.Deleted = append(result.Deleted, id)
+		case errors.Is(err, fs.ErrNotExist):
+			result.Missing = append(result.Missing, id)
+		default:
+			result.Failed = append(result.Failed, id)
+		}
+	}
+	return result, nil
+}

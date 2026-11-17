@@ -366,6 +366,7 @@ export type BillingSettings = {
 }
 
 export type OperationsSettings = {
+  'rawdata_setting.config': string
   DefaultCollapseSidebar: boolean
   DemoSiteEnabled: boolean
   SelfUseModeEnabled: boolean
