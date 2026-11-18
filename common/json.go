@@ -103,6 +103,16 @@ func IndentJson(data []byte) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// CompactJson removes JSON whitespace without decoding numbers or changing
+// fields, their order, duplicate keys, or string escaping.
+func CompactJson(data []byte) ([]byte, error) {
+	var buffer bytes.Buffer
+	if err := json.Compact(&buffer, data); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
+}
+
 func GetJsonType(data RawMessage) string {
 	return kitutil.GetJsonType(data)
 }

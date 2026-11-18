@@ -76,7 +76,11 @@ beforeEach(() => {
     return {
       data: {
         success: true,
-        data: { items: [{ id: 13, username: 'excluded-user' }], total: 1 },
+        data: {
+          id: 13,
+          username: 'excluded-user',
+          display_name: 'Excluded User',
+        },
       },
     }
   })
@@ -186,6 +190,50 @@ test('single and batch deletion require confirmation, and refresh after success'
   ).toBeDisabled()
 })
 
+test('standard pagination supports direct page navigation and changing the page size', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      success: true,
+      data: { items: fileFixtures, total: 45, total_size: 512 },
+    },
+  })
+  renderFiles()
+  const pagination = within(
+    await screen.findByRole('navigation', { name: 'Page' })
+  )
+  await user.click(pagination.getByRole('button', { name: /^Go to page 3/ }))
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
+      params: { date: '', p: 3, page_size: 20 },
+    })
+  )
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Go to next page' })
+    ).toBeDisabled()
+  )
+  await user.click(screen.getByRole('button', { name: 'Go to first page' }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Go to previous page' })
+    ).toBeDisabled()
+  )
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Select all files on this page' })
+  )
+  await user.click(screen.getByRole('combobox', { name: 'Rows per page' }))
+  await user.click(screen.getByRole('option', { name: '10' }))
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
+      params: { date: '', p: 1, page_size: 10 },
+    })
+  )
+  expect(
+    screen.getByRole('button', { name: 'Delete selected (0)' })
+  ).toBeDisabled()
+})
+
 test('partial deletion keeps only failed files for retry', async () => {
   const user = userEvent.setup()
   vi.mocked(api.get).mockResolvedValue({
@@ -226,17 +274,27 @@ test('partial deletion keeps only failed files for retry', async () => {
   expect(within(dialog).getByText(fileFixtures[1].id)).toBeInTheDocument()
 })
 
-test('download uses the saved blob and file name without JSON conversion', async () => {
+test('JSONL downloads directly with its saved bytes and file name, including when multiple files are selected', async () => {
   const user = userEvent.setup()
-  const body = new Blob(['{  "Request": {"integer":9007199254740993} }\n'], {
-    type: 'application/json',
-  })
+  const file = {
+    ...fileFixtures[0],
+    id: `${fileFixtures[0].id}l`,
+    name: `${fileFixtures[0].name}l`,
+  }
+  const body = new Blob(
+    [
+      '{"Request":{"integer":9007199254740993}}\n{"Response":{"text":"second call"}}\n',
+    ],
+    {
+      type: 'application/x-ndjson',
+    }
+  )
   vi.mocked(api.get).mockImplementation(async (url) => {
     if (url === '/api/option/rawdata/file') return { data: body }
     return {
       data: {
         success: true,
-        data: { items: fileFixtures, total: 2, total_size: 512 },
+        data: { items: [file, fileFixtures[1]], total: 2, total_size: 512 },
       },
     }
   })
@@ -251,13 +309,21 @@ test('download uses the saved blob and file name without JSON conversion', async
   const click = vi
     .spyOn(HTMLAnchorElement.prototype, 'click')
     .mockImplementation(function (this: HTMLAnchorElement) {
-      expect(this.download).toBe(fileFixtures[0].name)
+      expect(this.download).toBe(file.name)
       expect(this.href).toBe('blob:rawdata-test')
     })
   renderFiles()
-  await screen.findByText(fileFixtures[0].name)
+  await screen.findByText(file.name)
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Select all files on this page' })
+  )
+  expect(screen.queryByRole('button', { name: /ZIP/ })).not.toBeInTheDocument()
   await user.click(screen.getAllByRole('button', { name: 'Download' })[0])
   await waitFor(() => expect(click).toHaveBeenCalledOnce())
+  expect(api.get).toHaveBeenLastCalledWith(
+    '/api/option/rawdata/file',
+    expect.objectContaining({ params: { id: file.id }, responseType: 'blob' })
+  )
   expect(URL.createObjectURL).toHaveBeenCalledWith(body)
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:rawdata-test')
 })
@@ -349,6 +415,45 @@ test('enabling logging without groups and models prevents saving', async () => {
   expect(api.put).not.toHaveBeenCalled()
 })
 
+test('legacy settings can switch to size-rotated JSONL and reject an invalid file size', async () => {
+  const user = userEvent.setup()
+  renderSettings(
+    JSON.stringify({
+      enabled: false,
+      groups: [],
+      models: [],
+      excluded_user_ids: [],
+      max_body_mb: 64,
+    })
+  )
+  const format = screen.getByRole('combobox', { name: 'Storage format' })
+  expect(format).toHaveTextContent('JSON · one file per call')
+  expect(
+    screen.queryByRole('spinbutton', { name: 'JSONL file size (MiB)' })
+  ).not.toBeInTheDocument()
+  await user.click(format)
+  await user.click(
+    screen.getByRole('option', { name: 'JSONL · merge by file size' })
+  )
+  const size = screen.getByRole('spinbutton', { name: 'JSONL file size (MiB)' })
+  expect(size).toHaveValue(100)
+  fireEvent.change(size, { target: { value: '0' } })
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(api.put).not.toHaveBeenCalled()
+  fireEvent.change(size, { target: { value: '50' } })
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'rawdata_setting.config',
+      value: JSON.stringify({
+        ...rawdataDefaults,
+        storage_format: 'jsonl',
+        max_file_mb: 50,
+      }),
+    })
+  )
+})
+
 test('group, model and excluded user selections save as one atomic configuration', async () => {
   const user = userEvent.setup()
   renderSettings()
@@ -361,11 +466,12 @@ test('group, model and excluded user selections save as one atomic configuration
   const models = screen.getByRole('combobox', { name: 'Recorded models' })
   await user.type(models, 'alias,')
   await user.keyboard('{Escape}')
-  await user.click(screen.getByRole('combobox', { name: 'Excluded users' }))
-  await user.click(
-    await screen.findByRole('option', { name: 'excluded-user (#13)' })
+  await user.type(
+    screen.getByRole('textbox', { name: 'Search by user ID' }),
+    '13{Enter}'
   )
-  await user.keyboard('{Escape}')
+  await screen.findByText('Excluded User')
+  await user.click(screen.getByRole('button', { name: 'Add to exclusions' }))
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -407,6 +513,21 @@ test('failed save keeps edits available and reset restores persisted selections'
   expect(
     screen.getByRole('switch', { name: 'Enable Rawdata logging' })
   ).not.toBeChecked()
+})
+
+test('reset restores removed exclusions and their resolved names', async () => {
+  const user = userEvent.setup()
+  renderSettings(
+    JSON.stringify({ ...rawdataDefaults, excluded_user_ids: [13] })
+  )
+  await screen.findByText('Excluded User')
+  await user.click(screen.getByRole('button', { name: 'Remove user #13' }))
+  expect(
+    screen.queryByRole('list', { name: 'Excluded users' })
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  expect(await screen.findByText('Excluded User')).toBeInTheDocument()
+  expect(api.put).not.toHaveBeenCalled()
 })
 
 test('invalid body size cannot be saved and invalid stored settings show an alert', async () => {

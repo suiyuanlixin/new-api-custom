@@ -32,12 +32,21 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { getEnabledModels, getGroups } from '@/features/channels/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import {
+  SettingsControlGroup,
   SettingsForm,
   SettingsFormGrid,
   SettingsSwitchContent,
@@ -79,6 +88,11 @@ export function RawdataSettingsSection(props: { value: string }) {
     queryKey: ['rawdata-models'],
     queryFn: async () => requireServerSuccess(await getEnabledModels()),
   })
+  const storageFormat = form.watch('storage_format')
+  const storageFormats = [
+    { value: 'jsonl', label: t('JSONL · merge by file size') },
+    { value: 'json', label: t('JSON · one file per call') },
+  ]
   const submit = (event?: FormEvent<HTMLFormElement>) => {
     // The mutation reports failures; keep the form dirty for retry.
     void handleSubmit(event).catch(() => {})
@@ -87,7 +101,7 @@ export function RawdataSettingsSection(props: { value: string }) {
     <SettingsSection title={t('Rawdata logs')}>
       <p className='text-muted-foreground text-sm'>
         {t(
-          'Save one JSON file per upstream HTTP call, including the original request and response. Streaming responses retain their SSE text. API keys are always redacted.'
+          'Save upstream requests and responses as individual JSON files or size-rotated JSONL files. Streaming responses retain their SSE text. API keys are always redacted.'
         )}
       </p>
       <p className='text-muted-foreground text-sm'>
@@ -127,72 +141,91 @@ export function RawdataSettingsSection(props: { value: string }) {
               </SettingsSwitchItem>
             )}
           />
-          <SettingsFormGrid>
-            <FormField
-              control={form.control}
-              name='groups'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Recorded groups')}</FormLabel>
-                  <FormControl>
-                    <MultiSelect
-                      aria-label={t('Recorded groups')}
-                      options={(groups.data?.data ?? []).map((value) => ({
-                        label: value,
-                        value,
-                      }))}
-                      selected={field.value}
-                      onChange={field.onChange}
-                      disabled={isSubmitting}
-                      allowCreate
-                      placeholder={t('Select groups')}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Match the actual routing group used by this call, including automatic group selection.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='models'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Recorded models')}</FormLabel>
-                  <FormControl>
-                    <MultiSelect
-                      aria-label={t('Recorded models')}
-                      options={(models.data?.data ?? []).map((value) => ({
-                        label: value,
-                        value,
-                      }))}
-                      selected={field.value}
-                      onChange={field.onChange}
-                      disabled={isSubmitting}
-                      allowCreate
-                      placeholder={t('Select models')}
-                      maxVisibleChips={10}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Both group and model must match. Model names match exactly before channel mapping; empty selections record nothing.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <SettingsControlGroup className='space-y-4 p-4'>
+            <div className='space-y-1'>
+              <h4 className='text-sm font-medium'>{t('Recording scope')}</h4>
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'Both group and model must match. Model names match exactly before channel mapping; empty selections record nothing.'
+                )}
+              </p>
+            </div>
+            <SettingsFormGrid className='items-start'>
+              <FormField
+                control={form.control}
+                name='groups'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Recorded groups')}</FormLabel>
+                    <FormControl>
+                      <MultiSelect
+                        aria-label={t('Recorded groups')}
+                        options={(groups.data?.data ?? []).map((value) => ({
+                          label: value,
+                          value,
+                        }))}
+                        selected={field.value}
+                        onChange={field.onChange}
+                        disabled={isSubmitting}
+                        allowCreate
+                        placeholder={t('Select groups')}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Match the actual routing group used by this call, including automatic group selection.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='models'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Recorded models')}</FormLabel>
+                    <FormControl>
+                      <MultiSelect
+                        aria-label={t('Recorded models')}
+                        options={(models.data?.data ?? []).map((value) => ({
+                          label: value,
+                          value,
+                        }))}
+                        selected={field.value}
+                        onChange={field.onChange}
+                        disabled={isSubmitting}
+                        allowCreate
+                        placeholder={t('Select models')}
+                        maxVisibleChips={10}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SettingsFormGrid>
+            {(groups.isError || models.isError) && (
+              <p role='alert' className='text-destructive text-sm'>
+                {t(
+                  'Failed to load groups or models. You can enter exact names manually.'
+                )}
+              </p>
+            )}
+          </SettingsControlGroup>
+          <SettingsControlGroup className='p-4'>
             <FormField
               control={form.control}
               name='excluded_user_ids'
               render={({ field }) => (
                 <FormItem data-settings-form-span='full'>
                   <FormLabel>{t('Excluded users')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Excluded users are never recorded, even when their group and model match.'
+                    )}
+                  </FormDescription>
                   <FormControl>
                     <RawdataUserSelector
                       selected={field.value}
@@ -204,39 +237,103 @@ export function RawdataSettingsSection(props: { value: string }) {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name='max_body_mb'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Maximum body size (MiB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      max={1024}
-                      step={1}
-                      {...safeNumberFieldProps(field)}
+          </SettingsControlGroup>
+          <SettingsControlGroup className='space-y-4 p-4'>
+            <h4 className='text-sm font-medium'>{t('File storage')}</h4>
+            <SettingsFormGrid className='items-start'>
+              <FormField
+                control={form.control}
+                name='storage_format'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Storage format')}</FormLabel>
+                    <Select
+                      items={storageFormats}
+                      value={field.value}
+                      onValueChange={(value) =>
+                        value !== null && field.onChange(value)
+                      }
                       disabled={isSubmitting}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Applied separately to request and response. Oversized bodies are omitted and marked; interrupted streams are marked incomplete. Unsupported compressed bodies are omitted to prevent credential leaks.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
+                    >
+                      <FormControl>
+                        <SelectTrigger className='w-full'>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {storageFormats.map((format) => (
+                            <SelectItem key={format.value} value={format.value}>
+                              {format.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {t(
+                        'JSONL stores one call per line, preserving fields and numeric precision. JSON keeps the original body formatting. Applies to new calls; existing files remain available.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {storageFormat === 'jsonl' && (
+                <FormField
+                  control={form.control}
+                  name='max_file_mb'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('JSONL file size (MiB)')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type='number'
+                          min={1}
+                          max={1024}
+                          step={1}
+                          {...safeNumberFieldProps(field)}
+                          disabled={isSubmitting}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'Start a new file before the next call exceeds this size. A larger single call stays intact. New days and server restarts start new files; partially filled files can be downloaded anytime.'
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               )}
-            />
-          </SettingsFormGrid>
-          {(groups.isError || models.isError) && (
-            <p role='alert' className='text-destructive text-sm'>
-              {t(
-                'Failed to load groups or models. You can enter exact names manually.'
-              )}
-            </p>
-          )}
+            </SettingsFormGrid>
+          </SettingsControlGroup>
+          <FormField
+            control={form.control}
+            name='max_body_mb'
+            render={({ field }) => (
+              <FormItem data-settings-form-span='full'>
+                <FormLabel>{t('Maximum body size (MiB)')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={1}
+                    max={1024}
+                    step={1}
+                    className='max-w-48'
+                    {...safeNumberFieldProps(field)}
+                    disabled={isSubmitting}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Applied separately to request and response. Oversized bodies are omitted and marked; interrupted streams are marked incomplete. Unsupported compressed bodies are omitted to prevent credential leaks.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </SettingsForm>
       </Form>
       <Separator />

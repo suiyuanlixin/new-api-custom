@@ -63,5 +63,5 @@ it('shows a valid empty page with navigation disabled', () => {
 })
 it('keeps page size selection available in the default layout', () => {
   render(<Fixture />)
-  expect(screen.getByRole('combobox')).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeVisible()
 })

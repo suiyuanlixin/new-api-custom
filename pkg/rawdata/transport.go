@@ -328,6 +328,10 @@ func (r *record) save() error {
 	}
 	output.Write(encoded[previous:])
 	output.WriteByte('\n')
+	if r.transport.Config.StorageFormat == "jsonl" {
+		store := FileStore{Directory: r.transport.Directory}
+		return store.AppendRecord(r.started, output.Bytes(), int64(r.transport.Config.MaxFileMB)<<20)
+	}
 	dir := filepath.Join(r.transport.Directory, r.started.Format("2006-01-02"))
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err

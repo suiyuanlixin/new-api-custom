@@ -24,6 +24,8 @@ export const rawdataDefaults = {
   models: [] as string[],
   excluded_user_ids: [] as number[],
   max_body_mb: 64,
+  storage_format: 'jsonl' as 'json' | 'jsonl',
+  max_file_mb: 100,
 }
 
 export const rawdataSchema = z
@@ -33,6 +35,8 @@ export const rawdataSchema = z
     models: z.array(z.string().trim().min(1).max(256)).max(4096),
     excluded_user_ids: z.array(z.number().int().positive()),
     max_body_mb: z.number().int().min(1).max(1024),
+    storage_format: z.enum(['json', 'jsonl']),
+    max_file_mb: z.number().int().min(1).max(1024),
   })
   .superRefine((value, ctx) => {
     if (!value.enabled) return
@@ -52,7 +56,15 @@ export type RawdataSettings = z.infer<typeof rawdataSchema>
 
 export function parseRawdataSettings(value: string): RawdataSettings | null {
   try {
-    const parsed = rawdataSchema.safeParse(JSON.parse(value))
+    const stored: unknown = JSON.parse(value)
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      return null
+    }
+    const parsed = rawdataSchema.safeParse({
+      storage_format: 'json',
+      max_file_mb: 100,
+      ...stored,
+    })
     return parsed.success ? parsed.data : null
   } catch {
     return null

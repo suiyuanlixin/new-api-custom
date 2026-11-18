@@ -79,6 +79,12 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 	assert.Contains(t, res.Header().Get("Content-Disposition"), "attachment;")
 	assert.Equal(t, "no-store", res.Header().Get("Cache-Control"))
 	assert.Equal(t, "nosniff", res.Header().Get("X-Content-Type-Options"))
+	jsonlID := id + "l"
+	require.NoError(t, os.WriteFile(filepath.Join(rawdata.Directory(), jsonlID), []byte("{}\n{}\n"), 0600))
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/file?id="+jsonlID, rootJWT, "", "")
+	require.Equal(t, 200, res.Code)
+	assert.Equal(t, "application/x-ndjson", res.Header().Get("Content-Type"))
+	assert.Equal(t, "{}\n{}\n", res.Body.String())
 	for _, url := range []string{"/api/option/rawdata/file?id=../../secret.json", "/api/option/rawdata/files?p=-1", "/api/option/rawdata/files?page_size=101", "/api/option/rawdata/files?date=2026-02-30"} {
 		res = accessTokenRequest(router, "GET", url, rootJWT, "", "")
 		assert.Equal(t, 400, res.Code)
@@ -120,9 +126,17 @@ func TestRawdataOptionDatabaseMatrix(t *testing.T) {
 			var stored model.Option
 			require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
 			assert.Equal(t, value, stored.Value)
+			// Upgrade the existing option value; the storage column and schema are unchanged.
+			value = `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":1}`
+			modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: value}, &result)
+			require.True(t, result.Success)
+			require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
+			assert.Equal(t, value, stored.Value)
 			for range 2 {
 				model.InitOptionMap()
 				assert.True(t, rawdata_setting.Get().Matches(12, "vip", "alias"))
+				assert.Equal(t, "jsonl", rawdata_setting.Get().StorageFormat)
+				assert.Equal(t, 1, rawdata_setting.Get().MaxFileMB)
 				assert.False(t, rawdata_setting.Get().Matches(13, "vip", "alias"))
 			}
 			for _, invalid := range []string{`null`, `{"enabled":true,"groups":[],"models":["alias"],"max_body_mb":64}`} {
@@ -147,7 +161,7 @@ func TestRawdataOptionDatabaseMatrix(t *testing.T) {
 				require.NoError(t, err)
 				require.NoError(t, response.Body.Close())
 			}
-			files, err := filepath.Glob(filepath.Join(*common.LogDir, "rawdata", "*", "*.json"))
+			files, err := filepath.Glob(filepath.Join(*common.LogDir, "rawdata", "*", "*.jsonl"))
 			require.NoError(t, err)
 			require.Len(t, files, 1)
 			logged, err := os.ReadFile(files[0])

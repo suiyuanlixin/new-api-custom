@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -54,7 +55,11 @@ func DownloadRawdataFile(c *gin.Context) {
 	}
 	defer file.Close()
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(id)}))
-	c.Header("Content-Type", "application/json")
+	contentType := "application/json"
+	if strings.HasSuffix(id, ".jsonl") {
+		contentType = "application/x-ndjson"
+	}
+	c.Header("Content-Type", contentType)
 	// Serve the existing sanitized bytes, with streaming and range support.
 	// A zero modification time prevents conditional responses retaining a copy.
 	http.ServeContent(c.Writer, c.Request, path.Base(id), time.Time{}, file)

@@ -16,9 +16,11 @@ type Config struct {
 	Models          []string `json:"models"`
 	ExcludedUserIDs []int    `json:"excluded_user_ids"`
 	MaxBodyMB       int      `json:"max_body_mb"`
+	StorageFormat   string   `json:"storage_format"`
+	MaxFileMB       int      `json:"max_file_mb"`
 }
 
-const DefaultConfig = `{"enabled":false,"groups":[],"models":[],"excluded_user_ids":[],"max_body_mb":64}`
+const DefaultConfig = `{"enabled":false,"groups":[],"models":[],"excluded_user_ids":[],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":100}`
 
 func init() {
 	config.GlobalConfig.Register("rawdata_setting", &struct {
@@ -27,8 +29,12 @@ func init() {
 }
 
 func Parse(value string) (Config, error) {
-	var result Config
+	// Existing configurations retain one JSON per call until explicitly changed.
+	result := Config{StorageFormat: "json", MaxFileMB: 100}
 	if len(value) > 256*1024 || common.UnmarshalJsonStr(value, &result) != nil || result.MaxBodyMB < 1 || result.MaxBodyMB > 1024 {
+		return Config{}, common.NewMessage("Invalid Rawdata settings")
+	}
+	if (result.StorageFormat != "json" && result.StorageFormat != "jsonl") || result.MaxFileMB < 1 || result.MaxFileMB > 1024 {
 		return Config{}, common.NewMessage("Invalid Rawdata settings")
 	}
 	if result.Enabled && (len(result.Groups) == 0 || len(result.Models) == 0) {

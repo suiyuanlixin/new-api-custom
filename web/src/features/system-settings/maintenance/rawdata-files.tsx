@@ -24,11 +24,13 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   DataTablePagination,
+  DataTableToolbar,
   StaticDataTable,
   useDataTable,
 } from '@/components/data-table'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -146,57 +148,73 @@ export function RawdataFiles() {
         </h4>
         <p className='text-muted-foreground mt-1 text-sm'>
           {t(
-            'Manage completed JSON files on this server. Dates use UTC. Downloads preserve the saved content; deletion is permanent.'
+            'Manage JSON and JSONL files on this server. Dates use UTC; deletion is permanent.'
           )}
         </p>
       </div>
-      <div className='flex flex-wrap items-end gap-3'>
-        <div className='grid gap-2'>
-          <Label htmlFor={dateId}>{t('Date')} (UTC)</Label>
-          <Input
-            id={dateId}
-            type='date'
-            value={date}
-            disabled={deletion.isPending}
-            onChange={(event) => {
-              setDate(event.target.value)
+      <DataTableToolbar
+        table={table}
+        hideViewOptions
+        customSearch={
+          <div className='flex min-w-0 items-center gap-2'>
+            <Label
+              htmlFor={dateId}
+              className='text-muted-foreground shrink-0 text-xs'
+            >
+              {t('Date')} (UTC)
+            </Label>
+            <Input
+              id={dateId}
+              type='date'
+              className='w-auto min-w-0'
+              value={date}
+              disabled={deletion.isPending}
+              onChange={(event) => {
+                setDate(event.target.value)
+                setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+                setRowSelection({})
+              }}
+            />
+          </div>
+        }
+        additionalSearch={
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={!date || deletion.isPending}
+            onClick={() => {
+              setDate('')
               setPagination((previous) => ({ ...previous, pageIndex: 0 }))
               setRowSelection({})
             }}
-          />
-        </div>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={!date || deletion.isPending}
-          onClick={() => {
-            setDate('')
-            setPagination((previous) => ({ ...previous, pageIndex: 0 }))
-            setRowSelection({})
-          }}
-        >
-          {t('All dates')}
-        </Button>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={busy}
-          onClick={() => {
-            setRowSelection({})
-            void files.refetch()
-          }}
-        >
-          {t('Refresh')}
-        </Button>
-        <Button
-          type='button'
-          variant='destructive'
-          disabled={busy || files.isError || !selected.length}
-          onClick={() => setPendingDelete(selected)}
-        >
-          {t('Delete selected')} ({formatNumber(selected.length, locale)})
-        </Button>
-      </div>
+          >
+            {t('All dates')}
+          </Button>
+        }
+        preActions={
+          <>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={busy}
+              onClick={() => {
+                setRowSelection({})
+                void files.refetch()
+              }}
+            >
+              {t('Refresh')}
+            </Button>
+            <Button
+              type='button'
+              variant='destructive'
+              disabled={busy || files.isError || !selected.length}
+              onClick={() => setPendingDelete(selected)}
+            >
+              {t('Delete selected')} ({formatNumber(selected.length, locale)})
+            </Button>
+          </>
+        }
+      />
       <div aria-busy={files.isFetching} className='min-w-0 space-y-3'>
         {files.isPending && <Skeleton className='h-32 w-full' />}
         {files.isError && (
@@ -253,7 +271,10 @@ export function RawdataFiles() {
                   header: t('File name'),
                   cell: (file) => (
                     <div className='min-w-0 space-y-1'>
-                      <span className='font-mono text-xs break-all whitespace-normal'>
+                      <Badge variant='outline'>
+                        {file.name.endsWith('.jsonl') ? 'JSONL' : 'JSON'}
+                      </Badge>
+                      <span className='block font-mono text-xs break-all whitespace-normal'>
                         {file.name}
                       </span>
                       <p className='text-muted-foreground text-xs whitespace-normal'>
@@ -268,7 +289,7 @@ export function RawdataFiles() {
                 {
                   id: 'actions',
                   header: t('Actions'),
-                  className: 'w-24 sm:w-44',
+                  className: 'w-36 sm:w-44',
                   cell: (file) => (
                     <div className='flex flex-wrap gap-2'>
                       <Button
@@ -297,7 +318,9 @@ export function RawdataFiles() {
                 },
               ]}
             />
-            <DataTablePagination table={table} compact />
+            <nav aria-label={t('Page')} className='min-w-0 pt-1'>
+              <DataTablePagination table={table} />
+            </nav>
           </>
         )}
       </div>

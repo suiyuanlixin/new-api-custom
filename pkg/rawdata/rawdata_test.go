@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/rawdata_setting"
@@ -21,6 +22,147 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+func TestRawdataJSONLRotationAndSnapshots(t *testing.T) {
+	store := FileStore{Directory: t.TempDir()}
+	started := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	raw := []byte(" {\n \"Request\":{\"n\":9007199254740993,\"zero\":0,\"flag\":false,\"dup\":1,\"dup\":2}, \"Response\":\"data: [DONE]\\n\\n\"\n } ")
+	line := []byte(`{"Request":{"n":9007199254740993,"zero":0,"flag":false,"dup":1,"dup":2},"Response":"data: [DONE]\n\n"}` + "\n")
+	limit := int64(len(line) * 2)
+	require.NoError(t, store.AppendRecord(started, raw, limit))
+	page, err := store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	first := page.Items[0].ID
+	snapshot, err := store.Open(first)
+	require.NoError(t, err)
+	require.NoError(t, store.AppendRecord(started, raw, limit))
+	data, err := io.ReadAll(snapshot)
+	require.NoError(t, err)
+	require.NoError(t, snapshot.Close())
+	assert.Equal(t, line, data, "a download excludes later appends")
+	data, err = os.ReadFile(filepath.Join(store.Directory, first))
+	require.NoError(t, err)
+	assert.Equal(t, bytes.Repeat(line, 2), data)
+	require.NoError(t, store.AppendRecord(started.Add(time.Second), raw, limit))
+	page, err = store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 2)
+	assert.Equal(t, int64(len(line)), page.Items[0].Size)
+	assert.Equal(t, limit, page.Items[1].Size)
+	// A record larger than the target stays intact in a separate segment.
+	require.NoError(t, store.AppendRecord(started.Add(2*time.Second), raw, 1))
+	page, err = store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 3)
+	assert.Equal(t, int64(len(line)), page.Items[0].Size)
+	result, err := store.Delete([]string{page.Items[0].ID})
+	require.NoError(t, err)
+	require.Len(t, result.Deleted, 1)
+	require.NoError(t, store.AppendRecord(started.Add(3*time.Second), raw, 1))
+	page, err = store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 3, "deleting an active segment must not lose future calls")
+	require.NoError(t, store.AppendRecord(started.AddDate(0, 0, 1), raw, limit))
+	page, err = store.List(t.Context(), "2026-11-19", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+}
+
+func TestRawdataJSONLConcurrentCallsAndRestart(t *testing.T) {
+	store := FileStore{Directory: t.TempDir()}
+	started := time.Now().UTC()
+	bodies := []string{`{"id":1}`, `{"id":2}`, `{"id":3}`, `{"id":4}`}
+	var group sync.WaitGroup
+	errors := make(chan error, len(bodies))
+	for _, body := range bodies {
+		group.Go(func() { errors <- store.AppendRecord(started, []byte(body), 4096) })
+	}
+	group.Wait()
+	close(errors)
+	for err := range errors {
+		require.NoError(t, err)
+	}
+	page, err := store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	data, err := os.ReadFile(filepath.Join(store.Directory, page.Items[0].ID))
+	require.NoError(t, err)
+	assert.ElementsMatch(t, bodies, strings.Split(strings.TrimSpace(string(data)), "\n"))
+	// Simulate empty process-local state after restart: old files are never
+	// reopened for append, including interrupted files.
+	directory, err := filepath.Abs(store.Directory)
+	require.NoError(t, err)
+	jsonlSegments.Lock()
+	delete(jsonlSegments.active, directory)
+	jsonlSegments.Unlock()
+	require.NoError(t, store.AppendRecord(started.Add(time.Second), []byte(`{"id":5}`), 4096))
+	page, err = store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	assert.Len(t, page.Items, 2)
+}
+
+func TestRawdataJSONLDownloadExcludesIncompleteTail(t *testing.T) {
+	store := FileStore{Directory: t.TempDir()}
+	id := "2026-11-18/rawdata-120000.000000000-11111111-1111-4111-8111-111111111111.jsonl"
+	require.NoError(t, os.Mkdir(filepath.Dir(filepath.Join(store.Directory, id)), 0700))
+	line := []byte(`{"Request":{"api_key":"[REDACTED]","n":9007199254740993}}` + "\n")
+	stored := append(append([]byte{}, line...), []byte(`{"partial":`)...)
+	require.NoError(t, os.WriteFile(filepath.Join(store.Directory, id), stored, 0600))
+	file, err := store.Open(id)
+	require.NoError(t, err)
+	data, err := io.ReadAll(file)
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	assert.Equal(t, line, data)
+	data, err = os.ReadFile(filepath.Join(store.Directory, id))
+	require.NoError(t, err)
+	assert.Equal(t, stored, data, "downloading must not modify the recording")
+}
+
+func TestRawdataJSONLTransportRedactionAndConfig(t *testing.T) {
+	legacy, err := rawdata_setting.Parse(`{"max_body_mb":64}`)
+	require.NoError(t, err)
+	assert.Equal(t, "json", legacy.StorageFormat)
+	assert.Equal(t, 100, legacy.MaxFileMB)
+	for _, value := range []string{`{"max_body_mb":64,"storage_format":"zip"}`, `{"max_body_mb":64,"max_file_mb":0}`, `{"max_body_mb":64,"max_file_mb":1025}`} {
+		_, err := rawdata_setting.Parse(value)
+		assert.Error(t, err)
+	}
+	transport := recordingTransport(t)
+	transport.Config.StorageFormat = "jsonl"
+	transport.Config.MaxFileMB = 1
+	transport.Base = testTransport(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("data: {\"api_key\":\"stream-secret\"}\n\n")), ContentLength: -1}, nil
+	})
+	for range 2 {
+		req, err := http.NewRequest(http.MethodPost, "https://example.test", strings.NewReader(`{"api_key":"request-secret","n":9007199254740993}`))
+		require.NoError(t, err)
+		resp, err := transport.RoundTrip(req)
+		require.NoError(t, err)
+		_, err = io.Copy(io.Discard, resp.Body)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+	}
+	store := FileStore{Directory: transport.Directory}
+	page, err := store.List(t.Context(), "", 0, 20)
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	file, err := store.Open(page.Items[0].ID)
+	require.NoError(t, err)
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	require.NoError(t, err)
+	lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+	require.Len(t, lines, 2)
+	for _, line := range lines {
+		assert.True(t, gjson.ValidBytes(line))
+		assert.NotContains(t, string(line), "request-secret")
+		assert.NotContains(t, string(line), "stream-secret")
+		assert.Equal(t, "9007199254740993", gjson.GetBytes(line, "Request.n").Raw)
+		assert.Equal(t, "data: {\"api_key\":\"[REDACTED]\"}\n\n", gjson.GetBytes(line, "Response").Str)
+	}
+}
 
 func TestRawdataFileManagement(t *testing.T) {
 	store := FileStore{Directory: filepath.Join(t.TempDir(), "rawdata")}

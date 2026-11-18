@@ -3,6 +3,7 @@ package rawdata
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 )
 
 var ErrInvalidFile = errors.New("invalid rawdata file")
-var rawdataFilename = regexp.MustCompile(`^rawdata-[0-9]{6}\.[0-9]{9}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$`)
+var rawdataFilename = regexp.MustCompile(`^rawdata-[0-9]{6}\.[0-9]{9}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl?$`)
 
 func Directory() string {
 	logDirectory := *common.LogDir
@@ -153,7 +154,18 @@ func recordingInfo(root *os.Root, id string) (fs.FileInfo, error) {
 	return info, nil
 }
 
-func (s FileStore) Open(id string) (*os.File, error) {
+// FileSnapshot never grows while being downloaded, even if the recorder is
+// appending to the same JSONL file. Its length ends at a complete record.
+type FileSnapshot struct {
+	*io.SectionReader
+	file *os.File
+}
+
+func (s *FileSnapshot) Close() error { return s.file.Close() }
+
+func (s FileStore) Open(id string) (*FileSnapshot, error) {
+	jsonlSegments.Lock()
+	defer jsonlSegments.Unlock()
 	if _, err := fileTimestamp(id); err != nil {
 		return nil, err
 	}
@@ -175,10 +187,20 @@ func (s FileStore) Open(id string) (*os.File, error) {
 		_ = file.Close()
 		return nil, ErrInvalidFile
 	}
-	return file, nil
+	size := opened.Size()
+	if strings.HasSuffix(id, ".jsonl") {
+		size, err = completeJSONLSize(file, size)
+		if err != nil {
+			_ = file.Close()
+			return nil, err
+		}
+	}
+	return &FileSnapshot{SectionReader: io.NewSectionReader(file, 0, size), file: file}, nil
 }
 
 func (s FileStore) Delete(ids []string) (DeleteResult, error) {
+	jsonlSegments.Lock()
+	defer jsonlSegments.Unlock()
 	result := DeleteResult{Deleted: []string{}, Missing: []string{}, Failed: []string{}}
 	if len(ids) == 0 || len(ids) > 100 {
 		return result, ErrInvalidFile
