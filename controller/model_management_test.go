@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -47,16 +48,29 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 	previous := *common.LogDir
 	*common.LogDir = t.TempDir()
 	t.Cleanup(func() { *common.LogDir = previous })
-	id := "2026-11-17/rawdata-080000.000000001-11111111-1111-4111-8111-111111111111.json"
-	file := filepath.Join(rawdata.Directory(), id)
-	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0700))
 	body := "{\n\"Request\":{\"n\":0,\"key\":\"[REDACTED]\"},\"Response\":{\"extra\":true}}\n"
-	require.NoError(t, os.WriteFile(file, []byte(body), 0600))
+	store := rawdata.FileStore{Directory: rawdata.Directory()}
+	id, err := store.WriteRecord(time.Now(), "vendor/model", []byte(body))
+	require.NoError(t, err)
+	file := filepath.Join(rawdata.Directory(), id)
 	router := gin.New()
 	group := router.Group("/api/option", middleware.RootAuth())
 	group.GET("/rawdata/files", ListRawdataFiles)
 	group.GET("/rawdata/file", DownloadRawdataFile)
 	group.DELETE("/rawdata/files", DeleteRawdataFiles)
+	router.PUT("/api/user/setting", middleware.UserAuth(), UpdateUserSetting)
+	settingBody := fmt.Sprintf(`{"id":%d,"notify_type":"email","allow_data_collection":false}`, admin.Id)
+	res := accessTokenRequest(router, "PUT", "/api/user/setting", "", "", settingBody)
+	assert.Equal(t, 401, res.Code)
+	res = accessTokenRequest(router, "PUT", "/api/user/setting", rootJWT, "", settingBody)
+	require.Equal(t, 200, res.Code)
+	require.Contains(t, res.Body.String(), `"success":true`)
+	allowed, err := model.GetUserDataCollectionAllowed(root.Id)
+	require.NoError(t, err)
+	assert.False(t, allowed)
+	allowed, err = model.GetUserDataCollectionAllowed(admin.Id)
+	require.NoError(t, err)
+	assert.True(t, allowed, "a body-supplied user ID must not change another account")
 	deleteBody := `{"ids":["` + id + `"]}`
 	for _, credential := range []struct {
 		token  string
@@ -69,10 +83,15 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 			assert.FileExists(t, file)
 		}
 	}
-	res := accessTokenRequest(router, "GET", "/api/option/rawdata/files", rootJWT, "", "")
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/files", rootJWT, "", "")
 	require.Equal(t, 200, res.Code, res.Body.String())
 	assert.Contains(t, res.Body.String(), id)
 	assert.NotContains(t, res.Body.String(), "REDACTED", "listing must not expose conversation bodies")
+	assert.Contains(t, res.Body.String(), `"models":["vendor/model"]`)
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/files?model=missing", rootJWT, "", "")
+	require.Equal(t, 200, res.Code)
+	assert.Contains(t, res.Body.String(), `"items":[]`)
+	assert.Contains(t, res.Body.String(), `"models":["vendor/model"]`)
 	res = accessTokenRequest(router, "GET", "/api/option/rawdata/file?id="+id, rootJWT, "", "")
 	require.Equal(t, 200, res.Code, res.Body.String())
 	assert.Equal(t, body, res.Body.String())
@@ -119,32 +138,46 @@ func TestRawdataOptionDatabaseMatrix(t *testing.T) {
 			var version string
 			require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
 			t.Logf("database: %s", version)
-			value := `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64}`
+			// Fresh installations and repeated upgrades must both be safe.
+			require.NoError(t, model.MigrateRawdataConfig())
+			require.NoError(t, model.MigrateRawdataConfig())
+			legacy := `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64}`
+			require.NoError(t, db.Create(&model.Option{Key: rawdata_setting.OptionKey, Value: legacy}).Error)
+			var stored model.Option
+			for range 2 {
+				model.InitOptionMap()
+				require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
+				assert.NotContains(t, stored.Value, "excluded_user_ids")
+				assert.True(t, rawdata_setting.Get().Matches(13, "vip", "alias"))
+			}
+			// An older client cannot reintroduce the removed field.
+			value := `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":1}`
 			var result struct{ Success bool }
 			modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: value}, &result)
 			require.True(t, result.Success)
-			var stored model.Option
 			require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
-			assert.Equal(t, value, stored.Value)
-			// Upgrade the existing option value; the storage column and schema are unchanged.
-			value = `{"enabled":true,"groups":["vip"],"models":["alias"],"excluded_user_ids":[13],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":1}`
-			modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: value}, &result)
-			require.True(t, result.Success)
-			require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
-			assert.Equal(t, value, stored.Value)
+			value = `{"enabled":true,"groups":["vip"],"models":["alias"],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":1}`
+			assert.JSONEq(t, value, stored.Value)
 			for range 2 {
 				model.InitOptionMap()
 				assert.True(t, rawdata_setting.Get().Matches(12, "vip", "alias"))
 				assert.Equal(t, "jsonl", rawdata_setting.Get().StorageFormat)
 				assert.Equal(t, 1, rawdata_setting.Get().MaxFileMB)
-				assert.False(t, rawdata_setting.Get().Matches(13, "vip", "alias"))
+				assert.True(t, rawdata_setting.Get().Matches(13, "vip", "alias"))
 			}
 			for _, invalid := range []string{`null`, `{"enabled":true,"groups":[],"models":["alias"],"max_body_mb":64}`} {
 				modelManagementRequest(t, UpdateOption, http.MethodPut, "/api/option/", OptionUpdateRequest{Key: rawdata_setting.OptionKey, Value: invalid}, &result)
 				assert.False(t, result.Success)
 				require.NoError(t, db.First(&stored, &model.Option{Key: rawdata_setting.OptionKey}).Error)
-				assert.Equal(t, value, stored.Value)
+				assert.JSONEq(t, value, stored.Value)
 			}
+			owner := model.User{Username: "collection-owner", AffCode: "collection-owner", Status: common.UserStatusEnabled, Role: common.RoleCommonUser, Setting: `{"language":"zhCN"}`}
+			private := model.User{Username: "collection-private", AffCode: "collection-private", Status: common.UserStatusEnabled, Role: common.RoleCommonUser, Setting: `{"allow_data_collection":false}`}
+			invalid := model.User{Username: "collection-invalid", AffCode: "collection-invalid", Status: common.UserStatusEnabled, Role: common.RoleCommonUser, Setting: `{invalid`}
+			for _, user := range []*model.User{&owner, &private, &invalid} {
+				require.NoError(t, db.Create(user).Error)
+			}
+			stale := owner.GetSetting()
 			previousLogDir := *common.LogDir
 			*common.LogDir = t.TempDir()
 			t.Cleanup(func() { *common.LogDir = previousLogDir })
@@ -152,22 +185,57 @@ func TestRawdataOptionDatabaseMatrix(t *testing.T) {
 				_, _ = io.WriteString(w, `{"unknown_field":123,"echo":"channel-secret"}`)
 			}))
 			defer upstream.Close()
-			for _, userID := range []int{12, 13} {
-				info := &relaycommon.RelayInfo{UserId: userID, UsingGroup: "vip", OriginModelName: "alias", ChannelMeta: &relaycommon.ChannelMeta{ApiKey: "channel-secret", UpstreamModelName: "vendor"}}
-				client := service.RawdataHTTPClient(upstream.Client(), info)
-				response, err := client.Post(upstream.URL, "application/json", strings.NewReader(`{"model":"vendor","extra":true}`))
-				require.NoError(t, err)
-				_, err = io.Copy(io.Discard, response.Body)
-				require.NoError(t, err)
-				require.NoError(t, response.Body.Close())
+			on, off := true, false
+			for _, call := range []struct {
+				name        string
+				userID      int
+				choice      *bool
+				revoke      bool
+				wantRecords int
+			}{
+				{"default permission", owner.Id, nil, false, 1},
+				{"explicitly disabled", private.Id, nil, false, 1},
+				{"revoked during upstream response", owner.Id, nil, true, 1},
+				{"stale settings do not reenable collection", owner.Id, nil, false, 1},
+				{"unknown user", 2147483647, nil, false, 1},
+				{"unreadable preference", invalid.Id, nil, false, 1},
+				{"user enables collection again", owner.Id, &on, false, 2},
+			} {
+				t.Run(call.name, func(t *testing.T) {
+					if call.choice != nil {
+						modelManagementRequest(t, func(c *gin.Context) {
+							c.Set("id", call.userID)
+							UpdateUserSetting(c)
+						}, http.MethodPut, "/api/user/setting", map[string]any{"notify_type": "email", "allow_data_collection": *call.choice}, &result)
+						require.True(t, result.Success)
+					}
+					info := &relaycommon.RelayInfo{UserId: call.userID, UsingGroup: "vip", OriginModelName: "alias", ChannelMeta: &relaycommon.ChannelMeta{ApiKey: "channel-secret", UpstreamModelName: "vendor"}}
+					client := service.RawdataHTTPClient(upstream.Client(), info)
+					response, err := client.Post(upstream.URL, "application/json", strings.NewReader(`{"model":"vendor","extra":true}`))
+					require.NoError(t, err)
+					if call.revoke {
+						require.NoError(t, model.UpdateUserSetting(owner.Id, stale, &off))
+						// A settings form read before opt-out must preserve the saved choice.
+						require.NoError(t, model.UpdateUserSetting(owner.Id, stale, nil))
+						allowed, err := model.GetUserDataCollectionAllowed(owner.Id)
+						require.NoError(t, err)
+						assert.False(t, allowed)
+					}
+					_, err = io.Copy(io.Discard, response.Body)
+					require.NoError(t, err)
+					require.NoError(t, response.Body.Close())
+					files, err := filepath.Glob(filepath.Join(rawdata.Directory(), "*", "*.jsonl"))
+					require.NoError(t, err)
+					require.Len(t, files, 1)
+					logged, err := os.ReadFile(files[0])
+					require.NoError(t, err)
+					assert.Equal(t, call.wantRecords, bytes.Count(logged, []byte("\n")))
+					assert.NotContains(t, string(logged), "channel-secret")
+					assert.Contains(t, string(logged), `"unknown_field":123`)
+				})
 			}
-			files, err := filepath.Glob(filepath.Join(*common.LogDir, "rawdata", "*", "*.jsonl"))
-			require.NoError(t, err)
-			require.Len(t, files, 1)
-			logged, err := os.ReadFile(files[0])
-			require.NoError(t, err)
-			assert.NotContains(t, string(logged), "channel-secret")
-			assert.Contains(t, string(logged), `"unknown_field":123`)
+			require.NoError(t, db.First(&owner, owner.Id).Error)
+			assert.Equal(t, "zhCN", owner.GetSetting().Language)
 		})
 	}
 }

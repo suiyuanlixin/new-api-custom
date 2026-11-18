@@ -814,7 +814,7 @@ func UpdateSelf(c *gin.Context) {
 			currentSetting.SidebarModules = sidebarModulesStr
 		}
 
-		if err := model.UpdateUserSetting(user.Id, currentSetting); err != nil {
+		if err := model.UpdateUserSetting(user.Id, currentSetting, nil); err != nil {
 			common.ApiErrorT(c, "Update failed")
 			return
 		}
@@ -840,7 +840,7 @@ func UpdateSelf(c *gin.Context) {
 			currentSetting.Language = langStr
 		}
 
-		if err := model.UpdateUserSetting(user.Id, currentSetting); err != nil {
+		if err := model.UpdateUserSetting(user.Id, currentSetting, nil); err != nil {
 			common.ApiErrorT(c, "Update failed")
 			return
 		}
@@ -1333,6 +1333,7 @@ type UpdateUserSettingRequest struct {
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
+	AllowDataCollection              *bool   `json:"allow_data_collection,omitempty"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1466,7 +1467,7 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// 更新用户设置
-	if err := model.UpdateUserSetting(user.Id, settings); err != nil {
+	if err := model.UpdateUserSetting(user.Id, settings, req.AllowDataCollection); err != nil {
 		common.ApiErrorT(c, "Update failed")
 		return
 	}

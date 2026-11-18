@@ -226,10 +226,17 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	if option.Key == rawdata_setting.OptionKey {
-		if _, err := rawdata_setting.Parse(option.Value.(string)); err != nil {
+		parsed, err := rawdata_setting.Parse(option.Value.(string))
+		if err != nil {
 			common.ApiError(c, err)
 			return
 		}
+		encoded, err := common.Marshal(parsed)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		option.Value = string(encoded)
 	}
 	switch option.Key {
 	case "GitHubOAuthEnabled":

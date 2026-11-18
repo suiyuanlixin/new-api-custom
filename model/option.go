@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/performance_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/rawdata_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"gorm.io/gorm"
 )
@@ -205,6 +206,9 @@ func LoadOptionsFromDatabase() error {
 	defer requestPolicyOptionMutex.Unlock()
 	passkeyOptionMutex.Lock()
 	defer passkeyOptionMutex.Unlock()
+	if err := MigrateRawdataConfig(); err != nil {
+		return err
+	}
 	options, err := AllOption()
 	if err != nil {
 		return err
@@ -299,6 +303,9 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
+	if key == rawdata_setting.OptionKey {
+		return UpdateOptionsBulk(map[string]string{key: value})
+	}
 	if key == "AutoGroupEnabled" || key == "AutoGroupDescription" {
 		return UpdateOptionsBulk(map[string]string{key: value})
 	}

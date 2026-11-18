@@ -20,16 +20,23 @@ type jsonlSegment struct {
 	limit int64
 }
 
+type jsonlActiveKey struct {
+	directory string
+	model     string
+}
+
 // Each process starts a unique segment, so multiple gateway processes never
-// append to the same file. No open file handles survive a write.
+// append to the same file. Each model has its own active segment. No open file
+// handles survive a write.
 var jsonlSegments = struct {
 	sync.Mutex
-	active map[string]jsonlSegment
-}{active: make(map[string]jsonlSegment)}
+	active map[jsonlActiveKey]jsonlSegment
+}{active: make(map[jsonlActiveKey]jsonlSegment)}
 
 // AppendRecord writes one sanitized exchange per line. Rotate before the next
-// record would exceed the target; a single oversized record is kept intact.
-func (s FileStore) AppendRecord(started time.Time, data []byte, limit int64) error {
+// record would exceed the target for this model; a single oversized record is
+// kept intact.
+func (s FileStore) AppendRecord(started time.Time, model string, data []byte, limit int64) error {
 	if limit < 1 {
 		return ErrInvalidFile
 	}
@@ -44,27 +51,14 @@ func (s FileStore) AppendRecord(started time.Time, data []byte, limit int64) err
 	}
 	jsonlSegments.Lock()
 	defer jsonlSegments.Unlock()
-	if err := os.MkdirAll(directory, 0700); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(directory)
+	root, day, modelKey, err := s.openRecordingDirectory(started, model)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
 	started = started.UTC()
-	day := started.Format(time.DateOnly)
-	if err := root.MkdirAll(day, 0700); err != nil {
-		return err
-	}
-	dirInfo, err := root.Lstat(day)
-	if err != nil {
-		return err
-	}
-	if !dirInfo.IsDir() {
-		return ErrInvalidFile
-	}
-	segment := jsonlSegments.active[directory]
+	activeKey := jsonlActiveKey{directory: directory, model: model}
+	segment := jsonlSegments.active[activeKey]
 	var file *os.File
 	var size int64
 	if segment.day == day && segment.limit == limit {
@@ -86,7 +80,10 @@ func (s FileStore) AppendRecord(started time.Time, data []byte, limit int64) err
 		}
 	}
 	if file == nil {
-		segment = jsonlSegment{day: day, limit: limit, id: day + "/rawdata-" + started.Format("150405.000000000") + "-" + uuid.NewString() + ".jsonl"}
+		segment = jsonlSegment{
+			day: day, limit: limit,
+			id: day + "/rawdata-" + started.Format("150405.000000000") + "-" + modelKey + "-" + uuid.NewString() + ".jsonl",
+		}
 		file, err = root.OpenFile(segment.id, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
 			return err
@@ -105,14 +102,14 @@ func (s FileStore) AppendRecord(started time.Time, data []byte, limit int64) err
 		// also exclude an incomplete final line left by a process crash.
 		_ = file.Truncate(size)
 		_ = file.Sync()
-		delete(jsonlSegments.active, directory)
+		delete(jsonlSegments.active, activeKey)
 		return err
 	}
 	if err := file.Close(); err != nil {
-		delete(jsonlSegments.active, directory)
+		delete(jsonlSegments.active, activeKey)
 		return err
 	}
-	jsonlSegments.active[directory] = segment
+	jsonlSegments.active[activeKey] = segment
 	return nil
 }
 

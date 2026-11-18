@@ -63,7 +63,6 @@ import {
   rawdataDefaults,
   rawdataSchema,
 } from './rawdata-settings'
-import { RawdataUserSelector } from './rawdata-user-selector'
 
 export function RawdataSettingsSection(props: { value: string }) {
   const { t } = useTranslation()
@@ -90,7 +89,7 @@ export function RawdataSettingsSection(props: { value: string }) {
   })
   const storageFormat = form.watch('storage_format')
   const storageFormats = [
-    { value: 'jsonl', label: t('JSONL · merge by file size') },
+    { value: 'jsonl', label: t('JSONL · group by model') },
     { value: 'json', label: t('JSON · one file per call') },
   ]
   const submit = (event?: FormEvent<HTMLFormElement>) => {
@@ -214,30 +213,11 @@ export function RawdataSettingsSection(props: { value: string }) {
               </p>
             )}
           </SettingsControlGroup>
-          <SettingsControlGroup className='p-4'>
-            <FormField
-              control={form.control}
-              name='excluded_user_ids'
-              render={({ field }) => (
-                <FormItem data-settings-form-span='full'>
-                  <FormLabel>{t('Excluded users')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Excluded users are never recorded, even when their group and model match.'
-                    )}
-                  </FormDescription>
-                  <FormControl>
-                    <RawdataUserSelector
-                      selected={field.value}
-                      onChange={field.onChange}
-                      disabled={isSubmitting}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </SettingsControlGroup>
+          <p className='text-muted-foreground text-sm'>
+            {t(
+              'Only users who allow conversation data collection are recorded. Users can change this under Security & Access > Privacy.'
+            )}
+          </p>
           <SettingsControlGroup className='space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('File storage')}</h4>
             <SettingsFormGrid className='items-start'>
@@ -272,7 +252,7 @@ export function RawdataSettingsSection(props: { value: string }) {
                     </Select>
                     <FormDescription>
                       {t(
-                        'JSONL stores one call per line, preserving fields and numeric precision. JSON keeps the original body formatting. Applies to new calls; existing files remain available.'
+                        'JSONL groups calls by the requested model before channel mapping, with one call per line. Fields and numeric precision are preserved. JSON keeps the original body formatting. Applies to new calls; existing files remain available.'
                       )}
                     </FormDescription>
                     <FormMessage />

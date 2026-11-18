@@ -55,15 +55,42 @@ function renderPrivacy() {
   })
   const onUpdate = vi.fn()
   const rendered = render(
-    <QueryClientProvider client={client}>
+    <>
       <PrivacyCard profile={profile} onUpdate={onUpdate} />
       <Toaster />
-    </QueryClientProvider>
+    </>,
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }
   )
   return { ...rendered, onUpdate }
 }
 
 describe('privacy settings', () => {
+  it('refreshing collection consent preserves an unsaved IP recording choice', async () => {
+    const user = userEvent.setup()
+    const { rerender, onUpdate } = renderPrivacy()
+    const toggle = screen.getByRole('switch', { name: 'Record IP Address' })
+    await user.click(toggle)
+    expect(toggle).not.toBeChecked()
+
+    rerender(
+      <PrivacyCard
+        profile={{
+          ...profile,
+          setting: JSON.stringify({
+            record_ip_log: true,
+            allow_data_collection: false,
+          }),
+        }}
+        onUpdate={onUpdate}
+      />
+    )
+    expect(toggle).not.toBeChecked()
+  })
+
   it('keyboard toggling off saves false and refreshes the displayed profile', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: profile },

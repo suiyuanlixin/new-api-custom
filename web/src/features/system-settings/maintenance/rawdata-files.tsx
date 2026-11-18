@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -26,10 +26,12 @@ import {
   DataTablePagination,
   DataTableToolbar,
   StaticDataTable,
+  TruncatedCell,
   useDataTable,
 } from '@/components/data-table'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import { ModelSelector } from '@/components/model-group-selector'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -57,14 +59,32 @@ export function RawdataFiles() {
   const dateId = useId()
   const queryClient = useQueryClient()
   const [date, setDate] = useState('')
+  const [model, setModel] = useState('')
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
   const [rowSelection, setRowSelection] = useState({})
   const [pendingDelete, setPendingDelete] = useState<RawdataFile[]>([])
   const files = useQuery({
-    queryKey: [...QUERY_KEY, date, pagination],
+    queryKey: [...QUERY_KEY, date, model, pagination],
     queryFn: () =>
-      listRawdataFiles(date, pagination.pageIndex + 1, pagination.pageSize),
+      listRawdataFiles(
+        date,
+        model,
+        pagination.pageIndex + 1,
+        pagination.pageSize
+      ),
   })
+  useEffect(() => {
+    if (
+      model &&
+      files.isSuccess &&
+      !files.isFetching &&
+      !files.data.models.includes(model)
+    ) {
+      setModel('')
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+      setRowSelection({})
+    }
+  }, [model, files.isSuccess, files.isFetching, files.data])
   const { table } = useDataTable({
     data: files.data?.items ?? EMPTY_FILES,
     columns: [],
@@ -178,19 +198,32 @@ export function RawdataFiles() {
           </div>
         }
         additionalSearch={
-          <Button
-            type='button'
-            variant='ghost'
-            disabled={!date || deletion.isPending}
-            onClick={() => {
-              setDate('')
+          <ModelSelector
+            aria-label={t('Model')}
+            selectedModel={model}
+            models={(files.data?.models ?? []).map((name) => ({
+              value: name,
+              label: name,
+            }))}
+            disabled={deletion.isPending || files.isPending || files.isError}
+            showLabel
+            searchOnMobile
+            className='w-56 max-w-full justify-start px-3 sm:w-56'
+            onModelChange={(value) => {
+              setModel(value)
               setPagination((previous) => ({ ...previous, pageIndex: 0 }))
               setRowSelection({})
             }}
-          >
-            {t('All dates')}
-          </Button>
+          />
         }
+        hasAdditionalFilters={Boolean(date || model)}
+        onReset={() => {
+          if (deletion.isPending) return
+          setDate('')
+          setModel('')
+          setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+          setRowSelection({})
+        }}
         preActions={
           <>
             <Button
@@ -271,12 +304,18 @@ export function RawdataFiles() {
                   header: t('File name'),
                   cell: (file) => (
                     <div className='min-w-0 space-y-1'>
+                      <TruncatedCell
+                        tabIndex={0}
+                        className='text-sm font-medium'
+                      >
+                        {file.model}
+                      </TruncatedCell>
                       <Badge variant='outline'>
                         {file.name.endsWith('.jsonl') ? 'JSONL' : 'JSON'}
                       </Badge>
-                      <span className='block font-mono text-xs break-all whitespace-normal'>
+                      <TruncatedCell tabIndex={0} className='font-mono text-xs'>
                         {file.name}
-                      </span>
+                      </TruncatedCell>
                       <p className='text-muted-foreground text-xs whitespace-normal'>
                         {file.created_at.slice(0, 19).replace('T', ' ')} UTC
                       </p>

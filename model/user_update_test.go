@@ -231,7 +231,7 @@ func TestUpdateUserSettingOnlyUpdatesSetting(t *testing.T) {
 		"request_count": gorm.Expr("request_count + ?", 1),
 	}).Error)
 
-	require.NoError(t, UpdateUserSetting(user.Id, dto.UserSetting{Language: "zh"}))
+	require.NoError(t, UpdateUserSetting(user.Id, dto.UserSetting{Language: "zh"}, nil))
 
 	var got User
 	require.NoError(t, DB.First(&got, user.Id).Error)

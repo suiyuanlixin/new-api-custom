@@ -24,14 +24,15 @@ import { parseUserSettings } from './format'
 type DefaultedSwitch = 'quota_warning_enabled' | 'channel_notify_enabled'
 
 type NormalizedUserSettings = Required<
-  Omit<UpdateUserSettingsRequest, DefaultedSwitch>
+  Omit<UpdateUserSettingsRequest, DefaultedSwitch | 'allow_data_collection'>
 > &
   Pick<UpdateUserSettingsRequest, DefaultedSwitch> & { notify_type: NotifyType }
 
 /**
  * Settings sent back on every save. A switch the user never chose stays
  * undefined, so the save leaves it unset and its default keeps applying. A
- * threshold of 0 means the site default.
+ * threshold of 0 means the site default. Collection permission is sent only
+ * when explicitly changed; unrelated forms must not restore an older choice.
  */
 export function normalizeUserSettings(
   setting?: string

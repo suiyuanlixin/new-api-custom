@@ -182,19 +182,56 @@ func (user *User) SetSetting(setting dto.UserSetting) {
 	user.Setting = string(settingBytes)
 }
 
-func UpdateUserSetting(userId int, setting dto.UserSetting) error {
-	if userId == 0 {
+func UpdateUserSetting(userId int, setting dto.UserSetting, collectionChoice *bool) error {
+	if userId <= 0 {
 		return common.NewMessage("ID is empty!")
 	}
-	settingBytes, err := common.Marshal(setting)
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var current User
+		if err := lockForUpdate(tx).Select("setting").First(&current, userId).Error; err != nil {
+			return err
+		}
+		var saved dto.UserSetting
+		if current.Setting != "" {
+			if err := common.UnmarshalJsonStr(current.Setting, &saved); err != nil {
+				return err
+			}
+		}
+		// Other settings forms must never restore an old collection preference.
+		// Only an explicit choice from this request may replace the current value.
+		setting.AllowDataCollection = saved.AllowDataCollection
+		if collectionChoice != nil {
+			setting.AllowDataCollection = collectionChoice
+		}
+		settingBytes, err := common.Marshal(setting)
+		if err != nil {
+			return err
+		}
+		return tx.Model(&User{}).Where("id = ?", userId).Update("setting", string(settingBytes)).Error
+	})
 	if err != nil {
 		return err
 	}
-	settingValue := string(settingBytes)
-	if err = DB.Model(&User{}).Where("id = ?", userId).Update("setting", settingValue).Error; err != nil {
-		return err
-	}
 	return PublishUserAuthCache(userId)
+}
+
+// GetUserDataCollectionAllowed reads the current preference from the database.
+// Capture must not rely on an older request or cache after a user opts out.
+func GetUserDataCollectionAllowed(userId int) (bool, error) {
+	if userId <= 0 {
+		return false, common.NewMessage("ID is empty!")
+	}
+	var user User
+	if err := DB.Select("setting").First(&user, userId).Error; err != nil {
+		return false, err
+	}
+	var setting dto.UserSetting
+	if user.Setting != "" {
+		if err := common.UnmarshalJsonStr(user.Setting, &setting); err != nil {
+			return false, err
+		}
+	}
+	return setting.AllowDataCollection == nil || *setting.AllowDataCollection, nil
 }
 
 // userBindColumns 允许通过 UpdateUserBindColumn 更新的第三方账号绑定列白名单。

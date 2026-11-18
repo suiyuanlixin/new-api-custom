@@ -39,14 +39,13 @@ type PrivacyCardProps = {
 
 export function PrivacyCard(props: PrivacyCardProps) {
   const { t } = useTranslation()
-  const [recordIpLog, setRecordIpLog] = useState(() =>
-    Boolean(parseUserSettings(props.profile.setting).record_ip_log)
+  const savedRecordIpLog = Boolean(
+    parseUserSettings(props.profile.setting).record_ip_log
   )
+  const [recordIpLog, setRecordIpLog] = useState(savedRecordIpLog)
   useEffect(() => {
-    setRecordIpLog(
-      Boolean(parseUserSettings(props.profile.setting).record_ip_log)
-    )
-  }, [props.profile.setting])
+    setRecordIpLog(savedRecordIpLog)
+  }, [savedRecordIpLog, props.profile.id])
 
   const save = useMutation({
     mutationFn: async () => {

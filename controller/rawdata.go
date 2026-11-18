@@ -24,7 +24,7 @@ func ListRawdataFiles(c *gin.Context) {
 		return
 	}
 	store := rawdata.FileStore{Directory: rawdata.Directory()}
-	result, err := store.List(c.Request.Context(), c.Query("date"), (page-1)*size, size)
+	result, err := store.List(c.Request.Context(), c.Query("date"), c.Query("model"), (page-1)*size, size)
 	if err != nil {
 		if errors.Is(err, rawdata.ErrInvalidFile) {
 			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid Rawdata file selection"))

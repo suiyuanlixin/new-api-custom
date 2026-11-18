@@ -16,9 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { DataCollectionSetting } from '@/features/security/components/data-collection-setting'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
@@ -57,6 +60,103 @@ const settings = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+describe('conversation collection permission', () => {
+  function renderCollection(setting?: string) {
+    const onUpdate = vi.fn()
+    const client = new QueryClient({
+      defaultOptions: { mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <DataCollectionSetting
+          profile={{ ...profile, setting }}
+          onUpdate={onUpdate}
+        />
+      </QueryClientProvider>
+    )
+    return onUpdate
+  }
+
+  it('defaults to on and persists both explicit choices', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: profile },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const onUpdate = renderCollection()
+    const control = screen.getByRole('switch', {
+      name: 'Allow conversation data collection',
+    })
+    expect(control).toBeChecked()
+    fireEvent.click(control)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1))
+    expect(control).not.toBeChecked()
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/user/setting',
+      expect.objectContaining({ allow_data_collection: false })
+    )
+    fireEvent.click(control)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2))
+    expect(control).toBeChecked()
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/user/setting',
+      expect.objectContaining({ allow_data_collection: true })
+    )
+  })
+
+  it('shows the saved opt-out and restores it after a failed save', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: profile },
+    })
+    let finish: (result: {
+      data: { success: boolean; message: string }
+    }) => void = () => {}
+    vi.spyOn(api, 'put').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    vi.spyOn(toast, 'error').mockImplementation(() => 1)
+    const onUpdate = renderCollection(
+      JSON.stringify({ allow_data_collection: false })
+    )
+    const control = screen.getByRole('switch', {
+      name: 'Allow conversation data collection',
+    })
+    expect(control).not.toBeChecked()
+    fireEvent.click(control)
+    await waitFor(() => expect(api.put).toHaveBeenCalled())
+    expect(control).toHaveAttribute('aria-disabled', 'true')
+    expect(control).toBeChecked()
+    finish({ data: { success: false, message: 'Save failed' } })
+    await waitFor(() =>
+      expect(control).not.toHaveAttribute('aria-disabled', 'true')
+    )
+    expect(control).not.toBeChecked()
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Save failed')
+  })
+
+  it('unrelated settings saves never resend a stale permission', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          ...profile,
+          setting: JSON.stringify({ ...settings, allow_data_collection: true }),
+        },
+      },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    await updateUserSettings({ quota_warning_enabled: false })
+    expect(sentBody(put)).not.toHaveProperty('allow_data_collection')
+  })
+})
 
 /** The body a PUT sends over the wire: undefined fields are left out. */
 function sentBody(put: { mock: { calls: unknown[][] } }): unknown {

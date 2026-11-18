@@ -9,8 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +16,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/rawdata_setting"
-	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 )
 
@@ -33,11 +30,12 @@ type Metadata struct {
 }
 
 type Transport struct {
-	Base      http.RoundTripper
-	Metadata  Metadata
-	Secrets   []string
-	Config    rawdata_setting.Config
-	Directory string
+	Base            http.RoundTripper
+	Metadata        Metadata
+	Secrets         []string
+	Config          rawdata_setting.Config
+	Directory       string
+	AllowCollection func() bool
 }
 
 type bodyCapture struct {
@@ -137,7 +135,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	if !t.Config.Matches(t.Metadata.UserID, t.Metadata.Group, t.Metadata.Model) {
+	if !t.Config.Matches(t.Metadata.UserID, t.Metadata.Group, t.Metadata.Model) || t.AllowCollection == nil || !t.AllowCollection() {
 		return base.RoundTrip(req)
 	}
 	limit := int64(t.Config.MaxBodyMB) << 20
@@ -328,27 +326,16 @@ func (r *record) save() error {
 	}
 	output.Write(encoded[previous:])
 	output.WriteByte('\n')
+	// A user may revoke permission while an upstream stream is still running.
+	if r.transport.AllowCollection == nil || !r.transport.AllowCollection() {
+		return nil
+	}
+	store := FileStore{Directory: r.transport.Directory}
 	if r.transport.Config.StorageFormat == "jsonl" {
-		store := FileStore{Directory: r.transport.Directory}
-		return store.AppendRecord(r.started, output.Bytes(), int64(r.transport.Config.MaxFileMB)<<20)
+		// Group by the requested model, matching the recording scope before
+		// channel mapping. Upstream aliases and routing groups share its files.
+		return store.AppendRecord(r.started, meta.Model, output.Bytes(), int64(r.transport.Config.MaxFileMB)<<20)
 	}
-	dir := filepath.Join(r.transport.Directory, r.started.Format("2006-01-02"))
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(dir, ".rawdata-*")
-	if err != nil {
-		return err
-	}
-	name := file.Name()
-	defer os.Remove(name)
-	_, writeErr := file.Write(output.Bytes())
-	closeErr := file.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(name, filepath.Join(dir, "rawdata-"+r.started.Format("150405.000000000")+"-"+uuid.NewString()+".json"))
+	_, err = store.WriteRecord(r.started, meta.Model, output.Bytes())
+	return err
 }

@@ -29,6 +29,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 
 import { SettingsPageProvider } from '../../components/settings-page-context'
@@ -64,7 +65,10 @@ beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/option/rawdata/files') {
       return {
-        data: { success: true, data: { items: [], total: 0, total_size: 0 } },
+        data: {
+          success: true,
+          data: { models: [], items: [], total: 0, total_size: 0 },
+        },
       }
     }
     if (url === '/api/group/') {
@@ -73,16 +77,7 @@ beforeEach(() => {
     if (url === '/api/channel/models_enabled') {
       return { data: { success: true, data: ['alias', 'other-model'] } }
     }
-    return {
-      data: {
-        success: true,
-        data: {
-          id: 13,
-          username: 'excluded-user',
-          display_name: 'Excluded User',
-        },
-      },
-    }
+    throw new Error(`Unexpected URL: ${url}`)
   })
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
 })
@@ -93,7 +88,9 @@ function renderFiles() {
   })
   return render(
     <QueryClientProvider client={client}>
-      <RawdataFiles />
+      <TooltipProvider>
+        <RawdataFiles />
+      </TooltipProvider>
     </QueryClientProvider>
   )
 }
@@ -101,6 +98,7 @@ function renderFiles() {
 const fileFixtures: RawdataFile[] = [1, 2].map((id) => ({
   id: `2026-11-17/rawdata-08000${id}.000000001-${id}1111111-1111-4111-8111-111111111111.json`,
   name: `rawdata-08000${id}.000000001-${id}1111111-1111-4111-8111-111111111111.json`,
+  model: id === 1 ? 'vendor/model' : 'other',
   size: 256,
   created_at: `2026-11-17T08:00:0${id}Z`,
 }))
@@ -110,7 +108,12 @@ test('files support date filtering and server pagination without retaining hidde
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
-      data: { items: fileFixtures, total: 21, total_size: 512 },
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 21,
+        total_size: 512,
+      },
     },
   })
   renderFiles()
@@ -124,7 +127,7 @@ test('files support date filtering and server pagination without retaining hidde
   await user.click(screen.getByRole('button', { name: 'Go to next page' }))
   await waitFor(() =>
     expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
-      params: { date: '', p: 2, page_size: 20 },
+      params: { model: '', date: '', p: 2, page_size: 20 },
     })
   )
   expect(
@@ -135,9 +138,137 @@ test('files support date filtering and server pagination without retaining hidde
   })
   await waitFor(() =>
     expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
-      params: { date: '2026-11-16', p: 1, page_size: 20 },
+      params: { model: '', date: '2026-11-16', p: 1, page_size: 20 },
     })
   )
+})
+
+test('model filtering lists only recorded models, resets the page and clears hidden selections', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 21,
+        total_size: 512,
+      },
+    },
+  })
+  renderFiles()
+  await screen.findByText(fileFixtures[0].name)
+  await user.click(screen.getByRole('button', { name: 'Go to next page' }))
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Select all files on this page' })
+  )
+  await user.click(screen.getByRole('combobox', { name: 'Model' }))
+  expect(
+    screen
+      .getAllByRole('option')
+      .map((option) => option.getAttribute('aria-label'))
+  ).toEqual(['vendor/model', 'other'])
+  await user.type(screen.getByPlaceholderText('Search models...'), 'vendor/')
+  expect(
+    screen.queryByRole('option', { name: 'other' })
+  ).not.toBeInTheDocument()
+  await user.keyboard('{ArrowDown}{Enter}')
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
+      params: { date: '', model: 'vendor/model', p: 1, page_size: 20 },
+    })
+  )
+  expect(
+    screen.getByRole('button', { name: 'Delete selected (0)' })
+  ).toBeDisabled()
+  expect(api.get).not.toHaveBeenCalledWith('/api/channel/models_enabled')
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(
+      'Model'
+    )
+  )
+})
+
+test('deleting the last file of a selected model removes its option and resets the filter', async () => {
+  const user = userEvent.setup()
+  let items = [fileFixtures[0]]
+  vi.mocked(api.get).mockImplementation(async () => ({
+    data: {
+      success: true,
+      data: {
+        models: items.map((file) => file.model),
+        items,
+        total: items.length,
+        total_size: items.length * 256,
+      },
+    },
+  }))
+  vi.spyOn(api, 'delete').mockImplementation(async () => {
+    items = []
+    return {
+      data: {
+        success: true,
+        data: { deleted: [fileFixtures[0].id], missing: [], failed: [] },
+      },
+    }
+  })
+  renderFiles()
+  await screen.findByText(fileFixtures[0].name)
+  await user.click(screen.getByRole('combobox', { name: 'Model' }))
+  await user.click(screen.getByRole('option', { name: 'vendor/model' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  )
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: 'Delete',
+    })
+  )
+  await screen.findByText('No Rawdata files')
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
+      params: { date: '', model: '', p: 1, page_size: 20 },
+    })
+  )
+  await user.click(screen.getByRole('combobox', { name: 'Model' }))
+  expect(
+    screen.queryByRole('option', { name: 'vendor/model' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByText('No model found.')).toBeInTheDocument()
+})
+
+test('long model and file names remain available in the shared tooltip', async () => {
+  const user = userEvent.setup()
+  const model = `vendor/${'long-model-name-'.repeat(10)}preview`
+  const file = { ...fileFixtures[0], model }
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      success: true,
+      data: { models: [model], items: [file], total: 1, total_size: 256 },
+    },
+  })
+  renderFiles()
+  const label = await screen.findByText(model)
+  await user.hover(label)
+  expect(
+    await screen.findByText(model, {
+      selector: '[data-slot="tooltip-content"]',
+    })
+  ).toBeVisible()
+  await user.unhover(label)
+  await waitFor(() =>
+    expect(
+      screen.queryByText(model, { selector: '[data-slot="tooltip-content"]' })
+    ).not.toBeInTheDocument()
+  )
+  await user.hover(screen.getByText(file.name))
+  expect(
+    await screen.findByText(file.name, {
+      selector: '[data-slot="tooltip-content"]',
+    })
+  ).toBeVisible()
 })
 
 test('single and batch deletion require confirmation, and refresh after success', async () => {
@@ -145,7 +276,12 @@ test('single and batch deletion require confirmation, and refresh after success'
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
-      data: { items: fileFixtures, total: 2, total_size: 512 },
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 2,
+        total_size: 512,
+      },
     },
   })
   vi.spyOn(api, 'delete').mockResolvedValue({
@@ -195,7 +331,12 @@ test('standard pagination supports direct page navigation and changing the page 
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
-      data: { items: fileFixtures, total: 45, total_size: 512 },
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 45,
+        total_size: 512,
+      },
     },
   })
   renderFiles()
@@ -205,7 +346,7 @@ test('standard pagination supports direct page navigation and changing the page 
   await user.click(pagination.getByRole('button', { name: /^Go to page 3/ }))
   await waitFor(() =>
     expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
-      params: { date: '', p: 3, page_size: 20 },
+      params: { model: '', date: '', p: 3, page_size: 20 },
     })
   )
   await waitFor(() =>
@@ -226,7 +367,7 @@ test('standard pagination supports direct page navigation and changing the page 
   await user.click(screen.getByRole('option', { name: '10' }))
   await waitFor(() =>
     expect(api.get).toHaveBeenLastCalledWith('/api/option/rawdata/files', {
-      params: { date: '', p: 1, page_size: 10 },
+      params: { model: '', date: '', p: 1, page_size: 10 },
     })
   )
   expect(
@@ -239,7 +380,12 @@ test('partial deletion keeps only failed files for retry', async () => {
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
-      data: { items: fileFixtures, total: 2, total_size: 512 },
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 2,
+        total_size: 512,
+      },
     },
   })
   vi.spyOn(api, 'delete').mockResolvedValue({
@@ -294,7 +440,12 @@ test('JSONL downloads directly with its saved bytes and file name, including whe
     return {
       data: {
         success: true,
-        data: { items: [file, fileFixtures[1]], total: 2, total_size: 512 },
+        data: {
+          models: ['vendor/model', 'other'],
+          items: [file, fileFixtures[1]],
+          total: 2,
+          total_size: 512,
+        },
       },
     }
   })
@@ -333,7 +484,12 @@ test('a failed deletion keeps the confirmation and selection available for retry
   vi.mocked(api.get).mockResolvedValue({
     data: {
       success: true,
-      data: { items: fileFixtures, total: 2, total_size: 512 },
+      data: {
+        models: ['vendor/model', 'other'],
+        items: fileFixtures,
+        total: 2,
+        total_size: 512,
+      },
     },
   })
   vi.spyOn(api, 'delete').mockResolvedValue({
@@ -376,7 +532,12 @@ test('download errors are shown without creating a downloadable error file', asy
     return {
       data: {
         success: true,
-        data: { items: fileFixtures, total: 2, total_size: 512 },
+        data: {
+          models: ['vendor/model', 'other'],
+          items: fileFixtures,
+          total: 2,
+          total_size: 512,
+        },
       },
     }
   })
@@ -422,7 +583,6 @@ test('legacy settings can switch to size-rotated JSONL and reject an invalid fil
       enabled: false,
       groups: [],
       models: [],
-      excluded_user_ids: [],
       max_body_mb: 64,
     })
   )
@@ -433,7 +593,7 @@ test('legacy settings can switch to size-rotated JSONL and reject an invalid fil
   ).not.toBeInTheDocument()
   await user.click(format)
   await user.click(
-    screen.getByRole('option', { name: 'JSONL · merge by file size' })
+    screen.getByRole('option', { name: 'JSONL · group by model' })
   )
   const size = screen.getByRole('spinbutton', { name: 'JSONL file size (MiB)' })
   expect(size).toHaveValue(100)
@@ -454,7 +614,7 @@ test('legacy settings can switch to size-rotated JSONL and reject an invalid fil
   )
 })
 
-test('group, model and excluded user selections save as one atomic configuration', async () => {
+test('group and model selections save as one atomic configuration', async () => {
   const user = userEvent.setup()
   renderSettings()
   await user.click(
@@ -466,12 +626,6 @@ test('group, model and excluded user selections save as one atomic configuration
   const models = screen.getByRole('combobox', { name: 'Recorded models' })
   await user.type(models, 'alias,')
   await user.keyboard('{Escape}')
-  await user.type(
-    screen.getByRole('textbox', { name: 'Search by user ID' }),
-    '13{Enter}'
-  )
-  await screen.findByText('Excluded User')
-  await user.click(screen.getByRole('button', { name: 'Add to exclusions' }))
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith('/api/option/', {
@@ -481,7 +635,6 @@ test('group, model and excluded user selections save as one atomic configuration
         enabled: true,
         groups: ['vip'],
         models: ['alias'],
-        excluded_user_ids: [13],
       }),
     })
   )
@@ -513,21 +666,6 @@ test('failed save keeps edits available and reset restores persisted selections'
   expect(
     screen.getByRole('switch', { name: 'Enable Rawdata logging' })
   ).not.toBeChecked()
-})
-
-test('reset restores removed exclusions and their resolved names', async () => {
-  const user = userEvent.setup()
-  renderSettings(
-    JSON.stringify({ ...rawdataDefaults, excluded_user_ids: [13] })
-  )
-  await screen.findByText('Excluded User')
-  await user.click(screen.getByRole('button', { name: 'Remove user #13' }))
-  expect(
-    screen.queryByRole('list', { name: 'Excluded users' })
-  ).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Reset' }))
-  expect(await screen.findByText('Excluded User')).toBeInTheDocument()
-  expect(api.put).not.toHaveBeenCalled()
 })
 
 test('invalid body size cannot be saved and invalid stored settings show an alert', async () => {

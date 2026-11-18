@@ -27,12 +27,14 @@ import {
 export type RawdataFile = {
   id: string
   name: string
+  model: string
   size: number
   created_at: string
 }
 
 export type RawdataFilePage = {
   items: RawdataFile[]
+  models: string[]
   total: number
   total_size: number
 }
@@ -45,12 +47,13 @@ export type RawdataDeleteResult = {
 
 export async function listRawdataFiles(
   date: string,
+  model: string,
   page: number,
   size: number
 ) {
   const res = await api.get<{ success: boolean; data: RawdataFilePage }>(
     '/api/option/rawdata/files',
-    { params: { date, p: page, page_size: size } }
+    { params: { date, model, p: page, page_size: size } }
   )
   return requireServerSuccess(res.data).data
 }

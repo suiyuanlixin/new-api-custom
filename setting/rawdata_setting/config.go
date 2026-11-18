@@ -11,16 +11,15 @@ import (
 const OptionKey = "rawdata_setting.config"
 
 type Config struct {
-	Enabled         bool     `json:"enabled"`
-	Groups          []string `json:"groups"`
-	Models          []string `json:"models"`
-	ExcludedUserIDs []int    `json:"excluded_user_ids"`
-	MaxBodyMB       int      `json:"max_body_mb"`
-	StorageFormat   string   `json:"storage_format"`
-	MaxFileMB       int      `json:"max_file_mb"`
+	Enabled       bool     `json:"enabled"`
+	Groups        []string `json:"groups"`
+	Models        []string `json:"models"`
+	MaxBodyMB     int      `json:"max_body_mb"`
+	StorageFormat string   `json:"storage_format"`
+	MaxFileMB     int      `json:"max_file_mb"`
 }
 
-const DefaultConfig = `{"enabled":false,"groups":[],"models":[],"excluded_user_ids":[],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":100}`
+const DefaultConfig = `{"enabled":false,"groups":[],"models":[],"max_body_mb":64,"storage_format":"jsonl","max_file_mb":100}`
 
 func init() {
 	config.GlobalConfig.Register("rawdata_setting", &struct {
@@ -50,11 +49,6 @@ func Parse(value string) (Config, error) {
 			}
 		}
 	}
-	for _, id := range result.ExcludedUserIDs {
-		if id <= 0 {
-			return Config{}, common.NewMessage("Invalid Rawdata settings")
-		}
-	}
 	return result, nil
 }
 
@@ -73,6 +67,5 @@ func Get() Config {
 
 func (c Config) Matches(userID int, group, model string) bool {
 	return c.Enabled && userID > 0 &&
-		!slices.Contains(c.ExcludedUserIDs, userID) &&
 		slices.Contains(c.Groups, group) && slices.Contains(c.Models, model)
 }

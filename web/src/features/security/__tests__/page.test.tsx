@@ -70,7 +70,7 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   useAuthStore
     .getState()
-    .auth.setUser({ ...profile, permissions: { sidebar_settings: false } })
+    .auth.setUser({ ...profile, permissions: { sidebar_settings: true } })
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/user/access_tokens') {
       return { data: { success: true, data: { items: [], legacy: null } } }
@@ -199,6 +199,12 @@ describe('security page migration', () => {
     expect(
       within(verification).getByRole('switch', { name: 'Record IP Address' })
     ).toBeVisible()
+    expect(
+      within(screen.getByRole('region', { name: 'Privacy' })).getByRole(
+        'switch',
+        { name: 'Allow conversation data collection' }
+      )
+    ).toBeChecked()
     expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
     expect(verification.parentElement).toHaveClass(
       'grid',
@@ -268,6 +274,19 @@ describe('security page migration', () => {
       screen.queryByRole('button', { name: 'Change Password' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Account Bindings')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('switch', {
+        name: 'Allow conversation data collection',
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Sidebar Personal Settings')
+    ).not.toBeInTheDocument()
+    const languageCard = screen
+      .getByText('Language Preferences')
+      .closest('[data-slot="card"]')
+    expect(languageCard).toBeVisible()
+    expect(languageCard?.parentElement).toHaveClass('xl:sticky', 'xl:top-24')
     expect(
       screen.queryByRole('switch', { name: 'Record IP Address' })
     ).not.toBeInTheDocument()
