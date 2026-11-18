@@ -43,18 +43,31 @@ export function PrivacyCard(props: PrivacyCardProps) {
     parseUserSettings(props.profile.setting).record_ip_log
   )
   const [recordIpLog, setRecordIpLog] = useState(savedRecordIpLog)
+  const remoteCollection =
+    parseUserSettings(props.profile.setting).allow_data_collection !== false
+  const [savedCollection, setSavedCollection] = useState(remoteCollection)
+  const [allowed, setAllowed] = useState(remoteCollection)
+  useEffect(() => {
+    setAllowed(remoteCollection)
+    setSavedCollection(remoteCollection)
+  }, [remoteCollection, props.profile.id])
   useEffect(() => {
     setRecordIpLog(savedRecordIpLog)
   }, [savedRecordIpLog, props.profile.id])
 
   const save = useMutation({
     mutationFn: async () => {
-      const response = await updateUserSettings({ record_ip_log: recordIpLog })
+      const response = await updateUserSettings({
+        record_ip_log: recordIpLog,
+        allow_data_collection:
+          allowed !== savedCollection ? allowed : undefined,
+      })
       if (!response.success) {
         throw createServerError(response, t('Failed to update settings'))
       }
     },
     onSuccess: () => {
+      setSavedCollection(allowed)
       toast.success(t('Settings updated successfully'))
       props.onUpdate()
     },
@@ -63,17 +76,40 @@ export function PrivacyCard(props: PrivacyCardProps) {
   })
 
   return (
-    <TitledCard
-      title={t('Record IP Address')}
-      description={t('Log IP address for usage and error logs')}
-      disableHoverEffect
-    >
+    <TitledCard title={t('Privacy')} disableHoverEffect>
       <div className='flex items-center justify-between gap-4'>
-        <Label htmlFor='security-record-ip'>{t('Record IP Address')}</Label>
+        <div className='space-y-1'>
+          <Label htmlFor='security-record-ip'>{t('Record IP Address')}</Label>
+          <p className='text-muted-foreground text-sm'>
+            {t('Log IP address for usage and error logs')}
+          </p>
+        </div>
         <Switch
           id='security-record-ip'
           checked={recordIpLog}
           onCheckedChange={setRecordIpLog}
+          disabled={save.isPending}
+        />
+      </div>
+      <div className='mt-4 flex items-center justify-between gap-4 border-t pt-4'>
+        <div className='space-y-1'>
+          <Label htmlFor='security-data-collection'>
+            {t('Allow conversation data collection')}
+          </Label>
+          <p
+            id='security-data-collection-description'
+            className='text-muted-foreground text-sm'
+          >
+            {t(
+              'Enabled by default. Allow this site to save your conversation requests and responses when collection is configured. Turn off to stop future collection; previously saved records are not deleted.'
+            )}
+          </p>
+        </div>
+        <Switch
+          id='security-data-collection'
+          aria-describedby='security-data-collection-description'
+          checked={allowed}
+          onCheckedChange={setAllowed}
           disabled={save.isPending}
         />
       </div>

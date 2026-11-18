@@ -17,11 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
+import type { SortingState } from '@tanstack/react-table'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
   DataTablePagination,
+  DataTableColumnHeader,
   DataTableToolbar,
   StaticDataTable,
   TruncatedCell,
@@ -51,14 +53,19 @@ type RawdataUserPage = {
 }
 
 const EMPTY_USERS: RawdataUser[] = []
+const SORT_COLUMNS = ['id', 'username', 'allow_data_collection'].map(
+  (accessorKey) => ({ accessorKey, enableHiding: false })
+)
 
 export function RawdataUsers() {
   const { t } = useTranslation()
   const titleId = useId()
   const [keyword, setKeyword] = useState('')
+  const [sorting, setSorting] = useState<SortingState>([])
+  const sort = sorting[0]
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
   const users = useQuery({
-    queryKey: ['rawdata-users', keyword, pagination],
+    queryKey: ['rawdata-users', keyword, pagination, sorting],
     queryFn: async ({ signal }) => {
       const response = await api.get<{
         success: boolean
@@ -68,6 +75,9 @@ export function RawdataUsers() {
           keyword,
           p: pagination.pageIndex + 1,
           page_size: pagination.pageSize,
+          ...(sort
+            ? { sort_by: sort.id, sort_order: sort.desc ? 'desc' : 'asc' }
+            : {}),
         },
         signal,
       })
@@ -76,7 +86,13 @@ export function RawdataUsers() {
   })
   const { table } = useDataTable({
     data: users.data?.items ?? EMPTY_USERS,
-    columns: [],
+    columns: SORT_COLUMNS,
+    manualSorting: true,
+    sorting,
+    onSortingChange: (value) => {
+      setSorting(value)
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
     getRowId: (user) => String(user.id),
     enableRowSelection: false,
     totalCount: users.data?.total ?? 0,
@@ -105,6 +121,10 @@ export function RawdataUsers() {
       }
     },
   })
+
+  const idColumn = table.getColumn('id')
+  const userColumn = table.getColumn('username')
+  const collectionColumn = table.getColumn('allow_data_collection')
 
   return (
     <div
@@ -159,13 +179,27 @@ export function RawdataUsers() {
               columns={[
                 {
                   id: 'id',
-                  header: t('User ID'),
+                  header: idColumn ? (
+                    <DataTableColumnHeader
+                      column={idColumn}
+                      title={t('User ID')}
+                    />
+                  ) : (
+                    t('User ID')
+                  ),
                   className: 'w-20',
                   cell: (user) => String(user.id),
                 },
                 {
                   id: 'user',
-                  header: t('User'),
+                  header: userColumn ? (
+                    <DataTableColumnHeader
+                      column={userColumn}
+                      title={t('User')}
+                    />
+                  ) : (
+                    t('User')
+                  ),
                   cell: (user) => (
                     <div className='min-w-0 space-y-1'>
                       <TruncatedCell tabIndex={0} className='font-medium'>
@@ -190,7 +224,14 @@ export function RawdataUsers() {
                 },
                 {
                   id: 'collection',
-                  header: t('Collection status'),
+                  header: collectionColumn ? (
+                    <DataTableColumnHeader
+                      column={collectionColumn}
+                      title={t('Collection status')}
+                    />
+                  ) : (
+                    t('Collection status')
+                  ),
                   className: 'w-32 sm:w-40',
                   cell: (user) => (
                     <div>

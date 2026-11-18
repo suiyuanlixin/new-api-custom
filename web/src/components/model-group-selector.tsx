@@ -91,6 +91,7 @@ interface ModelSelectorProps extends Pick<
   renderOption?: (model: ModelOption) => React.ReactNode
   trigger?: React.ReactElement<React.ComponentProps<typeof Button>>
   popupClassName?: string
+  optionLabelClassName?: string
   searchOnMobile?: boolean
   selectedModel: string
   models: ModelOption[]
@@ -229,6 +230,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     renderOption,
     trigger,
     popupClassName,
+    optionLabelClassName,
     searchOnMobile = false,
     ...triggerProps
   }) => {
@@ -366,7 +368,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                         <div
                           className={cn(
                             'truncate font-medium',
-                            isMobile ? 'text-sm' : 'text-[11px]'
+                            isMobile ? 'text-sm' : 'text-[11px]',
+                            optionLabelClassName
                           )}
                         >
                           <span className='inline'>{model.label}</span>

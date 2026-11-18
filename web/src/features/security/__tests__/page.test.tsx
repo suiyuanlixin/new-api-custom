@@ -156,9 +156,13 @@ async function renderPage(path = '/security') {
 }
 
 describe('security page migration', () => {
-  it('uses the same bordered card layout for both privacy controls', async () => {
+  it('uses one card and save button for both privacy controls', async () => {
     await renderPage()
     const privacy = await screen.findByRole('region', { name: 'Privacy' })
+    expect(privacy.querySelectorAll('[data-slot=card]')).toHaveLength(1)
+    expect(
+      within(privacy).getAllByRole('button', { name: 'Save Settings' })
+    ).toHaveLength(1)
     for (const name of [
       'Record IP Address',
       'Allow conversation data collection',

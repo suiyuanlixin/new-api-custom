@@ -35,7 +35,6 @@ import { useProfile } from '@/features/profile/hooks/use-profile'
 import { AccessTokensCard } from './components/access-tokens-card'
 import { AccountActionCard } from './components/account-action-card'
 import { AccountBindings } from './components/account-bindings'
-import { DataCollectionSetting } from './components/data-collection-setting'
 import { LoginSessionsCard } from './components/login-sessions-card'
 import { PasskeyCard } from './components/passkey-card'
 import { PrivacyCard } from './components/privacy-card'
@@ -131,10 +130,6 @@ export function Security() {
               {t('Privacy')}
             </h3>
             <PrivacyCard profile={profile} onUpdate={refreshProfile} />
-            <DataCollectionSetting
-              profile={profile}
-              onUpdate={refreshProfile}
-            />
           </section>
         </aside>
       </div>

@@ -208,7 +208,9 @@ export function RawdataFiles() {
             disabled={deletion.isPending || files.isPending || files.isError}
             showLabel
             searchOnMobile
-            className='w-56 max-w-full justify-start px-3 sm:w-56'
+            className='w-auto max-w-full min-w-0 justify-start px-3 [&>span]:text-sm'
+            optionLabelClassName='text-sm'
+            popupClassName='w-max min-w-[var(--anchor-width)] max-w-[min(48rem,calc(100vw-2rem))] sm:w-max'
             onModelChange={(value) => {
               setModel(value)
               setPagination((previous) => ({ ...previous, pageIndex: 0 }))

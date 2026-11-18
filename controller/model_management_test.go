@@ -218,6 +218,23 @@ func TestRawdataUsersDatabaseMatrix(t *testing.T) {
 				})
 			}
 			// A refresh reads the user's latest preference without a stale cache.
+			for _, sorting := range []struct {
+				query   string
+				indexes []int
+			}{
+				{"sort_by=allow_data_collection&sort_order=desc&page_size=2&p=2", []int{1, 0}},
+				{"sort_by=allow_data_collection&sort_order=asc&page_size=2", []int{5, 4}},
+				{"sort_by=allow_data_collection&sort_order=desc&keyword=private", []int{2}},
+				{"sort_by=id&sort_order=asc&page_size=2", []int{0, 1}},
+				{"sort_by=username&sort_order=asc&page_size=2", []int{0, 1}},
+			} {
+				modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?"+sorting.query, nil, &result)
+				require.True(t, result.Success)
+				require.Len(t, result.Data.Items, len(sorting.indexes))
+				for i, index := range sorting.indexes {
+					assert.Equal(t, users[index].Id, result.Data.Items[i].ID, sorting.query)
+				}
+			}
 			on := true
 			require.NoError(t, model.UpdateUserSetting(users[2].Id, users[2].GetSetting(), &on))
 			modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?keyword=private-user", nil, &result)

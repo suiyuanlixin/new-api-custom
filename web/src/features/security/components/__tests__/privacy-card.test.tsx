@@ -69,6 +69,58 @@ function renderPrivacy() {
 }
 
 describe('privacy settings', () => {
+  it('saves both edited privacy choices together only after Save Settings', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: profile },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    const { onUpdate } = renderPrivacy()
+    await user.click(screen.getByRole('switch', { name: 'Record IP Address' }))
+    await user.click(
+      screen.getByRole('switch', { name: 'Allow conversation data collection' })
+    )
+    expect(put).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1))
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith(
+      '/api/user/setting',
+      expect.objectContaining({
+        record_ip_log: false,
+        allow_data_collection: false,
+      })
+    )
+  })
+
+  it('saving only IP recording does not overwrite consent changed in another session', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          ...profile,
+          setting: JSON.stringify({ allow_data_collection: false }),
+        },
+      },
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    const { onUpdate } = renderPrivacy()
+    await user.click(screen.getByRole('switch', { name: 'Record IP Address' }))
+    await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(put.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        record_ip_log: false,
+        allow_data_collection: undefined,
+      })
+    )
+  })
+
   it('refreshing collection consent preserves an unsaved IP recording choice', async () => {
     const user = userEvent.setup()
     const { rerender, onUpdate } = renderPrivacy()

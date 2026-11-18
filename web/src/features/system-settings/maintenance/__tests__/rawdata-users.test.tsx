@@ -79,7 +79,7 @@ test('shows both collection states and user identities without editable controls
   expect(within(disabled).getByText('Collection disabled')).toBeVisible()
   expect(within(table).queryByRole('switch')).not.toBeInTheDocument()
   expect(within(table).queryByRole('checkbox')).not.toBeInTheDocument()
-  expect(within(table).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(table).getAllByRole('button')).toHaveLength(3)
   expect(screen.queryByText('Actions')).not.toBeInTheDocument()
 })
 
@@ -204,4 +204,46 @@ test('long names stay in a fixed-width table and can be focused to reveal their 
   const name = screen.getByText(displayName)
   expect(name.closest('[tabindex="0"]')).not.toBeNull()
   expect(name).toHaveClass('truncate')
+})
+
+test('sorting collection status requests server-wide order and returns to the first page', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { items: fixtures, total: 21 } },
+  })
+  renderUsers()
+  await screen.findByText('Alice')
+  await user.click(screen.getByRole('button', { name: 'Go to next page' }))
+  await user.click(screen.getByRole('button', { name: 'Collection status' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Desc' }))
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith(
+      '/api/option/rawdata/users',
+      expect.objectContaining({
+        params: {
+          keyword: '',
+          p: 1,
+          page_size: 20,
+          sort_by: 'allow_data_collection',
+          sort_order: 'desc',
+        },
+      })
+    )
+  )
+  await user.click(screen.getByRole('button', { name: 'Collection status' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Asc' }))
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith(
+      '/api/option/rawdata/users',
+      expect.objectContaining({
+        params: {
+          keyword: '',
+          p: 1,
+          page_size: 20,
+          sort_by: 'allow_data_collection',
+          sort_order: 'asc',
+        },
+      })
+    )
+  )
 })

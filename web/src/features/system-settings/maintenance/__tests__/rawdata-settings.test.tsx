@@ -151,6 +151,30 @@ test('files support date filtering and server pagination without retaining hidde
   )
 })
 
+test('model filter sizes to its label and uses readable dropdown text', async () => {
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        models: ['vendor/model'],
+        items: fileFixtures,
+        total: 2,
+        total_size: 512,
+      },
+    },
+  })
+  renderFiles()
+  await screen.findByText(fileFixtures[0].name)
+  const trigger = screen.getByRole('combobox', { name: 'Model' })
+  expect(trigger).toHaveClass('w-auto', 'max-w-full')
+  expect(trigger).not.toHaveClass('w-56', 'sm:w-56')
+  await userEvent.setup().click(trigger)
+  const option = screen.getByRole('option', { name: 'vendor/model' })
+  expect(within(option).getByText('vendor/model').parentElement).toHaveClass(
+    'text-sm'
+  )
+})
+
 test('model filtering lists only recorded models, resets the page and clears hidden selections', async () => {
   const user = userEvent.setup()
   vi.mocked(api.get).mockResolvedValue({

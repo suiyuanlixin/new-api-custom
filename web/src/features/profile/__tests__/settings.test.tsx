@@ -21,7 +21,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DataCollectionSetting } from '@/features/security/components/data-collection-setting'
+import { PrivacyCard } from '@/features/security/components/privacy-card'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
@@ -69,10 +69,7 @@ describe('conversation collection permission', () => {
     })
     render(
       <QueryClientProvider client={client}>
-        <DataCollectionSetting
-          profile={{ ...profile, setting }}
-          onUpdate={onUpdate}
-        />
+        <PrivacyCard profile={{ ...profile, setting }} onUpdate={onUpdate} />
       </QueryClientProvider>
     )
     return onUpdate
@@ -91,6 +88,8 @@ describe('conversation collection permission', () => {
     })
     expect(control).toBeChecked()
     fireEvent.click(control)
+    expect(api.put).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1))
     expect(control).not.toBeChecked()
     expect(put).toHaveBeenLastCalledWith(
@@ -98,6 +97,7 @@ describe('conversation collection permission', () => {
       expect.objectContaining({ allow_data_collection: false })
     )
     fireEvent.click(control)
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2))
     expect(control).toBeChecked()
     expect(put).toHaveBeenLastCalledWith(
@@ -106,7 +106,7 @@ describe('conversation collection permission', () => {
     )
   })
 
-  it('shows the saved opt-out and restores it after a failed save', async () => {
+  it('keeps the edited consent available to retry after a failed shared save', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: profile },
     })
@@ -128,6 +128,7 @@ describe('conversation collection permission', () => {
     })
     expect(control).not.toBeChecked()
     fireEvent.click(control)
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
     expect(control).toHaveAttribute('aria-disabled', 'true')
     expect(control).toBeChecked()
@@ -135,7 +136,7 @@ describe('conversation collection permission', () => {
     await waitFor(() =>
       expect(control).not.toHaveAttribute('aria-disabled', 'true')
     )
-    expect(control).not.toBeChecked()
+    expect(control).toBeChecked()
     expect(onUpdate).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Save failed')
   })

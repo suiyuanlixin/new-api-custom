@@ -1,9 +1,11 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,7 +35,7 @@ func userDataCollectionAllowed(value string) (bool, error) {
 
 // ListRawdataUsers exposes only identity and collection permission, never the
 // notification credentials or other private fields in a user's settings.
-func ListRawdataUsers(ctx context.Context, keyword string, offset, limit int) ([]RawdataUser, int64, error) {
+func ListRawdataUsers(ctx context.Context, keyword string, offset, limit int, sortBy, sortOrder string) ([]RawdataUser, int64, error) {
 	query := DB.WithContext(ctx).Model(&User{})
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
@@ -49,18 +51,44 @@ func ListRawdataUsers(ctx context.Context, keyword string, offset, limit int) ([
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	var users []User
-	if err := query.Select("id", "username", "display_name", "group", "setting").Order("id DESC").Offset(offset).Limit(limit).Find(&users).Error; err != nil {
+	query = query.Select("id", "username", "display_name", "group", "setting")
+	if sortBy != "allow_data_collection" {
+		query = NewUserSortOptions(sortBy, sortOrder).Apply(query).Offset(offset).Limit(limit)
+	}
+	// Consent is parsed with the same fail-closed rules as capture, independently
+	// of database JSON support. Stream rows so raw settings are not retained.
+	rows, err := query.Rows()
+	if err != nil {
 		return nil, 0, err
 	}
-	items := make([]RawdataUser, 0, len(users))
-	for _, user := range users {
+	defer rows.Close()
+	items := make([]RawdataUser, 0)
+	for rows.Next() {
+		var user User
+		if err := DB.ScanRows(rows, &user); err != nil {
+			return nil, 0, err
+		}
 		// Unreadable settings disable collection, matching the relay check.
 		allowed, _ := userDataCollectionAllowed(user.Setting)
 		items = append(items, RawdataUser{
 			ID: user.Id, Username: user.Username, DisplayName: user.DisplayName,
 			Group: user.Group, AllowDataCollection: allowed,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if sortBy == "allow_data_collection" {
+		slices.SortFunc(items, func(a, b RawdataUser) int {
+			if a.AllowDataCollection != b.AllowDataCollection {
+				if a.AllowDataCollection == (sortOrder != "asc") {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(b.ID, a.ID)
+		})
+		items = items[min(offset, len(items)):min(offset+limit, len(items))]
 	}
 	return items, total, nil
 }

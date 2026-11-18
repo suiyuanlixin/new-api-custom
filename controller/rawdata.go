@@ -25,7 +25,11 @@ func ListRawdataUsers(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
 		return
 	}
-	items, total, err := model.ListRawdataUsers(c.Request.Context(), keyword, (page-1)*size, size)
+	sortBy := c.DefaultQuery("sort_by", "id")
+	if sortBy != "id" && sortBy != "username" && sortBy != "allow_data_collection" {
+		sortBy = "id"
+	}
+	items, total, err := model.ListRawdataUsers(c.Request.Context(), keyword, (page-1)*size, size, sortBy, c.Query("sort_order"))
 	if err != nil {
 		common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Failed to load user collection status"))
 		return
