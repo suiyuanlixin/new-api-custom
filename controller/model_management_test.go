@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -56,6 +57,7 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 	router := gin.New()
 	group := router.Group("/api/option", middleware.RootAuth())
 	group.GET("/rawdata/files", ListRawdataFiles)
+	group.GET("/rawdata/users", ListRawdataUsers)
 	group.GET("/rawdata/file", DownloadRawdataFile)
 	group.DELETE("/rawdata/files", DeleteRawdataFiles)
 	router.PUT("/api/user/setting", middleware.UserAuth(), UpdateUserSetting)
@@ -76,12 +78,20 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 		token  string
 		status int
 	}{{"", 401}, {adminJWT, 403}} {
-		for _, request := range []struct{ method, url string }{{"GET", "/api/option/rawdata/files"}, {"GET", "/api/option/rawdata/file?id=" + id}, {"DELETE", "/api/option/rawdata/files"}} {
+		for _, request := range []struct{ method, url string }{{"GET", "/api/option/rawdata/users"}, {"GET", "/api/option/rawdata/files"}, {"GET", "/api/option/rawdata/file?id=" + id}, {"DELETE", "/api/option/rawdata/files"}} {
 			res := accessTokenRequest(router, request.method, request.url, credential.token, "", deleteBody)
 			assert.Equal(t, credential.status, res.Code, res.Body.String())
 			assert.NotContains(t, res.Body.String(), body)
 			assert.FileExists(t, file)
 		}
+	}
+	res = accessTokenRequest(router, "GET", "/api/option/rawdata/users?keyword="+strconv.Itoa(root.Id), rootJWT, "", "")
+	require.Equal(t, 200, res.Code, res.Body.String())
+	assert.Equal(t, "no-store", res.Header().Get("Cache-Control"))
+	assert.Contains(t, res.Body.String(), `"allow_data_collection":false`)
+	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+		res = accessTokenRequest(router, method, "/api/option/rawdata/users", rootJWT, "", `{"allow_data_collection":true}`)
+		assert.Equal(t, 404, res.Code, "collection status endpoint is read-only")
 	}
 	res = accessTokenRequest(router, "GET", "/api/option/rawdata/files", rootJWT, "", "")
 	require.Equal(t, 200, res.Code, res.Body.String())
@@ -121,6 +131,111 @@ func TestRawdataFileHTTPManagement(t *testing.T) {
 	res = accessTokenRequest(router, "DELETE", "/api/option/rawdata/files", rootJWT, "", deleteBody)
 	assert.Equal(t, 200, res.Code)
 	assert.Contains(t, res.Body.String(), `"missing":["`+id+`"]`)
+}
+
+func TestRawdataUsersDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env)
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			users := []model.User{
+				{Username: "default-user", DisplayName: "Default user", Setting: ""},
+				{Username: "enabled-user", DisplayName: "Enabled user", Setting: `{"allow_data_collection":true,"webhook_secret":"private-notification-secret"}`},
+				{Username: "private-user", DisplayName: "Private user", Setting: `{"allow_data_collection":false}`},
+				{Username: "null-user", DisplayName: "Unset user", Setting: `{"allow_data_collection":null}`},
+				{Username: "invalid-user", DisplayName: "Invalid user", Setting: `{invalid`},
+				{Username: "wrong-type", DisplayName: "Wrong type", Setting: `{"allow_data_collection":"true"}`},
+				{Username: "literal_100%", DisplayName: "Literal ! user", Setting: `{}`},
+				{Username: "deleted-user", DisplayName: "Deleted user", Setting: `{}`},
+			}
+			for i := range users {
+				users[i].AffCode = users[i].Username
+				users[i].Password = "private-password-hash"
+				users[i].Email = "private-email@example.test"
+				users[i].Group = "vip"
+				require.NoError(t, db.Create(&users[i]).Error)
+			}
+			require.NoError(t, db.Delete(&users[7]).Error)
+			var result struct {
+				Success bool `json:"success"`
+				Data    struct {
+					Items    []model.RawdataUser `json:"items"`
+					Total    int                 `json:"total"`
+					Page     int                 `json:"page"`
+					PageSize int                 `json:"page_size"`
+				} `json:"data"`
+			}
+			res := modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users", nil, &result)
+			require.Equal(t, http.StatusOK, res.Code)
+			require.True(t, result.Success)
+			assert.Equal(t, 7, result.Data.Total)
+			require.Len(t, result.Data.Items, 7)
+			for i, item := range result.Data.Items {
+				want := users[6-i]
+				assert.Equal(t, want.Id, item.ID)
+				assert.Equal(t, want.Username, item.Username)
+				assert.Equal(t, want.DisplayName, item.DisplayName)
+				assert.Equal(t, "vip", item.Group)
+				allowed, _ := model.GetUserDataCollectionAllowed(item.ID)
+				assert.Equal(t, allowed, item.AllowDataCollection, "listing must agree with actual capture permission")
+			}
+			for _, secret := range []string{"password", "email", "setting", "webhook_secret", "private-notification-secret"} {
+				assert.NotContains(t, res.Body.String(), secret)
+			}
+			modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?p=2&page_size=2", nil, &result)
+			require.True(t, result.Success)
+			assert.Equal(t, 7, result.Data.Total)
+			assert.Equal(t, 2, result.Data.Page)
+			assert.Equal(t, 2, result.Data.PageSize)
+			require.Len(t, result.Data.Items, 2)
+			assert.Equal(t, users[4].Id, result.Data.Items[0].ID)
+			assert.Equal(t, users[3].Id, result.Data.Items[1].ID)
+			for _, test := range []struct {
+				keyword string
+				want    []int
+			}{
+				{strconv.Itoa(users[2].Id), []int{users[2].Id}},
+				{"private-user", []int{users[2].Id}},
+				{"Unset user", []int{users[3].Id}},
+				{"_", []int{users[6].Id}},
+				{"%", []int{users[6].Id}},
+				{"!", []int{users[6].Id}},
+				{"deleted-user", []int{}},
+				{"missing", []int{}},
+				{"' OR 1=1 --", []int{}},
+			} {
+				t.Run(test.keyword, func(t *testing.T) {
+					modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?keyword="+url.QueryEscape(test.keyword), nil, &result)
+					require.True(t, result.Success)
+					assert.Equal(t, len(test.want), result.Data.Total)
+					ids := make([]int, 0, len(result.Data.Items))
+					for _, item := range result.Data.Items {
+						ids = append(ids, item.ID)
+					}
+					assert.Equal(t, test.want, ids)
+				})
+			}
+			// A refresh reads the user's latest preference without a stale cache.
+			on := true
+			require.NoError(t, model.UpdateUserSetting(users[2].Id, users[2].GetSetting(), &on))
+			modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?keyword=private-user", nil, &result)
+			require.Len(t, result.Data.Items, 1)
+			assert.True(t, result.Data.Items[0].AllowDataCollection)
+			for _, query := range []string{"p=-1", "p=10000001", "p=no", "page_size=0", "page_size=101", "keyword=" + strings.Repeat("a", 257)} {
+				res := modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users?"+query, nil, nil)
+				assert.Equal(t, http.StatusBadRequest, res.Code)
+			}
+			failedDB := db.Session(&gorm.Session{NewDB: true})
+			failedDB.AddError(errors.New("private database connection details"))
+			model.DB = failedDB
+			res = modelManagementRequest(t, ListRawdataUsers, "GET", "/api/option/rawdata/users", nil, nil)
+			model.DB = db
+			assert.Equal(t, http.StatusInternalServerError, res.Code)
+			assert.NotContains(t, res.Body.String(), "private database connection details")
+		})
+	}
 }
 
 func TestRawdataOptionDatabaseMatrix(t *testing.T) {

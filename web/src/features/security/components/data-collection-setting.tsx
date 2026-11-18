@@ -21,13 +21,12 @@ import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { TitledCard } from '@/components/ui/titled-card'
 import { updateUserSettings } from '@/features/profile/api'
 import { parseUserSettings } from '@/features/profile/lib/format'
 import type { UserProfile } from '@/features/profile/types'
-import {
-  SettingsControlGroup,
-  SettingsSwitchField,
-} from '@/features/system-settings/components/settings-form-layout'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -56,17 +55,27 @@ export function DataCollectionSetting(props: {
   })
 
   return (
-    <SettingsControlGroup>
-      <SettingsSwitchField
-        controlId={id}
-        label={t('Allow conversation data collection')}
-        description={t(
-          'Enabled by default. Allow this site to save your conversation requests and responses when collection is configured. Turn off to stop future collection; previously saved records are not deleted.'
-        )}
-        checked={update.isPending ? update.variables : allowed}
-        onCheckedChange={(value) => update.mutate(value)}
-        disabled={!props.profile || update.isPending}
-      />
-    </SettingsControlGroup>
+    <TitledCard
+      title={t('Allow conversation data collection')}
+      description={
+        <span id={`${id}-description`}>
+          {t(
+            'Enabled by default. Allow this site to save your conversation requests and responses when collection is configured. Turn off to stop future collection; previously saved records are not deleted.'
+          )}
+        </span>
+      }
+      disableHoverEffect
+    >
+      <div className='flex items-center justify-between gap-4'>
+        <Label htmlFor={id}>{t('Allow conversation data collection')}</Label>
+        <Switch
+          id={id}
+          aria-describedby={`${id}-description`}
+          checked={update.isPending ? update.variables : allowed}
+          onCheckedChange={(value) => update.mutate(value)}
+          disabled={!props.profile || update.isPending}
+        />
+      </div>
+    </TitledCard>
   )
 }

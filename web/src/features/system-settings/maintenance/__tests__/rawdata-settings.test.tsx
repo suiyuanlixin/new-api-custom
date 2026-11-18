@@ -63,6 +63,14 @@ function renderSettings(value = JSON.stringify(rawdataDefaults)) {
 
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/option/rawdata/users') {
+      return {
+        data: {
+          success: true,
+          data: { items: [], total: 0, page: 1, page_size: 20 },
+        },
+      }
+    }
     if (url === '/api/option/rawdata/files') {
       return {
         data: {

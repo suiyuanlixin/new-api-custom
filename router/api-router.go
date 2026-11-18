@@ -215,6 +215,7 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.GET("/", controller.GetOptions)
 			optionRoute.GET("/request_policy", controller.GetRequestPolicy)
 			optionRoute.GET("/rawdata/files", controller.ListRawdataFiles)
+			optionRoute.GET("/rawdata/users", controller.ListRawdataUsers)
 			optionRoute.GET("/rawdata/file", controller.DownloadRawdataFile)
 			optionRoute.DELETE("/rawdata/files", controller.DeleteRawdataFiles)
 			optionRoute.PATCH("/request_policy", controller.UpdateRequestPolicy)

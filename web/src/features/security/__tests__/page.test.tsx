@@ -156,6 +156,30 @@ async function renderPage(path = '/security') {
 }
 
 describe('security page migration', () => {
+  it('uses the same bordered card layout for both privacy controls', async () => {
+    await renderPage()
+    const privacy = await screen.findByRole('region', { name: 'Privacy' })
+    for (const name of [
+      'Record IP Address',
+      'Allow conversation data collection',
+    ]) {
+      const card = within(privacy)
+        .getByRole('switch', { name })
+        .closest('[data-slot="card"]')
+      expect(card).not.toBeNull()
+      expect(card).toHaveClass('bg-card', 'rounded-xl')
+      expect(card?.querySelector('[data-slot="card-header"]')).toHaveClass(
+        'border-b',
+        'p-3',
+        'sm:p-5'
+      )
+      expect(card?.querySelector('[data-slot="card-content"]')).toHaveClass(
+        'p-3',
+        'sm:p-5'
+      )
+    }
+  })
+
   it.each(['/profile', '/security'])(
     'uses the full console content width on %s',
     async (path) => {

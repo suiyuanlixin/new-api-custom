@@ -63,6 +63,7 @@ import {
   rawdataDefaults,
   rawdataSchema,
 } from './rawdata-settings'
+import { RawdataUsers } from './rawdata-users'
 
 export function RawdataSettingsSection(props: { value: string }) {
   const { t } = useTranslation()
@@ -318,6 +319,8 @@ export function RawdataSettingsSection(props: { value: string }) {
       </Form>
       <Separator />
       <RawdataFiles />
+      <Separator />
+      <RawdataUsers />
     </SettingsSection>
   )
 }

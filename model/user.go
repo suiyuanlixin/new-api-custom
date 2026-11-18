@@ -225,13 +225,7 @@ func GetUserDataCollectionAllowed(userId int) (bool, error) {
 	if err := DB.Select("setting").First(&user, userId).Error; err != nil {
 		return false, err
 	}
-	var setting dto.UserSetting
-	if user.Setting != "" {
-		if err := common.UnmarshalJsonStr(user.Setting, &setting); err != nil {
-			return false, err
-		}
-	}
-	return setting.AllowDataCollection == nil || *setting.AllowDataCollection, nil
+	return userDataCollectionAllowed(user.Setting)
 }
 
 // userBindColumns 允许通过 UpdateUserBindColumn 更新的第三方账号绑定列白名单。

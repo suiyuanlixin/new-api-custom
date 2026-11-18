@@ -11,9 +11,27 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/rawdata"
 	"github.com/gin-gonic/gin"
 )
+
+func ListRawdataUsers(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	page, pageErr := strconv.Atoi(c.DefaultQuery("p", "1"))
+	size, sizeErr := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	keyword := c.Query("keyword")
+	if pageErr != nil || sizeErr != nil || page < 1 || page > 10000000 || size < 1 || size > 100 || len(keyword) > 256 {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+		return
+	}
+	items, total, err := model.ListRawdataUsers(c.Request.Context(), keyword, (page-1)*size, size)
+	if err != nil {
+		common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Failed to load user collection status"))
+		return
+	}
+	common.ApiSuccess(c, common.PageInfo{Page: page, PageSize: size, Total: int(total), Items: items})
+}
 
 func ListRawdataFiles(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
