@@ -203,7 +203,7 @@ describe('audit log sidebar entry', () => {
 })
 
 describe('channel status sidebar entry', () => {
-  it('legacy configurations show Channel status after Dashboard with the Channels icon', () => {
+  it('legacy configurations show Channel status after Dashboard with a distinct status icon', () => {
     const { result } = sidebarFor(
       { console: { enabled: true, detail: true } },
       { console: { enabled: true, detail: true } }
@@ -219,7 +219,7 @@ describe('channel status sidebar entry', () => {
     const channelsItem = result.current
       .find((group) => group.id === 'admin')
       ?.items.find((item) => item.title === 'Channels')
-    expect(statusItem.icon).toBe(channelsItem?.icon)
+    expect(statusItem.icon).not.toBe(channelsItem?.icon)
     expect(
       items
         .filter((item) => checkIsActive('/channel-status', item))

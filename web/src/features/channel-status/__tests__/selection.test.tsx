@@ -64,7 +64,7 @@ it('keeps each category selection when refresh reverses categories with matching
     onReset: () => {},
   }
   const view = render(<MonitorGroups {...props} />)
-  const openAI = within(screen.getByRole('region', { name: 'OpenAI' }))
+  const openAI = within(screen.getByRole('region', { name: 'OpenAI first' }))
   await user.click(openAI.getByRole('combobox', { name: 'Select Model' }))
   await user.click(screen.getByRole('option', { name: 'OpenAI second' }))
 
@@ -73,10 +73,12 @@ it('keeps each category selection when refresh reverses categories with matching
   )
 
   expect(
-    within(screen.getByRole('region', { name: 'OpenAI' })).getByRole('combobox')
+    within(screen.getByRole('region', { name: 'OpenAI second' })).getByRole(
+      'combobox'
+    )
   ).toHaveTextContent('OpenAI second')
   expect(
-    within(screen.getByRole('region', { name: 'Anthropic' })).getByRole(
+    within(screen.getByRole('region', { name: 'Anthropic first' })).getByRole(
       'combobox'
     )
   ).toHaveTextContent('Anthropic first')
@@ -133,4 +135,48 @@ it('keeps a legacy model selected from filtered results after clearing the searc
     screen.getByRole('combobox', { name: 'Select Model' })
   ).toHaveTextContent('Candidate beta')
   expect(screen.getByRole('region', { name: 'Candidate beta' })).toBeVisible()
+})
+
+it('updates the provider icon when the selected model changes across vendors', async () => {
+  const user = userEvent.setup()
+  render(
+    <MonitorGroups
+      groups={[
+        {
+          categoryName: 'Mixed routes',
+          monitors: [],
+          groups: [
+            {
+              id: 1,
+              name: 'Primary',
+              monitors: [
+                { id: 1, name: 'gpt-4o', status: 1, uptime: 1 },
+                { id: 2, name: 'claude-sonnet-4', status: 1, uptime: 1 },
+              ],
+            },
+          ],
+        },
+      ]}
+      search=''
+      status='all'
+      onReset={() => {}}
+    />
+  )
+  expect(await screen.findByTitle('OpenAI')).toBeInTheDocument()
+  await user.click(screen.getByRole('combobox', { name: 'Select Model' }))
+  await user.click(screen.getByRole('option', { name: 'claude-sonnet-4' }))
+  expect(await screen.findByTitle('Claude')).toBeInTheDocument()
+  expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()
+})
+
+it('uses the category vendor icon when model names do not identify a provider', async () => {
+  render(
+    <MonitorGroups
+      groups={[categories[0]]}
+      search=''
+      status='all'
+      onReset={() => {}}
+    />
+  )
+  expect(await screen.findByTitle('OpenAI')).toBeInTheDocument()
 })

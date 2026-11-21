@@ -257,7 +257,7 @@ it.each([
   ).toEqual(expected)
 })
 
-it('orders provider titles and group cards by the shared model catalog name rule', async () => {
+it('mixes provider cards in one grid ordered by the shared model catalog name rule', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -270,24 +270,29 @@ it('orders provider titles and group cards by the shared model catalog name rule
             { id: 2, name: 'ChatGPT Plus', monitors: [] },
           ],
         },
-        { categoryName: 'Google', monitors: [] },
+        {
+          categoryName: 'Google',
+          monitors: [],
+          groups: [{ id: 1, name: 'ChatGPT Premium', monitors: [] }],
+        },
         { categoryName: 'Anthropic', monitors: [] },
       ],
     },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
-  await screen.findByRole('heading', { name: 'OpenAI' })
+  await screen.findByRole('heading', { name: 'ChatGPT Plus' })
 
   expect(
     screen
-      .getAllByRole('heading', { level: 3 })
+      .queryAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent)
-  ).toEqual(['Anthropic', 'Google', 'OpenAI'])
+  ).toEqual([])
+  expect(screen.getAllByRole('list')).toHaveLength(1)
   expect(
     screen
       .getAllByRole('heading', { level: 4 })
       .map((heading) => heading.textContent)
-  ).toEqual(['ChatGPT Plus', 'ChatGPT Pro'])
+  ).toEqual(['ChatGPT Plus', 'ChatGPT Premium', 'ChatGPT Pro'])
 })
 
 it('shows the first configured model while sorting switchable model IDs by catalog name', async () => {
@@ -678,9 +683,10 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
 
-  expect(await screen.findByRole('heading', { name: category })).toHaveClass(
-    'wrap-anywhere'
-  )
+  await screen.findByRole('heading', { name })
+  expect(
+    screen.queryByRole('heading', { name: category })
+  ).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name })).toHaveClass('wrap-anywhere')
   const selector = screen.getByRole('combobox', { name: 'Select Model' })
   expect(selector).toHaveClass('min-w-0', 'w-full')
@@ -1015,16 +1021,16 @@ it('preserves focus on a retained check when the rolling history advances and al
   ).toHaveFocus()
 })
 
-it('uses configured category and Kuma group titles while preserving same-name groups and individual monitor measurements', async () => {
+it('preserves same-name group cards and individual measurements in the combined grid', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: [categoryWithGroups] },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
 
-  const category = await screen.findByRole('region', { name: 'Gateway routes' })
+  const category = await screen.findByRole('list')
   expect(
-    within(category).getByRole('heading', { name: 'Gateway routes', level: 3 })
-  ).toBeVisible()
+    screen.queryByRole('heading', { name: 'Gateway routes', level: 3 })
+  ).not.toBeInTheDocument()
   expect(
     screen.queryByRole('heading', { name: 'Kuma display title' })
   ).not.toBeInTheDocument()
@@ -1064,7 +1070,6 @@ it('uses configured category and Kuma group titles while preserving same-name gr
     })
   ).toBeVisible()
   expect(within(cards[0]).getAllByText('24h uptime')).toHaveLength(1)
-  expect(within(category).getByText('2 groups · 3 monitors')).toBeVisible()
   expect(screen.getByText('Showing 3 of 3 monitors')).toBeVisible()
 })
 
@@ -1120,10 +1125,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
 
-  const category = await screen.findByRole('region', { name: '备用与区域线路' })
-  expect(
-    within(category).getByRole('heading', { name: '备用与区域线路', level: 3 })
-  ).toBeVisible()
+  const category = await screen.findByRole('list')
   expect(
     within(category).getByRole('heading', {
       name: 'Waiting for monitors',
@@ -1140,6 +1142,5 @@ it('keeps configured empty Kuma groups and real category names instead of filter
   expect(
     screen.queryByText('No uptime monitoring configured')
   ).not.toBeInTheDocument()
-  expect(screen.getByText('1 groups · 0 monitors')).toBeVisible()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })

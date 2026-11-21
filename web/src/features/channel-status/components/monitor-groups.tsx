@@ -133,64 +133,57 @@ export function MonitorGroups(props: {
 
   return (
     <div className='space-y-6'>
-      {filteredCategories.map((category) => (
-        <section
-          key={category.categoryKey}
-          aria-label={category.categoryName || t('Ungrouped')}
-          className='space-y-3'
-        >
-          <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
-            <h3 className='text-sm font-semibold wrap-anywhere'>
-              {category.categoryName || t('Ungrouped')}
-            </h3>
-            <span className='text-muted-foreground text-xs'>
-              {t('{{count}} groups · {{monitors}} monitors', {
-                count: category.groups.length,
-                monitors: formatNumber(
-                  category.groups.reduce(
-                    (sum, group) => sum + group.monitors.length,
-                    0
-                  ),
-                  locale
-                ),
-              })}
-            </span>
-          </div>
-          {category.groups.length === 0 ? (
+      <ul className='grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
+        {filteredCategories
+          .flatMap((category) =>
+            category.groups.map((group) => ({
+              group,
+              categoryName: category.categoryName,
+              selectionKey: JSON.stringify([
+                category.categoryKey,
+                group.id ?? group.name,
+              ]),
+            }))
+          )
+          .sort((left, right) =>
+            compareCatalogNames(left.group.name, right.group.name)
+          )
+          .map(({ group, categoryName, selectionKey }) => (
+            <li key={selectionKey} className='min-w-0'>
+              <MonitorGroupCard
+                group={group}
+                categoryName={categoryName}
+                selectedModel={selectedModels[selectionKey] ?? null}
+                onModelChange={(value) => {
+                  setSelectedModels((current) => ({
+                    ...current,
+                    [selectionKey]: value,
+                  }))
+                }}
+              />
+            </li>
+          ))}
+      </ul>
+      {filteredCategories
+        .filter((category) => !category.hasGroups)
+        .map((category) => (
+          <section
+            key={category.categoryKey}
+            aria-label={category.categoryName || t('Ungrouped')}
+          >
             <p
               className='text-muted-foreground bg-card rounded-2xl border p-5 text-sm'
               role='status'
             >
+              <span className='mb-1 block font-medium wrap-anywhere'>
+                {category.categoryName || t('Ungrouped')}
+              </span>
               {t(
                 'No monitoring data returned for this category. It may be empty or temporarily unavailable.'
               )}
             </p>
-          ) : (
-            <ul className='grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
-              {category.groups.map((group) => {
-                const selectionKey = JSON.stringify([
-                  category.categoryKey,
-                  group.id ?? group.name,
-                ])
-                return (
-                  <li key={group.id ?? group.name} className='min-w-0'>
-                    <MonitorGroupCard
-                      group={group}
-                      selectedModel={selectedModels[selectionKey] ?? null}
-                      onModelChange={(value) => {
-                        setSelectedModels((current) => ({
-                          ...current,
-                          [selectionKey]: value,
-                        }))
-                      }}
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      ))}
+          </section>
+        ))}
       <p className='text-muted-foreground text-xs' aria-live='polite'>
         {t('Showing {{visible}} of {{total}} monitors', {
           visible: formatNumber(visible, locale),

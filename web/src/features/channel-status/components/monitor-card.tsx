@@ -16,7 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Clock3, Radio, Zap } from 'lucide-react'
+import { toc } from '@lobehub/icons/es/toc'
+import { Clock3, Zap } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +39,8 @@ import type {
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
+import { getLobeIcon } from '@/lib/lobe-icon'
+import { resolveModelProvider } from '@/lib/model-provider'
 
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
@@ -137,6 +140,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 
 export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   group: UptimeMonitorGroup
+  categoryName?: string
   selectedModel?: string | null
   onModelChange?: (value: string | null) => void
 }) {
@@ -159,11 +163,30 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     models.find((model) => model.value === selectedModel) ?? models[0]
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
 
+  const provider =
+    resolveModelProvider(selected?.monitor.name ?? '') ??
+    resolveModelProvider(props.group.name) ??
+    resolveModelProvider(props.categoryName ?? '')
+  const categoryIcon = toc.find(
+    (icon) => icon.id.toLowerCase() === props.categoryName?.trim().toLowerCase()
+  )
+  let iconKey = provider?.icon
+  if (!iconKey && categoryIcon) {
+    iconKey = categoryIcon.id + (categoryIcon.param.hasColor ? '.Color' : '')
+  }
+  const initial =
+    (props.categoryName || props.group.name).trim().charAt(0).toUpperCase() ||
+    '?'
+
   return (
     <Card className='rounded-2xl border shadow-xs ring-0'>
       <CardHeader className='flex min-w-0 items-center gap-3 border-b'>
-        <IconBadge tone='primary' size='lg'>
-          <Radio />
+        <IconBadge tone='neutral' size='lg'>
+          {iconKey ? (
+            getLobeIcon(iconKey, 24)
+          ) : (
+            <span className='text-base font-semibold'>{initial}</span>
+          )}
         </IconBadge>
         <div className='min-w-0 flex-1'>
           <h4 className='text-sm font-semibold wrap-anywhere'>

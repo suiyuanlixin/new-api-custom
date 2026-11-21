@@ -20,13 +20,13 @@ import {
   CircleCheck,
   CircleHelp,
   CircleX,
-  Radio,
   RotateCw,
   Search,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ChannelStatusIcon } from '@/assets/custom/icon-channel-status'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
@@ -92,7 +92,7 @@ export function ChannelStatus() {
       title: t('Total monitors'),
       value: monitors.length,
       description: t('Across {{count}} categories', { count: groups.length }),
-      icon: Radio,
+      icon: ChannelStatusIcon,
       iconTone: 'primary' as const,
     },
     {
@@ -123,7 +123,7 @@ export function ChannelStatus() {
       <SectionPageLayout.Title>
         <span className='flex items-center gap-2'>
           <IconBadge tone='primary' size='title'>
-            <Radio />
+            <ChannelStatusIcon />
           </IconBadge>
           {t('Channel status')}
         </span>
@@ -185,7 +185,7 @@ export function ChannelStatus() {
               )}
               {groups.length === 0 ? (
                 <EmptyState
-                  icon={Radio}
+                  icon={ChannelStatusIcon}
                   title={t('No uptime monitoring configured')}
                   description={t(
                     'Add Uptime Kuma groups in System Settings to display channel status here.'
