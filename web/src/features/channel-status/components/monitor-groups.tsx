@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import type { UptimeGroupResult } from '@/features/dashboard/types'
+import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
@@ -31,6 +32,8 @@ import { MonitorGroupCard } from './monitor-card'
 
 export function MonitorGroups(props: {
   groups: UptimeGroupResult[]
+  catalogModels?: Pick<PricingModel, 'model_name' | 'icon' | 'vendor_icon'>[]
+  vendors?: PricingVendor[]
   search: string
   status: string
   onReset: () => void
@@ -153,6 +156,8 @@ export function MonitorGroups(props: {
               <MonitorGroupCard
                 group={group}
                 categoryName={categoryName}
+                catalogModels={props.catalogModels}
+                vendors={props.vendors}
                 selectedModel={selectedModels[selectionKey] ?? null}
                 onModelChange={(value) => {
                   setSelectedModels((current) => ({

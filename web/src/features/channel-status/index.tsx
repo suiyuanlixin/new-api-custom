@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/select'
 import { StatCard } from '@/features/dashboard/components/ui/stat-card'
 import { useUptimeStatus } from '@/features/dashboard/hooks/use-uptime-status'
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -61,6 +62,7 @@ export function ChannelStatus() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const query = useUptimeStatus(true)
+  const catalog = usePricingData(true, { errorRedirect: false })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const groups = query.data ?? []
@@ -254,6 +256,8 @@ export function ChannelStatus() {
                   </div>
                   <MonitorGroups
                     groups={groups}
+                    catalogModels={catalog.models}
+                    vendors={catalog.vendors}
                     search={search}
                     status={activeStatus}
                     onReset={() => {

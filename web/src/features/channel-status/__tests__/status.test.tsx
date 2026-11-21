@@ -116,6 +116,8 @@ function Wrapper(props: { children: ReactNode }) {
 
 beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(['status'], {})
+  client.setQueryData(['pricing'], { success: true, data: [], vendors: [] })
   testLanguage = createInstance()
   await testLanguage.init({
     lng: 'en',
@@ -540,6 +542,8 @@ it.each(['network', 'business'] as const)(
 it('keeps the last successful monitor data visible instead of redirecting after an HTTP 500 refresh failure', async () => {
   const redirect = vi.fn()
   client = createAppQueryClient(redirect)
+  client.setQueryData(['status'], {})
+  client.setQueryData(['pricing'], { success: true, data: [], vendors: [] })
   const get = vi
     .spyOn(api, 'get')
     .mockResolvedValueOnce({ data: { success: true, data: groups } })
@@ -1155,4 +1159,85 @@ it('keeps configured empty Kuma groups and real category names instead of filter
     screen.queryByText('No uptime monitoring configured')
   ).not.toBeInTheDocument()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
+})
+
+it('uses configured catalog vendor icons and model overrides from the pricing API', async () => {
+  client.removeQueries({ queryKey: ['pricing'] })
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/pricing') {
+      return {
+        data: {
+          success: true,
+          data: [
+            { model_name: 'gpt-4o', vendor_id: 7 },
+            { model_name: 'claude-sonnet-4', vendor_id: 7, icon: 'DeepSeek' },
+          ],
+          vendors: [{ id: 7, name: 'Custom vendor', icon: 'Claude' }],
+        },
+      }
+    }
+    return {
+      data: {
+        success: true,
+        data: [
+          {
+            categoryName: 'Custom vendor',
+            monitors: [],
+            groups: [
+              {
+                id: 1,
+                name: 'Primary',
+                monitors: [
+                  { id: 1, name: 'gpt-4o', status: 1, uptime: 1 },
+                  { id: 2, name: 'claude-sonnet-4', status: 1, uptime: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  const vendorIcon = (await screen.findByTitle('Claude')).closest('svg')
+  expect(vendorIcon).toHaveAttribute('fill', 'currentColor')
+  expect(vendorIcon?.parentElement).toHaveClass('text-foreground')
+  expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()
+  expect(get).toHaveBeenCalledWith('/api/pricing')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Select Model' }))
+  await userEvent.click(screen.getByRole('option', { name: 'claude-sonnet-4' }))
+  expect(await screen.findByTitle('DeepSeek')).toBeInTheDocument()
+})
+
+it('keeps monitoring available when the optional catalog request fails', async () => {
+  const redirect = vi.fn()
+  client = createAppQueryClient(redirect)
+  client.setDefaultOptions({ queries: { retry: false } })
+  client.setQueryData(['status'], {})
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/pricing') {
+      throw new AxiosError(
+        'Catalog unavailable',
+        'ERR_BAD_RESPONSE',
+        undefined,
+        undefined,
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+          data: {},
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        }
+      )
+    }
+    return { data: { success: true, data: groups } }
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  await waitFor(() =>
+    expect(client.getQueryState(['pricing'])?.status).toBe('error')
+  )
+  expect(
+    await screen.findByRole('heading', { name: 'OpenAI primary' })
+  ).toBeVisible()
+  expect(redirect).not.toHaveBeenCalled()
 })

@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { toc } from '@lobehub/icons/es/toc'
 import { Clock3, Zap } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,11 +35,11 @@ import type {
   UptimeMonitor,
   UptimeMonitorGroup,
 } from '@/features/dashboard/types'
+import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { resolveModelProvider } from '@/lib/model-provider'
 
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
@@ -141,6 +140,8 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   group: UptimeMonitorGroup
   categoryName?: string
+  catalogModels?: Pick<PricingModel, 'model_name' | 'icon' | 'vendor_icon'>[]
+  vendors?: PricingVendor[]
   selectedModel?: string | null
   onModelChange?: (value: string | null) => void
 }) {
@@ -163,17 +164,15 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     models.find((model) => model.value === selectedModel) ?? models[0]
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
 
-  const provider =
-    resolveModelProvider(selected?.monitor.name ?? '') ??
-    resolveModelProvider(props.group.name) ??
-    resolveModelProvider(props.categoryName ?? '')
-  const categoryIcon = toc.find(
-    (icon) => icon.id.toLowerCase() === props.categoryName?.trim().toLowerCase()
+  const catalogModel = props.catalogModels?.find(
+    (model) => model.model_name === selected?.monitor.name
   )
-  let iconKey = provider?.icon
-  if (!iconKey && categoryIcon) {
-    iconKey = categoryIcon.id + (categoryIcon.param.hasColor ? '.Color' : '')
-  }
+  const vendor =
+    props.vendors?.find((item) => item.name === props.categoryName) ??
+    props.vendors?.find((item) => item.name === props.group.name)
+  // Preserve the exact configured variant and props used by the model catalog.
+  const iconKey =
+    catalogModel?.icon || catalogModel?.vendor_icon || vendor?.icon
   const initial =
     (props.categoryName || props.group.name).trim().charAt(0).toUpperCase() ||
     '?'
@@ -184,12 +183,14 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
         <IconBadge
           tone='neutral'
           size='lg'
-          className='bg-muted/50 rounded-lg [&_img]:size-7! [&_svg]:size-7!'
+          className='bg-muted/50 text-foreground rounded-lg [&_img]:size-7! [&_svg]:size-7!'
         >
           {iconKey ? (
             getLobeIcon(iconKey, 28)
           ) : (
-            <span className='text-base font-semibold'>{initial}</span>
+            <span className='text-muted-foreground text-sm font-bold'>
+              {initial}
+            </span>
           )}
         </IconBadge>
         <div className='min-w-0 flex-1'>

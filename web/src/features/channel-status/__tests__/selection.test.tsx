@@ -137,10 +137,14 @@ it('keeps a legacy model selected from filtered results after clearing the searc
   expect(screen.getByRole('region', { name: 'Candidate beta' })).toBeVisible()
 })
 
-it('updates the provider icon when the selected model changes across vendors', async () => {
+it('uses configured icons when switching models and preserves catalog sizing', async () => {
   const user = userEvent.setup()
   render(
     <MonitorGroups
+      catalogModels={[
+        { model_name: 'gpt-4o', vendor_icon: 'OpenAI' },
+        { model_name: 'claude-sonnet-4', vendor_icon: 'Claude' },
+      ]}
       groups={[
         {
           categoryName: 'Mixed routes',
@@ -175,7 +179,20 @@ it('updates the provider icon when the selected model changes across vendors', a
   expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()
 })
 
-it('uses the category vendor icon when model names do not identify a provider', async () => {
+it('uses the configured vendor icon for categories whose monitor names are not catalog model IDs', async () => {
+  render(
+    <MonitorGroups
+      vendors={[{ id: 1, name: 'OpenAI', icon: 'DeepSeek' }]}
+      groups={[categories[0]]}
+      search=''
+      status='all'
+      onReset={() => {}}
+    />
+  )
+  expect(await screen.findByTitle('DeepSeek')).toBeInTheDocument()
+})
+
+it('does not infer a built-in provider icon when no catalog icon is configured', () => {
   render(
     <MonitorGroups
       groups={[categories[0]]}
@@ -184,5 +201,6 @@ it('uses the category vendor icon when model names do not identify a provider', 
       onReset={() => {}}
     />
   )
-  expect(await screen.findByTitle('OpenAI')).toBeInTheDocument()
+  expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()
+  expect(screen.getByText('O')).toBeVisible()
 })
