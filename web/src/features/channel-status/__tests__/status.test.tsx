@@ -696,8 +696,20 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
     'grid-cols-1',
     'md:grid-cols-2',
     'xl:grid-cols-3',
-    '2xl:grid-cols-4'
+    'gap-3',
+    'sm:gap-4'
   )
+  expect(screen.getByRole('list')).not.toHaveClass('2xl:grid-cols-4')
+})
+
+it('shows the monitor count even when a card contains only one monitor', () => {
+  render(
+    <MonitorGroupCard
+      group={{ name: 'Primary', monitors: [groupedMonitors[0]] }}
+    />,
+    { wrapper: Wrapper }
+  )
+  expect(screen.getByText('1 monitors')).toBeVisible()
 })
 
 it('refreshes the full page directly without an overview subscriber', async () => {

@@ -162,7 +162,13 @@ it('updates the provider icon when the selected model changes across vendors', a
       onReset={() => {}}
     />
   )
-  expect(await screen.findByTitle('OpenAI')).toBeInTheDocument()
+  const icon = (await screen.findByTitle('OpenAI')).closest('svg')
+  expect(icon).toHaveAttribute('width', '28')
+  expect(icon?.parentElement).toHaveClass(
+    'size-10',
+    '[&_svg]:size-7!',
+    '[&_img]:size-7!'
+  )
   await user.click(screen.getByRole('combobox', { name: 'Select Model' }))
   await user.click(screen.getByRole('option', { name: 'claude-sonnet-4' }))
   expect(await screen.findByTitle('Claude')).toBeInTheDocument()

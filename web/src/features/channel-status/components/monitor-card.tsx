@@ -181,9 +181,13 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   return (
     <Card className='rounded-2xl border shadow-xs ring-0'>
       <CardHeader className='flex min-w-0 items-center gap-3 border-b'>
-        <IconBadge tone='neutral' size='lg'>
+        <IconBadge
+          tone='neutral'
+          size='lg'
+          className='bg-muted/50 rounded-lg [&_img]:size-7! [&_svg]:size-7!'
+        >
           {iconKey ? (
-            getLobeIcon(iconKey, 24)
+            getLobeIcon(iconKey, 28)
           ) : (
             <span className='text-base font-semibold'>{initial}</span>
           )}
@@ -192,11 +196,9 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
           <h4 className='text-sm font-semibold wrap-anywhere'>
             {props.group.name || t('Ungrouped')}
           </h4>
-          {props.group.monitors.length !== 1 && (
-            <p className='text-muted-foreground mt-1 text-xs'>
-              {t('{{count}} monitors', { count: props.group.monitors.length })}
-            </p>
-          )}
+          <p className='text-muted-foreground mt-1 text-xs'>
+            {t('{{count}} monitors', { count: props.group.monitors.length })}
+          </p>
         </div>
       </CardHeader>
       <CardContent className='flex flex-col gap-4'>
