@@ -926,6 +926,15 @@ it('exposes real chronological check statuses and UTC timestamps through keyboar
 
   screen.getByRole('combobox', { name: 'Select Model' }).focus()
   await user.tab()
+  const statusButton = screen.getByRole('button', { name: 'Unknown' })
+  expect(statusButton).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(
+    within(await screen.findByRole('dialog')).getByText('Unknown')
+  ).toBeVisible()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(statusButton).toHaveFocus())
+  await user.tab()
   expect(checks[4]).toHaveFocus()
   let tooltip: HTMLElement | null = await screen.findByRole('tooltip')
   expect(tooltip).toHaveTextContent('Unknown')

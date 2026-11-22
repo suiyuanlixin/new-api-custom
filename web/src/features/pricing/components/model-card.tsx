@@ -21,8 +21,9 @@ import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Action, Actions } from '@/components/ai-elements/actions'
+import { CatalogCardHeader } from '@/components/catalog-card-header'
 import { CopyButton } from '@/components/copy-button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -279,34 +280,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           'h-auto gap-2 bg-transparent py-3 shadow-none ring-0 hover:ring-0'
       )}
     >
-      <CardHeader className='flex flex-row items-start gap-3'>
-        <div
-          aria-hidden
-          data-model-icon
-          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg [&_img]:size-7! [&_svg]:size-7!'
-        >
-          {modelIcon || (
-            <span className='text-muted-foreground text-sm font-bold'>
-              {initial}
-            </span>
-          )}
-        </div>
-        <div className='min-w-0 flex-1'>
-          <h3
-            className='line-clamp-2 font-mono text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]'
-            title={props.model.model_name}
-          >
-            {props.model.model_name}
-          </h3>
-          {props.model.vendor_name && (
-            <p
-              className='text-muted-foreground mt-1 truncate text-xs'
-              title={props.model.vendor_name}
-            >
-              {props.model.vendor_name}
-            </p>
-          )}
-        </div>
+      <CatalogCardHeader
+        title={props.model.model_name}
+        subtitle={props.model.vendor_name}
+        icon={modelIcon}
+        initial={initial}
+      >
         {!props.compact && (
           <Actions className='shrink-0 gap-2'>
             {props.onCompare && (
@@ -339,7 +318,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </Actions>
         )}
         {props.headerAction}
-      </CardHeader>
+      </CatalogCardHeader>
       <CardContent
         className={cn('flex flex-1 flex-col gap-3', props.compact && 'gap-2')}
       >

@@ -16,13 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Clock3, Zap } from 'lucide-react'
-import { memo, useState, type ReactNode } from 'react'
+import {
+  Activity,
+  Check,
+  CircleHelp,
+  Clock3,
+  Timer,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react'
+import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { StatusBadge } from '@/components/status-badge'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
+import { Actions } from '@/components/ai-elements/actions'
+import { CatalogCardHeader } from '@/components/catalog-card-header'
+import { textColorMap } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -44,14 +61,19 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
 
+const statusIcons: Partial<Record<number, typeof Check>> = {
+  0: X,
+  1: Check,
+  2: Timer,
+  3: Wrench,
+}
+
 const MonitorDetails = memo(function MonitorDetails(props: {
   monitor: UptimeMonitor
-  children: ReactNode
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const monitor = props.monitor
-  const status = getMonitorStatus(monitor.status)
   const latest = monitor.heartbeats?.at(-1)
   const hasPing =
     typeof latest?.ping === 'number' &&
@@ -71,27 +93,10 @@ const MonitorDetails = memo(function MonitorDetails(props: {
   })
 
   return (
-    <section aria-label={monitor.name} className='flex flex-col gap-4'>
-      <div className='flex min-w-0 items-center gap-3'>
-        <div className='min-w-0 flex-1'>
-          <h5
-            aria-label={monitor.name}
-            className='text-sm font-medium wrap-anywhere'
-          >
-            {props.children}
-          </h5>
-        </div>
-        <StatusBadge
-          label={t(status.labelKey)}
-          variant={status.variant}
-          showDot
-          copyable={false}
-          className='bg-muted/60 shrink-0 rounded-full px-2 py-0.5'
-        />
-      </div>
-      <dl className='grid grid-cols-2 gap-2'>
-        <div className='bg-muted/30 min-w-0 space-y-2 rounded-lg border px-3 py-2.5'>
-          <dt className='text-muted-foreground flex items-center gap-1.5 text-[11px]'>
+    <>
+      <dl className='grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-3 gap-y-1 py-1 text-xs'>
+        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+          <dt className='text-muted-foreground flex items-center gap-1'>
             <Zap className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Probe response time')}</span>
           </dt>
@@ -108,8 +113,8 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className='bg-muted/30 min-w-0 space-y-2 rounded-lg border px-3 py-2.5'>
-          <dt className='text-muted-foreground flex items-center gap-1.5 text-[11px]'>
+        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+          <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
           </dt>
@@ -123,17 +128,20 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
+        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+          <dt className='text-muted-foreground flex items-center gap-1'>
+            <Activity className='size-3 shrink-0' aria-hidden='true' />
+            {t('24h uptime')}
+          </dt>
+          <dd className='font-mono text-base leading-5 font-semibold tabular-nums'>
+            {hasUptime ? percent.format(monitor.uptime) : '—'}
+          </dd>
+        </div>
       </dl>
-      <div className='mt-auto flex items-center justify-between gap-3 border-t pt-3'>
-        <span className='text-muted-foreground text-xs'>{t('24h uptime')}</span>
-        <span className='font-mono text-2xl font-semibold tracking-tight tabular-nums'>
-          {hasUptime ? percent.format(monitor.uptime) : '—'}
-        </span>
-      </div>
-      <div className='border-t pt-3'>
+      <div className='mt-auto border-t pt-3'>
         <HeartbeatHistory name={monitor.name} heartbeats={monitor.heartbeats} />
       </div>
-    </section>
+    </>
   )
 })
 
@@ -163,6 +171,10 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   const selected =
     models.find((model) => model.value === selectedModel) ?? models[0]
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
+  const status = selected && getMonitorStatus(selected.monitor.status)
+  const StateIcon = selected
+    ? (statusIcons[selected.monitor.status] ?? CircleHelp)
+    : CircleHelp
 
   const catalogModel = props.catalogModels?.find(
     (model) => model.model_name === selected?.monitor.name
@@ -178,69 +190,91 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     '?'
 
   return (
-    <Card className='rounded-2xl border shadow-xs ring-0'>
-      <CardHeader className='flex min-w-0 items-center gap-3 border-b'>
-        <IconBadge
-          tone='neutral'
-          size='lg'
-          className='bg-muted/50 text-foreground rounded-lg [&_img]:size-7! [&_svg]:size-7!'
-        >
-          {iconKey ? (
-            getLobeIcon(iconKey, 28)
-          ) : (
-            <span className='text-muted-foreground text-sm font-bold'>
-              {initial}
-            </span>
-          )}
-        </IconBadge>
-        <div className='min-w-0 flex-1'>
-          <h4 className='text-sm font-semibold wrap-anywhere'>
-            {props.group.name || t('Ungrouped')}
-          </h4>
-          <p className='text-muted-foreground mt-1 text-xs'>
-            {t('{{count}} monitors', { count: props.group.monitors.length })}
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent className='flex flex-col gap-4'>
-        {!selected ? (
+    <Card
+      role={selected ? 'region' : undefined}
+      aria-label={selected?.label}
+      className='hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors'
+    >
+      <CatalogCardHeader
+        heading='h4'
+        title={props.group.name || t('Ungrouped')}
+        subtitle={t('{{count}} monitors', {
+          count: props.group.monitors.length,
+        })}
+        icon={iconKey ? getLobeIcon(iconKey, 28) : null}
+        initial={initial}
+      >
+        {selected && status && (
+          <Actions className='max-w-1/2 min-w-0 gap-2'>
+            <h5 aria-label={selected.label} className='min-w-0 wrap-anywhere'>
+              <Select
+                value={selected.value}
+                onValueChange={props.onModelChange ?? setLocalSelectedModel}
+                items={models}
+              >
+                <SelectTrigger
+                  aria-label={t('Select Model')}
+                  className='w-full min-w-0 text-xs'
+                >
+                  <SelectValue className='min-w-0'>
+                    <span className='truncate' title={selected.label}>
+                      {selected.label}
+                    </span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align='end' alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {models.map((model) => (
+                      <SelectItem
+                        key={model.value}
+                        value={model.value}
+                        className='[&_[data-slot=select-item-text]]:min-w-0 [&_[data-slot=select-item-text]]:shrink'
+                      >
+                        <span className='wrap-anywhere whitespace-normal'>
+                          {model.label}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </h5>
+            <Popover key={selected.value}>
+              <PopoverTrigger
+                title={t(status.labelKey)}
+                render={
+                  <Button
+                    variant='outline'
+                    size='icon'
+                    className='size-8 p-1'
+                  />
+                }
+              >
+                <StateIcon
+                  aria-hidden
+                  className={`size-4 ${textColorMap[status.variant]}`}
+                />
+                <span className='sr-only'>{t(status.labelKey)}</span>
+              </PopoverTrigger>
+              <PopoverContent align='end' className='w-fit max-w-64'>
+                <PopoverTitle className='wrap-anywhere'>
+                  {selected.label}
+                </PopoverTitle>
+                <span className={textColorMap[status.variant]}>
+                  {t(status.labelKey)}
+                </span>
+              </PopoverContent>
+            </Popover>
+          </Actions>
+        )}
+      </CatalogCardHeader>
+      <CardContent className='flex flex-1 flex-col gap-3'>
+        {selected ? (
+          <MonitorDetails monitor={selected.monitor} />
+        ) : (
           <p role='status' className='text-muted-foreground py-3 text-sm'>
             {t('No monitors in this group')}
           </p>
-        ) : (
-          <MonitorDetails monitor={selected.monitor}>
-            <Select
-              value={selected.value}
-              onValueChange={props.onModelChange ?? setLocalSelectedModel}
-              items={models}
-            >
-              <SelectTrigger
-                aria-label={t('Select Model')}
-                className='w-full min-w-0'
-              >
-                <SelectValue className='min-w-0'>
-                  <span className='truncate' title={selected.label}>
-                    {selected.label}
-                  </span>
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align='start' alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {models.map((model) => (
-                    <SelectItem
-                      key={model.value}
-                      value={model.value}
-                      className='[&_[data-slot=select-item-text]]:min-w-0 [&_[data-slot=select-item-text]]:shrink'
-                    >
-                      <span className='wrap-anywhere whitespace-normal'>
-                        {model.label}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </MonitorDetails>
         )}
       </CardContent>
     </Card>
