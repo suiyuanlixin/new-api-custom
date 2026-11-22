@@ -16,16 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  Activity,
-  Check,
-  CircleHelp,
-  Clock3,
-  Timer,
-  Wrench,
-  X,
-  Zap,
-} from 'lucide-react'
+import { Activity, Clock3, Zap } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -60,13 +51,6 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
-
-const statusIcons: Partial<Record<number, typeof Check>> = {
-  0: X,
-  1: Check,
-  2: Timer,
-  3: Wrench,
-}
 
 const MonitorDetails = memo(function MonitorDetails(props: {
   monitor: UptimeMonitor
@@ -172,9 +156,6 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     models.find((model) => model.value === selectedModel) ?? models[0]
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
   const status = selected && getMonitorStatus(selected.monitor.status)
-  const StateIcon = selected
-    ? (statusIcons[selected.monitor.status] ?? CircleHelp)
-    : CircleHelp
 
   const catalogModel = props.catalogModels?.find(
     (model) => model.model_name === selected?.monitor.name
@@ -242,19 +223,11 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
             <Popover key={selected.value}>
               <PopoverTrigger
                 title={t(status.labelKey)}
-                render={
-                  <Button
-                    variant='outline'
-                    size='icon'
-                    className='size-8 p-1'
-                  />
-                }
+                render={<Button variant='outline' className='px-2 text-xs' />}
               >
-                <StateIcon
-                  aria-hidden
-                  className={`size-4 ${textColorMap[status.variant]}`}
-                />
-                <span className='sr-only'>{t(status.labelKey)}</span>
+                <span className={textColorMap[status.variant]}>
+                  {t(status.labelKey)}
+                </span>
               </PopoverTrigger>
               <PopoverContent align='end' className='w-fit max-w-64'>
                 <PopoverTitle className='wrap-anywhere'>
