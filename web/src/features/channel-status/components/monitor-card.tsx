@@ -78,8 +78,8 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 
   return (
     <>
-      <dl className='grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-3 gap-y-1 py-1 text-xs'>
-        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+      <dl className='bg-muted/20 grid grid-cols-[minmax(0,3fr)_minmax(7.5rem,2fr)] grid-rows-2 rounded-lg border text-xs'>
+        <div className='col-start-1 row-start-1 grid min-w-0 content-center gap-x-2 border-b px-2.5 py-1.5 @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center'>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Zap className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Probe response time')}</span>
@@ -97,7 +97,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+        <div className='col-start-1 row-start-2 grid min-w-0 content-center gap-x-2 px-2.5 py-1.5 @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center'>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
@@ -112,19 +112,17 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+        <div className='col-start-2 row-span-2 row-start-1 flex min-w-0 flex-col items-start gap-1.5 border-s px-2.5 py-2'>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Activity className='size-3 shrink-0' aria-hidden='true' />
             {t('24h uptime')}
           </dt>
-          <dd className='font-mono text-base leading-5 font-semibold tabular-nums'>
+          <dd className='font-mono text-2xl leading-none font-semibold tabular-nums'>
             {hasUptime ? percent.format(monitor.uptime) : '—'}
           </dd>
         </div>
       </dl>
-      <div className='mt-auto border-t pt-3'>
-        <HeartbeatHistory name={monitor.name} heartbeats={monitor.heartbeats} />
-      </div>
+      <HeartbeatHistory name={monitor.name} heartbeats={monitor.heartbeats} />
     </>
   )
 })
@@ -174,7 +172,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     <Card
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
-      className='hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors'
+      className='hover:ring-foreground/20 min-w-0 gap-2.5 py-3 transition-colors'
     >
       <CatalogCardHeader
         heading='h4'
@@ -187,7 +185,10 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
       >
         {selected && status && (
           <Actions className='max-w-1/2 min-w-0 gap-2'>
-            <h5 aria-label={selected.label} className='min-w-0 wrap-anywhere'>
+            <h5
+              aria-label={selected.label}
+              className='max-w-full min-w-0 wrap-anywhere'
+            >
               <Select
                 value={selected.value}
                 onValueChange={props.onModelChange ?? setLocalSelectedModel}
@@ -230,12 +231,13 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                 render={
                   <Button
                     variant={null}
-                    className={`gap-1 border-current/30 bg-current/10 px-2 text-xs hover:bg-current/20 aria-expanded:bg-current/20 ${textColorMap[status.variant]}`}
+                    size='icon'
+                    className={`border-current/30 bg-current/10 hover:bg-current/20 aria-expanded:bg-current/20 ${textColorMap[status.variant]}`}
                   />
                 }
               >
-                <status.icon aria-hidden className='size-3.5' />
-                {t(status.labelKey)}
+                <status.icon aria-hidden className='size-4' />
+                <span className='sr-only'>{t(status.labelKey)}</span>
               </PopoverTrigger>
               <PopoverContent align='end' className='w-fit max-w-64'>
                 <PopoverTitle className='wrap-anywhere'>
@@ -249,7 +251,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
           </Actions>
         )}
       </CatalogCardHeader>
-      <CardContent className='flex flex-1 flex-col gap-3'>
+      <CardContent className='@container flex flex-col gap-2.5'>
         {selected ? (
           <MonitorDetails monitor={selected.monitor} />
         ) : (
