@@ -203,7 +203,11 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                     </span>
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent align='end' alignItemWithTrigger={false}>
+                <SelectContent
+                  align='end'
+                  alignItemWithTrigger={false}
+                  className='w-max max-w-(--available-width) min-w-(--anchor-width)'
+                >
                   <SelectGroup>
                     {models.map((model) => (
                       <SelectItem
@@ -223,11 +227,15 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
             <Popover key={selected.value}>
               <PopoverTrigger
                 title={t(status.labelKey)}
-                render={<Button variant='outline' className='px-2 text-xs' />}
+                render={
+                  <Button
+                    variant={null}
+                    className={`gap-1 border-current/30 bg-current/10 px-2 text-xs hover:bg-current/20 aria-expanded:bg-current/20 ${textColorMap[status.variant]}`}
+                  />
+                }
               >
-                <span className={textColorMap[status.variant]}>
-                  {t(status.labelKey)}
-                </span>
+                <status.icon aria-hidden className='size-3.5' />
+                {t(status.labelKey)}
               </PopoverTrigger>
               <PopoverContent align='end' className='w-fit max-w-64'>
                 <PopoverTitle className='wrap-anywhere'>

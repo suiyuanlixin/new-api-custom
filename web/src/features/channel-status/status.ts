@@ -16,35 +16,53 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  Clock3,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+
 import type { StatusVariant } from '@/components/status-badge'
 import { SUCCESS_RATE_DOT_CLASS } from '@/features/performance-metrics/lib/format'
 
 const STATUSES: Record<
   number,
-  { labelKey: string; variant: StatusVariant; color: string }
+  { labelKey: string; variant: StatusVariant; color: string; icon: LucideIcon }
 > = {
   1: {
     labelKey: 'Operational',
+    icon: CircleCheck,
     variant: 'success',
     color: SUCCESS_RATE_DOT_CLASS.excellent,
   },
   0: {
     labelKey: 'Down',
+    icon: CircleX,
     variant: 'danger',
     color: SUCCESS_RATE_DOT_CLASS.critical,
   },
   2: {
     labelKey: 'Pending',
+    icon: Clock3,
     variant: 'warning',
     color: SUCCESS_RATE_DOT_CLASS.warning,
   },
-  3: { labelKey: 'Maintenance', variant: 'info', color: 'bg-info' },
+  3: {
+    labelKey: 'Maintenance',
+    variant: 'info',
+    color: 'bg-info',
+    icon: Wrench,
+  },
 }
 
 export function getMonitorStatus(status: number) {
   return (
     STATUSES[status] ?? {
       labelKey: 'Unknown',
+      icon: CircleHelp,
       variant: 'neutral' as const,
       color: 'bg-muted-foreground/40',
     }
