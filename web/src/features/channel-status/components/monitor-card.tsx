@@ -214,7 +214,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
               >
                 <SelectTrigger
                   aria-label={t('Select Model')}
-                  className='w-full min-w-0 text-xs'
+                  className='w-full min-w-0'
                 >
                   <SelectValue className='min-w-0'>
                     <span className='truncate' title={selected.label}>
