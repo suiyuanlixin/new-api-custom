@@ -151,8 +151,8 @@ export function HeartbeatHistory(props: {
                 )}
                 {hasPing && (
                   <span>
-                    {t('Response time: {{value}} ms', {
-                      value: formatNumber(heartbeat.ping, locale),
+                    {t('Response time: {{duration}}', {
+                      duration: `${formatNumber(heartbeat.ping, locale)} ms`,
                     })}
                   </span>
                 )}

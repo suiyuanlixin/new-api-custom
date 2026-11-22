@@ -89,7 +89,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
               <>
                 {formatNumber(latest.ping, locale)}{' '}
                 <span className='text-muted-foreground text-xs font-normal'>
-                  {t('ms')}
+                  ms
                 </span>
               </>
             ) : (
