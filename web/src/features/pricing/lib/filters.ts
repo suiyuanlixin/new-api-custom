@@ -270,18 +270,15 @@ export function parseTags(tagsString?: string): string[] {
  * Extract all unique tags from models
  */
 export function extractAllTags(models: PricingModel[]): string[] {
-  const tagSet = new Set<string>()
-
-  models.forEach((model) => {
-    if (model.tags) {
-      const tags = parseTags(model.tags)
-      tags.forEach((tag) => {
-        tagSet.add(tag.toLowerCase())
-      })
+  const labels = new Map<string, string>()
+  for (const model of models) {
+    for (const tag of parseTags(model.tags)) {
+      const key = tag.toLowerCase()
+      if (!labels.has(key)) labels.set(key, tag)
     }
-  })
+  }
 
-  return [...tagSet].sort((a, b) => a.localeCompare(b))
+  return [...labels.values()].sort((a, b) => a.localeCompare(b))
 }
 
 /**

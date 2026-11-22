@@ -239,7 +239,7 @@ export const PricingSidebar = memo(function PricingSidebar(
       count: props.models.length,
     },
     ...props.tags.map((tag) => ({
-      value: tag,
+      value: tag.toLowerCase(),
       label: tag,
       count: counts.tags.get(tag.toLowerCase()) ?? 0,
     })),
@@ -303,7 +303,7 @@ export const PricingSidebar = memo(function PricingSidebar(
         />
         <FilterSection
           title={t('Model Tags')}
-          value={props.tagFilter}
+          value={props.tagFilter.toLowerCase()}
           options={tagOptions}
           onChange={props.onTagChange}
         />

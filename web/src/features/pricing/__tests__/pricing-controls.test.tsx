@@ -47,7 +47,7 @@ import {
   PricingToolbar,
   type PricingToolbarProps,
 } from '../components/pricing-toolbar'
-import { filterByQuotaType } from '../lib/filters'
+import { extractAllTags, filterByQuotaType } from '../lib/filters'
 import type { PricingModel } from '../types'
 
 const queryClients: QueryClient[] = []
@@ -497,7 +497,8 @@ describe('pricing controls', () => {
         { id: 1, name: 'Vendor A' },
         { id: 2, name: 'Vendor B' },
       ],
-      tags: ['Chat', 'Image', 'Video'],
+      tags: extractAllTags(models),
+      tagFilter: 'chat',
     }
     const { rerender } = render(
       <PricingSidebar {...sidebarProps} models={models} />
@@ -508,7 +509,19 @@ describe('pricing controls', () => {
     ).toBeVisible()
     expect(screen.getByRole('button', { name: /^Vendor A\s*2$/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /^Vendor B\s*1$/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Chat\s*2$/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Chat\s*2$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    const section = screen.getByRole('button', {
+      name: 'Model Tags',
+    }).parentElement
+    if (!section) throw new Error('Missing model tags section')
+    const tagSection = within(section)
+    expect(
+      tagSection.getByRole('button', { name: /^Image\s*1$/ })
+    ).toBeVisible()
+    expect(screen.queryByTitle('chat')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Chat\s*1$/ })).toBeVisible()
     expect(
       screen.getByRole('button', { name: /^Token-based\s*1$/ })
