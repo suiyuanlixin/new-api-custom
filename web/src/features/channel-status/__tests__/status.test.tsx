@@ -416,7 +416,7 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
     expect(
       within(monitor).getByRole('heading', { name, level: 5 })
     ).toBeVisible()
-    expect(within(monitor).getByText(status, { exact: true })).toBeVisible()
+    expect(within(monitor).getByRole('img', { name: status })).toBeVisible()
     expect(
       within(monitor).getAllByText(uptime, { exact: true })[0]
     ).toBeVisible()
@@ -924,16 +924,9 @@ it('exposes real chronological check statuses and UTC timestamps through keyboar
     expect(checks[index]).toHaveAttribute('tabindex', index === 4 ? '0' : '-1')
   })
 
+  await user.click(screen.getByRole('img', { name: 'Unknown' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   screen.getByRole('combobox', { name: 'Select Model' }).focus()
-  await user.tab()
-  const statusButton = screen.getByRole('button', { name: 'Unknown' })
-  expect(statusButton).toHaveFocus()
-  await user.keyboard('{Enter}')
-  expect(
-    within(await screen.findByRole('dialog')).getByText('Unknown')
-  ).toBeVisible()
-  await user.keyboard('{Escape}')
-  await waitFor(() => expect(statusButton).toHaveFocus())
   await user.tab()
   expect(checks[4]).toHaveFocus()
   let tooltip: HTMLElement | null = await screen.findByRole('tooltip')
@@ -1073,7 +1066,7 @@ it('preserves same-name group cards and individual measurements in the combined 
   ).toBeVisible()
 
   const alpha = within(cards[0]).getByRole('region', { name: 'Region Alpha' })
-  expect(within(alpha).getByText('Operational')).toBeVisible()
+  expect(within(alpha).getByRole('img', { name: 'Operational' })).toBeVisible()
   expect(within(alpha).getByText('99.00%')).toBeVisible()
   expect(within(alpha).getAllByRole('definition')[0]).toHaveTextContent('42 ms')
   expect(
@@ -1086,7 +1079,7 @@ it('preserves same-name group cards and individual measurements in the combined 
   )
   await userEvent.click(screen.getByRole('option', { name: 'Region Beta' }))
   const beta = within(cards[0]).getByRole('region', { name: 'Region Beta' })
-  expect(within(beta).getByText('Down')).toBeVisible()
+  expect(within(beta).getByRole('img', { name: 'Down' })).toBeVisible()
   expect(within(beta).getByText('40.00%')).toBeVisible()
   expect(within(beta).getAllByRole('definition')[0]).toHaveTextContent('150 ms')
   expect(

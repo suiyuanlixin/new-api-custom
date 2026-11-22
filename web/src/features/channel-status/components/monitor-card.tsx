@@ -23,14 +23,8 @@ import { useTranslation } from 'react-i18next'
 import { Actions } from '@/components/ai-elements/actions'
 import { CatalogCardHeader } from '@/components/catalog-card-header'
 import { textColorMap } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { IconBadge } from '@/components/ui/icon-badge'
 import {
   Select,
   SelectContent,
@@ -225,29 +219,17 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                 </SelectContent>
               </Select>
             </h5>
-            <Popover key={selected.value}>
-              <PopoverTrigger
-                title={t(status.labelKey)}
-                render={
-                  <Button
-                    variant={null}
-                    size='icon'
-                    className={`border-current/30 bg-current/10 hover:bg-current/20 aria-expanded:bg-current/20 ${textColorMap[status.variant]}`}
-                  />
-                }
+            <span
+              role='img'
+              aria-label={t(status.labelKey)}
+              title={t(status.labelKey)}
+            >
+              <IconBadge
+                className={`border border-current/30 bg-current/10 ${textColorMap[status.variant]}`}
               >
-                <status.icon aria-hidden className='size-4' />
-                <span className='sr-only'>{t(status.labelKey)}</span>
-              </PopoverTrigger>
-              <PopoverContent align='end' className='w-fit max-w-64'>
-                <PopoverTitle className='wrap-anywhere'>
-                  {selected.label}
-                </PopoverTitle>
-                <span className={textColorMap[status.variant]}>
-                  {t(status.labelKey)}
-                </span>
-              </PopoverContent>
-            </Popover>
+                <status.icon />
+              </IconBadge>
+            </span>
           </Actions>
         )}
       </CatalogCardHeader>
