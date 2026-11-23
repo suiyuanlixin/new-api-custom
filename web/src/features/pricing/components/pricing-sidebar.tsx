@@ -93,11 +93,11 @@ function FilterChip(props: {
   return (
     <Button
       type='button'
-      variant={props.active ? 'secondary' : 'outline'}
+      variant='ghost'
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='h-auto max-w-full gap-1.5 px-2 py-1 text-xs'
+      className='aria-pressed:border-foreground aria-pressed:text-foreground h-auto max-w-full gap-1.5 rounded-none border-0 border-b-2 border-transparent px-1 py-1 text-xs aria-pressed:font-semibold'
       title={props.option.label}
     >
       {props.option.icon && (
@@ -105,14 +105,7 @@ function FilterChip(props: {
       )}
       <span className='truncate'>{props.option.label}</span>
       {(props.option.suffix || props.option.count != null) && (
-        <span
-          className={cn(
-            'rounded-md px-1.5 py-0.5 text-[12px]',
-            props.active
-              ? 'bg-background text-foreground'
-              : 'bg-muted text-muted-foreground'
-          )}
-        >
+        <span className='text-muted-foreground font-mono text-xs tabular-nums'>
           {props.option.suffix ?? props.option.count}
         </span>
       )}
@@ -261,7 +254,7 @@ export const PricingSidebar = memo(function PricingSidebar(
   ]
 
   return (
-    <aside className={cn('bg-card rounded-xl border p-3', props.className)}>
+    <aside className={cn('editorial-section py-3', props.className)}>
       <div className='mb-2.5 flex items-center justify-between gap-2'>
         <div>
           <h2 className='text-foreground text-sm font-bold'>{t('Filter')}</h2>

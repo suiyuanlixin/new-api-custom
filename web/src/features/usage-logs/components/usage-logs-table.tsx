@@ -54,14 +54,17 @@ import { useLogsViewScope, type LogsViewAccess } from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
 
-const logTypeRowTint: Record<number, string> = {
-  [LOG_TYPE_ENUM.ERROR]: 'bg-rose-50/40 dark:bg-rose-950/20',
-  [LOG_TYPE_ENUM.REFUND]: 'bg-blue-50/30 dark:bg-blue-950/15',
+const logTypeMarker: Record<number, string> = {
+  [LOG_TYPE_ENUM.ERROR]:
+    '[&>td:first-child]:border-s-2 [&>td:first-child]:border-s-destructive',
+  [LOG_TYPE_ENUM.REFUND]:
+    '[&>td:first-child]:border-s-2 [&>td:first-child]:border-s-info',
 }
 
-// Warning tint for logs where a quota conversion saturated (admin-only marker).
-// Takes precedence over the per-type tint since it flags a billing anomaly.
-const quotaSaturationRowTint = 'bg-amber-50/60 dark:bg-amber-950/25'
+// Warning marker for logs where a quota conversion saturated (admin-only marker).
+// Takes precedence over the per-type marker since it flags a billing anomaly.
+const quotaSaturationMarker =
+  '[&>td:first-child]:border-s-2 [&>td:first-child]:border-s-warning'
 
 function getColumnVisibilityStorageKey(
   logCategory: LogCategory,
@@ -261,14 +264,14 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
         const logType = (row.original as Record<string, unknown>).type as
           | number
           | undefined
-        let tintClass =
-          isCommon && logType != null ? (logTypeRowTint[logType] ?? '') : ''
+        let marker =
+          isCommon && logType != null ? (logTypeMarker[logType] ?? '') : ''
         if (isCommon && isAdmin) {
           const other = parseLogOther(
             ((row.original as Record<string, unknown>).other as string) ?? ''
           )
           if (other?.admin_info?.quota_saturation) {
-            tintClass = quotaSaturationRowTint
+            marker = quotaSaturationMarker
           }
         }
 
@@ -276,7 +279,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
           <DataTableRow
             key={row.id}
             row={row}
-            className={cn('transition-colors', tintClass)}
+            className={cn('transition-colors', marker)}
             getColumnClassName={getColumnClassName}
             cellRenderColumns={table.options.columns}
           />

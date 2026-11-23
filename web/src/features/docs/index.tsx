@@ -29,6 +29,7 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { DocsArticle } from './components/article'
+import { DocsColumns } from './components/docs-columns'
 import { DocsNavigation } from './components/navigation'
 import { DocsSearch } from './components/search'
 import { TableOfContents } from './components/table-of-contents'
@@ -73,9 +74,9 @@ export function DocsContent() {
   const next = pages[pageIndex + 1]
 
   return (
-    <div className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'>
-      <aside aria-label={t('Docs')} className='mb-4 min-w-0 lg:mb-0'>
-        {compact ? (
+    <DocsColumns
+      navigation={
+        compact ? (
           <MobileSectionNavigation
             title={t('Docs')}
             currentTitle={current.title}
@@ -100,8 +101,11 @@ export function DocsContent() {
             />
           </MobileSectionNavigation>
         ) : (
-          <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
-            <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
+          <>
+            <Card
+              data-card-hover='false'
+              className='editorial-masthead gap-0 py-3'
+            >
               <CardHeader className='gap-3 px-3'>
                 <CardTitle className='px-2 text-lg font-semibold'>
                   {t('Docs')}
@@ -109,84 +113,78 @@ export function DocsContent() {
                 <DocsSearch pages={pages} />
               </CardHeader>
             </Card>
-            <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
+            <Card data-card-hover='false' className='gap-0 py-2'>
               <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
                 <DocsNavigation pages={pages} currentPage={page} />
               </CardContent>
             </Card>
-          </div>
-        )}
-      </aside>
-      <div className='min-w-0'>
-        <article
-          aria-labelledby='docs-title'
-          className='max-w-3xl min-w-0 pb-12'
-        >
-          <header className='mb-9 space-y-4 border-b pb-8'>
-            <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-medium'>
-              <span>{t('Docs')}</span>
-              <span aria-hidden='true'>/</span>
-              <span>{current.group}</span>
-            </div>
-            <h1
-              id='docs-title'
-              className='text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl'
-            >
-              {current.title}
-            </h1>
-          </header>
-          <DocsArticle
-            key={page}
-            page={current}
-            serverUrl={serverUrl}
-            hash={hash}
-          />
-          <nav
-            aria-label={t('Article navigation')}
-            className='mt-12 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-2'
-          >
-            {previous ? (
-              <Link
-                to='/docs'
-                search={{ page: previous.id }}
-                className='hover:bg-muted flex min-w-0 items-center gap-3 rounded-xl border p-4 transition-colors'
-              >
-                <ArrowLeft className='size-4 shrink-0' aria-hidden='true' />
-                <span className='min-w-0'>
-                  <span className='text-muted-foreground mb-1 block text-xs'>
-                    {t('Previous')}
-                  </span>
-                  <span className='block text-sm font-medium wrap-anywhere'>
-                    {previous.title}
-                  </span>
-                </span>
-              </Link>
-            ) : (
-              <div className='hidden sm:block' />
-            )}
-            {next && (
-              <Link
-                to='/docs'
-                search={{ page: next.id }}
-                className='hover:bg-muted flex min-w-0 items-center justify-between gap-3 rounded-xl border p-4 transition-colors'
-              >
-                <span className='min-w-0'>
-                  <span className='text-muted-foreground mb-1 block text-xs'>
-                    {t('Next')}
-                  </span>
-                  <span className='block text-sm font-medium wrap-anywhere'>
-                    {next.title}
-                  </span>
-                </span>
-                <ArrowRight className='size-4 shrink-0' aria-hidden='true' />
-              </Link>
-            )}
-          </nav>
-        </article>
-      </div>
-      <aside className='hidden xl:block'>
+          </>
+        )
+      }
+      tableOfContents={
         <TableOfContents key={page} page={current} hash={hash} />
-      </aside>
-    </div>
+      }
+    >
+      <header className='mb-9 space-y-4 border-b pb-8'>
+        <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-medium'>
+          <span>{t('Docs')}</span>
+          <span aria-hidden='true'>/</span>
+          <span>{current.group}</span>
+        </div>
+        <h1
+          id='docs-title'
+          className='text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl'
+        >
+          {current.title}
+        </h1>
+      </header>
+      <DocsArticle
+        key={page}
+        page={current}
+        serverUrl={serverUrl}
+        hash={hash}
+      />
+      <nav
+        aria-label={t('Article navigation')}
+        className='mt-12 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-2'
+      >
+        {previous ? (
+          <Link
+            to='/docs'
+            search={{ page: previous.id }}
+            className='hover:bg-surface-hover flex min-w-0 items-center gap-3 py-3 transition-colors'
+          >
+            <ArrowLeft className='size-4 shrink-0' aria-hidden='true' />
+            <span className='min-w-0'>
+              <span className='text-muted-foreground mb-1 block text-xs'>
+                {t('Previous')}
+              </span>
+              <span className='block text-sm font-medium wrap-anywhere'>
+                {previous.title}
+              </span>
+            </span>
+          </Link>
+        ) : (
+          <div className='hidden sm:block' />
+        )}
+        {next && (
+          <Link
+            to='/docs'
+            search={{ page: next.id }}
+            className='hover:bg-surface-hover flex min-w-0 items-center justify-between gap-3 py-3 transition-colors'
+          >
+            <span className='min-w-0'>
+              <span className='text-muted-foreground mb-1 block text-xs'>
+                {t('Next')}
+              </span>
+              <span className='block text-sm font-medium wrap-anywhere'>
+                {next.title}
+              </span>
+            </span>
+            <ArrowRight className='size-4 shrink-0' aria-hidden='true' />
+          </Link>
+        )}
+      </nav>
+    </DocsColumns>
   )
 }

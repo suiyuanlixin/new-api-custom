@@ -275,9 +275,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     <Card
       data-card-hover={props.compact ? 'false' : undefined}
       className={cn(
-        'hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors',
-        props.compact &&
-          'h-auto gap-2 bg-transparent py-3 shadow-none ring-0 hover:ring-0'
+        'h-full min-w-0 gap-3',
+        props.compact && 'h-auto gap-2 border-0 py-3'
       )}
     >
       <CatalogCardHeader

@@ -30,7 +30,7 @@ export function DocSection(props: {
     <section
       id={props.id}
       aria-labelledby={`${props.id}-title`}
-      className='scroll-mt-28 space-y-4'
+      className='editorial-section scroll-mt-28 space-y-4 pt-4 first:border-0 first:pt-0'
     >
       <h2
         id={`${props.id}-title`}
@@ -48,7 +48,7 @@ export function DocSection(props: {
 export function EndpointValue(props: { label: string; value: string }) {
   const { t } = useTranslation()
   return (
-    <div className='bg-muted/40 space-y-2 rounded-xl border p-4'>
+    <div className='editorial-section space-y-2 py-3'>
       <p className='text-foreground text-xs font-medium'>{props.label}</p>
       <div className='flex min-w-0 items-center gap-3'>
         <code className='text-foreground min-w-0 flex-1 font-mono text-sm wrap-anywhere'>

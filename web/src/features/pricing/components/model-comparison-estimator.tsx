@@ -178,8 +178,8 @@ export function ModelComparisonEstimator(props: {
               key={props.models[index].model_name}
               aria-label={props.models[index].model_name}
               className={cn(
-                'space-y-3 rounded-xl border p-5',
-                lower ? 'border-success/30 bg-success/5' : 'bg-muted/20'
+                'editorial-section space-y-3 py-4',
+                lower && 'border-success'
               )}
             >
               <h3 className='font-mono text-sm break-all'>

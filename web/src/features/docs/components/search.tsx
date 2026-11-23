@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { searchDialogLayout } from '@/components/search-dialog-layout'
 import {
   SearchField,
   searchFieldControlClassName,
@@ -140,9 +141,7 @@ export function DocsSearch(props: {
           )}
         </Button>
       }
-      contentClassName='px-4 sm:max-w-xl sm:px-5'
-      headerClassName='px-1'
-      bodyClassName='p-0'
+      {...searchDialogLayout}
     >
       <Command shouldFilter={false} layout='search-dialog'>
         <CommandInput

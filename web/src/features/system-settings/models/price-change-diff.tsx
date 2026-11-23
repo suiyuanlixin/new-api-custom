@@ -255,7 +255,7 @@ export function PriceChangeCard(props: { row: ModelRow; onUndo: () => void }) {
   return (
     <section
       aria-label={t('Unsaved price changes')}
-      className='bg-muted/20 rounded-lg border'
+      className='editorial-section'
     >
       <div className='flex items-center justify-between gap-3 border-b px-3 py-2'>
         <div className='flex items-center gap-2 text-sm font-medium'>
@@ -316,7 +316,7 @@ export function PriceChangesDialog(props: {
       isLoading={props.isLoading}
       handleConfirm={props.onConfirm}
     >
-      <ul className='max-h-[60dvh] divide-y overflow-y-auto rounded-lg border sm:hidden'>
+      <ul className='editorial-section max-h-[60dvh] divide-y overflow-y-auto sm:hidden'>
         {props.rows.map((row) => {
           const kind = getPriceChangeKind(row)
           return (

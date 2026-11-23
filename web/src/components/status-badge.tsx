@@ -170,7 +170,9 @@ export function StatusBadge({
   const content =
     children ??
     (label ? (
-      <span className='min-w-0 truncate leading-normal'>{label}</span>
+      <span className='text-status-ink min-w-0 truncate leading-normal'>
+        {label}
+      </span>
     ) : null)
 
   const isBadge = type === 'badge'

@@ -159,7 +159,7 @@ export function TaskPlugins() {
             onValueChange={setTab}
             className='flex h-full min-h-0 flex-col gap-4'
           >
-            <div className='shrink-0 border-b'>
+            <div className='editorial-section shrink-0 px-2'>
               <TabsList
                 variant='line'
                 className='justify-start gap-4 group-data-horizontal/tabs:h-10'

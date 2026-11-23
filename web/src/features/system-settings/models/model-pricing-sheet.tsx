@@ -871,7 +871,7 @@ export const ModelPricingEditorPanel = forwardRef<
   return (
     <div
       className={cn(
-        'bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border',
+        'editorial-section flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
         className
       )}
     >
@@ -1075,7 +1075,7 @@ export const ModelPricingEditorPanel = forwardRef<
                         <Field
                           className={cn(
                             'min-w-0',
-                            embedded && 'rounded-lg border p-3'
+                            embedded && 'editorial-section py-3'
                           )}
                         >
                           <FieldLabel htmlFor={promptPriceId}>
@@ -1186,7 +1186,7 @@ export const ModelPricingEditorPanel = forwardRef<
 
               <aside
                 aria-label={t('Preview')}
-                className='bg-muted/20 min-w-0 rounded-lg border @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
+                className='bg-paper editorial-section min-w-0 @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
               >
                 <div className='border-b px-3 py-2'>
                   <div className='text-sm font-medium'>
@@ -1230,7 +1230,7 @@ export const ModelPricingEditorPanel = forwardRef<
             </div>
           </div>
           {showActions && (
-            <div className='bg-background/95 supports-[backdrop-filter]:bg-background/80 shrink-0 border-t p-3 backdrop-blur'>
+            <div className='bg-card shrink-0 border-t p-3'>
               <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
                 {onSave && (
                   <Button

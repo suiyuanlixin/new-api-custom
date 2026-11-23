@@ -149,7 +149,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
     <>
       <div className='h-full space-y-4 overflow-y-auto'>
         {/* What to browse on the left, finding a plugin by its code on the right. */}
-        <div className='flex flex-wrap items-start justify-between gap-x-6 gap-y-2'>
+        <div className='editorial-section flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-2.5'>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <ToggleGroup
               value={[activeGroup]}

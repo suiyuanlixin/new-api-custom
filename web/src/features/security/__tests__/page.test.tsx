@@ -171,7 +171,8 @@ describe('security page migration', () => {
         .getByRole('switch', { name })
         .closest('[data-slot="card"]')
       expect(card).not.toBeNull()
-      expect(card).toHaveClass('bg-card', 'rounded-xl')
+      expect(card).toHaveClass('editorial-section')
+      expect(card).not.toHaveClass('bg-card', 'rounded-xl')
       expect(card?.querySelector('[data-slot="card-header"]')).toHaveClass(
         'border-b',
         'p-3',
@@ -233,11 +234,13 @@ describe('security page migration', () => {
         { name: 'Allow conversation data collection' }
       )
     ).toBeChecked()
-    expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
+    expect(verification).toHaveClass('xl:sticky', 'xl:top-(--page-top)')
     expect(verification.parentElement).toHaveClass(
       'grid',
+      'gap-4',
       'xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)]'
     )
+    expect(verification.parentElement).not.toHaveClass('sm:gap-5')
     const access = screen.getByRole('region', { name: 'Sessions & Access' })
     expect(within(access).getByText('Access tokens')).toBeVisible()
     expect(
@@ -314,7 +317,10 @@ describe('security page migration', () => {
       .getByText('Language Preferences')
       .closest('[data-slot="card"]')
     expect(languageCard).toBeVisible()
-    expect(languageCard?.parentElement).toHaveClass('xl:sticky', 'xl:top-24')
+    expect(languageCard?.parentElement).toHaveClass(
+      'xl:sticky',
+      'xl:top-(--page-top)'
+    )
     expect(
       screen.queryByRole('switch', { name: 'Record IP Address' })
     ).not.toBeInTheDocument()

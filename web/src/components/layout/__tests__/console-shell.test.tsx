@@ -234,7 +234,7 @@ it('uses a sidebar title and documentation search field while exposing only the 
   expect(search.closest('[data-slot=card]')).toContainElement(
     screen.getByRole('heading', { name: 'Console' })
   )
-  expect(search).toHaveClass('h-11', 'rounded-xl')
+  expect(search).toHaveClass('h-11', 'border-b', 'rounded-none')
   const header = screen.getByRole('banner')
   expect(header.firstElementChild).toHaveClass('max-w-7xl')
   expect(header.firstElementChild).not.toHaveClass('max-w-[100rem]')
@@ -262,7 +262,8 @@ it('shrinks the shared header with the document flow and ignores independent sid
   if (!content || !sidebar) {
     throw new Error('Expected page and sidebar viewports')
   }
-  expect(nav).toHaveClass('h-16')
+  expect(header).not.toHaveClass('bg-card')
+  expect(nav).toHaveClass('h-16', 'bg-transparent')
   fireEvent.scroll(sidebar, { target: { scrollTop: 100 } })
   expect(nav).toHaveClass('h-16')
   fireEvent.scroll(content, { target: { scrollLeft: 100, scrollTop: 0 } })
@@ -271,13 +272,13 @@ it('shrinks the shared header with the document flow and ignores independent sid
   expect(nav).toHaveClass('h-16')
   vi.stubGlobal('scrollY', 80)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'rounded-2xl')
+  expect(nav).toHaveClass('h-12', 'border-b', 'bg-paper')
   expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
   fireEvent.scroll(sidebar, { target: { scrollTop: 0 } })
   expect(nav).toHaveClass('h-12')
   vi.stubGlobal('scrollY', 20)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16')
+  expect(nav).toHaveClass('h-16', 'bg-transparent')
 })
 
 it.each([390, 800, 1280])(
@@ -347,7 +348,7 @@ it.each([false, true])(
     )
     expect(document.querySelector('[data-slot=sidebar]')).toHaveClass(
       'sticky',
-      'top-24',
+      'top-(--page-top)',
       'self-start'
     )
   }
@@ -420,14 +421,16 @@ it('preserves the public header shrink behavior when the browser window scrolls'
   const header = screen.getByRole('banner')
   const nav = within(header).getByRole('navigation')
   expect(header.firstElementChild).toHaveClass('max-w-7xl')
-  expect(nav).toHaveClass('h-16')
+  expect(header).not.toHaveClass('bg-card')
+  expect(nav).toHaveClass('h-16', 'bg-transparent')
   vi.stubGlobal('scrollY', 80)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'rounded-2xl')
+  expect(nav).toHaveClass('h-12', 'border-b', 'bg-paper')
   expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
   vi.stubGlobal('scrollY', 0)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16')
+  expect(nav).toHaveClass('h-16', 'bg-transparent')
+  expect(header).not.toHaveClass('bg-card')
 })
 
 it('collapses and expands the console sidebar from its own title card', async () => {
@@ -483,8 +486,14 @@ it('uses a centered content frame and inline floating sidebar despite old layout
     'md:px-6',
     'xl:px-8',
     'justify-center',
+    'pt-(--page-top)',
     'gap-4'
   )
+  const title = screen.getByRole('heading', { name: 'API Keys' })
+  const masthead = title.closest('[data-slot=page-masthead]')
+  expect(masthead).toBe(title.closest('main')?.firstElementChild)
+  expect(masthead).toHaveClass('editorial-masthead', 'mb-4')
+  expect(masthead?.closest('[data-slot=card]')).toBeNull()
   const sidebar = document.querySelector('[data-slot=sidebar-container]')
   expect(sidebar).toHaveAttribute('data-position', 'inline')
   expect(document.querySelector('[data-slot=sidebar]')).toHaveAttribute(
@@ -583,12 +592,41 @@ it('closes the mobile directory when resized to a desktop sidebar', async () => 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-it('keeps the public page frame full width with the same mobile gutter', async () => {
+it('keeps the public page full width with the console top offset and mobile gutter', async () => {
   mockMobileViewport(720)
   await renderConsole(true)
-  expect(
-    screen.getByText('Key management content').closest('main')?.parentElement
-  ).toHaveClass('px-4', 'max-md:max-w-none')
+  const publicMain = screen
+    .getByText('Key management content')
+    .closest('main')?.parentElement
+  expect(publicMain).toHaveClass('px-4', 'max-md:max-w-none')
+  expect(publicMain?.parentElement).toHaveClass('pt-(--page-top)')
+})
+
+it('keeps closed mobile navigation out of the tab order and releases the page on desktop', async () => {
+  const resize = mockMobileViewport()
+  await renderConsole(true)
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('button', { name: 'Toggle navigation menu' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const panel = document.querySelector<HTMLElement>(
+    `[id="${toggle.getAttribute('aria-controls')}"]`
+  )
+  if (!panel) throw new Error('The menu toggle must identify its panel')
+  expect(panel).toHaveAttribute('inert')
+  await user.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(panel).not.toHaveAttribute('inert')
+  await user.tab()
+  expect(within(panel).getAllByRole('link')[0]).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(panel).toHaveAttribute('inert')
+  expect(toggle).toHaveFocus()
+  await user.click(toggle)
+  resize(1280)
+  expect(document.body.style.overflow).not.toBe('hidden')
+  resize(390)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(panel).toHaveAttribute('inert')
 })
 
 it.each([390, 720])(

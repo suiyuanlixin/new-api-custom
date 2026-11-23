@@ -165,7 +165,9 @@ function EmptyState({
   return (
     <Empty className='min-h-48 border-0 p-4'>
       <EmptyHeader>
-        <EmptyMedia variant='icon'>{icon}</EmptyMedia>
+        <EmptyMedia variant='icon' className='rounded-none bg-transparent'>
+          {icon}
+        </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         {description ? (
           <EmptyDescription>{description}</EmptyDescription>
@@ -330,8 +332,10 @@ export function NotificationPopover({
             'no-scrollbar max-h-(--available-height) overflow-y-auto overscroll-contain [&>*]:shrink-0'
         )}
       >
-        <PopoverHeader className='gap-1 px-1'>
-          <PopoverTitle>{t('System Announcements')}</PopoverTitle>
+        <PopoverHeader className='border-rule gap-1 border-b px-1 pb-2'>
+          <PopoverTitle className='font-serif text-base'>
+            {t('System Announcements')}
+          </PopoverTitle>
           <p className='text-muted-foreground text-xs'>
             {t('Latest platform updates and notices')}
           </p>

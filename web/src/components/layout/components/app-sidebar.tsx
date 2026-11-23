@@ -97,10 +97,13 @@ export function AppSidebar() {
       collapsible='icon'
       variant='floating'
       position='inline'
-      wrapperClassName='sticky top-24 h-(--console-page-height) self-start'
-      className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
+      wrapperClassName='sticky top-(--page-top) h-(--console-page-height) self-start'
+      className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon)'
     >
-      <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
+      <Card
+        data-card-hover='false'
+        className='editorial-masthead shrink-0 gap-0 py-3'
+      >
         <CardHeader className='gap-3 px-3 group-data-[collapsible=icon]:px-1'>
           <div className='flex items-center justify-between gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
             {!compact && (
@@ -115,7 +118,7 @@ export function AppSidebar() {
         </CardHeader>
       </Card>
 
-      <Card data-card-hover='false' className='min-h-0 gap-0 py-2 shadow-sm'>
+      <Card data-card-hover='false' className='min-h-0 gap-0 py-2'>
         {view && <SidebarViewHeader view={view} />}
         <SidebarContent className='hover-scrollbar gap-0 py-0'>
           <AnimatePresence mode='wait' initial={false}>

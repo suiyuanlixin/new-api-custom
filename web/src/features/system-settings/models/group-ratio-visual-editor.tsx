@@ -458,7 +458,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
                 </Reorder.Group>
               )}
             </div>
-            <div className='bg-muted/20 flex min-w-0 flex-col gap-4 self-start rounded-lg border p-4'>
+            <div className='editorial-section flex min-w-0 flex-col gap-4 self-start py-4'>
               {autoSettingsFields}
               {defaultUseAutoGroupField}
               <Separator />
@@ -974,7 +974,7 @@ function GroupOverrideRules({
             <div className='space-y-3'>
               {groupGroupRatioList.map((userGroupData) => (
                 <Collapsible key={userGroupData.userGroup} defaultOpen>
-                  <div className='rounded-lg border'>
+                  <div className='editorial-section'>
                     <div className='flex items-center justify-between gap-2 p-3'>
                       <CollapsibleTrigger
                         render={

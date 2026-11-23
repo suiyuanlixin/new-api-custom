@@ -39,7 +39,10 @@ type MobileSectionNavigationProps = {
 /** Compact section controls shared by the mobile console and documentation. */
 export function MobileSectionNavigation(props: MobileSectionNavigationProps) {
   return (
-    <Card data-card-hover='false' className='shrink-0 gap-0 py-2 shadow-sm'>
+    <Card
+      data-card-hover='false'
+      className='editorial-masthead shrink-0 gap-0 py-2'
+    >
       <CardHeader className='flex flex-row items-center justify-between gap-2 px-3'>
         <h2 className='min-w-0 truncate px-2 text-base font-semibold'>
           {props.title}

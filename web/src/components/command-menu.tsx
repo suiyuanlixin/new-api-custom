@@ -22,6 +22,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { searchDialogLayout } from '@/components/search-dialog-layout'
 import {
   Command,
   CommandEmpty,
@@ -58,9 +59,7 @@ export function CommandMenu() {
       finalFocus={() => triggerRef.current ?? navigationTriggerRef.current}
       title={t('Search console')}
       description={t('Search pages and settings available to your account.')}
-      contentClassName='px-4 sm:max-w-xl sm:px-5'
-      headerClassName='px-1'
-      bodyClassName='p-0'
+      {...searchDialogLayout}
     >
       <Command label={t('Search console')} layout='search-dialog'>
         <CommandInput

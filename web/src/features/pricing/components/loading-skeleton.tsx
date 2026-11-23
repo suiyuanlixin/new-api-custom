@@ -37,7 +37,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
       <div aria-hidden='true' inert>
         <PricingHeader loading />
         <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
-          <div className='bg-card hidden self-start rounded-xl border p-3 xl:block'>
+          <div className='editorial-section hidden self-start py-3 xl:block'>
             <div className='mb-2.5 space-y-1'>
               <Skeleton className='h-5 w-24' />
               <Skeleton className='h-4 w-full' />
@@ -57,7 +57,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
             ))}
           </div>
           <div className='flex min-w-0 flex-col gap-4'>
-            <div className='bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3'>
+            <div className='editorial-section flex flex-wrap items-center justify-between gap-3 py-3'>
               <div className='flex items-center gap-2'>
                 <Skeleton className='h-8 w-20 xl:hidden' />
                 <Skeleton className='h-5 w-20' />

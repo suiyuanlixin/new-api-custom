@@ -34,7 +34,7 @@ export function CatalogCardHeader(props: {
       <div
         aria-hidden
         data-model-icon
-        className='bg-muted/50 text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg [&_img]:size-7! [&_svg]:size-7!'
+        className='text-foreground flex size-10 shrink-0 items-center justify-center [&_img]:size-7! [&_svg]:size-7!'
       >
         {props.icon || (
           <span className='text-muted-foreground text-sm font-bold'>

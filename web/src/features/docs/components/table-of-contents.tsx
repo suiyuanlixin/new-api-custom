@@ -53,10 +53,7 @@ export function TableOfContents(props: {
     return () => observer.disconnect()
   }, [props.page])
   return (
-    <Card
-      data-card-hover='false'
-      className='sticky top-24 gap-0 py-2 shadow-sm'
-    >
+    <Card data-card-hover='false' className='gap-0 py-2'>
       <CardContent className='max-h-[calc(100svh-12rem)] overflow-y-auto px-2'>
         <nav aria-label={t('On this page')} className='space-y-1'>
           {props.page.sections.map((section) => (
@@ -73,9 +70,9 @@ export function TableOfContents(props: {
               onClick={() => setActiveId(section.id)}
               aria-current={activeId === section.id ? 'location' : undefined}
               className={cn(
-                'text-muted-foreground hover:bg-muted hover:text-foreground block rounded-lg px-3 py-1.5 text-xs leading-6 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
+                'text-muted-foreground hover:bg-surface-hover hover:text-foreground block border-s-2 border-transparent px-3 py-1.5 text-xs leading-6 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
                 activeId === section.id &&
-                  'bg-sidebar-accent text-sidebar-accent-foreground font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                  'border-foreground text-foreground font-semibold'
               )}
             >
               {section.statusCode && (

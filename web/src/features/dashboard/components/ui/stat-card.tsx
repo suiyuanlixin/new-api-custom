@@ -210,10 +210,7 @@ function StatCardDetails(props: { details: StatCardDetail[] }) {
   return (
     <div className='grid grid-cols-2 gap-2'>
       {props.details.map((detail) => (
-        <div
-          key={detail.label}
-          className='bg-muted/40 rounded-lg border border-transparent px-2.5 py-2'
-        >
+        <div key={detail.label} className='editorial-section min-w-0 py-2'>
           <div className='text-muted-foreground truncate text-[11px] leading-none font-medium'>
             {detail.label}
           </div>
@@ -263,7 +260,7 @@ export function StatCard(props: StatCardProps) {
         </div>
         <p
           className={cn(
-            'text-muted-foreground/60 line-clamp-1 text-[11px] sm:text-xs',
+            'text-muted-foreground line-clamp-1 text-[11px] sm:text-xs',
             props.compactMobile && 'hidden sm:block'
           )}
         >
@@ -279,7 +276,7 @@ export function StatCard(props: StatCardProps) {
         </div>
         <p
           className={cn(
-            'text-muted-foreground/60 line-clamp-1 text-[11px] leading-relaxed sm:text-xs',
+            'text-muted-foreground line-clamp-1 text-[11px] leading-relaxed sm:text-xs',
             props.compactMobile && 'hidden sm:block'
           )}
         >

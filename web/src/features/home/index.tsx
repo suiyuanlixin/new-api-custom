@@ -25,7 +25,7 @@ import { Hero } from './components/sections/hero'
 export function Home() {
   const signedIn = useAuthStore((state) => !!state.auth.user)
   return (
-    <PublicLayout showMainContainer={false}>
+    <PublicLayout showMainContainer={false} overlayHeader>
       <main>
         <Hero isAuthenticated={signedIn} />
       </main>

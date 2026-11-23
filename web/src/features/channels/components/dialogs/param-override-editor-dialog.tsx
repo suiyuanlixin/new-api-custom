@@ -1830,7 +1830,7 @@ export function ParamOverrideEditorDialog(
             onValueChange={(v) =>
               setTemplatePresetKey(v || 'operations_default')
             }
-            className='h-8 w-[220px]'
+            className='h-7 w-[220px]'
           />
           <Button
             type='button'

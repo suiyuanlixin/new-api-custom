@@ -109,7 +109,7 @@ function ChannelCardComponent({
         {/* Both rows share their columns: identity/balance on the left,
           priority/response and weight/last tested on the right. */}
         <StatusBadgeTypeContext.Provider value='text'>
-          <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-3'>
+          <div className='editorial-section grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-3 pt-2.5'>
             <div className='min-w-0 overflow-hidden text-sm'>
               {!isTagRow && (
                 <div className={labelClass}>

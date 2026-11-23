@@ -91,6 +91,14 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('keeps price, unit and sort controls at the same height as the view switch', () => {
+    render(<PricingToolbar {...toolbarProps()} />)
+    expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass('h-8')
+    for (const name of ['Standard', '/1M', 'Name', 'Filter']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('h-8')
+    }
+  })
+
   it.each(['card', 'table'] as const)(
     'opens the original side drawer from the %s view without leaving the catalog',
     async (view) => {
@@ -224,9 +232,11 @@ describe('pricing controls', () => {
     const { container, rerender } = render(<PricingHeader loading />)
     const header = container.querySelector('header')
     expect(header).toHaveAttribute('aria-busy', 'true')
-    expect(header).toHaveClass('mb-4', 'pt-5', 'sm:pt-7')
+    expect(header).toHaveClass('mb-4')
+    expect(header?.className).not.toMatch(/\bpt-/)
     const card = header?.querySelector('[data-slot=card]')
-    expect(card).toHaveClass('border', 'shadow-none', 'ring-0')
+    expect(card).toHaveClass('editorial-masthead')
+    expect(card).not.toHaveClass('border', 'rounded-xl')
     expect(card?.querySelector('.grid')).toHaveClass(
       'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
     )

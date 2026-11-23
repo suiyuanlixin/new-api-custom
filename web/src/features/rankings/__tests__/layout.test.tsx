@@ -99,6 +99,7 @@ describe('rankings layout', () => {
     const hero = heading.closest('section')
     const page = hero?.parentElement
     expect(hero).toHaveClass('flex', 'flex-col', 'gap-4')
+    expect(hero?.className).not.toMatch(/\bpt-/)
     expect(page).toHaveClass('flex', 'flex-col', 'gap-4')
     const skeletons = page?.querySelectorAll('[data-slot=skeleton]')
     expect(skeletons).toHaveLength(3)

@@ -194,6 +194,8 @@ describe('documentation center', () => {
     const skeleton = await screen.findByRole('status', { name: 'Loading...' })
     expect(skeleton).toHaveAttribute('aria-busy', 'true')
     expect(skeleton).toHaveClass(
+      'grid-cols-1',
+      'gap-4',
       'lg:grid-cols-[15rem_minmax(0,1fr)]',
       'xl:grid-cols-[15rem_minmax(0,1fr)_13rem]'
     )
@@ -213,6 +215,13 @@ describe('documentation center', () => {
     expect(
       screen.queryByRole('status', { name: 'Loading...' })
     ).not.toBeInTheDocument()
+    const article = screen.getByRole('article')
+    expect(article).toHaveClass('editorial-section')
+    expect(article).not.toHaveClass('bg-card', 'border', 'rounded-xl')
+    expect(article).not.toHaveClass('max-w-3xl')
+    expect(
+      screen.getByRole('complementary', { name: 'Docs' }).parentElement
+    ).toHaveClass('grid-cols-1', 'gap-4')
     expect(
       screen
         .getByRole('complementary', { name: 'Docs' })
@@ -484,13 +493,15 @@ describe('documentation center', () => {
     const table = await screen.findByRole('table', {
       name: 'Error explanations',
     })
+    const unauthorized = within(table).getByRole('cell', { name: '401' })
+    expect(unauthorized.closest('tbody')).toHaveClass('bg-paper')
     expect(
       within(table).getByRole('columnheader', { name: 'Status code' })
     ).toBeVisible()
     expect(
       within(table).getByRole('columnheader', { name: 'Recommended action' })
     ).toBeVisible()
-    expect(within(table).getByText('401')).toBeVisible()
+    expect(unauthorized).toBeVisible()
     expect(within(table).getByText('429')).toBeVisible()
     expect(within(table).getByText('529')).toBeVisible()
     expect(

@@ -58,7 +58,7 @@ export function Rankings() {
   return (
     <PublicLayout showMainContainer={false}>
       <div className='relative'>
-        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 pt-16 pb-10 sm:pt-20 sm:pb-12 md:px-6 xl:px-8'>
+        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 pb-10 sm:pb-12 md:px-6 xl:px-8'>
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
           {rankingsQuery.isLoading && <RankingsLoading />}
@@ -110,7 +110,7 @@ function RankingsLoading() {
 function RankingsError(props: { message: string }) {
   const { t } = useTranslation()
   return (
-    <div className='bg-card rounded-xl border border-dashed px-6 py-12 text-center'>
+    <div className='editorial-section px-6 py-12 text-center'>
       <h2 className='text-foreground text-base font-semibold'>
         {t('Unable to load rankings')}
       </h2>

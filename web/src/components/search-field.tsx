@@ -22,7 +22,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export const searchFieldControlClassName =
-  'border-border/60 bg-background text-foreground placeholder:text-muted-foreground/50 h-11 w-full rounded-xl border pr-18 pl-12 text-sm font-normal shadow-xs transition-colors outline-none hover:border-border hover:bg-background focus-visible:border-primary/50 focus-visible:ring-primary/20 focus-visible:ring-2 dark:border-border/60 dark:bg-background dark:hover:bg-background'
+  'border-rule text-foreground placeholder:text-muted-foreground h-11 w-full rounded-none border-0 border-b bg-transparent pr-18 pl-12 text-sm font-normal shadow-none transition-colors outline-none hover:border-foreground hover:bg-surface-hover focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-2'
 
 // The console Search requires SearchProvider; InputGroup addons focus an input.
 // Share the public search appearance while allowing an input or dialog trigger.
@@ -42,7 +42,7 @@ export function SearchField(props: {
         {props.endAction ? (
           <div className='pointer-events-auto'>{props.endAction}</div>
         ) : (
-          <kbd className='bg-muted text-muted-foreground hidden rounded border px-1.5 py-0.5 font-mono text-[10px] select-none sm:inline-block'>
+          <kbd className='bg-muted text-muted-foreground rounded-row hidden border px-1.5 py-0.5 font-mono text-[10px] select-none sm:inline-block'>
             ⌘K
           </kbd>
         )}

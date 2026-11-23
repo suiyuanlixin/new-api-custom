@@ -237,7 +237,10 @@ describe('model comparison', () => {
     const popup = screen
       .getByRole('option', { name: 'default' })
       .closest('[data-slot=popover-content]')
-    expect(popup).toHaveClass('rounded-lg')
+    expect(popup).toHaveClass('rounded-control')
+    expect(screen.getByRole('option', { name: 'premium' })).toHaveClass(
+      'rounded-none'
+    )
   })
 
   it('keeps the selected card at natural height and uses matching icon dimensions in the catalog and selection', async () => {
@@ -249,9 +252,9 @@ describe('model comparison', () => {
     ])
     const trigger = await screen.findByRole('combobox', { name: 'First model' })
     expect(trigger).not.toHaveClass('min-h-48')
-    expect(trigger).toHaveClass('h-auto', 'rounded-xl')
+    expect(trigger).toHaveClass('h-auto', 'border-y')
     const emptyTrigger = screen.getByRole('combobox', { name: 'Second model' })
-    expect(emptyTrigger).toHaveClass('h-auto', 'rounded-xl')
+    expect(emptyTrigger).toHaveClass('h-auto', 'border-y')
     expect(emptyTrigger).not.toHaveClass('min-h-48')
     expect(
       within(emptyTrigger).getByText('Choose a model').parentElement
@@ -265,9 +268,10 @@ describe('model comparison', () => {
       'size-10',
       '[&_svg]:size-7!'
     )
-    expect(option).toHaveClass('rounded-xl', 'bg-card', 'border-border')
-    expect(trigger.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
-    expect(option.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
+    expect(option).toHaveClass('rounded-none', 'border-b')
+    for (const control of [trigger, option]) {
+      expect(control.querySelector('[data-slot=card]')).toHaveClass('border-0')
+    }
     expect(option.closest('[data-slot=command-list]')).toHaveClass('px-0')
     expect(option.closest('[data-slot=command-group]')).toHaveClass('px-1')
   })
@@ -278,7 +282,7 @@ describe('model comparison', () => {
     const title = await screen.findByRole('heading', {
       name: 'Model comparison',
     })
-    expect(title.closest('header')).toHaveClass('pt-5', 'sm:pt-7')
+    expect(title.closest('header')?.className).not.toMatch(/\bpt-/)
     expect(
       screen.queryByRole('heading', { name: 'First model' })
     ).not.toBeInTheDocument()
@@ -364,8 +368,8 @@ describe('model comparison', () => {
     ).not.toBeInTheDocument()
     expect(option).toHaveClass(
       'p-0',
-      'rounded-xl',
-      'border-border',
+      'rounded-none',
+      'border-b',
       '[&>svg]:hidden'
     )
     expect(

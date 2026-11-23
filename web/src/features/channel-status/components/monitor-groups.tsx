@@ -177,7 +177,7 @@ export function MonitorGroups(props: {
             aria-label={category.categoryName || t('Ungrouped')}
           >
             <p
-              className='text-muted-foreground bg-card rounded-2xl border p-5 text-sm'
+              className='text-muted-foreground editorial-section py-5 text-sm'
               role='status'
             >
               <span className='mb-1 block font-medium wrap-anywhere'>

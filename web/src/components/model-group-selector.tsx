@@ -303,10 +303,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     const renderModelCommandContent = () => (
       <Command
         className={cn(
-          isMobile
-            ? 'h-full flex-1 rounded-lg border-0 bg-transparent'
-            : 'rounded-lg',
-          renderOption && 'rounded-xl! bg-popover'
+          isMobile && 'h-full flex-1',
+          renderOption && 'bg-popover'
         )}
         filter={() => 1}
         shouldFilter={false}
@@ -353,12 +351,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                     data-current={selectedModel === model.value || undefined}
                     onSelect={handleModelChange}
                     className={cn(
-                      'mb-0.5 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
-                      'transition-all duration-200',
-                      'hover:bg-accent',
-                      'data-[selected=true]:bg-accent',
+                      'hover:bg-surface-hover mb-0.5 flex items-center justify-between rounded-row px-2 py-1.5 text-xs transition-colors',
                       renderOption &&
-                        'bg-card mb-2 block rounded-xl border border-border p-0 data-current:border-primary/50 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-muted/60 [&>svg]:hidden'
+                        'block rounded-none border-b border-rule p-0 data-current:border-foreground data-current:bg-surface-inset data-[selected=true]:bg-surface-hover [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (
@@ -436,7 +431,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         />
         <PopoverContent
           className={cn(
-            'bg-popover z-40 w-[90vw] max-w-[20em] rounded-lg border p-0 !shadow-none sm:w-[20em]',
+            'z-40 w-[90vw] max-w-[20em] p-0 sm:w-[20em]',
             popupClassName
           )}
           align='start'
@@ -486,11 +481,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
     // Shared command content
     const renderGroupCommandContent = () => (
       <Command
-        className={cn(
-          isMobile
-            ? 'h-full flex-1 rounded-lg border-0 bg-transparent'
-            : 'rounded-lg'
-        )}
+        className={isMobile ? 'h-full flex-1' : undefined}
         filter={(value, search) => {
           const group = groups.find((g) => g.value === value)
           if (!group || !search) return 1
@@ -521,12 +512,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
                 key={group.value}
                 value={group.value}
                 onSelect={handleGroupChange}
-                className={cn(
-                  'mb-0.5 flex items-center justify-between rounded-lg px-2 py-2 text-xs',
-                  'transition-all duration-200',
-                  'hover:bg-accent',
-                  'data-[selected=true]:bg-accent'
-                )}
+                className='hover:bg-surface-hover rounded-row mb-0.5 flex items-center justify-between px-2 py-2 text-xs transition-colors'
               >
                 <div className='flex min-w-0 flex-1 items-center gap-2 pr-4'>
                   <div className='flex min-w-0 flex-1 flex-col'>
@@ -569,18 +555,15 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
             <DrawerTitle>{t('Choose Group')}</DrawerTitle>
           </DrawerHeader>
           <div className='max-h-[calc(80vh-100px)] overflow-y-auto px-4 pb-6'>
-            <div className='space-y-2'>
+            <div className='divide-rule divide-y'>
               {groups.map((group) => (
                 <Button
                   key={group.value}
-                  variant='outline'
+                  variant='ghost'
                   onClick={() => handleGroupChange(group.value)}
                   className={cn(
-                    'flex h-auto w-full items-center justify-between rounded-lg p-4 text-left whitespace-normal',
-                    'border-border hover:bg-accent',
-                    selectedGroup === group.value
-                      ? 'bg-accent border-primary/20'
-                      : 'bg-background'
+                    'hover:bg-surface-hover flex h-auto w-full items-center justify-between rounded-none p-4 text-left whitespace-normal',
+                    selectedGroup === group.value && 'bg-surface-inset'
                   )}
                 >
                   <div className='flex min-w-0 flex-1 items-center gap-3'>
@@ -624,7 +607,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
           }
         />
         <PopoverContent
-          className='bg-popover z-50 w-[90vw] max-w-[14em] rounded-lg border p-0 !shadow-none sm:w-[14em]'
+          className='z-50 w-[90vw] max-w-[14em] p-0 sm:w-[14em]'
           align='start'
           side='bottom'
           sideOffset={4}
@@ -790,10 +773,10 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           return (
             <button
               className={cn(
-                'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
+                'flex min-w-0 items-center justify-between gap-2 rounded-row px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
                 isSelected
                   ? 'bg-primary/10 text-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                  : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
               )}
               key={group.value}
               onClick={() => handleGroupChange(group.value)}
@@ -819,7 +802,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
   const renderModelList = () => (
     <Command
       className={cn(
-        'min-w-0 rounded-lg border-0 bg-transparent p-1',
+        'min-w-0 p-1',
         !isMobile && modelGroupSelectorLayoutClasses.modelCommand
       )}
       filter={() => 1}
@@ -894,7 +877,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       {renderGroupList()}
       <div
         className={cn(
-          'min-w-0 overflow-hidden rounded-lg border',
+          'border-rule min-w-0 overflow-hidden border-t md:border-t-0 md:border-s',
           !isMobile && modelGroupSelectorLayoutClasses.modelColumn
         )}
       >
@@ -921,7 +904,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       <PopoverContent
         align='end'
         className={cn(
-          'bg-popover z-50 w-[34rem] max-w-[calc(100vw-2rem)] rounded-xl border p-0 shadow-lg',
+          'z-50 w-[34rem] max-w-[calc(100vw-2rem)] p-0',
           modelGroupSelectorLayoutClasses.desktopPanel
         )}
         collisionPadding={8}

@@ -183,7 +183,7 @@ function GroupSection(props: GroupSectionProps) {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className='rounded-lg border'>
+      <div className='editorial-section'>
         <div className='flex items-center justify-between gap-2 p-3'>
           <CollapsibleTrigger
             render={

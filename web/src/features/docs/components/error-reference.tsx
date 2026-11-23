@@ -35,7 +35,7 @@ export function ErrorReference(props: { sections: DocumentationSection[] }) {
   const { t } = useTranslation()
   return (
     <div className='space-y-5'>
-      <div className='overflow-x-auto rounded-xl border'>
+      <div className='border-rule overflow-x-auto border-y'>
         <Table
           withContainer={false}
           aria-label={t('Error explanations')}
@@ -46,7 +46,7 @@ export function ErrorReference(props: { sections: DocumentationSection[] }) {
             <col className='w-[30%]' />
             <col className='w-[58%]' />
           </colgroup>
-          <TableHeader className='bg-muted/40'>
+          <TableHeader>
             <TableRow>
               <TableHead>{t('Status code')}</TableHead>
               <TableHead>{t('Meaning')}</TableHead>

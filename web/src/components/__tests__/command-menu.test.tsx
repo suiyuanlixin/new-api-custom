@@ -149,6 +149,22 @@ test('admins find admin pages in search but not super admin pages', async () => 
   }
 })
 
+test('keeps the active result on a ruled row when navigating search by keyboard', async () => {
+  await searchEntriesFor(ROLE.USER)
+  const dialog = screen.getByRole('dialog', { name: 'Search console' })
+  const input = within(dialog).getByRole('combobox')
+  const options = within(dialog).getAllByRole('option')
+  expect(dialog).toHaveClass('rounded-control')
+  expect(input.closest('[data-slot=input-group]')).toHaveClass('rounded-none')
+  const first = within(dialog).getByRole('option', { selected: true })
+  await userEvent.keyboard('{ArrowDown}')
+  const next = within(dialog).getByRole('option', { selected: true })
+  expect(next).not.toBe(first)
+  expect(input).toHaveAttribute('aria-activedescendant', next.id)
+  expect(first).toHaveAttribute('aria-selected', 'false')
+  for (const option of options) expect(option).toHaveClass('rounded-none')
+})
+
 test('super admins find Request processing right after Plugins', async () => {
   const entries = await searchEntriesFor(ROLE.SUPER_ADMIN)
 

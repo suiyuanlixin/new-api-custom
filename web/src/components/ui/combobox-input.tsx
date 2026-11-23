@@ -296,7 +296,7 @@ export function ComboboxInput({
               width: dropdown.width,
             }}
             className={cn(
-              'bg-popover text-popover-foreground z-100 rounded-md border shadow-md',
+              'bg-popover text-popover-foreground z-100 rounded-control border shadow-sm',
               popupClassName
             )}
           >
@@ -315,9 +315,9 @@ export function ComboboxInput({
                     aria-selected={value === option.value}
                     data-highlighted={index === highlightedIndex}
                     className={cn(
-                      'relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none',
+                      'relative flex cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-sm select-none',
                       index === highlightedIndex &&
-                        'bg-accent text-accent-foreground',
+                        'bg-surface-hover text-foreground',
                       value === option.value && 'font-medium'
                     )}
                     onMouseEnter={() => setHighlightedIndex(index)}

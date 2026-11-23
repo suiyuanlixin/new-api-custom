@@ -1340,7 +1340,9 @@ function FailureDetailsSheet({
         side={isMobile ? 'bottom' : 'right'}
         className={
           isMobile
-            ? sideDrawerContentClassName('h-auto max-h-[85dvh] rounded-t-xl')
+            ? sideDrawerContentClassName(
+                'h-auto max-h-[85dvh] rounded-t-control'
+              )
             : sideDrawerContentClassName('sm:max-w-lg')
         }
       >

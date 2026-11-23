@@ -44,6 +44,12 @@ For commercial licensing, please contact support@quantumnous.com
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-paper: var(--paper);
+  --color-rule: var(--rule);
+  --color-surface-inset: var(--surface-inset);
+  --color-surface-hover: var(--surface-hover);
+  /* Status labels keep the indicator hue but need more contrast than a dot. */
+  --color-status-ink: color-mix(in oklab, currentColor 55%, var(--foreground));
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -86,6 +92,9 @@ For commercial licensing, please contact support@quantumnous.com
   --color-sidebar-ring: var(--sidebar-ring);
 
   --radius-sm: calc(var(--radius) * 0.6);
+  /* A popup continues its trigger; rows inside it have a smaller corner. */
+  --radius-control: min(calc(var(--radius) / 4), 0.25rem);
+  --radius-row: min(calc(var(--radius) / 8), 0.125rem);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
@@ -115,7 +124,7 @@ For commercial licensing, please contact support@quantumnous.com
   --secondary-foreground: #233346;
   --muted: #d4dce6;
   --muted-foreground: #495767;
-  --accent: color-mix(in oklch, var(--primary) 12%, var(--background));
+  --accent: var(--surface-hover);
   --accent-foreground: oklch(0.145 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
@@ -142,40 +151,12 @@ For commercial licensing, please contact support@quantumnous.com
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: #17212e;
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: color-mix(in oklch, var(--primary) 12%, var(--background));
+  --sidebar-accent: var(--surface-hover);
   --sidebar-accent-foreground: #17212e;
   --sidebar-border: oklch(0.93 0 0);
   --sidebar-ring: oklch(0.58 0.2 250);
   --skeleton-base: oklch(0.97 0 0);
   --skeleton-highlight: oklch(0.985 0 0);
-  --table-row: var(--background);
-  --table-header: color-mix(
-    in oklch,
-    var(--foreground) 1.5%,
-    var(--background)
-  );
-  --table-header-hover: color-mix(
-    in oklch,
-    var(--foreground) 3%,
-    var(--background)
-  );
-  /* Disabled rows: kept subtle so they read as "quiet", not as a colored
-     alert state. */
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 3%,
-    var(--background)
-  );
-  --table-disabled-hover: color-mix(
-    in oklch,
-    var(--foreground) 4.5%,
-    var(--background)
-  );
-  --table-disabled-border: color-mix(
-    in oklch,
-    var(--foreground) 16%,
-    var(--background)
-  );
 }
 
 .dark {
@@ -195,7 +176,7 @@ For commercial licensing, please contact support@quantumnous.com
   --secondary-foreground: #d9e0e8;
   --muted: #222932;
   --muted-foreground: #adb7c4;
-  --accent: color-mix(in oklch, var(--primary) 20%, var(--background));
+  --accent: var(--surface-hover);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
@@ -219,32 +200,29 @@ For commercial licensing, please contact support@quantumnous.com
   --sidebar-foreground: oklch(0.95 0 0);
   --sidebar-primary: #e9eef4;
   --sidebar-primary-foreground: #10151b;
-  --sidebar-accent: color-mix(in oklch, var(--primary) 20%, var(--background));
+  --sidebar-accent: var(--surface-hover);
   --sidebar-accent-foreground: #e9eef4;
   --sidebar-border: oklch(1 0 0 / 11%);
   --sidebar-ring: oklch(0.7 0.17 250);
   --skeleton-base: oklch(0.335 0 0);
   --skeleton-highlight: oklch(0.44 0 0);
-  --table-row: var(--background);
-  --table-header: color-mix(in oklch, var(--foreground) 6%, var(--background));
-  --table-header-hover: color-mix(
-    in oklch,
-    var(--foreground) 9%,
-    var(--background)
+}
+
+/* Presets live on body; resolve the materials there as well as on the root. */
+:root,
+[data-theme-preset] {
+  --surface-inset: color-mix(in oklab, var(--card) 94%, var(--card-foreground));
+  --surface-hover: color-mix(
+    in oklab,
+    var(--background) 85%,
+    var(--foreground)
   );
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 7%,
-    var(--background)
-  );
-  --table-disabled-hover: color-mix(
-    in oklch,
-    var(--foreground) 9.5%,
-    var(--background)
-  );
-  --table-disabled-border: color-mix(
-    in oklch,
-    var(--foreground) 24%,
-    var(--background)
-  );
+  --paper: color-mix(in oklab, var(--card) 78%, var(--background));
+  --rule: color-mix(in oklab, var(--paper) 72%, var(--foreground));
+  --table-row: var(--paper);
+  --table-header: var(--surface-inset);
+  --table-header-hover: var(--surface-hover);
+  --table-disabled: var(--surface-inset);
+  --table-disabled-hover: var(--surface-hover);
+  --table-disabled-border: var(--muted-foreground);
 }

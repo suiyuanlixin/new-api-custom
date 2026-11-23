@@ -72,7 +72,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 
   return (
     <>
-      <dl className='bg-muted/20 grid grid-cols-[minmax(0,3fr)_minmax(7.5rem,2fr)] grid-rows-2 rounded-lg border text-xs'>
+      <dl className='border-rule grid grid-cols-[minmax(0,3fr)_minmax(7.5rem,2fr)] grid-rows-2 border-y text-xs'>
         <div className='col-start-1 row-start-1 grid min-w-0 content-center gap-x-2 border-b px-2.5 py-1.5 @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center'>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Zap className='size-3 shrink-0' aria-hidden='true' />
@@ -166,7 +166,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     <Card
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
-      className='hover:ring-foreground/20 min-w-0 gap-2.5 py-3 transition-colors'
+      className='min-w-0 gap-2.5 py-3'
     >
       <CatalogCardHeader
         heading='h4'

@@ -238,7 +238,7 @@ function ImageFacts(props: {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const size = useImageSize(props.src)
   return (
-    <div className='bg-background flex items-center gap-3 rounded-xl border p-3'>
+    <div className='editorial-section flex items-center gap-3 p-3'>
       <span className='bg-muted grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg'>
         {props.src && (
           <img src={props.src} alt='' className='size-full object-cover' />
@@ -308,7 +308,7 @@ function TextChange(props: {
   }
   return (
     <>
-      <div className='bg-background space-y-1 rounded-xl border p-3'>
+      <div className='editorial-section space-y-1 p-3'>
         <p className='text-muted-foreground text-xs'>
           {props.beforeLabel ?? t('Original text')}
         </p>
@@ -317,7 +317,7 @@ function TextChange(props: {
         </p>
       </div>
       <ArrowStep />
-      <div className='bg-background space-y-1 rounded-xl border p-3'>
+      <div className='editorial-section space-y-1 p-3'>
         <p className='text-muted-foreground text-xs'>
           {props.afterLabel ?? t('Sent upstream')}
         </p>
@@ -341,7 +341,7 @@ function EffortChange(props: { before: string; after: string }) {
     <div
       role='group'
       aria-label={t('Reasoning Effort')}
-      className='bg-background flex items-center justify-between gap-3 rounded-xl border p-3 text-sm'
+      className='editorial-section flex items-center justify-between gap-3 p-3 text-sm'
     >
       <span className='text-muted-foreground text-xs'>
         {t('Reasoning Effort')}
@@ -442,7 +442,7 @@ function TryResult(props: {
     )
   } else if (!changed) {
     outcome = (
-      <p className='bg-background text-muted-foreground rounded-xl border p-3 text-sm'>
+      <p className='text-muted-foreground editorial-section p-3 text-sm'>
         {reply
           ? t('No changes. The request and the reply go through as they are.')
           : t('No changes. The request is sent as it is.')}
@@ -522,7 +522,7 @@ function TryResult(props: {
           <p className='text-muted-foreground text-xs'>
             {t('What the usage log shows')}
           </p>
-          <div className='bg-background rounded-xl border p-3'>
+          <div className='editorial-section p-3'>
             <RequestPluginRecord items={entries} />
           </div>
         </div>
@@ -664,7 +664,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
   return (
     <aside
       aria-label={t('Try it')}
-      className='bg-muted/50 h-fit space-y-3 rounded-2xl p-4'
+      className='editorial-section h-fit space-y-3 py-4'
     >
       <div className='flex items-center justify-between gap-2'>
         <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
@@ -766,7 +766,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                   key={item.id}
                   value={item.id}
                   size='sm'
-                  className='bg-background data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary rounded-full px-3'
+                  className='bg-background data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary px-3'
                 >
                   {item.name}
                 </ToggleGroupItem>
@@ -774,7 +774,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
             </ToggleGroup>
           )}
           {!mutation.data && (
-            <div className='bg-background space-y-3 rounded-xl border p-3'>
+            <div className='editorial-section space-y-3 p-3'>
               {sampleTexts.map((item) => (
                 <p
                   key={item.id}

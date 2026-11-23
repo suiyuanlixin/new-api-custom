@@ -41,15 +41,32 @@ For commercial licensing, please contact support@quantumnous.com
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
-    background: var(--background);
+    background: var(--paper);
     color: #17212e;
     font-family: ui-monospace, monospace;
     --tide-glow: #0040ff;
+    --background-veil-opacity: 0.66;
+    --background-cover-veil-opacity: 0.34;
   }
 
   .dark .site-background {
     color: #c3cedd;
     --tide-glow: #1aadff;
+    --background-veil-opacity: 0.72;
+    --background-cover-veil-opacity: 0.42;
+  }
+
+  /* Keep the glyph field legible without letting it compete with the UI. */
+  .site-background::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--paper);
+    opacity: var(--background-veil-opacity);
+  }
+
+  #root:has(.editorial-cover) .site-background::after {
+    opacity: var(--background-cover-veil-opacity);
   }
 
   @media print {
@@ -59,6 +76,11 @@ For commercial licensing, please contact support@quantumnous.com
   }
 
   :root {
+    --page-top: 5rem;
+    @variant md {
+      --page-top: 6rem;
+    }
+
     /* Mobile browser toolbars change dvh; 50% positioning and vh still use
        the layout viewport and can place dialog actions behind those bars. */
     --dialog-inset-top: max(1rem, env(safe-area-inset-top, 0px));
@@ -69,6 +91,43 @@ For commercial licensing, please contact support@quantumnous.com
     --dialog-viewport-center: calc(
       (100dvh + var(--dialog-inset-top) - var(--dialog-inset-bottom)) / 2
     );
+  }
+}
+
+/* Sections share the page; only controls and overlays need their own surface. */
+@layer components {
+  .editorial-section {
+    border-block-start: 1px solid var(--rule);
+  }
+
+  .editorial-masthead {
+    border-block-start: 2px solid var(--foreground);
+  }
+
+  .editorial-search [cmdk-group-heading] {
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .editorial-search [cmdk-item] + [cmdk-item] {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .editorial-search [cmdk-item][aria-selected='true']::before {
+    position: absolute;
+    inset-block: 0.45rem;
+    inset-inline-start: 0;
+    width: 2px;
+    background: var(--foreground);
+    content: '';
+  }
+
+  :where(
+    main h1,
+    .editorial-masthead :is(h1, h2),
+    article[aria-labelledby='docs-title'] h2
+  ) {
+    @apply font-serif;
+    letter-spacing: 0;
   }
 }
 
@@ -586,23 +645,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* Micro-interactions — Vercel-style subtle hover/active feedback */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot='card']:not([data-card-hover='false']) {
-    transition:
-      transform 150ms ease,
-      box-shadow 150ms ease;
-  }
-
-  @media (min-width: 641px) {
-    [data-slot='card']:not([data-card-hover='false']):hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.06);
-    }
-
-    .dark [data-slot='card']:not([data-card-hover='false']):hover {
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
-    }
-  }
-
   button:not(:disabled):active,
   [role='button']:not(:disabled):active {
     transform: scale(0.98);

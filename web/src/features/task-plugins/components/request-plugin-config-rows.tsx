@@ -235,7 +235,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
             <li
               key={row.key}
               aria-label={`${itemTitle} ${index + 1}`}
-              className='bg-muted/30 space-y-3 rounded-lg border p-3'
+              className='editorial-section space-y-3 p-3'
             >
               <div className='flex items-center justify-between gap-2'>
                 <span className='text-muted-foreground text-xs font-medium'>

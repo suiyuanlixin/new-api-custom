@@ -22,21 +22,18 @@ import { PublicLayout } from '@/components/layout'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
+import { DocsColumns } from './docs-columns'
+
 export function DocsLoadingSkeleton() {
-  const { t } = useTranslation()
   return (
     <PublicLayout>
-      <div
-        role='status'
-        aria-busy='true'
-        aria-label={t('Loading...')}
-        className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'
-      >
-        <aside aria-hidden='true' className='mb-4 min-w-0 lg:mb-0'>
-          <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
+      <DocsColumns
+        loading
+        navigation={
+          <>
             <Card
               data-card-hover='false'
-              className='gap-0 py-2 shadow-sm lg:py-3'
+              className='editorial-masthead gap-0 py-2 lg:py-3'
             >
               <CardHeader className='flex flex-row items-center justify-between gap-2 px-3 lg:grid lg:gap-3'>
                 <div className='px-2'>
@@ -49,10 +46,7 @@ export function DocsLoadingSkeleton() {
                 <Skeleton className='hidden h-11 w-full rounded-xl lg:block' />
               </CardHeader>
             </Card>
-            <Card
-              data-card-hover='false'
-              className='hidden gap-0 py-2 shadow-sm lg:flex'
-            >
+            <Card data-card-hover='false' className='hidden gap-0 py-2 lg:flex'>
               <CardContent className='max-h-[calc(100svh-17rem)] overflow-hidden px-2'>
                 <div className='hidden space-y-3 lg:block'>
                   {[
@@ -75,37 +69,10 @@ export function DocsLoadingSkeleton() {
                 </div>
               </CardContent>
             </Card>
-          </div>
-        </aside>
-        <div aria-hidden='true' className='min-w-0'>
-          <div className='max-w-3xl min-w-0 pb-12'>
-            <div className='mb-9 space-y-4 border-b pb-8'>
-              <Skeleton className='h-4 w-40 max-w-full' />
-              <Skeleton className='h-9 w-96 max-w-full sm:h-10' />
-            </div>
-            <div className='space-y-9'>
-              <div className='space-y-2'>
-                <Skeleton className='h-6 w-full' />
-                <Skeleton className='h-6 w-4/5' />
-              </div>
-              {Array.from({ length: 3 }, (_, section) => (
-                <div key={section} className='space-y-5'>
-                  <Skeleton className='h-7 w-56 max-w-full' />
-                  <div className='space-y-3'>
-                    <Skeleton className='h-4 w-full' />
-                    <Skeleton className='h-4 w-full' />
-                    <Skeleton className='h-4 w-3/4' />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <aside aria-hidden='true' className='hidden xl:block'>
-          <Card
-            data-card-hover='false'
-            className='sticky top-24 gap-0 py-2 shadow-sm'
-          >
+          </>
+        }
+        tableOfContents={
+          <Card data-card-hover='false' className='gap-0 py-2'>
             <CardContent className='space-y-1 px-2'>
               {Array.from({ length: 5 }, (_, item) => (
                 <div key={item} className='px-3 py-1.5'>
@@ -114,8 +81,29 @@ export function DocsLoadingSkeleton() {
               ))}
             </CardContent>
           </Card>
-        </aside>
-      </div>
+        }
+      >
+        <div className='mb-9 space-y-4 border-b pb-8'>
+          <Skeleton className='h-4 w-40 max-w-full' />
+          <Skeleton className='h-9 w-96 max-w-full sm:h-10' />
+        </div>
+        <div className='space-y-9'>
+          <div className='space-y-2'>
+            <Skeleton className='h-6 w-full' />
+            <Skeleton className='h-6 w-4/5' />
+          </div>
+          {Array.from({ length: 3 }, (_, section) => (
+            <div key={section} className='space-y-5'>
+              <Skeleton className='h-7 w-56 max-w-full' />
+              <div className='space-y-3'>
+                <Skeleton className='h-4 w-full' />
+                <Skeleton className='h-4 w-full' />
+                <Skeleton className='h-4 w-3/4' />
+              </div>
+            </div>
+          ))}
+        </div>
+      </DocsColumns>
     </PublicLayout>
   )
 }
@@ -127,7 +115,7 @@ export function RequestExampleSkeleton() {
       role='status'
       aria-busy='true'
       aria-label={t('Loading...')}
-      className='overflow-hidden rounded-2xl border'
+      className='editorial-section overflow-hidden'
     >
       <div
         aria-hidden='true'

@@ -135,10 +135,11 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
         ref={pageRef}
         className={props.fixedContent ? 'flex-none' : undefined}
       >
-        <div className='shrink-0 px-0 pt-3 pb-2.5 sm:pt-5 sm:pb-3'>
-          {breadcrumb != null && (
-            <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
-          )}
+        <div
+          data-slot='page-masthead'
+          className='editorial-masthead mb-4 flex shrink-0 flex-col gap-2 px-0 py-3'
+        >
+          {breadcrumb != null && <div>{breadcrumb}</div>}
           <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
             <div
               className={
@@ -147,7 +148,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                   : 'min-w-0 flex-1'
               }
             >
-              <h2 className='truncate text-base font-bold tracking-tight sm:text-lg'>
+              <h2 className='truncate text-xl leading-tight font-semibold sm:text-2xl'>
                 {title}
               </h2>
             </div>
@@ -161,7 +162,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 
         <div
           className={cn(
-            'min-h-0 min-w-0 flex-1 px-0 pt-1 pb-3 sm:pt-1.5 sm:pb-4',
+            'min-h-0 min-w-0 flex-1 px-0 pb-3 sm:pb-4',
             props.fixedContent && 'overflow-hidden'
           )}
         >
@@ -170,7 +171,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 
         <div
           ref={setFooterContainer}
-          className='bg-background shrink-0 border-t px-0 py-2.5 empty:hidden sm:py-3'
+          className='shrink-0 border-t px-0 py-2.5 empty:hidden sm:py-3'
         />
       </Main>
     </PageFooterProvider>

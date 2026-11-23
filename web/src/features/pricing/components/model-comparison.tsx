@@ -96,7 +96,7 @@ export function ModelComparison() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-16 pb-8 sm:pt-20 sm:pb-10 md:px-6 xl:px-8'>
+      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pb-8 sm:pb-10 md:px-6 xl:px-8'>
         <PricingHeader
           title={t('Model comparison')}
           description={t(

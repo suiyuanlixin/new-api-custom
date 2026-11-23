@@ -39,14 +39,14 @@ export function RankingsHero(props: RankingsHeroProps) {
   const { t } = useTranslation()
 
   return (
-    <section className='flex min-w-0 flex-col gap-4 pt-5 sm:pt-7'>
+    <section className='flex min-w-0 flex-col gap-4'>
       <header>
         <Card
           data-card-hover='false'
-          className='gap-0 border px-5 py-5 shadow-none ring-0 sm:px-7 sm:py-6'
+          className='editorial-masthead gap-0 py-4 sm:py-5'
         >
           <div className='min-w-0 space-y-3'>
-            <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
+            <h1 className='text-3xl leading-tight font-semibold wrap-anywhere sm:text-4xl'>
               {t('Rankings')}
             </h1>
             <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
@@ -63,11 +63,16 @@ export function RankingsHero(props: RankingsHeroProps) {
         onValueChange={(value) => props.onPeriodChange(value as RankingPeriod)}
       >
         <TabsList
+          variant='line'
           aria-label={t('Period')}
-          className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
+          className='border-rule max-w-full flex-wrap justify-start gap-1 border-b p-0 group-data-horizontal/tabs:h-auto'
         >
           {PERIODS.map((period) => (
-            <TabsTrigger key={period.id} value={period.id}>
+            <TabsTrigger
+              key={period.id}
+              value={period.id}
+              className='min-h-8 rounded-none px-3 group-data-horizontal/tabs:after:bottom-0'
+            >
               {t(period.labelKey)}
             </TabsTrigger>
           ))}

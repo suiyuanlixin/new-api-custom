@@ -55,7 +55,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot='table-header'
-      className={cn('[&_tr]:border-b', className)}
+      className={cn('bg-surface-inset [&_tr]:border-b', className)}
       {...props}
     />
   )
@@ -65,7 +65,10 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot='table-body'
-      className={cn('[&>tr]:h-15 [&_tr:last-child]:border-0', className)}
+      className={cn(
+        'bg-paper has-data-[slot=empty]:bg-transparent [&>tr]:h-15 [&_tr:last-child]:border-0',
+        className
+      )}
       {...props}
     />
   )
@@ -76,7 +79,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot='table-footer'
       className={cn(
-        'bg-muted/50 border-t font-medium [&>tr]:last:border-b-0',
+        'bg-surface-inset border-t font-medium [&>tr]:last:border-b-0',
         className
       )}
       {...props}
@@ -89,7 +92,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot='table-row'
       className={cn(
-        'group data-[state=selected]:bg-muted border-b transition-colors hover:[background-color:color-mix(in_oklch,var(--muted)_50%,var(--background))] has-aria-expanded:[background-color:color-mix(in_oklch,var(--muted)_50%,var(--background))]',
+        'group data-[state=selected]:bg-muted border-b transition-colors hover:bg-surface-hover has-aria-expanded:bg-surface-hover',
         className
       )}
       {...props}

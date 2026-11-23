@@ -146,7 +146,7 @@ export function ChannelStatus() {
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='space-y-4'>
-          <div className='text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs'>
+          <div className='editorial-section text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs'>
             <p>
               {t('Service availability and 24-hour uptime from Uptime Kuma')}
             </p>
@@ -245,6 +245,7 @@ export function ChannelStatus() {
                     {(search || activeStatus !== 'all') && (
                       <Button
                         variant='outline'
+                        className='rounded-lg'
                         onClick={() => {
                           setSearch('')
                           setStatus('all')

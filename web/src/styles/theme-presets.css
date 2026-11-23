@@ -428,22 +428,22 @@ For commercial licensing, please contact support@quantumnous.com
  *     cards/borders rather than tinting them with the clay accent).
  *   - `simple-large`: keeps intentionally neutral, high-contrast surfaces. */
 [data-theme-preset]:not([data-theme-preset='default']):not(
-  [data-theme-preset='anthropic']
-):not([data-theme-preset='simple-large']) {
+    [data-theme-preset='anthropic']
+  ):not([data-theme-preset='simple-large']) {
   --card: color-mix(in oklch, var(--primary) 3%, var(--background));
   --popover: color-mix(in oklch, var(--primary) 5%, var(--background));
-  --muted: color-mix(in oklch, var(--primary) 7%, var(--background));
+  --muted: color-mix(in oklab, var(--foreground) 7%, var(--background));
   --muted-foreground: color-mix(
     in oklch,
     var(--foreground) 68%,
     var(--primary)
   );
-  --accent: color-mix(in oklch, var(--primary) 14%, var(--background));
+  --accent: var(--surface-hover);
   --accent-foreground: var(--foreground);
   --border: color-mix(in oklch, var(--primary) 20%, var(--background));
   --input: color-mix(in oklch, var(--primary) 22%, var(--background));
   --sidebar: color-mix(in oklch, var(--primary) 4%, var(--background));
-  --sidebar-accent: color-mix(in oklch, var(--primary) 14%, var(--background));
+  --sidebar-accent: var(--surface-hover);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: color-mix(in oklch, var(--primary) 18%, var(--background));
   --success: var(--chart-2);
@@ -457,17 +457,17 @@ For commercial licensing, please contact support@quantumnous.com
   ):not([data-theme-preset='simple-large']) {
   --card: color-mix(in oklch, var(--primary) 8%, var(--background));
   --popover: color-mix(in oklch, var(--primary) 12%, var(--background));
-  --muted: color-mix(in oklch, var(--primary) 12%, var(--background));
+  --muted: color-mix(in oklab, var(--foreground) 12%, var(--background));
   --muted-foreground: color-mix(
     in oklch,
     var(--foreground) 74%,
     var(--primary)
   );
-  --accent: color-mix(in oklch, var(--primary) 18%, var(--background));
+  --accent: var(--surface-hover);
   --border: color-mix(in oklch, var(--primary) 24%, var(--background));
   --input: color-mix(in oklch, var(--primary) 28%, var(--background));
   --sidebar: color-mix(in oklch, var(--primary) 5%, var(--background));
-  --sidebar-accent: color-mix(in oklch, var(--primary) 18%, var(--background));
+  --sidebar-accent: var(--surface-hover);
   --sidebar-border: color-mix(in oklch, var(--primary) 22%, var(--background));
 }
 
