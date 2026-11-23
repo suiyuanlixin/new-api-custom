@@ -126,7 +126,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
       onSubmit: async (_data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
           let v = normalizeValue(value)
-          if (key === 'ServerAddress' || key === 'TaskPublicAddress') {
+          if (key === 'TaskPublicAddress') {
             v = v.replace(/\/+$/, '')
           }
           await updateOption.mutateAsync({

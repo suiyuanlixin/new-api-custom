@@ -122,11 +122,11 @@ func UpdatePasskeyDomainOptions(values map[string]string, preview bool, confirma
 				}
 			}
 			settings.Origins = strings.Join(origins, ",")
-		} else if before[0] != serverAddress && (settings.Origins == "" || settings.Origins == "[]") {
+		} else if next := settings.WithDefaults(serverAddress); (settings.Origins == "" || settings.Origins == "[]") && previous.Origins != next.Origins {
 			// Retain the previously trusted implicit website as well as the new
 			// default, so retaining its RP ID does not leave its keys unusable.
 			origins := []string{}
-			for _, origin := range []string{previous.Origins, settings.WithDefaults(serverAddress).Origins} {
+			for _, origin := range []string{previous.Origins, next.Origins} {
 				if origin != "" && !slices.Contains(origins, origin) {
 					origins = append(origins, origin)
 				}
@@ -262,7 +262,7 @@ func applyPasskeyDomainOptions(values map[string]string) {
 		if value, ok := values[key]; ok {
 			common.OptionMap[key] = value
 			if key == "ServerAddress" {
-				system_setting.ServerAddress = value
+				system_setting.ServerAddress = system_setting.ServerAddressBase(value)
 			} else {
 				handleConfigUpdate(key, value)
 			}
