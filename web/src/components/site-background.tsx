@@ -16,4 +16,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export { useHomePageContent } from './use-home-page-content'
+import { useEffect, useRef } from 'react'
+
+import { mountGlyphTide } from '@/lib/glyph-tide'
+
+export function SiteBackground() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!ref.current) return
+    const tide = mountGlyphTide(ref.current, {
+      eventTarget: document.body,
+      windSpeed: 112,
+      gustSize: 120,
+      peak: 0.32,
+      flick: 1,
+      friction: 1,
+      rest: 0,
+    })
+    return () => tide.destroy()
+  }, [])
+
+  return <div ref={ref} aria-hidden='true' className='site-background' />
+}

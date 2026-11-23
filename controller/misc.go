@@ -210,10 +210,8 @@ func GetMidjourney(c *gin.Context) {
 }
 
 func GetHomePageContent(c *gin.Context) {
-	common.OptionMapRWMutex.RLock()
-	homePageContent := common.OptionMap["HomePageContent"]
-	common.OptionMapRWMutex.RUnlock()
-	serveRevalidatedJSON(c, homePageContent)
+	// Older clients still call this endpoint. Never serve a retired custom page.
+	serveRevalidatedJSON(c, "")
 }
 
 func SendEmailVerification(c *gin.Context) {

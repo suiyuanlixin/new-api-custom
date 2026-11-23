@@ -16,24 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-// ============================================================================
-// Home Page Types
-// ============================================================================
-
-/**
- * Response from home page content API
- */
-export interface HomePageContentResponse {
-  success: boolean
-  message?: string
-  data?: string
-}
-
-/**
- * Home page content result from hook
- */
-export interface HomePageContentResult {
-  content: string
-  isLoaded: boolean
-  isUrl: boolean
-}
+export function mountGlyphTide(
+  container: HTMLElement,
+  options: {
+    eventTarget: HTMLElement
+    windSpeed: number
+    gustSize: number
+    peak: number
+    flick: number
+    friction: number
+    rest: number
+    calm?: Element | null
+  }
+): { destroy(): void }

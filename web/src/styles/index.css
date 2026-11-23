@@ -31,6 +31,33 @@ For commercial licensing, please contact support@quantumnous.com
 @import './theme-presets.css';
 
 @layer base {
+  #root {
+    isolation: isolate;
+  }
+
+  .site-background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--background);
+    color: #17212e;
+    font-family: ui-monospace, monospace;
+    --tide-glow: #0040ff;
+  }
+
+  .dark .site-background {
+    color: #c3cedd;
+    --tide-glow: #1aadff;
+  }
+
+  @media print {
+    .site-background {
+      display: none;
+    }
+  }
+
   :root {
     /* Mobile browser toolbars change dvh; 50% positioning and vh still use
        the layout viewport and can place dialog actions behind those bars. */

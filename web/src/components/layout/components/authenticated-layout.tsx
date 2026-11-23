@@ -43,7 +43,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
       <SearchProvider>
         <SidebarProvider
           defaultOpen={defaultOpen}
-          className='bg-background min-h-svh flex-col [--app-header-height:4rem] [--console-page-height:calc(100svh-9.5rem)] [--sidebar-width:15rem] sm:[--console-page-height:calc(100svh-10rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
+          className='min-h-svh flex-col [--app-header-height:4rem] [--console-page-height:calc(100svh-9.5rem)] [--sidebar-width:15rem] has-data-[variant=inset]:bg-transparent sm:[--console-page-height:calc(100svh-10rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
           style={{ '--sidebar-width': '15rem' } as React.CSSProperties}
         >
           <SkipToMain />
