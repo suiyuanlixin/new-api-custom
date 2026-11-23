@@ -328,7 +328,7 @@ export function ThroughputBarChart(props: {
   const { textColor, gridColor } = getChartThemeTokens(resolvedTheme)
   const { customization } = useThemeCustomization()
   const barRadius = useThemeRadiusPx(
-    '--radius-sm',
+    '--corner-row',
     `${customization.preset}:${customization.radius}`
   )
 

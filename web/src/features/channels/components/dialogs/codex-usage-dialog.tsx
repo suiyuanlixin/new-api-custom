@@ -578,7 +578,7 @@ function RateLimitGroupSection(props: RateLimitGroupSectionProps) {
   const statusBadge = getUsageStatusBadge(props.source?.rate_limit, t)
 
   return (
-    <section className='bg-muted/40 flex flex-col gap-3 rounded-xl p-3'>
+    <section className='bg-muted/40 flex flex-col gap-3 p-3'>
       <SectionHeading title={props.title} description={props.description}>
         {statusBadge}
       </SectionHeading>
@@ -1181,7 +1181,7 @@ export function CodexUsageDialog({
         <Collapsible
           open={showResetCredits}
           onOpenChange={handleResetCreditsOpenChange}
-          className='rounded-lg border'
+          className='border'
         >
           <CollapsibleTrigger
             render={
@@ -1277,7 +1277,7 @@ export function CodexUsageDialog({
         <Collapsible
           open={showRawJson}
           onOpenChange={setShowRawJson}
-          className='rounded-lg border'
+          className='border'
         >
           <CollapsibleTrigger
             render={

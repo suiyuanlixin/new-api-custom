@@ -87,7 +87,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
 
   return (
     <StaticDataTable
-      className='focus-visible:outline-ring overflow-x-auto rounded-none border-0 focus-visible:-outline-offset-2'
+      className='focus-visible:outline-ring overflow-x-auto border-0 focus-visible:-outline-offset-2'
       containerProps={{
         role: 'region',
         'aria-label': t('Session rules table'),

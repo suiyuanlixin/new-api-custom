@@ -1038,7 +1038,7 @@ function GroupOverrideRules({
                       {userGroupData.overrides.length > 0 && (
                         <div className='border-t'>
                           <StaticDataTable
-                            className='rounded-none border-0'
+                            className='border-0'
                             data={userGroupData.overrides}
                             getRowKey={(override) => override.targetGroup}
                             columns={[

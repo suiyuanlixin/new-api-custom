@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useState } from 'react'
 
 export function resolveThemeRadiusPx(
-  cssVariable = '--radius-md'
+  cssVariable = '--corner-control'
 ): number | undefined {
   if (typeof document === 'undefined') return undefined
 
@@ -29,7 +29,7 @@ export function resolveThemeRadiusPx(
   probe.style.position = 'absolute'
   probe.style.visibility = 'hidden'
 
-  document.documentElement.appendChild(probe)
+  document.body.appendChild(probe)
   const resolvedRadius = getComputedStyle(probe).borderTopLeftRadius
   probe.remove()
 
@@ -38,7 +38,7 @@ export function resolveThemeRadiusPx(
 }
 
 export function useThemeRadiusPx(
-  cssVariable = '--radius-md',
+  cssVariable = '--corner-control',
   refreshKey?: string
 ): number | undefined {
   const [radius, setRadius] = useState<number | undefined>()

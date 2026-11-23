@@ -37,7 +37,7 @@ export function Hero(props: { isAuthenticated: boolean }) {
   const docs = typeof status?.docs_link === 'string' && status.docs_link.trim()
 
   return (
-    <section className='editorial-cover mx-auto flex w-full max-w-7xl items-end px-4 pt-20 pb-4 sm:px-8 sm:pt-28 sm:pb-10 md:pb-14'>
+    <section className='editorial-cover mx-auto flex w-full max-w-7xl items-end px-4 pt-18 pb-6 sm:px-8 sm:pt-24 sm:pb-14 md:pb-18'>
       <div className='flex w-full min-w-0 flex-col items-start sm:pt-7'>
         <p className='text-muted-foreground mb-5 font-mono text-xs'>
           {t('AI Application Infrastructure Foundation')}
@@ -57,8 +57,9 @@ export function Hero(props: { isAuthenticated: boolean }) {
         </dl>
         <div className='mt-7 flex flex-wrap items-center gap-2.5'>
           <Button
+            shape='entry'
             size='lg'
-            className='h-11 rounded-full px-5'
+            className='h-11 px-5'
             render={
               <Link to={props.isAuthenticated ? '/dashboard' : '/sign-up'} />
             }

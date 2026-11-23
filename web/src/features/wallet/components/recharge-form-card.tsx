@@ -16,15 +16,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Gift, Loader2, Receipt, WalletCards } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Loader2,
+  Receipt,
+  Ticket,
+  WalletCards,
+} from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TitledCard } from '@/components/ui/titled-card'
@@ -52,6 +58,10 @@ import type {
   WaffoPayMethod,
 } from '../types'
 import { CreemProductsSection } from './creem-products-section'
+
+const redemptionFormLayout = '@container grid gap-2 px-3 py-4 sm:px-5'
+const redemptionControlsLayout =
+  'grid min-w-0 gap-2 @min-[17rem]:grid-cols-[minmax(0,1fr)_auto]'
 
 interface RechargeFormCardProps {
   topupInfo: TopupInfo | null
@@ -155,10 +165,13 @@ export function RechargeFormCard({
             {/* Preset Amounts Skeleton */}
             <div className='space-y-3'>
               <Skeleton className='h-3 w-16' />
-              <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+              <div className='grid grid-cols-2 gap-1.5 sm:gap-3 md:grid-cols-4'>
                 {Array.from({ length: 8 }, (_, index) => `preset-${index}`).map(
                   (key) => (
-                    <Skeleton key={key} className='h-[72px] rounded-lg' />
+                    <Skeleton
+                      key={key}
+                      className='rounded-control h-16 sm:h-[72px]'
+                    />
                   )
                 )}
               </div>
@@ -175,20 +188,29 @@ export function RechargeFormCard({
               <Skeleton className='h-3 w-32' />
               <div className='flex flex-wrap gap-3'>
                 {['primary', 'secondary', 'tertiary'].map((key) => (
-                  <Skeleton key={key} className='h-10 w-24 rounded-lg' />
+                  <Skeleton key={key} className='rounded-control h-10 w-24' />
                 ))}
               </div>
             </div>
           </div>
 
           {/* Redemption Code Section Skeleton */}
-          <div className='space-y-3 border-t pt-8'>
-            <Skeleton className='h-3 w-24' />
-            <div className='flex gap-2'>
-              <Skeleton className='h-10 flex-1' />
-              <Skeleton className='h-10 w-20' />
+          {redemptionEnabled && (
+            <div className='editorial-section bg-paper' aria-hidden='true'>
+              {topupLink && (
+                <div className='bg-surface-inset border-rule flex min-h-14 items-center border-b px-3 sm:px-5'>
+                  <Skeleton className='h-5 w-36' />
+                </div>
+              )}
+              <div className={redemptionFormLayout}>
+                <Skeleton className='h-4 w-24' />
+                <div className={redemptionControlsLayout}>
+                  <Skeleton className='rounded-control h-10' />
+                  <Skeleton className='rounded-control h-10 @min-[17rem]:w-20' />
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
     )
@@ -248,7 +270,7 @@ export function RechargeFormCard({
                           key={preset.value}
                           variant='outline'
                           className={cn(
-                            'flex min-h-16 flex-col items-start rounded-lg px-3 py-2.5 text-left whitespace-normal sm:min-h-[72px] sm:p-4',
+                            'flex min-h-16 flex-col items-start px-3 py-2.5 text-left whitespace-normal sm:min-h-[72px] sm:p-4',
                             selectedPreset === preset.value
                               ? 'border-foreground bg-foreground/5 dark:border-foreground dark:bg-foreground/10'
                               : 'border-muted'
@@ -356,7 +378,7 @@ export function RechargeFormCard({
                               ? `${method.name}. ${disabledReason}`
                               : method.name
                           }
-                          className='min-h-14 min-w-0 justify-start gap-2 rounded-lg px-3 py-2 text-left'
+                          className='min-h-14 min-w-0 justify-start gap-2 px-3 py-2 text-left'
                         >
                           {paymentLoading === method.type ? (
                             <Loader2 className='h-4 w-4 animate-spin' />
@@ -454,7 +476,7 @@ export function RechargeFormCard({
                                 ? `${method.name}. ${disabledReason}`
                                 : method.name
                             }
-                            className='min-h-14 min-w-0 justify-start gap-2 rounded-lg px-3 py-2 text-left'
+                            className='min-h-14 min-w-0 justify-start gap-2 px-3 py-2 text-left'
                           >
                             {methodIcon}
                             <span className='flex min-w-0 flex-col items-start gap-0.5'>
@@ -515,58 +537,58 @@ export function RechargeFormCard({
 
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
-        <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
-          <div>
-            <Label
-              htmlFor='redemption-code'
-              className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
+        <div className='editorial-section bg-paper'>
+          {topupLink && (
+            <Item
+              render={
+                <a href={topupLink} target='_blank' rel='noopener noreferrer' />
+              }
+              className='bg-surface-inset text-foreground border-rule [a]:hover:bg-surface-hover min-h-14 flex-nowrap gap-3 border-0 border-b px-3 py-3 focus-visible:ring-inset sm:px-5'
             >
+              <Ticket
+                aria-hidden='true'
+                className='text-muted-foreground size-5 shrink-0'
+              />
+              <ItemContent className='min-w-0'>
+                <ItemTitle className='line-clamp-none block font-serif text-lg font-semibold wrap-anywhere group-hover/item:underline'>
+                  {t('Get a Redemption Code')}
+                </ItemTitle>
+              </ItemContent>
+              <span
+                aria-hidden='true'
+                className='border-rule flex h-7 shrink-0 items-center border-s border-dashed ps-3 sm:ps-5'
+              >
+                <ArrowUpRight className='size-5' />
+              </span>
+            </Item>
+          )}
+          <form
+            aria-labelledby='wallet-redemption-title'
+            className={redemptionFormLayout}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!redeeming) onRedeem()
+            }}
+          >
+            <Label id='wallet-redemption-title' htmlFor='redemption-code'>
               {t('Redeem codes')}
             </Label>
-          </div>
-          {topupLink && (
-            <a
-              href={topupLink}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='focus-visible:outline-ring flex min-h-[66px] items-center justify-between gap-4 rounded-lg border border-amber-500/60 bg-amber-500/10 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 sm:py-3.5'
-            >
-              <span className='flex min-w-0 items-center gap-3'>
-                <IconBadge tone='warning' size='title'>
-                  <Gift />
-                </IconBadge>
-                <span className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='text-foreground text-sm font-semibold'>
-                    {t('Get a Redemption Code')}
-                  </span>
-                  <span className='text-muted-foreground text-xs'>
-                    {t('Purchase a code to add balance, then enter it below.')}
-                  </span>
-                </span>
-              </span>
-              <span className='inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-amber-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-amber-700'>
-                {t('Get one here')}
-              </span>
-            </a>
-          )}
-          <div className='grid grid-cols-[minmax(0,1fr)_auto] gap-2'>
-            <Input
-              id='redemption-code'
-              value={redemptionCode}
-              onChange={(e) => onRedemptionCodeChange(e.target.value)}
-              placeholder={t('Enter your redemption code')}
-              className='bg-muted/30 h-9 min-w-0 rounded-full px-3.5'
-            />
-            <Button
-              onClick={onRedeem}
-              disabled={redeeming}
-              variant='outline'
-              className='h-9 rounded-full px-4'
-            >
-              {redeeming && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
-              {t('Redeem')}
-            </Button>
-          </div>
+            <div className={redemptionControlsLayout}>
+              <Input
+                id='redemption-code'
+                value={redemptionCode}
+                onChange={(e) => onRedemptionCodeChange(e.target.value)}
+                placeholder={t('Enter your redemption code')}
+                className='h-10 px-3'
+              />
+              <Button type='submit' disabled={redeeming} className='h-10 px-4'>
+                {redeeming && (
+                  <Loader2 aria-hidden='true' className='size-4 animate-spin' />
+                )}
+                {t('Redeem')}
+              </Button>
+            </div>
+          </form>
         </div>
       ) : (
         <Alert className='border-t'>

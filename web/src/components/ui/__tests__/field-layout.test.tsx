@@ -20,6 +20,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
+import { Badge } from '../badge'
 import { Button } from '../button'
 import { Combobox } from '../combobox'
 import { FormItem } from '../form'
@@ -33,6 +34,32 @@ import {
 } from '../select'
 import { Tabs, TabsList, TabsTrigger } from '../tabs'
 import { Toggle } from '../toggle'
+
+it('reserves the pill for the entry action, not routine primary and secondary actions', () => {
+  render(
+    <>
+      <Button shape='entry' render={<a href='/dashboard' />}>
+        Open dashboard
+      </Button>
+      <Button>Save</Button>
+      <Button variant='outline'>Cancel</Button>
+      <Input aria-label='Name' />
+      <Badge>Active</Badge>
+    </>
+  )
+  const entry = screen.getByRole('button', { name: 'Open dashboard' })
+  expect(entry).toHaveAttribute('href', '/dashboard')
+  expect(entry).toHaveClass('rounded-full')
+  expect(screen.getByText('Active')).toHaveClass('rounded-full')
+  for (const control of [
+    screen.getByRole('button', { name: 'Save' }),
+    screen.getByRole('button', { name: 'Cancel' }),
+    screen.getByRole('textbox'),
+  ]) {
+    expect(control).toHaveClass('rounded-control')
+    expect(control).not.toHaveClass('rounded-full')
+  }
+})
 
 it('carries the compact control corners through tab strips and the opened select', async () => {
   const user = userEvent.setup()

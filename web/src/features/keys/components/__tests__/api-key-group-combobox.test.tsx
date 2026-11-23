@@ -220,7 +220,7 @@ describe('API key group combobox Auto effect', () => {
     expect(triggerRatio).toHaveClass(
       'relative',
       'overflow-visible',
-      'rounded-md',
+      'rounded-full',
       'h-5',
       'min-w-12'
     )

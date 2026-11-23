@@ -1225,7 +1225,7 @@ function ProviderGroupPricingSection(
                   </span>
                 </div>
                 <StaticDataTable
-                  className='rounded-none border-0'
+                  className='border-0'
                   tableClassName='text-sm'
                   headerRowClassName='hover:bg-transparent'
                   data={dynamicTiers}
@@ -1312,7 +1312,7 @@ function ProviderGroupPricingSection(
                       {t('Price examples')}
                     </div>
                     <StaticDataTable
-                      className='rounded-none border-0'
+                      className='border-0'
                       tableClassName='text-sm'
                       headerRowClassName='hover:bg-transparent'
                       data={usageExampleRows}
@@ -1399,7 +1399,7 @@ function ProviderGroupPricingSection(
       {!props.hideTitle && <SectionTitle>{t('Pricing by Group')}</SectionTitle>}
       <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
       <StaticDataTable
-        className='-mx-4 rounded-none border-0 sm:mx-0'
+        className='-mx-4 border-0 sm:mx-0'
         tableClassName='text-sm'
         headerRowClassName='hover:bg-transparent'
         data={availableGroups}

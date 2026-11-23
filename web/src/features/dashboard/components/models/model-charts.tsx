@@ -61,7 +61,7 @@ export function ModelCharts(props: ModelChartsProps) {
   const { resolvedTheme } = useTheme()
   const { customization } = useThemeCustomization()
   const chartRadius = useThemeRadiusPx(
-    '--radius-md',
+    '--corner-row',
     `${customization.preset}:${customization.radius}`
   )
   const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(

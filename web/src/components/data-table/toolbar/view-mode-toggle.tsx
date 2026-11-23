@@ -82,13 +82,14 @@ export function DataTableViewModeToggle(props: DataTableViewModeToggleProps) {
             <TooltipTrigger
               render={
                 <Button
+                  shape='row'
                   type='button'
                   variant={isActive ? 'default' : 'ghost'}
                   size='icon-sm'
                   onClick={() => props.onChange(segment.value)}
                   aria-label={segment.tooltip}
                   aria-pressed={isActive}
-                  className='rounded-row h-full w-7'
+                  className='h-full w-7'
                 >
                   <Icon className='size-3.5' />
                 </Button>

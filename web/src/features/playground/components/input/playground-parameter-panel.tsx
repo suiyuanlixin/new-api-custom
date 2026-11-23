@@ -225,10 +225,7 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
             <p>{t('Parameters')}</p>
           </TooltipContent>
         </Tooltip>
-        <SheetContent
-          className='rounded-t-control max-h-[85vh] overflow-hidden'
-          side='bottom'
-        >
+        <SheetContent className='max-h-[85vh] overflow-hidden' side='bottom'>
           <SheetHeader>
             <SheetTitle>{t('Parameter settings')}</SheetTitle>
           </SheetHeader>

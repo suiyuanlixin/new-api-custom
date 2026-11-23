@@ -40,7 +40,7 @@ export type NodeProps = ComponentProps<typeof Card> & {
 export const Node = ({ handles, className, ...props }: NodeProps) => (
   <Card
     className={cn(
-      'node-container relative size-full h-auto w-sm gap-0 rounded-md p-0',
+      'node-container relative size-full h-auto w-sm gap-0 p-0',
       className
     )}
     {...props}
@@ -55,7 +55,7 @@ export type NodeHeaderProps = ComponentProps<typeof CardHeader>
 
 export const NodeHeader = ({ className, ...props }: NodeHeaderProps) => (
   <CardHeader
-    className={cn('bg-secondary gap-0.5 rounded-t-md border-b p-3!', className)}
+    className={cn('bg-secondary gap-0.5 border-b p-3!', className)}
     {...props}
   />
 )
@@ -84,7 +84,7 @@ export type NodeFooterProps = ComponentProps<typeof CardFooter>
 
 export const NodeFooter = ({ className, ...props }: NodeFooterProps) => (
   <CardFooter
-    className={cn('bg-secondary rounded-b-md border-t p-3!', className)}
+    className={cn('bg-secondary border-t p-3!', className)}
     {...props}
   />
 )

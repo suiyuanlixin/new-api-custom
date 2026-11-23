@@ -830,7 +830,7 @@ export function AdvancedCustomEditorDialog({
                     return next
                   })
                 }
-                className='rounded-md border'
+                className='border'
               >
                 <CollapsibleTrigger
                   render={
@@ -1166,7 +1166,7 @@ function RouteGroupEditor({
   return (
     <section
       className={cn(
-        'border-border overflow-hidden rounded-md border',
+        'border-border overflow-hidden border',
         groupHasError && 'border-destructive/60'
       )}
     >

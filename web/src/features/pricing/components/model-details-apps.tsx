@@ -29,6 +29,7 @@ import {
   StaticDataTable,
   staticDataTableClassNames as tableStyles,
 } from '@/components/data-table'
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
 import {
@@ -46,23 +47,22 @@ const COMPACT_NUMBER = new Intl.NumberFormat(undefined, {
 function RankBadge(props: { rank: number }) {
   const rank = props.rank
   const isPodium = rank <= 3
-  const palette =
-    rank === 1
-      ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-      : rank === 2
-        ? 'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300'
-        : rank === 3
-          ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300'
-          : 'bg-muted text-muted-foreground'
   return (
-    <span
+    <Badge
+      variant='secondary'
       className={cn(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold tabular-nums',
-        palette
+        'size-7 shrink-0 p-0 font-mono text-xs font-bold tabular-nums',
+        'bg-muted text-muted-foreground',
+        rank === 1 &&
+          'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+        rank === 2 &&
+          'bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
+        rank === 3 &&
+          'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300'
       )}
     >
       {isPodium ? <Trophy className='size-3.5' /> : rank}
-    </span>
+    </Badge>
   )
 }
 
@@ -70,23 +70,20 @@ function GrowthChip(props: { value: number }) {
   const value = props.value
   const isUp = value > 0
   const isDown = value < 0
-  const palette = isUp
-    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-    : isDown
-      ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-      : 'bg-muted text-muted-foreground'
-  const Icon = isUp ? ArrowUpRight : isDown ? ArrowDownRight : null
+  const Icon = isUp ? ArrowUpRight : ArrowDownRight
   const formatted = `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
   return (
-    <span
+    <Badge
+      variant='secondary'
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums',
-        palette
+        'bg-muted text-muted-foreground gap-0.5 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums',
+        isUp && 'bg-success/10 text-success',
+        isDown && 'bg-destructive/10 text-destructive'
       )}
     >
-      {Icon && <Icon className='size-3' />}
+      {(isUp || isDown) && <Icon className='size-3' />}
       {formatted}
-    </span>
+    </Badge>
   )
 }
 
@@ -113,7 +110,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
 
   if (apps.length === 0) {
     return (
-      <div className='text-muted-foreground rounded-lg border p-6 text-center text-sm'>
+      <div className='text-muted-foreground border p-6 text-center text-sm'>
         {t('No app usage data available for this model.')}
       </div>
     )
@@ -124,7 +121,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
   return (
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-        <div className='bg-muted/20 rounded-lg border p-3'>
+        <div className='bg-muted/20 border p-3'>
           <div className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
             {t('Tracked apps')}
           </div>
@@ -135,7 +132,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
             {t('Top integrations using this model')}
           </p>
         </div>
-        <div className='bg-muted/20 rounded-lg border p-3'>
+        <div className='bg-muted/20 border p-3'>
           <div className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
             {t('Monthly tokens')}
           </div>
@@ -146,7 +143,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
             {t('Aggregated across the apps below')}
           </p>
         </div>
-        <div className='bg-muted/20 rounded-lg border p-3'>
+        <div className='bg-muted/20 border p-3'>
           <div className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
             {t('#1 by usage')}
           </div>
@@ -161,7 +158,6 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
       </div>
 
       <StaticDataTable
-        className='rounded-lg'
         tableClassName='text-sm'
         headerRowClassName={tableStyles.compactHeaderRow}
         data={apps}

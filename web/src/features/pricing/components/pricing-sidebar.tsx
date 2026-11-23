@@ -92,12 +92,13 @@ function FilterChip(props: {
 }) {
   return (
     <Button
+      shape='flush'
       type='button'
       variant='ghost'
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='aria-pressed:border-foreground aria-pressed:text-foreground h-auto max-w-full gap-1.5 rounded-none border-0 border-b-2 border-transparent px-1 py-1 text-xs aria-pressed:font-semibold'
+      className='aria-pressed:border-foreground aria-pressed:text-foreground h-auto max-w-full gap-1.5 border-0 border-b-2 border-transparent px-1 py-1 text-xs aria-pressed:font-semibold'
       title={props.option.label}
     >
       {props.option.icon && (

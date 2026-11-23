@@ -558,11 +558,12 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
             <div className='divide-rule divide-y'>
               {groups.map((group) => (
                 <Button
+                  shape='flush'
                   key={group.value}
                   variant='ghost'
                   onClick={() => handleGroupChange(group.value)}
                   className={cn(
-                    'hover:bg-surface-hover flex h-auto w-full items-center justify-between rounded-none p-4 text-left whitespace-normal',
+                    'hover:bg-surface-hover flex h-auto w-full items-center justify-between p-4 text-left whitespace-normal',
                     selectedGroup === group.value && 'bg-surface-inset'
                   )}
                 >

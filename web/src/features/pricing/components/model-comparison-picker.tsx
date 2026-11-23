@@ -99,11 +99,12 @@ export function ModelComparisonPicker(props: {
         aria-describedby={props.unavailable ? `${props.id}-error` : undefined}
         trigger={
           <Button
+            shape='flush'
             render={<div />}
             nativeButton={false}
             role='combobox'
             variant='outline'
-            className='border-rule hover:bg-surface-hover data-popup-open:border-ring relative block h-auto w-full overflow-hidden rounded-none border-x-0 border-y bg-transparent p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
+            className='border-rule hover:bg-surface-hover data-popup-open:border-ring relative block h-auto w-full overflow-hidden border-x-0 border-y bg-transparent p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
           >
             {props.model ? (
               <ModelCard

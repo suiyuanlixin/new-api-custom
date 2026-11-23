@@ -40,10 +40,10 @@ export function DocsLoadingSkeleton() {
                   <Skeleton className='h-7 w-14' />
                 </div>
                 <div className='flex shrink-0 items-center gap-1 lg:hidden'>
-                  <Skeleton className='size-9 rounded-lg' />
-                  <Skeleton className='size-9 rounded-lg' />
+                  <Skeleton className='rounded-control size-9' />
+                  <Skeleton className='rounded-control size-9' />
                 </div>
-                <Skeleton className='hidden h-11 w-full rounded-xl lg:block' />
+                <Skeleton className='rounded-control hidden h-11 w-full lg:block' />
               </CardHeader>
             </Card>
             <Card data-card-hover='false' className='hidden gap-0 py-2 lg:flex'>

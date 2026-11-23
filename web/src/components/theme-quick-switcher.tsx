@@ -43,6 +43,7 @@ export function ThemeQuickSwitcher() {
           className='border-rule bg-surface-inset rounded-control inline-flex w-auto items-center gap-1.5 border px-1.5 py-1'
         >
           <Button
+            shape='row'
             variant='ghost'
             size='icon'
             role='radio'
@@ -50,7 +51,7 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'system'}
             onClick={() => setTheme('system')}
             className={cn(
-              'relative size-7 rounded-row',
+              'relative size-7',
               theme === 'system' && 'text-accent-foreground'
             )}
           >
@@ -70,6 +71,7 @@ export function ThemeQuickSwitcher() {
             <Monitor className='relative z-10 size-[0.95rem]' />
           </Button>
           <Button
+            shape='row'
             variant='ghost'
             size='icon'
             role='radio'
@@ -77,7 +79,7 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'light'}
             onClick={() => setTheme('light')}
             className={cn(
-              'relative size-7 rounded-row',
+              'relative size-7',
               theme === 'light' && 'text-accent-foreground'
             )}
           >
@@ -97,6 +99,7 @@ export function ThemeQuickSwitcher() {
             <Sun className='relative z-10 size-[0.95rem]' />
           </Button>
           <Button
+            shape='row'
             variant='ghost'
             size='icon'
             role='radio'
@@ -104,7 +107,7 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'dark'}
             onClick={() => setTheme('dark')}
             className={cn(
-              'relative size-7 rounded-row',
+              'relative size-7',
               theme === 'dark' && 'text-accent-foreground'
             )}
           >

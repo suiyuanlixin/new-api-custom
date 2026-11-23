@@ -222,7 +222,7 @@ export function DataTableBulkActions<TData>({
           >
             <Badge
               variant='default'
-              className='rounded-control min-w-8'
+              className='min-w-8'
               aria-label={t('{{count}} selected', { count: selectedCount })}
             >
               {selectedCount}

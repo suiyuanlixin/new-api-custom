@@ -41,32 +41,23 @@ For commercial licensing, please contact support@quantumnous.com
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
-    background: var(--paper);
+    background: var(--background);
     color: #17212e;
     font-family: ui-monospace, monospace;
     --tide-glow: #0040ff;
-    --background-veil-opacity: 0.66;
-    --background-cover-veil-opacity: 0.34;
   }
 
   .dark .site-background {
     color: #c3cedd;
     --tide-glow: #1aadff;
-    --background-veil-opacity: 0.72;
-    --background-cover-veil-opacity: 0.42;
   }
 
-  /* Keep the glyph field legible without letting it compete with the UI. */
   .site-background::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: var(--paper);
-    opacity: var(--background-veil-opacity);
-  }
-
-  #root:has(.editorial-cover) .site-background::after {
-    opacity: var(--background-cover-veil-opacity);
+    background: var(--background);
+    opacity: 0.06;
   }
 
   @media print {
@@ -280,6 +271,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 @utility max-w-container-lg {
   max-width: 1536px;
+}
+
+/* Bare rounded in older control and inline-code styles follows the same preference. */
+@layer utilities {
+  .rounded {
+    border-radius: var(--corner-control);
+  }
 }
 
 @utility no-scrollbar {

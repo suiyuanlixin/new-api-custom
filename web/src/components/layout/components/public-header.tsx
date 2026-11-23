@@ -121,16 +121,16 @@ export function PublicHeader(props: PublicHeaderProps) {
       src={systemLogo}
       loading={loading}
       logoLoaded={logoLoaded}
-      className='size-full rounded-lg object-contain'
+      className='size-full object-contain'
     />
   )
   if (customLogo) logoContent = customLogo
-  if (loading) logoContent = <Skeleton className='size-full rounded-lg' />
+  if (loading) logoContent = <Skeleton className='size-full rounded-full' />
 
   let authContent = (
     <Button
       size='sm'
-      className='rounded-control h-8 px-3.5 text-xs font-medium'
+      className='h-8 px-3.5 text-xs font-medium'
       render={<Link to='/sign-in' />}
     >
       {t('Sign in')}
@@ -147,23 +147,23 @@ export function PublicHeader(props: PublicHeaderProps) {
         container,
         ...container.querySelectorAll<HTMLElement>('*'),
       ]) {
-        if (element.scrollTop > 20) scrolledViewports.add(element)
+        if (element.scrollTop > 0) scrolledViewports.add(element)
       }
     }
-    // Console pages have nested scroll viewports. Track only active ones so
-    // scrolling a table horizontally cannot expand an already compact header.
+    // A custom scroll root stays covered until all of its vertically scrolled
+    // viewports return to the top; a horizontal scroll must not clear it.
     const onScroll = (event?: Event) => {
       if (!container) {
-        setScrolled(window.scrollY > 20)
+        setScrolled(window.scrollY > 0)
         return
       }
       if (event?.target instanceof HTMLElement) {
         const viewport = event.target
-        if (viewport.scrollTop > 20) scrolledViewports.add(viewport)
+        if (viewport.scrollTop > 0) scrolledViewports.add(viewport)
         else scrolledViewports.delete(viewport)
       }
       for (const viewport of scrolledViewports) {
-        if (!container.contains(viewport) || viewport.scrollTop <= 20) {
+        if (!container.contains(viewport) || viewport.scrollTop <= 0) {
           scrolledViewports.delete(viewport)
         }
       }
@@ -271,27 +271,20 @@ export function PublicHeader(props: PublicHeaderProps) {
     <>
       <header
         className={cn(
-          'pointer-events-none fixed inset-x-0 top-0 z-50',
+          'fixed inset-x-0 top-0 z-50 h-16 border-b motion-safe:transition-colors motion-safe:ease-out',
+          scrolled || mobileOpen
+            ? 'border-rule bg-paper'
+            : 'border-transparent bg-transparent',
           props.className
         )}
       >
         <div
           className={cn(
-            'pointer-events-auto mx-auto transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            scrolled
-              ? 'max-w-[52rem] px-3 pt-3'
-              : 'max-w-7xl px-4 pt-0 md:px-6',
-            !scrolled && props.containerClassName
+            'mx-auto h-full max-w-7xl px-4 md:px-6',
+            props.containerClassName
           )}
         >
-          <nav
-            className={cn(
-              'flex items-center justify-between gap-2 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              scrolled
-                ? 'bg-paper border-rule h-12 border-b pr-1.5 pl-4'
-                : 'h-16 bg-transparent px-2'
-            )}
-          >
+          <nav className='flex h-full items-center justify-between gap-2 px-2'>
             {props.leftContent}
             {/* Logo */}
             <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>

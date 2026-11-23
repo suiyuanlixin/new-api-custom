@@ -598,9 +598,10 @@ export function BalanceCell({ channel }: { channel: Channel }) {
             render={
               isInferenceChannel ? (
                 <Button
+                  shape='marker'
                   variant='ghost'
                   size='sm'
-                  className='h-auto rounded-full p-0'
+                  className='h-auto p-0'
                   aria-haspopup='dialog'
                   onClick={handleClickUpdate}
                 >

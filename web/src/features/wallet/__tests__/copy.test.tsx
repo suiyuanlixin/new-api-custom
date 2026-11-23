@@ -16,7 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -126,43 +127,61 @@ it.each([
   }
 )
 
-it('renders the redemption purchase link as a prominent wallet action', () => {
-  render(
-    <I18nextProvider i18n={i18n}>
-      <RechargeFormCard
-        topupInfo={{
-          enable_online_topup: false,
-          enable_stripe_topup: false,
-          pay_methods: [],
-          min_topup: 1,
-          stripe_min_topup: 1,
-          amount_options: [],
-          discount: {},
-        }}
-        presetAmounts={[]}
-        selectedPreset={null}
-        topupAmount={1}
-        paymentAmount={0}
-        calculating={false}
-        paymentLoading={null}
-        redemptionCode=''
-        redeeming={false}
-        topupLink='https://example.com/redeem'
-        onSelectPreset={vi.fn()}
-        onTopupAmountChange={vi.fn()}
-        onPaymentMethodSelect={vi.fn()}
-        onRedemptionCodeChange={vi.fn()}
-        onRedeem={vi.fn()}
-      />
-    </I18nextProvider>
-  )
+it.each([true, false])(
+  'places the optional purchase row before the keyboard-accessible redemption form: %s',
+  async (withLink) => {
+    const onRedeem = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <I18nextProvider i18n={i18n}>
+        <RechargeFormCard
+          topupInfo={{
+            enable_online_topup: false,
+            enable_stripe_topup: false,
+            pay_methods: [],
+            min_topup: 1,
+            stripe_min_topup: 1,
+            amount_options: [],
+            discount: {},
+          }}
+          presetAmounts={[]}
+          selectedPreset={null}
+          topupAmount={1}
+          paymentAmount={0}
+          calculating={false}
+          paymentLoading={null}
+          redemptionCode='sample-code'
+          redeeming={false}
+          topupLink={withLink ? 'https://example.com/redeem' : undefined}
+          onSelectPreset={vi.fn()}
+          onTopupAmountChange={vi.fn()}
+          onPaymentMethodSelect={vi.fn()}
+          onRedemptionCodeChange={vi.fn()}
+          onRedeem={onRedeem}
+        />
+      </I18nextProvider>
+    )
 
-  const link = screen.getByRole('link', { name: /获取兑换码.*点此获取/ })
-  expect(link).toHaveAttribute('href', 'https://example.com/redeem')
-  expect(link).toHaveClass('min-h-[66px]', 'rounded-lg', 'border-amber-500/60')
-  expect(link).toHaveTextContent('获取兑换码')
-  expect(link).toHaveTextContent('购买兑换码后，在下方输入即可添加余额。')
-  expect(link).toHaveTextContent('点此获取')
-  expect(screen.getByLabelText('兑换码')).toBeVisible()
-  expect(link.querySelector('svg')).toBeTruthy()
-})
+    const form = within(screen.getByRole('form', { name: '兑换码' }))
+    const input = form.getByRole('textbox', { name: '兑换码' })
+    if (withLink) {
+      await user.tab()
+      const link = screen.getByRole('link', { name: '获取兑换码' })
+      expect(link).toHaveFocus()
+      expect(form.queryByRole('link')).not.toBeInTheDocument()
+      expect(link).toHaveAttribute('href', 'https://example.com/redeem')
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    } else {
+      expect(
+        screen.queryByRole('link', { name: '获取兑换码' })
+      ).not.toBeInTheDocument()
+    }
+    await user.tab()
+    expect(input).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onRedeem).toHaveBeenCalledTimes(1)
+    await user.tab()
+    expect(form.getByRole('button', { name: '兑换额度' })).toHaveFocus()
+  }
+)

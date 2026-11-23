@@ -296,7 +296,7 @@ export function ViewDetailsDialog({
               </div>
             ) : null}
 
-            <Collapsible className='rounded-lg border p-3'>
+            <Collapsible className='border p-3'>
               <CollapsibleTrigger className='cursor-pointer text-sm font-medium'>
                 {t('Raw JSON')}
               </CollapsibleTrigger>

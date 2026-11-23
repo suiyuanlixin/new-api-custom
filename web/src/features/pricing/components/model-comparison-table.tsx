@@ -92,7 +92,6 @@ export function ModelComparisonTable(props: {
   return (
     <div className='space-y-4'>
       <StaticDataTable<ComparisonRow>
-        className='rounded-xl'
         tableProps={{ 'aria-label': t('Model price comparison') }}
         tableClassName='min-w-[600px] table-fixed [&_td]:px-5 [&_td]:py-5 [&_th]:h-auto [&_th]:px-5 [&_th]:py-5 [&_[data-comparison-price]]:font-mono [&_[data-comparison-price]]:text-lg [&_[data-comparison-price]]:font-semibold'
         columns={[

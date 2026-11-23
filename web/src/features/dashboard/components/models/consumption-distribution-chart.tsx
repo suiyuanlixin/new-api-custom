@@ -63,7 +63,7 @@ export function ConsumptionDistributionChart(
   const { resolvedTheme } = useTheme()
   const { customization } = useThemeCustomization()
   const chartRadius = useThemeRadiusPx(
-    '--radius-md',
+    '--corner-row',
     `${customization.preset}:${customization.radius}`
   )
   const [chartType, setChartType] = useState<ConsumptionDistributionChartType>(

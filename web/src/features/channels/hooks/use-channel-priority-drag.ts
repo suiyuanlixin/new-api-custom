@@ -431,7 +431,7 @@ export function useChannelPriorityDrag(options: DragOptions) {
           height: current.table ? 'auto' : `${origin.height}px`,
           pointerEvents: 'none',
           background: 'var(--card)',
-          borderRadius: 'var(--radius)',
+          borderRadius: 'var(--corner-control)',
           boxShadow: '0 12px 28px #0003',
           outline: '1px solid var(--primary)',
           overflow: 'hidden',

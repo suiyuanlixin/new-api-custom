@@ -63,7 +63,7 @@ export function UsageSchemaTable(props: UsageSchemaTableProps) {
   )
 
   return (
-    <div className='overflow-x-auto rounded-md border'>
+    <div className='overflow-x-auto border'>
       <Table>
         <TableHeader>
           <TableRow>

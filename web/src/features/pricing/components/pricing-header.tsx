@@ -50,7 +50,7 @@ export function PricingHeader(props: PricingHeaderProps) {
     actions = (
       <>
         <Skeleton aria-hidden='true' className='h-7.5 w-56 max-w-full' />
-        <Skeleton aria-hidden='true' className='h-11 w-full rounded-xl' />
+        <Skeleton aria-hidden='true' className='rounded-control h-11 w-full' />
       </>
     )
   } else {

@@ -145,7 +145,7 @@ export const QueueItemAction = ({
 }: QueueItemActionProps) => (
   <Button
     className={cn(
-      'text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground size-auto rounded p-1 opacity-0 transition-opacity group-hover:opacity-100',
+      'text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground size-auto p-1 opacity-0 transition-opacity group-hover:opacity-100',
       className
     )}
     size='icon'

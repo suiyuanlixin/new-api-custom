@@ -253,32 +253,27 @@ it('uses a sidebar title and documentation search field while exposing only the 
   ).not.toBeInTheDocument()
 })
 
-it('shrinks the shared header with the document flow and ignores independent sidebar or table scrolling', async () => {
+it('shows the full-width header surface only when the document scrolls, not the sidebar or table', async () => {
   await renderConsole()
   const header = screen.getByRole('banner')
-  const nav = within(header).getByRole('navigation')
   const content = screen.getByText('Key management content').parentElement
   const sidebar = document.querySelector('[data-sidebar=content]')
   if (!content || !sidebar) {
     throw new Error('Expected page and sidebar viewports')
   }
-  expect(header).not.toHaveClass('bg-card')
-  expect(nav).toHaveClass('h-16', 'bg-transparent')
+  expect(header).toHaveClass('bg-transparent', 'border-transparent')
   fireEvent.scroll(sidebar, { target: { scrollTop: 100 } })
-  expect(nav).toHaveClass('h-16')
   fireEvent.scroll(content, { target: { scrollLeft: 100, scrollTop: 0 } })
-  expect(nav).toHaveClass('h-16')
   fireEvent.scroll(content, { target: { scrollTop: 80 } })
-  expect(nav).toHaveClass('h-16')
-  vi.stubGlobal('scrollY', 80)
+  expect(header).toHaveClass('bg-transparent')
+  vi.stubGlobal('scrollY', 1)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'border-b', 'bg-paper')
-  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
+  expect(header).toHaveClass('inset-x-0', 'bg-paper', 'border-b', 'border-rule')
   fireEvent.scroll(sidebar, { target: { scrollTop: 0 } })
-  expect(nav).toHaveClass('h-12')
-  vi.stubGlobal('scrollY', 20)
+  expect(header).toHaveClass('bg-paper')
+  vi.stubGlobal('scrollY', 0)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16', 'bg-transparent')
+  expect(header).toHaveClass('bg-transparent', 'border-transparent')
 })
 
 it.each([390, 800, 1280])(
@@ -416,21 +411,19 @@ it('fits the table page to the visible area when the mobile keyboard changes the
   await waitFor(() => expect(page).toHaveStyle({ height: '460px' }))
 })
 
-it('preserves the public header shrink behavior when the browser window scrolls', async () => {
+it('keeps the public navigation aligned on restored scroll and when returning to the top', async () => {
+  vi.stubGlobal('scrollY', 80)
   await renderConsole(true)
   const header = screen.getByRole('banner')
-  const nav = within(header).getByRole('navigation')
+  const docs = within(header).getByRole('link', { name: 'Docs' })
   expect(header.firstElementChild).toHaveClass('max-w-7xl')
-  expect(header).not.toHaveClass('bg-card')
-  expect(nav).toHaveClass('h-16', 'bg-transparent')
-  vi.stubGlobal('scrollY', 80)
-  fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'border-b', 'bg-paper')
-  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
+  expect(header).toHaveClass('fixed', 'top-0', 'h-16', 'bg-paper')
+  docs.focus()
   vi.stubGlobal('scrollY', 0)
   fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16', 'bg-transparent')
-  expect(header).not.toHaveClass('bg-card')
+  expect(header.firstElementChild).toHaveClass('max-w-7xl')
+  expect(header).toHaveClass('fixed', 'top-0', 'h-16', 'bg-transparent')
+  expect(docs).toHaveFocus()
 })
 
 it('collapses and expands the console sidebar from its own title card', async () => {
@@ -606,6 +599,7 @@ it('keeps closed mobile navigation out of the tab order and releases the page on
   const resize = mockMobileViewport()
   await renderConsole(true)
   const user = userEvent.setup()
+  const header = screen.getByRole('banner')
   const toggle = screen.getByRole('button', { name: 'Toggle navigation menu' })
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   const panel = document.querySelector<HTMLElement>(
@@ -615,11 +609,13 @@ it('keeps closed mobile navigation out of the tab order and releases the page on
   expect(panel).toHaveAttribute('inert')
   await user.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(header).toHaveClass('bg-paper', 'border-rule')
   expect(panel).not.toHaveAttribute('inert')
   await user.tab()
   expect(within(panel).getAllByRole('link')[0]).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(panel).toHaveAttribute('inert')
+  expect(header).toHaveClass('bg-transparent', 'border-transparent')
   expect(toggle).toHaveFocus()
   await user.click(toggle)
   resize(1280)

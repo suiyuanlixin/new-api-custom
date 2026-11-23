@@ -32,7 +32,7 @@ For commercial licensing, please contact support@quantumnous.com
   border: 1px solid
     color-mix(in oklch, var(--condition-accent) 25%, var(--border));
   border-inline-start: 3px solid var(--condition-accent);
-  border-radius: var(--radius-lg);
+  border-radius: 0;
 }
 
 .billing-condition-group[data-condition-kind='any'] {
@@ -104,7 +104,7 @@ For commercial licensing, please contact support@quantumnous.com
   padding: 0.625rem;
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-row);
   transition: border-color 150ms;
 }
 

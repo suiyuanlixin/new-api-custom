@@ -91,16 +91,24 @@ For commercial licensing, please contact support@quantumnous.com
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  /* A popup continues its trigger; rows inside it have a smaller corner. */
-  --radius-control: min(calc(var(--radius) / 4), 0.25rem);
-  --radius-row: min(calc(var(--radius) / 8), 0.125rem);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-control: var(--corner-control);
+  --radius-row: var(--corner-row);
+  /* Legacy size utilities must not introduce a third control shape. */
+  --radius-xs: var(--corner-row);
+  --radius-sm: var(--corner-row);
+  --radius-md: var(--corner-control);
+  --radius-lg: var(--corner-control);
+  --radius-xl: var(--corner-control);
+  --radius-2xl: var(--corner-control);
+  --radius-3xl: var(--corner-control);
+  --radius-4xl: var(--corner-control);
+}
+
+/* Preferences live on body; portaled menus must resolve the same values. */
+:root,
+body {
+  --corner-control: min(calc(var(--radius) / 4), 0.25rem);
+  --corner-row: min(calc(var(--radius) / 8), 0.125rem);
 }
 
 :root {

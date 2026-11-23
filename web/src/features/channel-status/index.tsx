@@ -245,7 +245,6 @@ export function ChannelStatus() {
                     {(search || activeStatus !== 'all') && (
                       <Button
                         variant='outline'
-                        className='rounded-lg'
                         onClick={() => {
                           setSearch('')
                           setStatus('all')

@@ -421,7 +421,7 @@ function TryResult(props: {
   let outcome: ReactNode
   if (result.rejected) {
     outcome = (
-      <div className='border-destructive/30 bg-destructive/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='border-destructive/30 bg-destructive/5 space-y-1 border p-3 text-sm'>
         <p className='text-destructive font-medium'>
           {t('This request would be refused')}
         </p>
@@ -433,7 +433,7 @@ function TryResult(props: {
     )
   } else if (failure) {
     outcome = (
-      <div className='border-warning/40 bg-warning/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='border-warning/40 bg-warning/5 space-y-1 border p-3 text-sm'>
         <p className='font-medium'>{failedTitle}</p>
         <p className='text-muted-foreground font-mono text-xs break-all'>
           {failure.error}
@@ -453,7 +453,7 @@ function TryResult(props: {
   let replyOutcome: ReactNode
   if (reply?.stopped) {
     replyOutcome = (
-      <div className='border-destructive/30 bg-destructive/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='border-destructive/30 bg-destructive/5 space-y-1 border p-3 text-sm'>
         <p className='text-destructive font-medium'>
           {t('This reply would be stopped')}
         </p>

@@ -71,7 +71,7 @@ export function RankingsHero(props: RankingsHeroProps) {
             <TabsTrigger
               key={period.id}
               value={period.id}
-              className='min-h-8 rounded-none px-3 group-data-horizontal/tabs:after:bottom-0'
+              className='min-h-8 px-3 group-data-horizontal/tabs:after:bottom-0'
             >
               {t(period.labelKey)}
             </TabsTrigger>

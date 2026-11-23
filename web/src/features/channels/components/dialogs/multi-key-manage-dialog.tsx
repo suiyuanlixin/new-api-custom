@@ -431,7 +431,7 @@ export function MultiKeyManageDialog({
             )}
             {!isLoading && !(keys.length === 0) && (
               <StaticDataTable
-                className='rounded-none border-0'
+                className='border-0'
                 tableClassName='min-w-[800px]'
                 data={keys}
                 getRowKey={(key) => key.index}

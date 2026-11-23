@@ -80,7 +80,7 @@ export function HeartbeatHistory(props: {
           (_, index) => (
             <span
               key={`empty-${index}`}
-              className='bg-muted h-5 rounded-[2px]'
+              className='bg-muted rounded-row h-5'
               aria-hidden='true'
             />
           )
@@ -102,9 +102,10 @@ export function HeartbeatHistory(props: {
               <TooltipTrigger
                 render={
                   <Button
+                    shape='row'
                     variant={null}
                     className={cn(
-                      'h-5 w-full min-w-0 origin-bottom rounded-[2px] border-0 p-0 transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 motion-reduce:transition-none',
+                      'h-5 w-full min-w-0 origin-bottom border-0 p-0 transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 motion-reduce:transition-none',
                       status.color,
                       heartbeat.status === 2 && 'h-3.5',
                       heartbeat.status === 3 && 'h-4'
