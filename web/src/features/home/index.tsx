@@ -26,10 +26,12 @@ export function Home() {
   const signedIn = useAuthStore((state) => !!state.auth.user)
   return (
     <PublicLayout showMainContainer={false} overlayHeader>
-      <main>
-        <Hero isAuthenticated={signedIn} />
-      </main>
-      <Footer />
+      <div className='flex min-h-dvh flex-col'>
+        <main className='flex flex-1'>
+          <Hero isAuthenticated={signedIn} />
+        </main>
+        <Footer />
+      </div>
     </PublicLayout>
   )
 }

@@ -37,8 +37,8 @@ export function Hero(props: { isAuthenticated: boolean }) {
   const docs = typeof status?.docs_link === 'string' && status.docs_link.trim()
 
   return (
-    <section className='editorial-cover mx-auto flex min-h-[82svh] w-full max-w-7xl items-end px-4 pt-28 pb-10 sm:px-8 md:pb-14'>
-      <div className='flex w-full min-w-0 flex-col items-start pt-5 sm:pt-7'>
+    <section className='editorial-cover mx-auto flex w-full max-w-7xl items-end px-4 pt-20 pb-4 sm:px-8 sm:pt-28 sm:pb-10 md:pb-14'>
+      <div className='flex w-full min-w-0 flex-col items-start sm:pt-7'>
         <p className='text-muted-foreground mb-5 font-mono text-xs'>
           {t('AI Application Infrastructure Foundation')}
         </p>
