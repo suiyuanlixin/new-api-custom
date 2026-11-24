@@ -80,7 +80,7 @@ export function HeartbeatHistory(props: {
           (_, index) => (
             <span
               key={`empty-${index}`}
-              className='bg-muted rounded-row h-5'
+              className='bg-muted rounded-row h-1'
               aria-hidden='true'
             />
           )
@@ -104,12 +104,7 @@ export function HeartbeatHistory(props: {
                   <Button
                     shape='row'
                     variant={null}
-                    className={cn(
-                      'h-5 w-full min-w-0 origin-bottom border-0 p-0 transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 motion-reduce:transition-none',
-                      status.color,
-                      heartbeat.status === 2 && 'h-3.5',
-                      heartbeat.status === 3 && 'h-4'
-                    )}
+                    className='h-full w-full min-w-0 items-end border-0 bg-transparent p-0 focus-visible:ring-2'
                   />
                 }
                 ref={(node) => {
@@ -138,7 +133,15 @@ export function HeartbeatHistory(props: {
                   event.preventDefault()
                   buttons.current[target]?.focus()
                 }}
-              />
+              >
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    'rounded-row pointer-events-none w-full origin-bottom group-hover/button:scale-y-110 group-focus-visible/button:scale-y-110 motion-safe:transition-transform',
+                    status.barClassName
+                  )}
+                />
+              </TooltipTrigger>
               <TooltipContent
                 id={tooltipId}
                 role='tooltip'

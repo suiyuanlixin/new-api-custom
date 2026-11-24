@@ -883,7 +883,7 @@ it('keeps missing and empty history neutral instead of inventing successful chec
       name: `Heartbeat history for ${name}`,
     })
     expect(within(history).queryByRole('button')).not.toBeInTheDocument()
-    expect(history.querySelector('.bg-emerald-500')).not.toBeInTheDocument()
+    expect(history.querySelector('.bg-success')).not.toBeInTheDocument()
     expect(history.querySelector('[aria-hidden="true"]')).toHaveClass(
       'bg-muted'
     )

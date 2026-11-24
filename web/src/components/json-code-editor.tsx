@@ -266,7 +266,7 @@ export function JsonCodeEditor({
   return (
     <div
       className={cn(
-        'border-input bg-background focus-within:border-ring focus-within:ring-ring/50 overflow-hidden rounded-lg border transition-colors focus-within:ring-3',
+        'border-input bg-background focus-within:border-ring focus-within:ring-ring overflow-hidden rounded-lg border transition-colors focus-within:ring-1',
         className
       )}
       data-form-root={dataFormRoot}
@@ -284,7 +284,7 @@ export function JsonCodeEditor({
           <span
             className={cn(
               'flex items-center gap-1 text-xs',
-              jsonStatus.isValid ? 'text-emerald-600' : 'text-destructive'
+              jsonStatus.isValid ? 'text-success' : 'text-destructive'
             )}
           >
             {jsonStatus.isValid ? (

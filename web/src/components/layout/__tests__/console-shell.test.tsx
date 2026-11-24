@@ -253,6 +253,35 @@ it('uses a sidebar title and documentation search field while exposing only the 
   ).not.toBeInTheDocument()
 })
 
+it.each([true, false])(
+  'never displays or fetches release information from the admin header (public layout: %s)',
+  async (publicPage) => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json([]))
+    vi.stubGlobal('fetch', fetchMock)
+    await renderConsole(publicPage)
+    const header = screen.getByRole('banner')
+    expect(header).not.toHaveTextContent('Unknown version')
+
+    const version = 'v1.2.3+custom-build'
+    await act(async () => {
+      clients[0].setQueryData<Record<string, unknown>>(
+        ['status'],
+        (status) => ({
+          ...status,
+          version,
+        })
+      )
+    })
+    expect(header).not.toHaveTextContent(version)
+    expect(
+      within(header).queryByRole('button', { name: /updates?|version/i })
+    ).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContainEqual(
+      expect.stringContaining('/releases')
+    )
+  }
+)
+
 it('shows the full-width header surface only when the document scrolls, not the sidebar or table', async () => {
   await renderConsole()
   const header = screen.getByRole('banner')
@@ -424,6 +453,38 @@ it('keeps the public navigation aligned on restored scroll and when returning to
   expect(header.firstElementChild).toHaveClass('max-w-7xl')
   expect(header).toHaveClass('fixed', 'top-0', 'h-16', 'bg-transparent')
   expect(docs).toHaveFocus()
+})
+
+it('identifies Console as the current section on nested pages in both versions of the masthead', async () => {
+  mockMobileViewport()
+  await renderConsole()
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByRole('link', { name: 'Console' })).toHaveAttribute(
+    'aria-current',
+    'location'
+  )
+  expect(header.getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+    'aria-current'
+  )
+  const toggle = header.getByRole('button', { name: 'Toggle navigation menu' })
+  await userEvent.setup().click(toggle)
+  const panel = document.querySelector<HTMLElement>(
+    `[id="${toggle.getAttribute('aria-controls')}"]`
+  )
+  if (!panel) throw new Error('Missing navigation index')
+  expect(within(panel).getByRole('link', { name: 'Console' })).toHaveAttribute(
+    'aria-current',
+    'location'
+  )
+  expect(within(panel).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+    'aria-current'
+  )
+  expect(
+    within(panel).getByRole('navigation', { name: 'Header navigation' })
+  ).toBeVisible()
+  expect(
+    within(panel).queryByRole('link', { name: 'Go to Dashboard' })
+  ).not.toBeInTheDocument()
 })
 
 it('collapses and expands the console sidebar from its own title card', async () => {
@@ -616,6 +677,10 @@ it('keeps closed mobile navigation out of the tab order and releases the page on
   await user.keyboard('{Escape}')
   expect(panel).toHaveAttribute('inert')
   expect(header).toHaveClass('bg-transparent', 'border-transparent')
+  expect(toggle).toHaveFocus()
+  await user.click(toggle)
+  await user.click(within(header).getByRole('button', { name: 'Close' }))
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(toggle).toHaveFocus()
   await user.click(toggle)
   resize(1280)

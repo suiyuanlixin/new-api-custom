@@ -151,8 +151,9 @@ const codeMirrorTheme = EditorView.theme({
     background: 'transparent',
     width: '100%',
   },
-  '.cm-focused': {
-    outline: 'none',
+  '&.cm-focused': {
+    outline: '2px solid var(--ring)',
+    outlineOffset: '-2px',
   },
   '.cm-gutters': {
     background: 'transparent',

@@ -28,11 +28,12 @@ import {
 } from '@/components/data-table'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
-import type { PricingModel, TokenUnit } from '../types'
+import type { CatalogPodium, PricingModel, TokenUnit } from '../types'
 import { usePricingColumns } from './pricing-columns'
 
 export interface PricingTableProps {
   models: PricingModel[]
+  podium?: CatalogPodium
   isLoading?: boolean
   priceRate?: number
   usdExchangeRate?: number
@@ -61,6 +62,7 @@ export function PricingTable(props: PricingTableProps) {
   })
 
   const columns = usePricingColumns({
+    podium: props.podium,
     tokenUnit,
     priceRate,
     usdExchangeRate,
@@ -76,6 +78,8 @@ export function PricingTable(props: PricingTableProps) {
     onPaginationChange: setPagination,
     manualPagination: false,
     withFilteredRowModel: false,
+    // The toolbar orders both catalog views before pagination.
+    enableSorting: false,
     withSortedRowModel: false,
     withFacetedRowModel: false,
   })

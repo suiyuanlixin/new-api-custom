@@ -21,7 +21,8 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useThemeCustomization } from '@/context/theme-customization-provider'
-import { getSuccessRateColor } from '@/features/performance-metrics/lib/format'
+import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
+import { useThemeColor } from '@/lib/theme-color'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -198,9 +199,16 @@ export function UptimeTrendChart(props: {
   const { t } = useTranslation()
   const { resolvedTheme, themeReady } = useChartTheme()
   const { textColor, gridColor } = getChartThemeTokens(resolvedTheme)
+  const excellent = useThemeColor('--success')
+  const good = useThemeColor('--success-secondary')
+  const warning = useThemeColor('--warning')
+  const critical = useThemeColor('--destructive')
 
   const spec = useMemo(() => {
-    if (props.series.length === 0) return null
+    if (!props.series.length || !excellent || !good || !warning || !critical) {
+      return null
+    }
+    const ink = { excellent, good, warning, critical, unknown: textColor }
 
     const rawData = props.series.map((point) => ({
       date: formatDayLabel(point.date),
@@ -224,7 +232,7 @@ export function UptimeTrendChart(props: {
       yField: 'uptime',
       smooth: true,
       line: {
-        style: { stroke: '#10b981', lineWidth: 2 },
+        style: { stroke: excellent, lineWidth: 2 },
       },
       point: {
         visible: true,
@@ -233,7 +241,7 @@ export function UptimeTrendChart(props: {
           stroke: '#ffffff',
           lineWidth: 1.5,
           fill: (datum: { uptime: number }) =>
-            getSuccessRateColor(datum.uptime),
+            ink[getSuccessRateLevel(datum.uptime)],
         },
       },
       tooltip: {
@@ -283,7 +291,16 @@ export function UptimeTrendChart(props: {
         },
       ],
     }
-  }, [gridColor, props.series, t, textColor])
+  }, [
+    critical,
+    excellent,
+    good,
+    gridColor,
+    props.series,
+    t,
+    textColor,
+    warning,
+  ])
 
   if (props.series.length === 0) {
     return (

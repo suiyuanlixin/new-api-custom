@@ -54,7 +54,7 @@ export function UpdateCheckerSection(props: UpdateCheckerSectionProps) {
             <div className='text-lg font-semibold'>{uptime}</div>
           </div>
         </div>
-        <SystemUpdateAction compact={false} />
+        <SystemUpdateAction />
       </div>
     </SettingsSection>
   )

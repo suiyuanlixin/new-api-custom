@@ -92,6 +92,10 @@ async function renderComparison(
   clients.push(client)
   client.setQueryData(['status'], { price: 0.5, usd_exchange_rate: 1 })
   client.setQueryData(['notice'], { success: true, data: '' })
+  client.setQueryData(['rankings', 'week'], {
+    success: true,
+    data: { models: [] },
+  })
   if (models) {
     client.setQueryData(['pricing'], {
       success: true,

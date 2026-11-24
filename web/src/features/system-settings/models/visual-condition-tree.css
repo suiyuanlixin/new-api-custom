@@ -109,7 +109,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .billing-condition-row:focus-within {
-  border-color: var(--condition-accent, var(--ring));
+  border-color: var(--ring);
 }
 
 .billing-condition-range {

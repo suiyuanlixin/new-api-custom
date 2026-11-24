@@ -16,13 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  CircleCheck,
-  CircleHelp,
-  CircleX,
-  RotateCw,
-  Search,
-} from 'lucide-react'
+import { ListFilter, RotateCw, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -57,6 +51,7 @@ import { cn } from '@/lib/utils'
 
 import { MonitorGroups } from './components/monitor-groups'
 import { getUptimeMonitorGroups } from './grouping'
+import { getMonitorStatus } from './status'
 
 export function ChannelStatus() {
   const { t, i18n } = useTranslation()
@@ -101,22 +96,22 @@ export function ChannelStatus() {
       title: t('Operational'),
       value: up,
       description: t('Latest reported status'),
-      icon: CircleCheck,
+      icon: getMonitorStatus(1).icon,
       iconTone: 'success' as const,
     },
     {
       title: t('Down'),
       value: down,
       description: t('Latest reported status'),
-      icon: CircleX,
+      icon: getMonitorStatus(0).icon,
       iconTone: 'destructive' as const,
     },
     {
       title: t('Other statuses'),
       value: monitors.length - up - down,
       description: t('Pending, maintenance, or unknown'),
-      icon: CircleHelp,
-      iconTone: 'warning' as const,
+      icon: ListFilter,
+      iconTone: 'neutral' as const,
     },
   ]
 

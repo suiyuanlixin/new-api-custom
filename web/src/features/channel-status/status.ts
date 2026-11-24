@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  CircleCheck,
+  Check,
   CircleHelp,
-  CircleX,
-  Clock3,
+  Hourglass,
+  Unplug,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,30 +30,35 @@ import { SUCCESS_RATE_DOT_CLASS } from '@/features/performance-metrics/lib/forma
 
 const STATUSES: Record<
   number,
-  { labelKey: string; variant: StatusVariant; color: string; icon: LucideIcon }
+  {
+    labelKey: string
+    variant: StatusVariant
+    barClassName: string
+    icon: LucideIcon
+  }
 > = {
   1: {
     labelKey: 'Operational',
-    icon: CircleCheck,
+    icon: Check,
     variant: 'success',
-    color: SUCCESS_RATE_DOT_CLASS.excellent,
+    barClassName: `h-5 ${SUCCESS_RATE_DOT_CLASS.excellent}`,
   },
   0: {
     labelKey: 'Down',
-    icon: CircleX,
+    icon: Unplug,
     variant: 'danger',
-    color: SUCCESS_RATE_DOT_CLASS.critical,
+    barClassName: `h-3 ${SUCCESS_RATE_DOT_CLASS.critical}`,
   },
   2: {
     labelKey: 'Pending',
-    icon: Clock3,
+    icon: Hourglass,
     variant: 'warning',
-    color: SUCCESS_RATE_DOT_CLASS.warning,
+    barClassName: `h-4 ${SUCCESS_RATE_DOT_CLASS.warning}`,
   },
   3: {
     labelKey: 'Maintenance',
     variant: 'info',
-    color: 'bg-info',
+    barClassName: 'h-3.5 bg-info',
     icon: Wrench,
   },
 }
@@ -64,7 +69,7 @@ export function getMonitorStatus(status: number) {
       labelKey: 'Unknown',
       icon: CircleHelp,
       variant: 'neutral' as const,
-      color: 'bg-muted-foreground/40',
+      barClassName: 'h-2 bg-muted-foreground/75',
     }
   )
 }

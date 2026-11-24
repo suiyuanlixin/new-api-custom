@@ -28,14 +28,15 @@ import {
   ENDPOINT_TYPES,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
+  type SortOption,
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
-import type { PricingModel, TokenUnit } from '../types'
+import type { CatalogPodium, PricingModel, TokenUnit } from '../types'
 
 type FilterState = {
   search?: string
-  sort?: string
+  sort?: SortOption
   vendor?: string
   group?: string
   quotaType?: string
@@ -53,11 +54,11 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[]) {
+export function useFilters(models: PricingModel[], podium: CatalogPodium) {
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
-    sort: search.sort,
+    sort: Object.values(SORT_OPTIONS).find((option) => option === search.sort),
     vendor: search.vendor,
     group: search.group,
     quotaType: search.quotaType,
@@ -70,7 +71,13 @@ export function useFilters(models: PricingModel[]) {
 
   const searchInput = filterState.search || ''
   const debouncedSearchInput = useDebounce(searchInput, 200)
-  const sortBy = filterState.sort || SORT_OPTIONS.NAME
+  const defaultSort = podium.size
+    ? SORT_OPTIONS.WEEKLY_LEADERS
+    : SORT_OPTIONS.NAME
+  const sortBy =
+    !filterState.sort || filterState.sort === SORT_OPTIONS.WEEKLY_LEADERS
+      ? defaultSort
+      : filterState.sort
   const vendorFilter = filterState.vendor || FILTER_ALL
   const groupFilter = filterState.group || FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
@@ -98,8 +105,7 @@ export function useFilters(models: PricingModel[]) {
     [updateFilters]
   )
   const setSortBy = useCallback(
-    (v: string) =>
-      updateFilters({ sort: v === SORT_OPTIONS.NAME ? undefined : v }),
+    (v: SortOption) => updateFilters({ sort: v }),
     [updateFilters]
   )
   const setVendorFilter = useCallback(
@@ -149,17 +155,22 @@ export function useFilters(models: PricingModel[]) {
   const filteredModels = useMemo(() => {
     if (!models || models.length === 0) return []
 
-    return filterAndSortModels(models, {
-      search: debouncedSearchInput,
-      vendor: vendorFilter,
-      group: groupFilter,
-      quotaType: quotaTypeFilter,
-      endpointType: endpointTypeFilter,
-      tag: tagFilter,
-      sortBy,
-    })
+    return filterAndSortModels(
+      models,
+      {
+        search: debouncedSearchInput,
+        vendor: vendorFilter,
+        group: groupFilter,
+        quotaType: quotaTypeFilter,
+        endpointType: endpointTypeFilter,
+        tag: tagFilter,
+        sortBy,
+      },
+      podium
+    )
   }, [
     models,
+    podium,
     debouncedSearchInput,
     vendorFilter,
     groupFilter,
@@ -205,6 +216,7 @@ export function useFilters(models: PricingModel[]) {
 
   return {
     searchInput,
+    requestedSort: filterState.sort,
     sortBy,
     vendorFilter,
     groupFilter,

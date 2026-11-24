@@ -27,7 +27,7 @@ import {
   type QuotaTypeOption,
   type SortOption,
 } from '../constants'
-import type { PricingModel } from '../types'
+import type { CatalogPodium, PricingModel } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
 import { visitExpression } from './billing-expression/types'
 import {
@@ -196,7 +196,8 @@ function getSortPrice(
  */
 export function sortModels(
   models: PricingModel[],
-  sortBy: string
+  sortBy: string,
+  podium?: CatalogPodium
 ): PricingModel[] {
   const sorted = [...models]
 
@@ -218,12 +219,13 @@ export function sortModels(
     return sorted
   }
 
-  switch (sortBy) {
-    case SORT_OPTIONS.NAME:
-      sorted.sort((a, b) =>
+  if (sortBy === SORT_OPTIONS.WEEKLY_LEADERS || sortBy === SORT_OPTIONS.NAME) {
+    const ranks = sortBy === SORT_OPTIONS.WEEKLY_LEADERS ? podium : undefined
+    sorted.sort(
+      (a, b) =>
+        (ranks?.get(a.model_name) ?? 4) - (ranks?.get(b.model_name) ?? 4) ||
         compareCatalogNames(a.model_name || '', b.model_name || '')
-      )
-      break
+    )
   }
 
   return sorted
@@ -242,7 +244,8 @@ export function filterAndSortModels(
     endpointType: string
     tag: string
     sortBy: string
-  }
+  },
+  podium?: CatalogPodium
 ): PricingModel[] {
   let result = filterBySearch(models, filters.search)
   result = filterByVendor(result, filters.vendor)
@@ -250,9 +253,7 @@ export function filterAndSortModels(
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
-  result = sortModels(result, filters.sortBy)
-
-  return result
+  return sortModels(result, filters.sortBy, podium)
 }
 
 /**

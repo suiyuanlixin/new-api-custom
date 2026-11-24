@@ -109,6 +109,10 @@ describe('pricing controls', () => {
       queryClients.push(client)
       client.setQueryData(['status'], {})
       client.setQueryData(['notice'], { success: true, data: '' })
+      client.setQueryData(['rankings', 'week'], {
+        success: true,
+        data: { models: [] },
+      })
       const modelName = 'provider/example-model'
       client.setQueryData(['perf-metrics', modelName], {
         success: true,
@@ -612,7 +616,10 @@ describe('pricing controls', () => {
     render(<PricingToolbar {...props} />)
     await user.click(screen.getByRole('button', { name: 'Name' }))
     await user.click(
-      screen.getByRole('menuitem', { name: 'Input Price: Low to High' })
+      screen.getByRole('menuitemradio', {
+        name: 'Input Price: Low to High',
+        checked: false,
+      })
     )
     expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
   })

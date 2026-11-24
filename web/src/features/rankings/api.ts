@@ -27,8 +27,18 @@ type RankingsResponse = {
 }
 
 export async function getRankings(
-  period: RankingPeriod
+  period: RankingPeriod,
+  options: { optional?: boolean; signal?: AbortSignal } = {}
 ): Promise<RankingsResponse> {
-  const res = await api.get('/api/rankings', { params: { period } })
+  const res = await api.get('/api/rankings', {
+    params: { period },
+    signal: options.signal,
+    // React Query deduplicates observers. Do not reuse an aborted request
+    // (or its redirect policy) when switching between the catalog and board.
+    disableDuplicate: true,
+    // An optional catalog decoration must not redirect a public page on a 401.
+    skipAuthRefresh: options.optional,
+    skipErrorHandler: options.optional,
+  })
   return res.data
 }

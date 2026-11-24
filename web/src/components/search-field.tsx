@@ -22,7 +22,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export const searchFieldControlClassName =
-  'border-rule text-foreground placeholder:text-muted-foreground h-11 w-full rounded-none border-0 border-b bg-transparent pr-18 pl-12 text-sm font-normal shadow-none transition-colors outline-none hover:border-foreground hover:bg-surface-hover focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-2'
+  'border-rule text-foreground placeholder:text-muted-foreground h-11 w-full rounded-none border-0 border-b bg-transparent pr-18 pl-12 text-sm font-normal shadow-none transition-colors outline-none hover:border-foreground hover:bg-surface-hover focus-visible:border-ring focus-visible:shadow-[inset_0_-1px_var(--ring)] focus-visible:ring-0'
 
 // The console Search requires SearchProvider; InputGroup addons focus an input.
 // Share the public search appearance while allowing an input or dialog trigger.

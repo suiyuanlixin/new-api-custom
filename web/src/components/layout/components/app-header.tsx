@@ -36,6 +36,7 @@ type AppHeaderProps = {
 export function AppHeader(props: AppHeaderProps) {
   return (
     <PublicHeader
+      activeSectionHref='/dashboard'
       navLinks={props.navLinks}
       showNavigation={props.showTopNav}
       showNotifications={props.showNotifications}

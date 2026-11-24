@@ -36,6 +36,7 @@ import {
 } from './components'
 import { PricingHeader } from './components/pricing-header'
 import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
+import { useCatalogPodium } from './hooks/use-catalog-podium'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
@@ -57,9 +58,11 @@ export function Pricing() {
     priceRate,
     usdExchangeRate,
   } = usePricingData()
+  const podium = useCatalogPodium(models)
 
   const {
     searchInput,
+    requestedSort,
     sortBy,
     vendorFilter,
     groupFilter,
@@ -85,7 +88,7 @@ export function Pricing() {
     availableTags,
     clearFilters,
     clearSearch,
-  } = useFilters(models || [])
+  } = useFilters(models, podium)
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
@@ -129,6 +132,7 @@ export function Pricing() {
       return (
         <ModelCardGrid
           models={filteredModels}
+          podium={podium}
           onModelClick={handleModelClick}
           onModelCompare={(modelName) => {
             void navigate({
@@ -136,7 +140,7 @@ export function Pricing() {
               search: {
                 first: modelName,
                 search: searchInput || undefined,
-                sort: sortBy,
+                sort: requestedSort,
                 vendor: vendorFilter,
                 quotaType: quotaTypeFilter,
                 endpointType: endpointTypeFilter,
@@ -160,6 +164,7 @@ export function Pricing() {
     return (
       <PricingTable
         models={filteredModels}
+        podium={podium}
         priceRate={priceRate}
         usdExchangeRate={usdExchangeRate}
         tokenUnit={tokenUnit}
@@ -195,7 +200,7 @@ export function Pricing() {
                     to='/pricing/compare'
                     search={{
                       search: searchInput || undefined,
-                      sort: sortBy,
+                      sort: requestedSort,
                       vendor: vendorFilter,
                       group: groupFilter,
                       quotaType: quotaTypeFilter,
@@ -243,6 +248,7 @@ export function Pricing() {
             <main className='min-w-0 space-y-4'>
               <PricingToolbar
                 filteredCount={filteredModels.length}
+                hasWeeklyLeaders={podium.size > 0}
                 totalCount={models?.length}
                 sortBy={sortBy}
                 onSortChange={setSortBy}

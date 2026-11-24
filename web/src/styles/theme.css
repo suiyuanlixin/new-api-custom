@@ -41,6 +41,9 @@ For commercial licensing, please contact support@quantumnous.com
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
     'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 
+  /* Match the profile avatar (size-6) without changing the button targets. */
+  --spacing-masthead-icon: calc(var(--spacing) * 6);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -59,16 +62,27 @@ For commercial licensing, please contact support@quantumnous.com
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  /* Editorial medal inks, separate from operational status colors. */
+  --color-medal-gold: var(--medal-gold);
+  --color-medal-silver: var(--medal-silver);
+  --color-medal-bronze: var(--medal-bronze);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
+  --color-success-secondary: var(--success-secondary);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  /* bg-success etc. paint signals and tints; text/borders use the darker inks above. */
+  --background-color-success: var(--success-fill);
+  --background-color-success-secondary: var(--success-secondary-fill);
+  --background-color-warning: var(--warning-fill);
+  --background-color-destructive: var(--destructive-fill);
+  --background-color-info: var(--info-fill);
   --color-neutral: var(--neutral);
   --color-neutral-foreground: var(--neutral-foreground);
   --color-border: var(--border);
@@ -131,22 +145,33 @@ body {
   --secondary: #cdd7e2;
   --secondary-foreground: #233346;
   --muted: #d4dce6;
+  --medal-gold: #76510d;
+  --medal-silver: #46586d;
+  --medal-bronze: #804a34;
   --muted-foreground: #495767;
   --accent: var(--surface-hover);
   --accent-foreground: oklch(0.145 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.596 0.145 163.225);
-  --success-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.681 0.162 75.834);
-  --warning-foreground: oklch(0.145 0 0);
-  --info: oklch(0.588 0.158 241.966);
-  --info-foreground: oklch(0.985 0 0);
+  /* Status inks are independent of the accent or chart palette of a preset. */
+  --destructive: #902b29;
+  --success: #105b37;
+  --success-secondary: #36572a;
+  --warning: #704805;
+  --info: #295272;
+  --destructive-fill: #bf4943;
+  --success-fill: #2b8554;
+  --success-secondary-fill: #617e45;
+  --warning-fill: #a07508;
+  --info-fill: #517a98;
+  --destructive-foreground: #fff;
+  --success-foreground: #fff;
+  --warning-foreground: #100e07;
+  --info-foreground: #fff;
   --neutral: oklch(0.708 0 0);
   --neutral-foreground: oklch(0.145 0 0);
   --border: #bdc8d5;
   --input: #b0becd;
-  --ring: oklch(0.708 0.16 249.003);
+  /* Focus is neutral ink in every palette, separate from selection and errors. */
+  --ring: #565656;
   --chart-1: oklch(0.72 0.18 250);
   --chart-2: oklch(0.65 0.15 200);
   --chart-3: oklch(0.7 0.12 280);
@@ -162,7 +187,7 @@ body {
   --sidebar-accent: var(--surface-hover);
   --sidebar-accent-foreground: #17212e;
   --sidebar-border: oklch(0.93 0 0);
-  --sidebar-ring: oklch(0.58 0.2 250);
+  --sidebar-ring: var(--ring);
   --skeleton-base: oklch(0.97 0 0);
   --skeleton-highlight: oklch(0.985 0 0);
 }
@@ -183,22 +208,31 @@ body {
   --secondary: #242c35;
   --secondary-foreground: #d9e0e8;
   --muted: #222932;
+  --medal-gold: #e8c77d;
+  --medal-silver: #bdcbdc;
+  --medal-bronze: #e1ad91;
   --muted-foreground: #adb7c4;
   --accent: var(--surface-hover);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.696 0.17 162.48);
-  --success-foreground: oklch(0.145 0 0);
-  --warning: oklch(0.769 0.188 70.08);
-  --warning-foreground: oklch(0.145 0 0);
-  --info: oklch(0.613 0.14 239.919);
-  --info-foreground: oklch(0.145 0 0);
+  --destructive: #ef9b8f;
+  --success: #81c49b;
+  --success-secondary: #abc58d;
+  --warning: #e3ba64;
+  --info: #9cbfda;
+  --destructive-fill: var(--destructive);
+  --success-fill: var(--success);
+  --success-secondary-fill: var(--success-secondary);
+  --warning-fill: var(--warning);
+  --info-fill: var(--info);
+  --destructive-foreground: #171c23;
+  --success-foreground: #171c23;
+  --warning-foreground: #171c23;
+  --info-foreground: #171c23;
   --neutral: oklch(0.76 0 0);
   --neutral-foreground: oklch(0.155 0 0);
   --border: #323b46;
   --input: #475260;
-  --ring: oklch(0.554 0.148 250.726);
+  --ring: #c4c4c4;
   --chart-1: oklch(0.76 0.14 250);
   --chart-2: oklch(0.76 0.13 200);
   --chart-3: oklch(0.76 0.13 285);
@@ -211,7 +245,7 @@ body {
   --sidebar-accent: var(--surface-hover);
   --sidebar-accent-foreground: #e9eef4;
   --sidebar-border: oklch(1 0 0 / 11%);
-  --sidebar-ring: oklch(0.7 0.17 250);
+  --sidebar-ring: var(--ring);
   --skeleton-base: oklch(0.335 0 0);
   --skeleton-highlight: oklch(0.44 0 0);
 }

@@ -20,6 +20,9 @@ For commercial licensing, please contact support@quantumnous.com
 // Pricing Types
 // ----------------------------------------------------------------------------
 
+export type PodiumRank = 1 | 2 | 3
+export type CatalogPodium = ReadonlyMap<string, PodiumRank>
+
 export type PricingVendor = {
   id: number
   name: string

@@ -254,12 +254,12 @@ export const MJ_TASK_TYPE_MAPPINGS: Record<string, StatusMapping> = {
  * MjProxy task status mappings
  */
 export const MJ_STATUS_MAPPINGS: Record<string, StatusMapping> = {
-  [MJ_TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'green' },
+  [MJ_TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'success' },
   [MJ_TASK_STATUS.NOT_START]: { label: 'Not Started', variant: 'neutral' },
-  [MJ_TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'yellow' },
-  [MJ_TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'blue' },
-  [MJ_TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'red' },
-  [MJ_TASK_STATUS.MODAL]: { label: 'Waiting', variant: 'amber' },
+  [MJ_TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'warning' },
+  [MJ_TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'info' },
+  [MJ_TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'danger' },
+  [MJ_TASK_STATUS.MODAL]: { label: 'Waiting', variant: 'warning' },
 }
 
 /**
@@ -310,12 +310,12 @@ export const TASK_ACTION_MAPPINGS: Record<string, StatusMapping> = {
  * Task status mappings
  */
 export const TASK_STATUS_MAPPINGS: Record<string, StatusMapping> = {
-  [TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'green' },
+  [TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'success' },
   [TASK_STATUS.NOT_START]: { label: 'Not Started', variant: 'neutral' },
-  [TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'yellow' },
-  [TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'blue' },
-  [TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'red' },
-  [TASK_STATUS.QUEUED]: { label: 'Queued', variant: 'orange' },
+  [TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'warning' },
+  [TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'info' },
+  [TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'danger' },
+  [TASK_STATUS.QUEUED]: { label: 'Queued', variant: 'warning' },
   [TASK_STATUS.UNKNOWN]: { label: 'Unknown', variant: 'neutral' },
 }
 

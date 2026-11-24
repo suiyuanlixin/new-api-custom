@@ -42,10 +42,12 @@ import { isTokenBasedModel } from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
-import type { PricingModel, PriceType, TokenUnit } from '../types'
+import type { PodiumRank, PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import { ModelRankMark } from './model-rank-mark'
 
 export interface ModelCardProps {
+  rank?: PodiumRank
   model: PricingModel
   onClick?: (modelName: string) => void
   compact?: boolean
@@ -279,6 +281,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         props.compact && 'h-auto gap-2 border-0 py-3'
       )}
     >
+      {props.rank && (
+        <div className='after:bg-rule mx-2 flex items-center gap-2 after:h-px after:w-10'>
+          <ModelRankMark rank={props.rank} />
+        </div>
+      )}
       <CatalogCardHeader
         title={props.model.model_name}
         subtitle={props.model.vendor_name}
