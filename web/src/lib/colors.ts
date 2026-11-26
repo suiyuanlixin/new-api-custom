@@ -35,82 +35,57 @@ export type SemanticColor =
   | 'grey'
   | 'slate'
 
-export const colorToBgClass: Record<SemanticColor, string> = {
-  blue: 'bg-blue-500',
-  green: 'bg-green-500',
-  cyan: 'bg-cyan-500',
-  purple: 'bg-purple-500',
-  pink: 'bg-pink-500',
-  red: 'bg-red-500',
-  orange: 'bg-orange-500',
-  amber: 'bg-amber-500',
-  yellow: 'bg-yellow-500',
-  lime: 'bg-lime-500',
-  'light-green': 'bg-green-400',
-  teal: 'bg-teal-500',
-  'light-blue': 'bg-sky-400',
-  indigo: 'bg-indigo-500',
-  violet: 'bg-violet-500',
-  grey: 'bg-gray-400',
-  slate: 'bg-slate-500',
+// Legacy color names are configuration/API values. Map them to categorical
+// inks, not to success, warning or failure (a group name has no status).
+const categoryInks: Record<SemanticColor, string> = {
+  blue: '[--category-ink:var(--chart-1)]',
+  green: '[--category-ink:var(--chart-3)]',
+  cyan: '[--category-ink:var(--chart-8)]',
+  purple: '[--category-ink:var(--chart-4)]',
+  pink: '[--category-ink:var(--chart-7)]',
+  red: '[--category-ink:var(--chart-2)]',
+  orange: '[--category-ink:var(--chart-2)]',
+  amber: '[--category-ink:var(--chart-10)]',
+  yellow: '[--category-ink:var(--chart-5)]',
+  lime: '[--category-ink:var(--chart-9)]',
+  'light-green': '[--category-ink:var(--chart-3)]',
+  teal: '[--category-ink:var(--chart-8)]',
+  'light-blue': '[--category-ink:var(--chart-11)]',
+  indigo: '[--category-ink:var(--chart-6)]',
+  violet: '[--category-ink:var(--chart-12)]',
+  grey: '[--category-ink:var(--chart-other)]',
+  slate: '[--category-ink:var(--chart-other)]',
 }
 
-export const avatarColorMap: Record<SemanticColor, string> = {
-  blue: 'bg-chart-1/10 text-chart-1',
-  green: 'bg-success/10 text-success',
-  cyan: 'bg-chart-2/10 text-chart-2',
-  purple: 'bg-chart-4/10 text-chart-4',
-  pink: 'bg-chart-5/10 text-chart-5',
-  red: 'bg-destructive/10 text-destructive',
-  orange: 'bg-warning/10 text-warning',
-  amber: 'bg-warning/10 text-warning',
-  yellow: 'bg-warning/10 text-warning',
-  lime: 'bg-chart-3/10 text-chart-3',
-  'light-green': 'bg-success/10 text-success',
-  teal: 'bg-chart-2/10 text-chart-2',
-  'light-blue': 'bg-info/10 text-info',
-  indigo: 'bg-chart-1/10 text-chart-1',
-  violet: 'bg-chart-4/10 text-chart-4',
-  grey: 'bg-muted text-muted-foreground',
-  slate: 'bg-muted text-muted-foreground',
+function categoryClasses(material: string): Record<SemanticColor, string> {
+  return Object.fromEntries(
+    Object.entries(categoryInks).map(([name, ink]) => [
+      name,
+      `${ink} ${material}`,
+    ])
+  ) as Record<SemanticColor, string>
 }
+
+export const colorToBgClass = categoryClasses('bg-category-swatch')
+export const colorToTextClass = categoryClasses('text-category-ink')
+export const avatarColorMap = categoryClasses(
+  'bg-category-swatch/10 text-category-ink'
+)
 
 export function getAvatarColorClass(name: string): string {
   return avatarColorMap[stringToColor(name)]
 }
 
 export function getBgColorClass(color?: string): string {
-  if (!color) return colorToBgClass.blue
-  return (
-    (colorToBgClass as Record<string, string>)[color] || colorToBgClass.blue
-  )
+  return color && Object.hasOwn(colorToBgClass, color)
+    ? colorToBgClass[color as SemanticColor]
+    : colorToBgClass.blue
 }
 
-/**
- * Chart color palette - Modern gradient colors compatible with light/dark themes
- * Uses HSL format for better theme adaptation
- */
-export const CHART_COLORS = [
-  'hsl(217, 91%, 60%)', // blue
-  'hsl(142, 76%, 36%)', // green
-  'hsl(38, 92%, 50%)', // amber
-  'hsl(258, 90%, 66%)', // violet
-  'hsl(330, 81%, 60%)', // pink
-  'hsl(189, 94%, 43%)', // cyan
-  'hsl(25, 95%, 53%)', // orange
-  'hsl(239, 84%, 67%)', // indigo
-  'hsl(173, 80%, 40%)', // teal
-  'hsl(271, 91%, 65%)', // purple
-  'hsl(199, 89%, 48%)', // sky
-  'hsl(280, 65%, 60%)', // fuchsia
-] as const
-
-/**
- * Get a chart color by index (cycles through the palette)
- */
-export function getChartColor(index: number): string {
-  return CHART_COLORS[index % CHART_COLORS.length]
-}
+export const chartSeriesTokens = Array.from(
+  { length: 12 },
+  (_, i) => `--chart-${i + 1}`
+)
 
 /**
  * Announcement status types

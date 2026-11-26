@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { GroupBadge } from '@/components/group-badge'
-import { StatusBadge, type StatusVariant } from '@/components/status-badge'
+import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
@@ -169,7 +169,7 @@ export function CommonLogMobileCard<TData>(props: {
           <div className='flex min-w-0 flex-col items-start justify-between gap-1'>
             <StatusBadge
               label={t(config.label)}
-              variant={config.color as StatusVariant}
+              variant={config.color}
               copyable={false}
               showDot
               className='h-5 px-0 text-xs'

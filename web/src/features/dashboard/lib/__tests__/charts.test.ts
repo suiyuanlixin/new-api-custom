@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'vitest'
 
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import { chartSeriesColors, fallbackChartPalette } from '@/lib/chart-palette'
 import type { TimeGranularity } from '@/lib/time'
 
 import { processChartData, processUserChartData } from '../charts'
@@ -152,5 +153,43 @@ describe.each(cases)('dashboard $granularity chart chronology', (scenario) => {
         )
       ).toEqual([0, 0, 0, 0, 0, 0, 8])
     }
+  })
+})
+
+test('uses the same series ink for a category across dashboard charts, reserving the neutral ink for rollups', () => {
+  const palette = {
+    ...fallbackChartPalette,
+    series: ['#476b78', '#945b43'],
+    other: '#747c83',
+  }
+  const data = ['z', 'a', 'z'].map((name, i) => ({
+    created_at: 1_700_000_000 + i * 86400,
+    model_name: name,
+    username: name,
+    quota: 500000,
+    count: 1,
+  }))
+  const models = processChartData(data, 'day', undefined, undefined, palette)
+  for (const spec of [
+    models.spec_pie,
+    models.spec_area,
+    models.spec_line,
+    models.spec_rank_bar,
+    models.spec_model_line,
+  ]) {
+    expect(spec.color.specified).toEqual({
+      a: '#476b78',
+      z: '#945b43',
+      Other: '#747c83',
+    })
+  }
+  const users = processUserChartData(data, 'day', undefined, 10, palette)
+  for (const spec of [users.spec_user_rank, users.spec_user_trend]) {
+    expect(spec.color.specified).toEqual({ a: '#476b78', z: '#945b43' })
+  }
+  expect(chartSeriesColors(['z', 'Others', 'a'], palette, 'Others')).toEqual({
+    a: '#476b78',
+    z: '#945b43',
+    Others: '#747c83',
   })
 })

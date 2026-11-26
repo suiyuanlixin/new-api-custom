@@ -136,7 +136,7 @@ export function ModelComparison() {
                   )}
                   disableHoverEffect
                   className='shadow-none'
-                  contentClassName='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'
+                  contentClassName='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-x-8 md:gap-y-3'
                   action={
                     <Button
                       variant='outline'

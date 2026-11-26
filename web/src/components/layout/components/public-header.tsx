@@ -17,13 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import {
   useCallback,
   useEffect,
   useId,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,12 +34,13 @@ import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNotifications } from '@/hooks/use-notifications'
@@ -54,6 +56,7 @@ import { HeaderLogo } from './header-logo'
 import { NavLinkItem } from './nav-link-item'
 
 const AUTH_PROMPT_SECONDS = 5
+const mastheadDividerClass = 'bg-rule h-4 data-vertical:self-center'
 
 type AuthPromptTarget = {
   title: string
@@ -121,10 +124,19 @@ export function PublicHeader(props: PublicHeaderProps) {
       ? dynamicLinks
       : navLinks.map((link) => ({ ...link, title: t(link.title) }))
   const links = props.showNavigation === false ? [] : configuredLinks
-  const showMenuAction =
-    showAuthButtons &&
-    (!isAuthenticated || !links.some((link) => link.href === '/dashboard'))
-  const hasMobileMenu = links.length > 0 || showMenuAction
+  // Keep the official bottom action without listing the same destination twice.
+  const actionHref = isAuthenticated ? '/dashboard' : '/sign-in'
+  const mobileAction = showAuthButtons
+    ? {
+        ...links.find((link) => !link.external && link.href === actionHref),
+        href: actionHref,
+        title: isAuthenticated ? t('Go to Dashboard') : t('Sign in'),
+      }
+    : null
+  const mobileLinks = mobileAction
+    ? links.filter((link) => link.external || link.href !== mobileAction.href)
+    : links
+  const hasMobileMenu = mobileLinks.length > 0 || !!mobileAction
 
   let logoContent: ReactNode = (
     <HeaderLogo
@@ -132,27 +144,35 @@ export function PublicHeader(props: PublicHeaderProps) {
       alt=''
       loading={loading}
       logoLoaded={logoLoaded}
-      className={cn(
-        'size-full rounded-none object-contain',
-        // Compensate for transparent padding in the bundled mark only.
-        systemLogo === DEFAULT_LOGO && 'scale-115'
-      )}
+      className={
+        systemLogo === DEFAULT_LOGO ? '-translate-y-[0.5px]' : undefined
+      }
     />
   )
-  if (customLogo) logoContent = customLogo
-  if (loading) logoContent = <Skeleton className='size-full rounded-full' />
+  if (customLogo) {
+    logoContent = (
+      <span className='h-masthead-icon flex max-w-[4em] shrink-0 items-center [&>*]:h-full [&>*]:max-w-full'>
+        {customLogo}
+      </span>
+    )
+  }
+  if (loading) {
+    logoContent = <Skeleton className='h-masthead-icon aspect-[2.26]' />
+  }
 
   let authContent = (
     <Button
       size='sm'
-      className='h-8 px-3.5 text-xs font-medium'
+      className='ms-2 h-8 px-3.5 text-xs font-medium'
       render={<Link to='/sign-in' />}
     >
       {t('Sign in')}
     </Button>
   )
   if (isAuthenticated) authContent = <ProfileDropdown />
-  if (loading) authContent = <Skeleton className='rounded-control h-8 w-20' />
+  if (loading) {
+    authContent = <Skeleton className='rounded-control ms-2 h-8 w-20' />
+  }
 
   useEffect(() => {
     const container = props.scrollContainerRef?.current
@@ -319,22 +339,26 @@ export function PublicHeader(props: PublicHeaderProps) {
             <Link
               to={homeUrl}
               aria-label={displaySiteName}
-              className='focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2'
+              className='font-display focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-3 text-[1.25rem] leading-none font-semibold focus-visible:outline-2 focus-visible:outline-offset-2'
             >
-              <div className='size-masthead-icon flex shrink-0 items-center justify-center [&>*]:max-h-full [&>*]:max-w-full'>
-                {logoContent}
-              </div>
-              <span
-                className='max-w-48 truncate font-serif text-lg leading-none font-semibold lg:text-xl'
-                title={displaySiteName}
-              >
+              {logoContent}
+              <span className='max-w-48 truncate' title={displaySiteName}>
                 {loading ? <Skeleton className='h-4 w-16' /> : displaySiteName}
               </span>
             </Link>
 
             {/* Desktop nav */}
             {links.length > 0 && (
-              <div className='border-rule hidden min-w-0 items-center gap-x-4 border-s ps-5 lg:flex'>
+              <div
+                role='group'
+                aria-label={t('Header navigation')}
+                className='hidden min-w-0 items-center gap-x-4 lg:flex'
+              >
+                <Separator
+                  orientation='vertical'
+                  aria-hidden='true'
+                  className={mastheadDividerClass}
+                />
                 {links.map((link) => (
                   <NavLinkItem
                     key={`${link.title}:${link.href}`}
@@ -365,7 +389,15 @@ export function PublicHeader(props: PublicHeaderProps) {
 
               {showAuthButtons && (
                 <>
-                  <div aria-hidden='true' className='bg-rule mx-2 h-4 w-px' />
+                  {(showLanguageSwitcher ||
+                    showThemeSwitch ||
+                    showNotifications) && (
+                    <Separator
+                      orientation='vertical'
+                      aria-hidden='true'
+                      className={cn(mastheadDividerClass, 'mx-2')}
+                    />
+                  )}
                   {authContent}
                 </>
               )}
@@ -397,100 +429,72 @@ export function PublicHeader(props: PublicHeaderProps) {
                   aria-controls={mobileMenuId}
                   aria-label={t('Toggle navigation menu')}
                 >
-                  <span aria-hidden='true' className='masthead-menu-icon'>
-                    <span>
-                      <Menu className='size-masthead-icon' />
-                    </span>
-                    <span>
-                      <X className='size-masthead-icon' />
-                    </span>
+                  <span
+                    aria-hidden='true'
+                    className='masthead-menu-icon size-masthead-icon'
+                  >
+                    <span />
+                    <span />
+                    <span />
                   </span>
                 </CollapsibleTrigger>
               )}
             </div>
           </nav>
         </div>
-        <button
-          data-slot='masthead-backdrop'
-          type='button'
-          tabIndex={-1}
-          aria-label={t('Close')}
-          aria-hidden={!mobileOpen}
-          inert={!mobileOpen}
-          onClick={() => {
-            setMobileOpen(false)
-            mobileToggle.current?.focus({ preventScroll: true })
-          }}
-          className={cn(
-            'fixed inset-x-0 top-16 bottom-0 cursor-default! bg-black/15 motion-safe:transition-opacity motion-safe:duration-150 lg:hidden',
-            !mobileOpen && 'pointer-events-none opacity-0'
-          )}
-        />
         <CollapsibleContent
           id={mobileMenuId}
           keepMounted
           inert={!mobileOpen}
-          className='masthead-directory border-rule bg-paper fixed inset-x-0 top-16 max-h-[calc(100dvh---spacing(16))] overflow-y-auto overscroll-contain border-b lg:hidden'
+          className='masthead-menu bg-paper fixed inset-x-0 top-16 h-[calc(100dvh---spacing(16))] overflow-y-auto overscroll-contain lg:hidden'
         >
           <nav
-            aria-labelledby={`${mobileMenuId}-title`}
-            className='mx-auto max-w-7xl px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-[22rem]:px-3 md:px-6'
+            aria-label={t('Header navigation')}
+            className='mx-auto flex min-h-full max-w-7xl flex-col gap-6 px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8'
           >
-            <h2
-              id={`${mobileMenuId}-title`}
-              className='text-muted-foreground mb-3 text-xs font-medium tracking-wide'
-            >
-              {t('Header navigation')}
-            </h2>
-            <ul className='grid gap-x-5 min-[23rem]:grid-cols-2 sm:gap-x-8'>
-              {links.map((link, index) => (
-                <li
-                  key={`${link.title}:${link.href}`}
-                  className='border-rule min-w-0 border-t'
-                >
-                  <NavLinkItem
-                    link={link}
-                    currentSection={link.href === props.activeSectionHref}
-                    onClick={(event) => handleNavLinkClick(event, link, true)}
-                    className='group/index text-foreground focus-visible:outline-ring flex h-full min-h-12 items-center gap-2.5 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current]:font-semibold'
+            {mobileLinks.length > 0 && (
+              <ul className='border-rule divide-rule divide-y border-b'>
+                {mobileLinks.map((link, index) => (
+                  <li
+                    key={`${link.title}:${link.href}`}
+                    className='masthead-menu-item'
+                    style={
+                      {
+                        '--menu-delay': `${100 + index * 50}ms`,
+                      } as CSSProperties
+                    }
                   >
-                    <span
-                      aria-hidden='true'
-                      className='text-muted-foreground font-mono text-[0.6875rem] tabular-nums'
+                    <NavLinkItem
+                      link={link}
+                      currentSection={link.href === props.activeSectionHref}
+                      onClick={(event) => handleNavLinkClick(event, link, true)}
+                      className='focus-visible:outline-ring aria-[current]:text-foreground flex min-h-12 items-center justify-between gap-4 py-3 text-base leading-snug wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current]:font-semibold aria-[current]:underline'
                     >
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className='min-w-0 flex-1 font-serif text-base leading-snug wrap-anywhere underline-offset-4 group-hover/index:underline'>
                       {link.title}
-                    </span>
-                    {link.external ? (
-                      <ArrowUpRight
-                        aria-hidden='true'
-                        className='size-3.5 shrink-0'
-                      />
-                    ) : (
-                      <span
-                        aria-hidden='true'
-                        className='bg-foreground hidden size-1.5 shrink-0 rounded-full group-aria-[current]/index:block'
-                      />
-                    )}
-                  </NavLinkItem>
-                </li>
-              ))}
-            </ul>
-            {showMenuAction && (
-              <div className='border-rule flex justify-end border-t'>
-                <Button
-                  variant='link'
-                  className='min-h-11 px-0'
-                  render={
-                    <Link to={isAuthenticated ? '/dashboard' : '/sign-in'} />
+                      {link.external && (
+                        <ArrowUpRight
+                          aria-hidden='true'
+                          className='size-4 shrink-0'
+                        />
+                      )}
+                    </NavLinkItem>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mobileAction && (
+              <div className='masthead-menu-item mt-auto'>
+                <NavLinkItem
+                  link={mobileAction}
+                  currentSection={mobileAction.href === props.activeSectionHref}
+                  onClick={(event) =>
+                    handleNavLinkClick(event, mobileAction, true)
                   }
-                  onClick={() => setMobileOpen(false)}
-                >
-                  {isAuthenticated ? t('Go to Dashboard') : t('Sign in')}
-                  <ArrowRight aria-hidden='true' />
-                </Button>
+                  className={buttonVariants({
+                    className:
+                      'hover:text-primary-foreground h-auto min-h-11 w-full py-2 text-center whitespace-normal',
+                  })}
+                />
               </div>
             )}
           </nav>

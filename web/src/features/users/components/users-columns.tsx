@@ -85,7 +85,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
           return (
             <TableId
               value={row.getValue('id') as number}
-              className='w-[60px] [font-family:inherit] text-sm'
+              className='w-[60px] text-sm'
             />
           )
         },

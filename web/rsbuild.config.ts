@@ -64,12 +64,17 @@ export default defineConfig(({ envMode }) => {
     },
     html: {
       template: './index.html',
-      favicon: './public/favicon.ico',
+      favicon: './site-brand/apple-touch-icon.png',
     },
     server: {
       host: '0.0.0.0',
       strictPort: false,
       proxy: devProxy,
+      // Serve the installation's artwork at the conventional icon URLs.
+      publicDir: [
+        { name: 'site-brand' },
+        { name: 'public', ignore: ['favicon.ico', 'logo.png'] },
+      ],
     },
     output: {
       // Production optimizations

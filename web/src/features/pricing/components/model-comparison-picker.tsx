@@ -75,7 +75,7 @@ export function ModelComparisonPicker(props: {
   )
 
   return (
-    <div className='min-w-0 space-y-3'>
+    <div className='grid min-w-0 gap-3 md:row-span-2 md:grid-rows-subgrid'>
       <ApiKeyGroupCombobox
         id={`${props.id}-group`}
         aria-label={t('{{model}} group', { model: props.label })}
@@ -104,7 +104,7 @@ export function ModelComparisonPicker(props: {
             nativeButton={false}
             role='combobox'
             variant='outline'
-            className='border-rule hover:bg-surface-hover data-popup-open:border-ring relative block h-auto w-full overflow-hidden border-x-0 border-y bg-transparent p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
+            className='border-rule hover:bg-surface-hover data-popup-open:border-ring relative grid h-auto w-full grid-cols-1 items-stretch overflow-hidden border-x-0 border-y bg-transparent p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
           >
             {props.model ? (
               <ModelCard

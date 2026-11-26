@@ -81,6 +81,7 @@ import {
   type ModelFormValues,
 } from '../../lib/model-form'
 import type { Model } from '../../types'
+import { invalidateVendorData } from '../../vendor-api'
 import { ModelConnections } from '../model-connections'
 
 export function ModelMutateDrawer(props: {
@@ -208,11 +209,7 @@ export function ModelMutateDrawer(props: {
           response.data
         )
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: modelsQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['pricing'] }),
-        queryClient.invalidateQueries({ queryKey: vendorsQueryKeys.all }),
-      ])
+      await invalidateVendorData(queryClient)
       toast.success(t('Model metadata saved'))
       if (!pricingDirty) props.onOpenChange(false)
     },

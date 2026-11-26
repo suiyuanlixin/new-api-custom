@@ -471,20 +471,43 @@ it('identifies Console as the current section on nested pages in both versions o
   const panel = document.querySelector<HTMLElement>(
     `[id="${toggle.getAttribute('aria-controls')}"]`
   )
-  if (!panel) throw new Error('Missing navigation index')
-  expect(within(panel).getByRole('link', { name: 'Console' })).toHaveAttribute(
-    'aria-current',
-    'location'
-  )
+  if (!panel) throw new Error('Missing mobile navigation')
+  const navigation = within(panel).getByRole('navigation', {
+    name: 'Header navigation',
+  })
+  const dashboard = within(navigation).getByRole('link', {
+    name: 'Go to Dashboard',
+  })
+  const links = within(navigation).getAllByRole('link')
+  expect(links.at(-1)).toBe(dashboard)
+  expect(
+    links.filter((link) => link.getAttribute('href') === '/dashboard')
+  ).toEqual([dashboard])
+  expect(dashboard).toHaveAttribute('aria-current', 'location')
   expect(within(panel).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
     'aria-current'
   )
-  expect(
-    within(panel).getByRole('navigation', { name: 'Header navigation' })
-  ).toBeVisible()
-  expect(
-    within(panel).queryByRole('link', { name: 'Go to Dashboard' })
-  ).not.toBeInTheDocument()
+  expect(navigation).toBeVisible()
+})
+
+it('keeps guest navigation in configured order above the sign-in action', async () => {
+  mockMobileViewport()
+  useAuthStore.getState().auth.setUser(null)
+  await renderConsole(true)
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('button', { name: 'Toggle navigation menu' })
+  const desktopSections = within(
+    screen.getByRole('group', { name: 'Header navigation' })
+  ).getAllByRole('link')
+  await user.click(toggle)
+  const menu = screen.getByRole('navigation', { name: 'Header navigation' })
+  const sections = within(within(menu).getByRole('list')).getAllByRole('link')
+  expect(sections.map((link) => link.getAttribute('href'))).toEqual(
+    desktopSections.map((link) => link.getAttribute('href'))
+  )
+  const signIn = within(menu).getByRole('link', { name: 'Sign in' })
+  expect(signIn).toHaveAttribute('href', '/sign-in')
+  expect(within(menu).getAllByRole('link').at(-1)).toBe(signIn)
 })
 
 it('collapses and expands the console sidebar from its own title card', async () => {
@@ -679,7 +702,7 @@ it('keeps closed mobile navigation out of the tab order and releases the page on
   expect(header).toHaveClass('bg-transparent', 'border-transparent')
   expect(toggle).toHaveFocus()
   await user.click(toggle)
-  await user.click(within(header).getByRole('button', { name: 'Close' }))
+  await user.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(toggle).toHaveFocus()
   await user.click(toggle)
@@ -765,7 +788,9 @@ it.each([390, 1280])(
       name: 'Alice',
     })) {
       expect(trigger).toHaveClass('size-9', 'p-0', 'mx-0.5')
-      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass('size-6')
+      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass(
+        'size-masthead-icon'
+      )
       expect(trigger.querySelector('[data-slot=avatar-fallback]')).toHaveClass(
         'text-[11px]'
       )

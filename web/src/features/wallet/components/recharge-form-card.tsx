@@ -550,7 +550,7 @@ export function RechargeFormCard({
                 className='text-muted-foreground size-5 shrink-0'
               />
               <ItemContent className='min-w-0'>
-                <ItemTitle className='line-clamp-none block font-serif text-lg font-semibold wrap-anywhere group-hover/item:underline'>
+                <ItemTitle className='font-display line-clamp-none block text-lg font-semibold wrap-anywhere group-hover/item:underline'>
                   {t('Get a Redemption Code')}
                 </ItemTitle>
               </ItemContent>

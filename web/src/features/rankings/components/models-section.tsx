@@ -21,6 +21,7 @@ import { BarChart3, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { chartSeriesColors, useChartPalette } from '@/lib/chart-palette'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -50,17 +51,18 @@ type ModelsSectionProps = {
  */
 export function ModelsSection(props: ModelsSectionProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const chartTextColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.68)'
-      : 'rgba(15, 23, 42, 0.58)'
-  const chartGridColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(15, 23, 42, 0.12)'
+  const { themeKey, themeReady, chartTheme } = useChartTheme()
+  const palette = useChartPalette()
+  const colours = useMemo(
+    () =>
+      chartSeriesColors(
+        props.history.models.map((row) => row.name),
+        palette,
+        'Others'
+      ),
+    [props.history.models, palette]
+  )
 
-  // Order points so the largest model appears at the bottom of every stack.
   const orderedPoints = useMemo(() => {
     const order = new Map(
       props.history.models.map((m, idx) => [m.name, idx] as const)
@@ -73,8 +75,8 @@ export function ModelsSection(props: ModelsSectionProps) {
   }, [props.history])
 
   const totalTokens = useMemo(
-    () => props.rows.reduce((s, r) => s + r.total_tokens, 0),
-    [props.rows]
+    () => props.history.models.reduce((s, r) => s + r.total, 0),
+    [props.history.models]
   )
 
   const spec = useMemo(() => {
@@ -86,12 +88,13 @@ export function ModelsSection(props: ModelsSectionProps) {
       yField: 'tokens',
       seriesField: 'model',
       stack: true,
+      color: { specified: colours },
       legends: { visible: false },
       axes: [
         {
           orient: 'bottom',
           label: {
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: palette.axis, fontSize: 10 },
             autoHide: true,
             autoLimit: true,
           },
@@ -101,11 +104,15 @@ export function ModelsSection(props: ModelsSectionProps) {
           orient: 'left',
           label: {
             formatMethod: (val: number | string) => formatTokens(Number(val)),
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: palette.axis, fontSize: 10 },
           },
           grid: {
             visible: true,
-            style: { lineDash: [3, 3], stroke: chartGridColor },
+            style: {
+              lineDash: [3, 3],
+              stroke: palette.grid,
+              strokeOpacity: 0.7,
+            },
           },
         },
       ],
@@ -141,7 +148,7 @@ export function ModelsSection(props: ModelsSectionProps) {
             const visible = array.slice(0, TOOLTIP_MAX_ROWS)
             const overflow = array.slice(TOOLTIP_MAX_ROWS)
             const result = visible.map((item) => ({
-              key: item.key,
+              ...item,
               value: formatTokens(Number(item.value) || 0),
             }))
             if (overflow.length > 0) {
@@ -161,7 +168,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       },
       animationAppear: { duration: 500 },
     }
-  }, [chartGridColor, chartTextColor, orderedPoints, t])
+  }, [palette.grid, palette.axis, orderedPoints, colours, t])
 
   return (
     <section className='editorial-section overflow-hidden'>
@@ -190,10 +197,10 @@ export function ModelsSection(props: ModelsSectionProps) {
         <div className='h-60 sm:h-72'>
           {themeReady && spec ? (
             <VChart
-              key={`models-history-${resolvedTheme}-${props.period}`}
+              key={`models-history-${themeKey}-${props.period}`}
               spec={{
                 ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                theme: chartTheme,
                 background: 'transparent',
               }}
               option={VCHART_OPTION}
@@ -210,7 +217,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
           <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
-            <Trophy className='size-3.5 text-amber-500' />
+            <Trophy className='text-medal-gold size-3.5' />
             {t('LLM Leaderboard')}
           </h3>
           <p className='text-muted-foreground/80 mt-0.5 text-xs'>
@@ -223,7 +230,11 @@ export function ModelsSection(props: ModelsSectionProps) {
           </div>
         ) : (
           <div className='px-5 pt-1 pb-4'>
-            <ModelLeaderboard rows={props.rows} />
+            <ModelLeaderboard
+              rows={props.rows}
+              colours={colours}
+              otherColour={palette.other}
+            />
           </div>
         )}
       </div>

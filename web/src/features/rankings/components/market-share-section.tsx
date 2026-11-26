@@ -21,6 +21,7 @@ import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { chartSeriesColors, useChartPalette } from '@/lib/chart-palette'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -33,58 +34,6 @@ const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   week: 'Token share by model author across the past few weeks',
   month: 'Token share by model author across the past month',
   year: 'Token share by model author across the past year',
-}
-
-/** Stable colour palette for vendors, used in both the share chart and the
- * legend dots. Falls back to a neutral palette for unknown vendors so that
- * future additions still render. */
-const VENDOR_COLOURS: Record<string, string> = {
-  OpenAI: '#10a37f',
-  Anthropic: '#d97757',
-  Google: '#4285f4',
-  DeepSeek: '#7c5cff',
-  Alibaba: '#ff9900',
-  xAI: '#1f2937',
-  Meta: '#1877f2',
-  Moonshot: '#ec4899',
-  Zhipu: '#06b6d4',
-  Mistral: '#ff7000',
-  ByteDance: '#3b82f6',
-  Tencent: '#22c55e',
-  MiniMax: '#a855f7',
-  Cohere: '#fb923c',
-  Baidu: '#ef4444',
-  Others: '#94a3b8',
-}
-
-const FALLBACK_PALETTE = [
-  '#0ea5e9',
-  '#22c55e',
-  '#a855f7',
-  '#f97316',
-  '#14b8a6',
-  '#eab308',
-  '#ec4899',
-  '#84cc16',
-  '#6366f1',
-  '#10b981',
-  '#f43f5e',
-  '#0891b2',
-  '#94a3b8',
-]
-
-function buildVendorColourMap(names: string[]): Record<string, string> {
-  const result: Record<string, string> = {}
-  let fallbackIdx = 0
-  for (const name of names) {
-    if (VENDOR_COLOURS[name]) {
-      result[name] = VENDOR_COLOURS[name]
-    } else {
-      result[name] = FALLBACK_PALETTE[fallbackIdx % FALLBACK_PALETTE.length]
-      fallbackIdx += 1
-    }
-  }
-  return result
 }
 
 const MAX_VENDORS_IN_LIST = 12
@@ -102,19 +51,16 @@ type MarketShareSectionProps = {
  */
 export function MarketShareSection(props: MarketShareSectionProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const chartTextColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.68)'
-      : 'rgba(15, 23, 42, 0.58)'
-  const chartGridColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(15, 23, 42, 0.12)'
-
-  const colourMap = useMemo(
-    () => buildVendorColourMap(props.history.vendors.map((v) => v.name)),
-    [props.history]
+  const { themeKey, themeReady, chartTheme } = useChartTheme()
+  const palette = useChartPalette()
+  const colours = useMemo(
+    () =>
+      chartSeriesColors(
+        props.history.vendors.map((row) => row.name),
+        palette,
+        'Others'
+      ),
+    [props.history.vendors, palette]
   )
 
   const orderedPoints = useMemo(() => {
@@ -139,12 +85,12 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       stack: true,
       paddingInner: 0.12,
       legends: { visible: false },
-      color: { specified: colourMap },
+      color: { specified: colours },
       axes: [
         {
           orient: 'bottom',
           label: {
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: palette.axis, fontSize: 10 },
             autoHide: true,
             autoLimit: true,
           },
@@ -157,11 +103,15 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           label: {
             formatMethod: (val: number | string) =>
               `${Math.round(Number(val) * 100)}%`,
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: palette.axis, fontSize: 10 },
           },
           grid: {
             visible: true,
-            style: { lineDash: [3, 3], stroke: chartGridColor },
+            style: {
+              lineDash: [3, 3],
+              stroke: palette.grid,
+              strokeOpacity: 0.7,
+            },
           },
         },
       ],
@@ -196,7 +146,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
               .filter((item) => Number(item.value) > 0.001)
               .sort((a, b) => Number(b.value) - Number(a.value))
               .map((item) => ({
-                key: item.key,
+                ...item,
                 value: `${(Number(item.value) * 100).toFixed(1)}%`,
               }))
           },
@@ -204,7 +154,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       },
       animationAppear: { duration: 500 },
     }
-  }, [chartGridColor, chartTextColor, colourMap, orderedPoints])
+  }, [palette.grid, palette.axis, colours, orderedPoints])
 
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
   const half = Math.ceil(visible.length / 2)
@@ -228,10 +178,10 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         <div className='h-60 sm:h-72'>
           {themeReady && spec ? (
             <VChart
-              key={`vendor-share-${resolvedTheme}-${props.period}`}
+              key={`vendor-share-${themeKey}-${props.period}`}
               spec={{
                 ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                theme: chartTheme,
                 background: 'transparent',
               }}
               option={VCHART_OPTION}
@@ -260,9 +210,17 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           </div>
         ) : (
           <div className='grid grid-cols-1 gap-x-8 px-5 pt-1 pb-4 md:grid-cols-2'>
-            <VendorList rows={left} colourMap={colourMap} />
+            <VendorList
+              rows={left}
+              colours={colours}
+              otherColour={palette.other}
+            />
             {right.length > 0 && (
-              <VendorList rows={right} colourMap={colourMap} />
+              <VendorList
+                rows={right}
+                colours={colours}
+                otherColour={palette.other}
+              />
             )}
           </div>
         )}
@@ -273,7 +231,8 @@ export function MarketShareSection(props: MarketShareSectionProps) {
 
 function VendorList(props: {
   rows: VendorRanking[]
-  colourMap: Record<string, string>
+  colours: Record<string, string>
+  otherColour: string
 }) {
   return (
     <ul>
@@ -284,9 +243,10 @@ function VendorList(props: {
           </span>
           <span
             aria-hidden
-            className='size-2.5 shrink-0 rounded-full'
+            className='h-3 w-1 shrink-0'
             style={{
-              backgroundColor: props.colourMap[vendor.vendor] ?? '#94a3b8',
+              backgroundColor:
+                props.colours[vendor.vendor] ?? props.otherColour,
             }}
           />
           <VendorLink

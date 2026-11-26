@@ -438,7 +438,7 @@ export function formatDuration(
       ? (finishTime - submitTime) / 1000
       : finishTime - submitTime
 
-  return { durationSec, variant: durationSec > 60 ? 'red' : 'green' }
+  return { durationSec, variant: durationSec > 60 ? 'danger' : 'success' }
 }
 
 /**

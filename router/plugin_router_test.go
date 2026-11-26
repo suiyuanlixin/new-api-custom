@@ -1131,6 +1131,46 @@ func TestWebFallbackDoesNotCacheMissingAPIOrAssets(t *testing.T) {
 	assert.Equal(t, "no-cache", page.Header().Get("Cache-Control"))
 }
 
+func TestWebPreviewUsesConfiguredLogoBeforeJavaScript(t *testing.T) {
+	const template = `<link rel="icon" href="/apple-touch-icon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta property="og:image" content="/site-preview.png"><meta name="twitter:image" content="/site-preview.png">`
+	outer := gin.New()
+	SetWebRouter(outer, WebAssets{IndexPage: []byte(template)}, func(c *gin.Context) { c.Next() })
+	original := common.Logo
+	t.Cleanup(func() { common.Logo = original })
+	for _, tc := range []struct {
+		name, logo, image, icon string
+	}{
+		{"default", "", "https://panel.example/site-preview.png", "/apple-touch-icon.png"},
+		{"custom", "https://cdn.example/or.png?w=512&v=2", "https://cdn.example/or.png?w=512&amp;v=2", "https://cdn.example/or.png?w=512&amp;v=2"},
+		{"local", "/assets/custom.png", "https://panel.example/assets/custom.png", "https://panel.example/assets/custom.png"},
+		{"unfetchable", "data:image/png;base64,AAAA", "https://panel.example/site-preview.png", "/apple-touch-icon.png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			common.Logo = tc.logo
+			for _, path := range []string{"/", "/pricing/compare"} {
+				req := httptest.NewRequest(http.MethodGet, "http://panel.example"+path, nil)
+				req.Header.Set("X-Forwarded-Proto", "https")
+				w := httptest.NewRecorder()
+				outer.ServeHTTP(w, req)
+				require.Equal(t, http.StatusOK, w.Code)
+				body := w.Body.String()
+				assert.Contains(t, body, `property="og:image" content="`+tc.image+`"`)
+				assert.Contains(t, body, `name="twitter:image" content="`+tc.image+`"`)
+				assert.Contains(t, body, `rel="icon" href="`+tc.icon+`"`)
+				assert.Contains(t, body, `rel="apple-touch-icon" href="`+tc.icon+`"`)
+			}
+		})
+	}
+	common.Logo = "https://cdn.example/favicon.ico"
+	icon := performPluginRequest(outer, http.MethodGet, "https://panel.example/favicon.ico")
+	require.Equal(t, http.StatusTemporaryRedirect, icon.Code)
+	assert.Equal(t, common.Logo, icon.Header().Get("Location"))
+	assert.Equal(t, "no-cache", icon.Header().Get("Cache-Control"))
+	common.Logo = "/favicon.ico"
+	icon = performPluginRequest(outer, http.MethodGet, "https://panel.example/favicon.ico")
+	assert.Empty(t, icon.Header().Get("Location"))
+}
+
 func TestSecurityRoutesDisableCachingBeforeAuthentication(t *testing.T) {
 	outer := gin.New()
 	SetApiRouter(outer)

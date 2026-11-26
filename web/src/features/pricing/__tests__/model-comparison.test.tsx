@@ -247,7 +247,7 @@ describe('model comparison', () => {
     )
   })
 
-  it('keeps the selected card at natural height and uses matching icon dimensions in the catalog and selection', async () => {
+  it('shares desktop rows between both pickers and keeps catalog icon dimensions in the trigger and options', async () => {
     render(<ModelCard model={model({ icon: 'Sub2API' })} />)
     const catalogIcon = document.querySelector('[data-model-icon]')
     await renderComparison('/pricing/compare?first=model-a', [
@@ -258,6 +258,13 @@ describe('model comparison', () => {
     expect(trigger).not.toHaveClass('min-h-48')
     expect(trigger).toHaveClass('h-auto', 'border-y')
     const emptyTrigger = screen.getByRole('combobox', { name: 'Second model' })
+    for (const control of [trigger, emptyTrigger]) {
+      expect(control.parentElement).toHaveClass(
+        'md:row-span-2',
+        'md:grid-rows-subgrid'
+      )
+      expect(control).toHaveClass('items-stretch')
+    }
     expect(emptyTrigger).toHaveClass('h-auto', 'border-y')
     expect(emptyTrigger).not.toHaveClass('min-h-48')
     expect(

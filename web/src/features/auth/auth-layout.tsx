@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { SiteLogo } from '@/components/site-logo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -34,19 +35,13 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     <div className='relative grid h-svh max-w-none'>
       <Link
         to='/'
-        className='absolute top-4 left-4 z-10 flex items-center gap-2 transition-opacity hover:opacity-80 sm:top-8 sm:left-8'
+        className='font-display absolute top-4 left-4 z-10 flex items-center gap-2 text-xl font-medium transition-opacity hover:opacity-80 sm:top-8 sm:left-8'
       >
-        <div className='relative h-8 w-8'>
-          {loading ? (
-            <Skeleton className='absolute inset-0 rounded-full' />
-          ) : (
-            <img
-              src={logo}
-              alt={t('Logo')}
-              className='h-8 w-8 rounded-full object-cover'
-            />
-          )}
-        </div>
+        {loading ? (
+          <Skeleton className='h-wordmark aspect-[2.26]' />
+        ) : (
+          <SiteLogo src={logo} alt={t('Logo')} />
+        )}
         {loading ? (
           <Skeleton className='h-6 w-24' />
         ) : (

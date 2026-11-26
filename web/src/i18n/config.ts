@@ -20,7 +20,7 @@ import i18n from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
-import { convertDetectedLanguage } from './languages'
+import { convertDetectedLanguage, toIntlLocale } from './languages'
 import en from './locales/en.json'
 import fr from './locales/fr.json'
 import ja from './locales/ja.json'
@@ -42,6 +42,10 @@ export const resources = {
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
+  .on('languageChanged', (language) => {
+    document.documentElement.lang =
+      toIntlLocale(i18n.resolvedLanguage || language) ?? 'en'
+  })
   .init({
     resources,
     fallbackLng: 'en',

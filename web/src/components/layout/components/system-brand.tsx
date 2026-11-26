@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { SiteLogo } from '@/components/site-logo'
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -65,13 +66,7 @@ export function SystemBrand(props: SystemBrandProps) {
           'hover:bg-accent focus-visible:ring-ring/40 focus-visible:ring-2'
         )}
       >
-        <div className='flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-full'>
-          <img
-            src={logo}
-            alt={t('Logo')}
-            className='size-full rounded-full object-cover'
-          />
-        </div>
+        <SiteLogo src={logo} alt={t('Logo')} />
         <span className='max-w-[12rem] truncate'>{name}</span>
       </Link>
     )
@@ -85,13 +80,11 @@ export function SystemBrand(props: SystemBrandProps) {
           className='hover:text-sidebar-foreground active:text-sidebar-foreground cursor-default hover:bg-transparent active:bg-transparent'
           render={<div />}
         >
-          <div className='flex aspect-square size-8 items-center justify-center overflow-hidden rounded-full'>
-            <img
-              src={logo}
-              alt={t('Logo')}
-              className='size-full rounded-full object-cover'
-            />
-          </div>
+          <SiteLogo
+            src={logo}
+            alt={t('Logo')}
+            className='text-sm group-data-[collapsible=icon]:max-w-full'
+          />
           <div className='grid flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden'>
             <span className='truncate font-semibold'>{name}</span>
             <span className='truncate text-xs'>{version}</span>

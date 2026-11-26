@@ -90,12 +90,12 @@ export const TIME_RANGE_PRESETS = [
  * Log types configuration for filtering and display
  */
 export const LOG_TYPES = [
-  { value: 0, label: 'Unknown', color: 'default' },
+  { value: 0, label: 'Unknown', color: 'neutral' },
   { value: 1, label: 'Top-up', color: 'cyan' },
   { value: 2, label: 'Consume', color: 'green' },
   { value: 3, label: 'Manage', color: 'orange' },
   { value: 4, label: 'System', color: 'purple' },
-  { value: 5, label: 'Error', color: 'red' },
+  { value: 5, label: 'Error', color: 'danger' },
   { value: 6, label: 'Refund', color: 'blue' },
   { value: 7, label: 'Login', color: 'teal' },
 ] as const
@@ -268,19 +268,19 @@ export const MJ_STATUS_MAPPINGS: Record<string, StatusMapping> = {
 export const MJ_SUBMIT_RESULT_MAPPINGS: Record<string, StatusMapping> = {
   [String(MJ_SUBMIT_RESULT_CODES.SUBMITTED)]: {
     label: 'Submitted',
-    variant: 'green',
+    variant: 'success',
   },
   [String(MJ_SUBMIT_RESULT_CODES.WAITING)]: {
     label: 'Waiting',
-    variant: 'lime',
+    variant: 'info',
   },
   [String(MJ_SUBMIT_RESULT_CODES.DUPLICATE)]: {
     label: 'Duplicate',
-    variant: 'orange',
+    variant: 'warning',
   },
   [String(MJ_SUBMIT_RESULT_CODES.NOT_SUBMITTED)]: {
     label: 'Not Submitted',
-    variant: 'yellow',
+    variant: 'warning',
   },
 }
 

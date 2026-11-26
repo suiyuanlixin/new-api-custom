@@ -49,6 +49,7 @@ import type {
   MetadataSyncSelection,
   SyncLocale,
 } from '../../types'
+import { invalidateVendorData } from '../../vendor-api'
 
 const FIELD_LABELS: Record<MetadataSyncField, string> = {
   description: 'Description',
@@ -129,11 +130,7 @@ export function SyncWizardDialog(props: {
       return response.data
     },
     onSuccess: async () => {
-      await Promise.all(
-        ['models', 'vendors', 'pricing'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] })
-        )
-      )
+      await invalidateVendorData(queryClient)
       setStep(3)
     },
     onError: (error) => handleServerError(error),

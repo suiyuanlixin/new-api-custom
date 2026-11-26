@@ -22,7 +22,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GroupBadge } from '@/components/group-badge'
-import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
+import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   Popover,
@@ -373,7 +373,7 @@ export function useCommonLogsColumns(
               </span>
               <StatusBadge
                 label={t(config.label)}
-                variant={config.color as StatusBadgeProps['variant']}
+                variant={config.color}
                 size='sm'
                 copyable={false}
                 className='-ml-1.5 !text-xs [&_span]:!text-xs'

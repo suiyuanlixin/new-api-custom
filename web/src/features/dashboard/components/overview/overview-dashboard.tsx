@@ -587,7 +587,7 @@ export function OverviewDashboard() {
                             />
                             {t('Get started')}
                           </div>
-                          <h3 className='font-serif text-xl font-semibold sm:text-2xl'>
+                          <h3 className='text-xl font-semibold sm:text-2xl'>
                             {t('Build on your API gateway in minutes')}
                           </h3>
                           <p className='text-muted-foreground max-w-xl text-sm leading-relaxed'>
@@ -638,7 +638,7 @@ export function OverviewDashboard() {
                       <div className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
                         {t('Recommended actions')}
                       </div>
-                      <h3 className='font-serif text-lg font-semibold'>
+                      <h3 className='text-lg font-semibold'>
                         {t('Keep the platform ready')}
                       </h3>
                     </div>

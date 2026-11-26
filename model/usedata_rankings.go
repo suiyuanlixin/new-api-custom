@@ -18,14 +18,23 @@ type RankingQuotaBucket struct {
 	Tokens    int64  `json:"tokens"`
 }
 
+// GetRetiredRankingModels returns exact names with only soft-deleted metadata.
+// Such names can still have channel abilities and an inferred catalog vendor.
+// A new live exact record makes the name eligible again.
+func GetRetiredRankingModels() ([]string, error) {
+	var names []string
+	err := DB.Unscoped().Model(&Model{}).Where("name_rule = ?", NameRuleExact).
+		Group("model_name").Having("COUNT(deleted_at) = COUNT(*)").Pluck("model_name", &names).Error
+	return names, err
+}
+
 func GetRankingQuotaTotals(startTime int64, endTime int64) ([]RankingQuotaTotal, error) {
 	var rows []RankingQuotaTotal
 	query := DB.Table("quota_data").
 		Select("model_name, sum(token_used) as total_tokens").
 		Where("model_name <> ''").
 		Group("model_name").
-		Having("sum(token_used) > 0").
-		Order("total_tokens DESC")
+		Having("sum(token_used) > 0")
 	query = applyRankingQuotaTimeRange(query, startTime, endTime)
 	err := query.Find(&rows).Error
 	return rows, err

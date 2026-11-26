@@ -70,7 +70,7 @@ export function ProfileDropdown() {
             />
           }
         >
-          <Avatar className='size-6'>
+          <Avatar className='size-masthead-icon'>
             <AvatarFallback
               className={`${avatarFallbackClassName} text-[11px]`}
               style={avatarFallbackStyle}

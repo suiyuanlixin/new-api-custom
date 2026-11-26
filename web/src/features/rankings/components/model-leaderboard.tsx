@@ -27,6 +27,8 @@ import { GrowthText } from './growth-text'
 
 type ModelLeaderboardProps = {
   rows: ModelRanking[]
+  colours: Record<string, string>
+  otherColour: string
   /** Density variant. `compact` is used inside per-category sections; the
    * default fits the larger overall "Top Models" section. */
   variant?: 'default' | 'compact'
@@ -56,14 +58,28 @@ export function ModelLeaderboard(props: ModelLeaderboardProps) {
 
   return (
     <div className='grid grid-cols-1 gap-x-8 md:grid-cols-2'>
-      <ModelList rows={left} variant={variant} />
-      {right.length > 0 && <ModelList rows={right} variant={variant} />}
+      <ModelList
+        rows={left}
+        variant={variant}
+        colours={props.colours}
+        otherColour={props.otherColour}
+      />
+      {right.length > 0 && (
+        <ModelList
+          rows={right}
+          variant={variant}
+          colours={props.colours}
+          otherColour={props.otherColour}
+        />
+      )}
     </div>
   )
 }
 
 function ModelList(props: {
   rows: ModelRanking[]
+  colours: Record<string, string>
+  otherColour: string
   variant: 'default' | 'compact'
 }) {
   const { t } = useTranslation()
@@ -82,8 +98,16 @@ function ModelList(props: {
           <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
             {row.rank}.
           </span>
-          <span className='shrink-0'>
-            {getLobeIcon(row.vendor_icon, compact ? 20 : 22)}
+          <span
+            className='shrink-0 border-s-[3px] ps-2'
+            style={{
+              borderColor: props.colours[row.model_name] ?? props.otherColour,
+            }}
+          >
+            {getLobeIcon(
+              row.model_icon || row.vendor_icon || row.vendor,
+              compact ? 20 : 22
+            )}
           </span>
           <div className='min-w-0 flex-1'>
             <ModelLink

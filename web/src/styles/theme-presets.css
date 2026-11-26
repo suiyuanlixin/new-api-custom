@@ -359,15 +359,6 @@ For commercial licensing, please contact support@quantumnous.com
   --skeleton-highlight: oklch(0.415 0 0);
 }
 
-/* Overview accents mirror the public blue/cyan/violet palette by default.
- * Named presets map those slots to their own chart palette so the overview
- * stays coherent with the user's selected theme. */
-[data-theme-preset]:not([data-theme-preset='default']) {
-  --overview-accent-1: var(--chart-1);
-  --overview-accent-2: var(--chart-2);
-  --overview-accent-3: var(--chart-3);
-}
-
 /* ── Semantic surface bridge ──────────────────────────────────────────── */
 /* Color presets should tint the surfaces most components actually use, not
  * only primary buttons. These derived tokens keep the app theme-aware without
@@ -556,61 +547,12 @@ For commercial licensing, please contact support@quantumnous.com
   --font-body: var(--font-ui-sans);
 }
 [data-theme-font='sans'] {
+  --font-display: var(--font-public-sans);
   --font-ui-sans: var(--font-public-sans);
   --font-body: var(--font-ui-sans);
 }
 [data-theme-font='serif'] {
   --font-body: var(--font-serif);
-}
-
-/* ── Serif typography refinements ────────────────────────────────────────
- * When the body runs in serif, three things happen:
- *   1. Editorial OpenType features (kern/liga + tabular numerals so numeric
- *      columns stay grid-aligned even with proportional serif glyphs).
- *   2. Every UI surface inherits the editorial voice — buttons, inputs,
- *      tabs, sidebar, table headers, badges, pagination, popovers — all
- *      through Tailwind preflight's `button, input, ... { font: inherit }`
- *      rule plus natural HTML inheritance. We intentionally do NOT carry
- *      a per-slot opt-out list: it adds maintenance cost and only blunts
- *      the Anthropic editorial intent. Monospace contexts are excluded
- *      automatically because:
- *        - `<code>`, `<kbd>`, `<pre>`, `<samp>` are typed monospace by
- *          Tailwind preflight (specificity wins over body inheritance).
- *        - `.font-mono` and `.tabular-nums` utilities declare their own
- *          font-family / font-variant-numeric on the element itself.
- *   3. Headings adopt the Anthropic display setting (medium weight, slight
- *      negative tracking).
- *
- * All keyed off `[data-theme-font='serif']` so they apply to any preset
- * paired with the serif font — not just Anthropic. */
-[data-theme-font='serif'] {
-  font-feature-settings:
-    'kern' 1,
-    'liga' 1,
-    'calt' 1,
-    'tnum' 1;
-}
-
-/* Heading tuning — applies to <h*> tags and the shadcn title slots so
- * card/sheet/dialog titles read with the same authoritative voice as
- * page headers. */
-[data-theme-font='serif'] :is(h1, h2, h3, h4, h5, h6),
-[data-theme-font='serif'] [data-slot='sheet-title'],
-[data-theme-font='serif'] [data-slot='dialog-title'],
-[data-theme-font='serif'] [data-slot='alert-dialog-title'],
-[data-theme-font='serif'] [data-slot='drawer-title'],
-[data-theme-font='serif'] [data-slot='card-title'] {
-  font-weight: 500;
-  letter-spacing: -0.012em;
-}
-
-/* Larger displays earn tighter tracking, matching Copernicus/Tiempos
- * editorial display setting (~ -0.02em at 30px+). */
-[data-theme-font='serif'] h1,
-[data-theme-font='serif'] .text-3xl,
-[data-theme-font='serif'] .text-4xl,
-[data-theme-font='serif'] .text-5xl {
-  letter-spacing: -0.02em;
 }
 
 /* ── Border radius ────────────────────────────────────────────────────── */

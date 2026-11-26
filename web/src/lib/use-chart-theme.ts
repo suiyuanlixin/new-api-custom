@@ -16,9 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useTheme } from '@/context/theme-provider'
+
+import { useThemeValue } from './theme-color'
 
 /**
  * Lazy-load VChart's `ThemeManager` and switch its theme to follow the
@@ -29,12 +31,18 @@ let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
 > | null = null
 
+// Canvas cannot resolve CSS variables, nor does its text inherit from <body>.
+function readChartFont() {
+  return getComputedStyle(document.body).fontFamily
+}
+
 export function useChartTheme() {
   const { resolvedTheme } = useTheme()
   const [themeReady, setThemeReady] = useState(false)
-  const themeRef = useRef<
-    (typeof import('@visactor/vchart'))['ThemeManager'] | null
-  >(null)
+  const fontFamily = useThemeValue(readChartFont, {
+    root: 'lang',
+    body: 'data-theme-font',
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -47,8 +55,7 @@ export function useChartTheme() {
       }
       const ThemeManager = await themeManagerPromise
       if (cancelled) return
-      themeRef.current = ThemeManager
-      ThemeManager.setCurrentTheme(resolvedTheme === 'dark' ? 'dark' : 'light')
+      ThemeManager.setCurrentTheme(resolvedTheme)
       setThemeReady(true)
     }
     updateTheme()
@@ -57,5 +64,10 @@ export function useChartTheme() {
     }
   }, [resolvedTheme])
 
-  return { resolvedTheme, themeReady }
+  return {
+    // VChart caches text metrics on its canvas; remount if the actual face changes.
+    themeKey: `${resolvedTheme}:${fontFamily}`,
+    themeReady: themeReady && Boolean(fontFamily),
+    chartTheme: { type: resolvedTheme, fontFamily },
+  }
 }

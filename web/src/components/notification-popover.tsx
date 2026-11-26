@@ -333,7 +333,7 @@ export function NotificationPopover({
         )}
       >
         <PopoverHeader className='border-rule gap-1 border-b px-1 pb-2'>
-          <PopoverTitle className='font-serif text-base'>
+          <PopoverTitle className='text-base'>
             {t('System Announcements')}
           </PopoverTitle>
           <p className='text-muted-foreground text-xs'>

@@ -87,46 +87,60 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* Sections share the page; only controls and overlays need their own surface. */
 @layer components {
+  /* Keep the three strokes continuous as the menu button turns into a close icon. */
   .masthead-menu-icon {
-    display: grid;
+    position: relative;
     > span {
-      grid-area: 1 / 1;
+      position: absolute;
+      inset-inline: 12.5%;
+      top: 50%;
+      height: 1.5px;
+      margin-top: -0.75px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+    > :first-child {
+      transform: translateY(-0.3rem);
     }
     > :last-child {
-      opacity: 0;
+      transform: translateY(0.3rem);
     }
   }
   [aria-expanded='true'] > .masthead-menu-icon {
     > :first-child {
+      transform: rotate(45deg);
+    }
+    > :nth-child(2) {
+      transform: scaleX(0);
       opacity: 0;
     }
     > :last-child {
-      opacity: 1;
+      transform: rotate(-45deg);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
     .masthead-menu-icon > span {
       transition:
-        opacity 140ms ease-out,
-        transform 140ms ease-out;
+        transform 300ms ease,
+        opacity 200ms ease;
     }
-    .masthead-menu-icon > :last-child {
-      transform: rotate(-25deg);
-    }
-    [aria-expanded='true'] > .masthead-menu-icon {
-      > :first-child {
-        transform: rotate(25deg);
+    .masthead-menu {
+      --menu-ease: cubic-bezier(0.16, 1, 0.3, 1);
+      transition: opacity 500ms var(--menu-ease);
+
+      .masthead-menu-item {
+        transition:
+          transform 500ms var(--menu-ease),
+          opacity 500ms var(--menu-ease);
+        transition-delay: var(--menu-delay, 250ms);
       }
-      > :last-child {
-        transform: none;
-      }
-    }
-    .masthead-directory {
-      clip-path: inset(0);
-      transition: clip-path 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
-      &[data-starting-style],
-      &[data-ending-style] {
-        clip-path: inset(0 0 100%);
+      &:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+        .masthead-menu-item {
+          opacity: 0;
+          transform: translateY(1rem);
+          transition-delay: 0s;
+        }
       }
     }
   }
@@ -156,13 +170,33 @@ For commercial licensing, please contact support@quantumnous.com
     content: '';
   }
 
+  /* Give editorial titles a common voice. Base-layer defaults let technical
+     headings (e.g. a model ID) opt into font-mono without a specificity fight. */
   :where(
-    main h1,
-    .editorial-masthead :is(h1, h2),
-    article[aria-labelledby='docs-title'] h2
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    [data-slot='card-title'],
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='sheet-title'],
+    [data-slot='drawer-title'],
+    [data-slot='popover-title']
   ) {
-    @apply font-serif;
-    letter-spacing: 0;
+    @apply font-display;
+  }
+
+  :where(
+    time,
+    input[type='number'],
+    input[type='date'],
+    input[type='datetime-local'],
+    input[type='time']
+  ) {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -725,10 +759,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* Micro-interactions — Vercel-style subtle hover/active feedback */
 @media (prefers-reduced-motion: no-preference) {
-  :is(button, [role='button']):not(
-      :disabled,
-      [data-slot='masthead-backdrop']
-    ):active {
+  :is(button, [role='button']):not(:disabled):active {
     transform: scale(0.98);
   }
 

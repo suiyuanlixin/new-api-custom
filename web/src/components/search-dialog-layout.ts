@@ -19,6 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 export const searchDialogLayout = {
   contentClassName: 'gap-2 px-4 sm:max-w-xl sm:px-5',
   headerClassName: 'border-rule gap-1.5 border-b px-1 pe-8 pb-3',
-  titleClassName: 'font-serif text-xl',
+  titleClassName: 'text-xl',
   bodyClassName: 'p-0',
 } as const

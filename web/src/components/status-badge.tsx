@@ -39,55 +39,25 @@ For commercial licensing, please contact support@quantumnous.com
 import * as React from 'react'
 
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { stringToColor } from '@/lib/colors'
+import { colorToBgClass, colorToTextClass, stringToColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
 export const dotColorMap = {
+  ...colorToBgClass,
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-destructive',
   info: 'bg-info',
   neutral: 'bg-neutral',
-  purple: 'bg-chart-4',
-  amber: 'bg-warning',
-  blue: 'bg-chart-1',
-  cyan: 'bg-chart-2',
-  green: 'bg-success',
-  grey: 'bg-neutral',
-  indigo: 'bg-chart-1',
-  'light-blue': 'bg-info',
-  'light-green': 'bg-success-secondary',
-  lime: 'bg-chart-3',
-  orange: 'bg-warning',
-  pink: 'bg-chart-5',
-  red: 'bg-destructive',
-  teal: 'bg-chart-2',
-  violet: 'bg-chart-4',
-  yellow: 'bg-warning',
 } as const
 
 export const textColorMap = {
+  ...colorToTextClass,
   success: 'text-success',
   warning: 'text-warning',
   danger: 'text-destructive',
   info: 'text-info',
   neutral: 'text-muted-foreground',
-  purple: 'text-chart-4',
-  amber: 'text-warning',
-  blue: 'text-chart-1',
-  cyan: 'text-chart-2',
-  green: 'text-success',
-  grey: 'text-muted-foreground',
-  indigo: 'text-chart-1',
-  'light-blue': 'text-info',
-  'light-green': 'text-success-secondary',
-  lime: 'text-chart-3',
-  orange: 'text-warning',
-  pink: 'text-chart-5',
-  red: 'text-destructive',
-  teal: 'text-chart-2',
-  violet: 'text-chart-4',
-  yellow: 'text-warning',
 } as const
 
 export type StatusVariant = keyof typeof dotColorMap
@@ -156,7 +126,7 @@ export function StatusBadge({
   const type = typeProp ?? contextType
 
   const computedVariant: StatusVariant = autoColor
-    ? (stringToColor(autoColor) as StatusVariant)
+    ? stringToColor(autoColor)
     : (variant ?? 'neutral')
 
   const handleClick = (e: React.MouseEvent<HTMLSpanElement>) => {
@@ -170,9 +140,7 @@ export function StatusBadge({
   const content =
     children ??
     (label ? (
-      <span className='text-status-ink min-w-0 truncate leading-normal'>
-        {label}
-      </span>
+      <span className='min-w-0 truncate leading-normal'>{label}</span>
     ) : null)
 
   const isBadge = type === 'badge'

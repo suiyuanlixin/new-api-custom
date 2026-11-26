@@ -84,10 +84,10 @@ import type {
   FlowOverflowMode,
   FlowRole,
 } from '@/features/dashboard/types'
+import { useChartPalette } from '@/lib/chart-palette'
 import { formatQuota } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { useThemeColor } from '@/lib/theme-color'
 import { computeTimeRange } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -256,8 +256,8 @@ function formatFlowMetricNumber(value: number): string {
 
 export function FlowCharts(props: FlowChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const textColor = useThemeColor('--foreground')
+  const { themeKey, themeReady, chartTheme } = useChartTheme()
+  const palette = useChartPalette()
   const chartInstanceRef = useRef<IVChart | null>(null)
   const user = useAuthStore((state) => state.auth.user)
   const isRoot = Boolean(user?.role && user.role >= ROLE.SUPER_ADMIN)
@@ -351,6 +351,7 @@ export function FlowCharts(props: FlowChartsProps) {
     () =>
       buildDashboardFlowData(isLoading ? [] : (flowRows ?? []), metric, {
         role: flowRole,
+        colorPalette: palette.series,
         selectedUsers,
         selectedNodes,
         activeNode: activeFlowNode,
@@ -364,6 +365,7 @@ export function FlowCharts(props: FlowChartsProps) {
       }),
     [
       flowRole,
+      palette,
       flowRows,
       isLoading,
       metric,
@@ -468,11 +470,10 @@ export function FlowCharts(props: FlowChartsProps) {
           requests: t('Requests'),
           share: t('Share'),
         },
-        textColor
+        palette.ink
       ),
-    [chartTitle, flowData.flow, t, textColor]
+    [chartTitle, flowData.flow, t, palette.ink]
   )
-  const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
     metric,
     topNodeLimit,
@@ -487,13 +488,13 @@ export function FlowCharts(props: FlowChartsProps) {
     visibleStages.join(','),
     maskSensitive ? 'masked' : 'plain',
     flowRows?.length ?? 0,
-    resolvedTheme,
+    themeKey,
   ].join('-')
   const displayState = flowDisplayState({
     isLoading,
     isError,
     linkCount: flowData.flow.links.length,
-    themeReady: themeReady && textColor !== undefined,
+    themeReady,
   })
   const flowErrorMessage =
     flowError instanceof Error
