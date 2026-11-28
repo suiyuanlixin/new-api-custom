@@ -115,6 +115,9 @@ export function PublicHeader(props: PublicHeaderProps) {
   const dynamicLinks = useTopNavLinks()
   const notifications = useNotifications()
   const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const isNarrow = useMediaQuery('(width < 24rem)')
+  const preferencesInMenu =
+    isNarrow && (showLanguageSwitcher || showThemeSwitch)
 
   const user = auth.user
   const isAuthenticated = !!user
@@ -124,19 +127,29 @@ export function PublicHeader(props: PublicHeaderProps) {
       ? dynamicLinks
       : navLinks.map((link) => ({ ...link, title: t(link.title) }))
   const links = props.showNavigation === false ? [] : configuredLinks
-  // Keep the official bottom action without listing the same destination twice.
   const actionHref = isAuthenticated ? '/dashboard' : '/sign-in'
-  const mobileAction = showAuthButtons
-    ? {
-        ...links.find((link) => !link.external && link.href === actionHref),
-        href: actionHref,
-        title: isAuthenticated ? t('Go to Dashboard') : t('Sign in'),
-      }
-    : null
+  const configuredAction = links.find(
+    (link) => !link.external && link.href === actionHref
+  )
+  const mobileAction =
+    showAuthButtons && (!isAuthenticated || !configuredAction)
+      ? {
+          ...configuredAction,
+          href: actionHref,
+          title: isAuthenticated ? t('Go to Dashboard') : t('Sign in'),
+        }
+      : null
   const mobileLinks = mobileAction
     ? links.filter((link) => link.external || link.href !== mobileAction.href)
     : links
-  const hasMobileMenu = mobileLinks.length > 0 || !!mobileAction
+  const hasMobileMenu =
+    mobileLinks.length > 0 || !!mobileAction || preferencesInMenu
+  const preferences = (
+    <>
+      {showLanguageSwitcher && <LanguageSwitcher compact />}
+      {showThemeSwitch && <ThemeSwitch />}
+    </>
+  )
 
   let logoContent: ReactNode = (
     <HeaderLogo
@@ -310,7 +323,14 @@ export function PublicHeader(props: PublicHeaderProps) {
         onOpenChange={setMobileOpen}
         onBlur={(event) => {
           const next = event.relatedTarget
-          if (next && !event.currentTarget.contains(next)) setMobileOpen(false)
+          if (!mobileOpen || !next || event.currentTarget.contains(next)) return
+          // A preference menu renders in a portal, outside the header element.
+          const menu = next.closest('[role=menu]')
+          const trigger = event.currentTarget.querySelector(
+            '[aria-haspopup=menu][aria-expanded=true]'
+          )
+          if (menu && trigger?.getAttribute('aria-controls') === menu.id) return
+          setMobileOpen(false)
         }}
         className={cn(
           'fixed inset-x-0 top-0 z-50 h-16 border-b motion-safe:transition-colors motion-safe:ease-out',
@@ -322,12 +342,12 @@ export function PublicHeader(props: PublicHeaderProps) {
       >
         <div
           className={cn(
-            'mx-auto h-full max-w-7xl px-4 max-[22rem]:px-3 md:px-6',
+            'mx-auto h-full max-w-7xl px-4 max-[24rem]:px-3 md:px-6',
             props.containerClassName
           )}
         >
           <nav
-            className='flex h-full items-center gap-2 max-[22rem]:gap-1 lg:gap-5'
+            className='flex h-full min-w-0 items-center gap-1 max-[24rem]:gap-0 lg:gap-5'
             onFocus={(event) => {
               if (mobileOpen && event.target !== mobileToggle.current) {
                 setMobileOpen(false)
@@ -339,10 +359,13 @@ export function PublicHeader(props: PublicHeaderProps) {
             <Link
               to={homeUrl}
               aria-label={displaySiteName}
-              className='font-display focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-3 text-[1.25rem] leading-none font-semibold focus-visible:outline-2 focus-visible:outline-offset-2'
+              className='font-display focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-2 overflow-hidden text-[1.25rem] leading-none font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:flex-1 lg:flex-none lg:gap-3'
             >
               {logoContent}
-              <span className='max-w-48 truncate' title={displaySiteName}>
+              <span
+                className='max-w-48 min-w-0 truncate'
+                title={displaySiteName}
+              >
                 {loading ? <Skeleton className='h-4 w-16' /> : displaySiteName}
               </span>
             </Link>
@@ -371,10 +394,12 @@ export function PublicHeader(props: PublicHeaderProps) {
               </div>
             )}
 
-            <div className='ms-auto hidden shrink-0 items-center gap-0.5 lg:flex'>
-              {showLanguageSwitcher && <LanguageSwitcher />}
-              {showThemeSwitch && <ThemeSwitch />}
-              {showNotifications && isDesktop && (
+            <div
+              data-slot='masthead-actions'
+              className='ms-auto flex shrink-0 items-center gap-0.5 max-[24rem]:gap-0 lg:gap-1'
+            >
+              {!preferencesInMenu && preferences}
+              {showNotifications && (
                 <NotificationPopover
                   open={notifications.popoverOpen}
                   onOpenChange={notifications.setPopoverOpen}
@@ -386,52 +411,32 @@ export function PublicHeader(props: PublicHeaderProps) {
                   loading={notifications.loading}
                 />
               )}
-
-              {showAuthButtons && (
-                <>
-                  {(showLanguageSwitcher ||
-                    showThemeSwitch ||
-                    showNotifications) && (
-                    <Separator
-                      orientation='vertical'
-                      aria-hidden='true'
-                      className={cn(mastheadDividerClass, 'mx-2')}
-                    />
-                  )}
-                  {authContent}
-                </>
-              )}
-            </div>
-
-            {/* Mobile: compact actions + hamburger */}
-            <div className='ms-auto flex shrink-0 items-center gap-1 max-[22rem]:gap-0 lg:hidden'>
-              {showLanguageSwitcher && <LanguageSwitcher />}
-              {showThemeSwitch && <ThemeSwitch />}
-              {showNotifications && !isDesktop && (
-                <NotificationPopover
-                  open={notifications.popoverOpen}
-                  onOpenChange={notifications.setPopoverOpen}
-                  unreadCount={notifications.unreadCount}
-                  activeTab={notifications.activeTab}
-                  onTabChange={notifications.setActiveTab}
-                  notice={notifications.notice}
-                  announcements={notifications.announcements}
-                  loading={notifications.loading}
-                />
-              )}
-              {showAuthButtons && !loading && isAuthenticated && (
-                <ProfileDropdown />
-              )}
+              {isDesktop &&
+                showAuthButtons &&
+                (showLanguageSwitcher ||
+                  showThemeSwitch ||
+                  showNotifications) && (
+                  <Separator
+                    orientation='vertical'
+                    aria-hidden='true'
+                    className={cn(mastheadDividerClass, 'mx-2')}
+                  />
+                )}
+              {showAuthButtons &&
+                (isDesktop || (!loading && isAuthenticated)) &&
+                authContent}
               {hasMobileMenu && (
                 <CollapsibleTrigger
-                  render={<Button variant='ghost' size='icon-lg' />}
+                  render={
+                    <Button variant='ghost' size='icon' className='lg:hidden' />
+                  }
                   ref={mobileToggle}
                   aria-controls={mobileMenuId}
                   aria-label={t('Toggle navigation menu')}
                 >
                   <span
                     aria-hidden='true'
-                    className='masthead-menu-icon size-masthead-icon'
+                    className='masthead-menu-icon size-5'
                   >
                     <span />
                     <span />
@@ -482,8 +487,18 @@ export function PublicHeader(props: PublicHeaderProps) {
                 ))}
               </ul>
             )}
+            {preferencesInMenu && (
+              <div className='border-rule mt-auto flex items-center justify-end gap-1 border-t pt-3'>
+                {preferences}
+              </div>
+            )}
             {mobileAction && (
-              <div className='masthead-menu-item mt-auto'>
+              <div
+                className={cn(
+                  'masthead-menu-item',
+                  !preferencesInMenu && 'mt-auto'
+                )}
+              >
                 <NavLinkItem
                   link={mobileAction}
                   currentSection={mobileAction.href === props.activeSectionHref}

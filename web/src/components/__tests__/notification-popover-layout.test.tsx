@@ -122,4 +122,87 @@ describe('notification popover layout', () => {
     )
     expect(panel.querySelector('[data-slot=scroll-area]')).not.toBeNull()
   })
+
+  it('shows a dated timeline entry with its status, rich text and note', async () => {
+    const publishedAt = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()
+    render(
+      <NotificationPopover
+        open
+        onOpenChange={vi.fn()}
+        unreadCount={1}
+        activeTab='announcements'
+        onTabChange={vi.fn()}
+        notice=''
+        announcements={[
+          {
+            id: 7,
+            type: 'warning',
+            content: '**Service update**\n\nA clear platform update.',
+            extra: 'Additional context for this update.',
+            publishDate: publishedAt,
+          },
+        ]}
+        loading={false}
+      />
+    )
+    const panel = screen.getByRole('tabpanel', { name: 'Timeline' })
+    const entry = within(panel).getByRole('listitem')
+    await waitFor(() =>
+      expect(within(entry).getByText('1 day ago')).toBeVisible()
+    )
+    expect(within(entry).getByRole('time')).toHaveAttribute(
+      'datetime',
+      publishedAt
+    )
+    expect(await within(entry).findByText('Service update')).toBeVisible()
+    expect(
+      within(entry).getByText('Additional context for this update.')
+    ).toBeVisible()
+    expect(entry.querySelector('[aria-hidden="true"]')).toHaveClass(
+      'bg-warning'
+    )
+  })
+
+  it('shows old and future dates once and preserves entries with an invalid date', async () => {
+    render(
+      <NotificationPopover
+        open
+        onOpenChange={vi.fn()}
+        unreadCount={0}
+        activeTab='announcements'
+        onTabChange={vi.fn()}
+        notice=''
+        announcements={[
+          {
+            id: 8,
+            content: 'An old announcement.',
+            publishDate: '2018-06-12T12:00:00.000Z',
+          },
+          {
+            id: 9,
+            content: 'A future announcement.',
+            publishDate: '2099-06-12T12:00:00.000Z',
+          },
+          { id: 10, content: 'An undated update.', publishDate: 'invalid' },
+        ]}
+        loading={false}
+      />
+    )
+
+    const entries = await within(
+      screen.getByRole('tabpanel', { name: 'Timeline' })
+    ).findAllByRole('listitem')
+    expect(entries).toHaveLength(3)
+    const undated = within(entries[2])
+    expect(await undated.findByText('An undated update.')).toBeVisible()
+    expect(undated.queryByRole('time')).not.toBeInTheDocument()
+
+    for (const entry of entries.slice(0, 2)) {
+      const date = within(entry).getByRole('time')
+      expect(date).not.toBeEmptyDOMElement()
+      expect(
+        within(entry).getAllByText(date.textContent, { exact: true })
+      ).toEqual([date])
+    }
+  })
 })

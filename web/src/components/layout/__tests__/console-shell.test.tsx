@@ -87,6 +87,7 @@ function mockMobileViewport(width = 390) {
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
       query.includes('prefers-reduced-motion') ||
+      (query === '(width < 24rem)' && width < 384) ||
       (query.includes('max-width') && width < 768) ||
       (query.includes('min-width') && width >= 1024),
     media: query,
@@ -475,20 +476,59 @@ it('identifies Console as the current section on nested pages in both versions o
   const navigation = within(panel).getByRole('navigation', {
     name: 'Header navigation',
   })
-  const dashboard = within(navigation).getByRole('link', {
-    name: 'Go to Dashboard',
-  })
+  const consoleLink = within(within(navigation).getByRole('list')).getByRole(
+    'link',
+    {
+      name: 'Console',
+    }
+  )
   const links = within(navigation).getAllByRole('link')
-  expect(links.at(-1)).toBe(dashboard)
+  expect(consoleLink).toHaveAttribute('href', '/dashboard')
   expect(
     links.filter((link) => link.getAttribute('href') === '/dashboard')
-  ).toEqual([dashboard])
-  expect(dashboard).toHaveAttribute('aria-current', 'location')
+  ).toEqual([consoleLink])
+  expect(consoleLink).toHaveAttribute('aria-current', 'location')
+  expect(
+    within(navigation).queryByRole('link', { name: 'Go to Dashboard' })
+  ).not.toBeInTheDocument()
   expect(within(panel).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
     'aria-current'
   )
   expect(navigation).toBeVisible()
 })
+
+it.each([320, 375])(
+  'keeps narrow-screen preferences usable inside the navigation menu at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    await renderConsole()
+    const user = userEvent.setup()
+    const header = within(screen.getByRole('banner'))
+    expect(
+      header.queryByRole('button', { name: 'Toggle theme' })
+    ).not.toBeInTheDocument()
+    const toggle = header.getByRole('button', {
+      name: 'Toggle navigation menu',
+    })
+    await user.click(toggle)
+    const menu = within(
+      header.getByRole('navigation', { name: 'Header navigation' })
+    )
+    expect(menu.getByRole('button', { name: 'Change language' })).toBeVisible()
+    const theme = menu.getByRole('button', { name: 'Toggle theme' })
+    await user.click(theme)
+    const dark = await screen.findByRole('menuitem', { name: 'Dark' })
+    await user.keyboard('{ArrowDown}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(dark).not.toBeInTheDocument())
+    expect(theme).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveFocus()
+  }
+)
 
 it('keeps guest navigation in configured order above the sign-in action', async () => {
   mockMobileViewport()
@@ -778,8 +818,8 @@ it.each([390, 720])(
   }
 )
 
-it.each([390, 1280])(
-  'balances avatar spacing while keeping a 24px avatar and 36px button at %ipx',
+it.each([320, 390, 1280])(
+  'keeps the 24px avatar inside compact masthead controls without squeezing the brand at %ipx',
   async (width) => {
     mockMobileViewport(width)
     await renderConsole()
@@ -787,7 +827,8 @@ it.each([390, 1280])(
     for (const trigger of within(header).getAllByRole('button', {
       name: 'Alice',
     })) {
-      expect(trigger).toHaveClass('size-9', 'p-0', 'mx-0.5')
+      expect(trigger).toHaveClass('size-8', 'p-0')
+      expect(trigger).not.toHaveClass('mx-0.5')
       expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass(
         'size-masthead-icon'
       )
@@ -795,6 +836,11 @@ it.each([390, 1280])(
         'text-[11px]'
       )
     }
+    const brand = header.querySelector('nav > a[aria-label]')
+    expect(brand).toHaveClass('max-lg:flex-1', 'overflow-hidden')
+    expect(header.querySelector('[data-slot=masthead-actions]')).toHaveClass(
+      'shrink-0'
+    )
     await userEvent
       .setup()
       .click(within(header).getAllByRole('button', { name: 'Alice' })[0])

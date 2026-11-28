@@ -38,7 +38,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatDateTimeObject } from '@/lib/time'
@@ -67,18 +66,9 @@ interface NotificationPopoverProps {
 /**
  * Get relative time string from a date
  */
-function getRelativeTime(publishDate: string | Date, t: TFunction): string {
-  if (!publishDate) return ''
-
-  const now = new Date()
-  const pubDate = new Date(publishDate)
-
-  // If invalid date, return original string
-  if (Number.isNaN(pubDate.getTime())) {
-    return typeof publishDate === 'string' ? publishDate : ''
-  }
-
-  const diffMs = now.getTime() - pubDate.getTime()
+function getRelativeTime(publishDate: Date, t: TFunction): string {
+  const diffMs = Date.now() - publishDate.getTime()
+  if (diffMs < 0) return ''
   const diffSeconds = Math.floor(diffMs / 1000)
   const diffMinutes = Math.floor(diffSeconds / 60)
   const diffHours = Math.floor(diffMinutes / 60)
@@ -86,9 +76,6 @@ function getRelativeTime(publishDate: string | Date, t: TFunction): string {
   const diffWeeks = Math.floor(diffDays / 7)
   const diffMonths = Math.floor(diffDays / 30)
   const diffYears = Math.floor(diffDays / 365)
-
-  // If future time, show specific date
-  if (diffMs < 0) return formatDateTimeObject(pubDate)
 
   // Return relative time based on difference
   if (diffSeconds < 60) return t('Just now')
@@ -107,7 +94,7 @@ function getRelativeTime(publishDate: string | Date, t: TFunction): string {
       ? t('1 day ago')
       : t('{{count}} days ago', { count: diffDays })
   }
-  if (diffWeeks < 4) {
+  if (diffDays < 30) {
     return diffWeeks === 1
       ? t('1 week ago')
       : t('{{count}} weeks ago', { count: diffWeeks })
@@ -119,22 +106,7 @@ function getRelativeTime(publishDate: string | Date, t: TFunction): string {
   }
   if (diffYears < 2) return t('1 year ago')
 
-  // Over 2 years, show specific date
-  return formatDateTimeObject(pubDate)
-}
-
-/**
- * Announcement status dot indicator
- */
-function AnnouncementDot({ type }: { type?: string }) {
-  return (
-    <span
-      className={cn(
-        'mt-1.5 inline-block size-2 shrink-0 rounded-full',
-        getAnnouncementColorClass(type)
-      )}
-    />
-  )
+  return ''
 }
 
 function getAnnouncementRenderKey(announcement: AnnouncementItem): string {
@@ -237,50 +209,61 @@ function AnnouncementsContent({
   }
 
   return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <div className='flex flex-col'>
-        {announcements.map((item, idx) => {
+    <ScrollArea className='h-[min(52dvh,28rem)] min-h-0 pe-3'>
+      <ol className='border-rule relative ms-1 border-s ps-4'>
+        {announcements.map((item) => {
           const announcementKey = getAnnouncementRenderKey(item)
           const publishDate = item.publishDate
             ? new Date(item.publishDate)
             : null
-          const relativeTime = publishDate
-            ? getRelativeTime(publishDate, t)
-            : ''
-          const absoluteTime = publishDate
-            ? formatDateTimeObject(publishDate)
-            : ''
+          const hasDate = publishDate && Number.isFinite(publishDate.getTime())
+          const relativeTime = hasDate ? getRelativeTime(publishDate, t) : ''
 
           return (
-            <div key={announcementKey}>
-              <div className='py-3'>
-                <div className='flex items-start gap-3'>
-                  <AnnouncementDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                    <div className='text-sm'>
-                      <RichContent breaks content={item.content || ''} />
-                    </div>
-
-                    {item.extra ? (
-                      <div className='text-muted-foreground text-xs'>
-                        <RichContent breaks content={item.extra} />
-                      </div>
-                    ) : null}
-
-                    {absoluteTime ? (
-                      <div className='text-muted-foreground text-xs'>
-                        {relativeTime ? `${relativeTime} • ` : null}
-                        {absoluteTime}
-                      </div>
-                    ) : null}
-                  </div>
+            <li
+              key={announcementKey}
+              className='border-rule relative border-b py-4 last:border-b-0'
+            >
+              <span
+                aria-hidden='true'
+                className={cn(
+                  'absolute -start-[1.3125rem] top-5 size-2.5 rounded-full border-2 border-popover',
+                  getAnnouncementColorClass(item.type)
+                )}
+              />
+              {hasDate ? (
+                <div className='mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
+                  {relativeTime ? (
+                    <span className='text-foreground text-xs font-semibold'>
+                      {relativeTime}
+                    </span>
+                  ) : null}
+                  <time
+                    dateTime={publishDate.toISOString()}
+                    className='text-muted-foreground font-mono text-[11px] tabular-nums'
+                  >
+                    {formatDateTimeObject(publishDate)}
+                  </time>
                 </div>
-              </div>
-              {idx < announcements.length - 1 ? <Separator /> : null}
-            </div>
+              ) : null}
+              <RichContent
+                breaks
+                content={item.content || ''}
+                className='text-[13px] leading-6 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
+              />
+              {item.extra ? (
+                <div className='border-rule text-muted-foreground mt-2 border-s-2 ps-3 text-xs leading-5'>
+                  <RichContent
+                    breaks
+                    content={item.extra}
+                    className='[&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
+                  />
+                </div>
+              ) : null}
+            </li>
           )
         })}
-      </div>
+      </ol>
     </ScrollArea>
   )
 }
@@ -300,6 +283,8 @@ export function NotificationPopover({
   className,
 }: NotificationPopoverProps) {
   const { t } = useTranslation()
+  const scrollTimeline =
+    activeTab === 'announcements' && !loading && announcements.length > 0
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
@@ -307,16 +292,16 @@ export function NotificationPopover({
           <Button
             variant='ghost'
             size='icon'
-            className={cn('relative size-9', className)}
+            className={cn('relative', className)}
             aria-label={t('Notifications')}
           />
         }
       >
-        <Bell className='size-masthead-icon' />
+        <Bell className='size-4.5' />
         {unreadCount > 0 ? (
           <Badge
             variant='destructive'
-            className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
+            className='absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </Badge>
@@ -326,13 +311,9 @@ export function NotificationPopover({
       <PopoverContent
         align='end'
         sideOffset={8}
-        className={cn(
-          'w-[min(26rem,calc(100vw-1rem))] gap-3 p-3',
-          activeTab === 'notice' &&
-            'no-scrollbar max-h-(--available-height) overflow-y-auto overscroll-contain [&>*]:shrink-0'
-        )}
+        className='no-scrollbar max-h-(--available-height) w-[min(26rem,calc(100vw-1rem))] gap-3 overflow-y-auto overscroll-contain p-3'
       >
-        <PopoverHeader className='border-rule gap-1 border-b px-1 pb-2'>
+        <PopoverHeader className='border-rule shrink-0 gap-1 border-b px-1 pb-2'>
           <PopoverTitle className='text-base'>
             {t('System Announcements')}
           </PopoverTitle>
@@ -342,10 +323,11 @@ export function NotificationPopover({
         </PopoverHeader>
 
         <Tabs
+          className={scrollTimeline ? 'min-h-0' : 'shrink-0'}
           value={activeTab}
           onValueChange={onTabChange as (value: string) => void}
         >
-          <TabsList className='grid w-full grid-cols-2'>
+          <TabsList className='grid w-full shrink-0 grid-cols-2'>
             <TabsTrigger value='notice' className='gap-1.5'>
               <Bell className='size-3.5' />
               {t('Notice')}
@@ -360,7 +342,10 @@ export function NotificationPopover({
             <NoticeContent notice={notice} loading={loading} t={t} />
           </TabsContent>
 
-          <TabsContent value='announcements' className='mt-2'>
+          <TabsContent
+            value='announcements'
+            className='mt-2 flex min-h-0 flex-col'
+          >
             <AnnouncementsContent
               announcements={announcements}
               loading={loading}
@@ -369,7 +354,7 @@ export function NotificationPopover({
           </TabsContent>
         </Tabs>
 
-        <div className='flex justify-end'>
+        <div className='flex shrink-0 justify-end'>
           <Button size='sm' onClick={() => onOpenChange(false)}>
             {t('Close')}
           </Button>

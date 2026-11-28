@@ -64,8 +64,8 @@ export function ProfileDropdown() {
             <Button
               shape='marker'
               variant='ghost'
-              size='icon-lg'
-              className='relative mx-0.5 p-0'
+              size='icon'
+              className='relative p-0'
               aria-label={displayName}
             />
           }
