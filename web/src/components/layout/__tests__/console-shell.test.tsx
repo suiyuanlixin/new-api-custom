@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -282,6 +285,15 @@ it.each([true, false])(
     )
   }
 )
+
+it('reserves the document scrollbar gutter so short and scrolling routes align the masthead', () => {
+  const html = readFileSync(
+    resolve(import.meta.dirname, '../../../../index.html'),
+    'utf8'
+  )
+  const { documentElement } = new DOMParser().parseFromString(html, 'text/html')
+  expect(documentElement.classList).toContain('scrollbar-gutter-stable')
+})
 
 it('shows the full-width header surface only when the document scrolls, not the sidebar or table', async () => {
   await renderConsole()
