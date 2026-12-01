@@ -56,12 +56,13 @@ const log = usageLogSchema.parse({
 })
 
 function Fixture(props: {
+  root?: boolean
   admin?: boolean
   visibility?: VisibilityState
   logs?: UsageLog[]
   loading?: boolean
 }) {
-  const columns = useCommonLogsColumns(props.admin ?? true, false)
+  const columns = useCommonLogsColumns(props.admin ?? true, props.root ?? false)
   const context = useUsageLogsContext()
   const table = useReactTable({
     data: props.logs ?? [log],
@@ -75,6 +76,7 @@ function Fixture(props: {
         Hide sensitive data
       </button>
       <UsageLogsMobileList
+        isRoot={props.root ?? false}
         table={table}
         logCategory='common'
         isLoading={props.loading}
@@ -100,14 +102,17 @@ function renderLogs(props: Parameters<typeof Fixture>[0] = {}) {
 it('shows model mismatch evidence when tapping the mobile model badge', async () => {
   const user = userEvent.setup()
   renderLogs({
+    root: true,
     logs: [
       {
         ...log,
         other: JSON.stringify({
-          response_model: {
-            requested_model: longName,
-            upstream_model: 'mapped-model',
-            returned_model: 'unexpected-model',
+          root_info: {
+            response_model: {
+              requested_model: longName,
+              upstream_model: 'mapped-model',
+              returned_model: 'unexpected-model',
+            },
           },
         }),
       },
@@ -161,10 +166,12 @@ it.each([false, true])(
           ...log,
           other: observed
             ? JSON.stringify({
-                response_model: {
-                  requested_model: longName,
-                  upstream_model: longName,
-                  returned_model: longName,
+                root_info: {
+                  response_model: {
+                    requested_model: longName,
+                    upstream_model: longName,
+                    returned_model: longName,
+                  },
                 },
               })
             : log.other,
@@ -306,13 +313,16 @@ it('labels a task whose result was returned in the response as synchronous', () 
 it('shows mapped model names in full when inspecting a mobile model badge', async () => {
   const user = userEvent.setup()
   renderLogs({
+    root: true,
     logs: [
       {
         ...log,
         other: JSON.stringify({
-          is_model_mapped: true,
-          upstream_model_name:
-            'provider-production-mapped-model-with-a-long-name',
+          root_info: {
+            is_model_mapped: true,
+            upstream_model_name:
+              'provider-production-mapped-model-with-a-long-name',
+          },
         }),
       },
     ],
@@ -337,3 +347,37 @@ it('shows loading placeholders without displaying stale log fields', () => {
     screen.queryByRole('button', { name: /^Model:/ })
   ).not.toBeInTheDocument()
 })
+
+it.each([false, true])(
+  'shows only the requested model in a non-root mobile view (admin: %s)',
+  async (admin) => {
+    const user = userEvent.setup()
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const diagnostics = {
+      is_model_mapped: true,
+      upstream_model_name: 'mapped-private',
+      response_model: {
+        requested_model: longName,
+        upstream_model: 'mapped-private',
+        returned_model: 'returned-private',
+      },
+    }
+    renderLogs({
+      admin,
+      logs: [
+        {
+          ...log,
+          other: JSON.stringify({ ...diagnostics, root_info: diagnostics }),
+        },
+      ],
+    })
+    const model = screen.getByRole('button', { name: `Model: ${longName}` })
+    expect(model).not.toHaveAttribute('aria-haspopup', 'dialog')
+    await user.click(model)
+    expect(copy).toHaveBeenCalledWith(longName)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/mapped-private|returned-private/)
+    ).not.toBeInTheDocument()
+  }
+)

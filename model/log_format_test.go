@@ -242,3 +242,79 @@ func TestLogFormattingPreservesLargeIntegerLexemes(t *testing.T) {
 		assert.Equal(t, unprivileged, adminLogs[0].Other)
 	})
 }
+
+func TestLogModelDiagnosticsAreRootOnly(t *testing.T) {
+	const modelFields = `"is_model_mapped":true,"upstream_model_name":"mapped-private","response_model":{"requested_model":"requested","upstream_model":"mapped-private","returned_model":"returned-private"}`
+	for _, tc := range []struct{ name, model, other string }{
+		{"historical", "pricing-alias", `{` + modelFields + `,"model_price":0.25}`},
+		{"current", "requested", `{"root_info":{` + modelFields + `},"model_price":0.25}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, visibility := range []logOtherVisibility{logOtherVisibilityUser, logOtherVisibilityAdmin, logOtherVisibilityRoot} {
+				log := &Log{ModelName: tc.model, Other: tc.other, Content: "failed: mapped-private returned returned-private"}
+				log.formatForViewer(visibility)
+				assert.Equal(t, "requested", log.ModelName)
+				if visibility == logOtherVisibilityRoot {
+					assert.Equal(t, "failed: mapped-private returned returned-private", log.Content)
+					assert.JSONEq(t, `{"root_info":{`+modelFields+`},"model_price":0.25}`, log.Other)
+				} else {
+					assert.Equal(t, "failed: requested returned requested", log.Content)
+					assert.JSONEq(t, `{"model_price":0.25}`, log.Other)
+				}
+			}
+		})
+	}
+}
+
+func TestModelNamesInLogDiagnostics(t *testing.T) {
+	const other = `{"root_info":{"upstream_model_name":"alias-long"},"stream_status":{"status":"error","errors":["unknown alias-long"]},"reason":"alias-long unavailable","admin_info":{"billing_model":"pricing-alias","request_plugins":[{"value":"alias\u002dlong","id":9007199254740993}]}}`
+	log := &Log{ModelName: "alias", Content: "ALIAS-LONG: unknown model", Other: other}
+	FormatAdminLogs([]*Log{log})
+	assert.Equal(t, "alias: unknown model", log.Content)
+	assert.JSONEq(t, `{"stream_status":{"status":"error","errors":["unknown alias"]},"reason":"alias unavailable","admin_info":{"request_plugins":[{"value":"alias","id":9007199254740993}]}}`, log.Other)
+	assert.Contains(t, log.Other, "9007199254740993")
+	assert.Equal(t, "model alias-long unavailable (alias-long)", RedactLogModelText("model alias-long unavailable (a)", "alias-long", "a"))
+}
+
+func TestMixedModelDiagnosticsPreservePublicFields(t *testing.T) {
+	const other = `{"upstream_model_name":"legacy-up","response_model":{"requested_model":"old-request","returned_model":"legacy-result"},"root_info":{"upstream_model_name":"error","billing_model":"root-price","response_model":{"requested_model":"public","returned_model":"current-result"}},"admin_info":{"billing_model":"old-price","response_model":{"returned_model":"admin-result"},"admin_username":"error"},"reject_reason":"old-price or legacy-result unavailable","stream_status":{"status":"error","errors":["error rejected legacy-up"]},"content_parts":[{"key":"Model {{model}}","params":{"model":"root-price"}}],"request_plugins":[{"plugin":"error","changes":[{"path":"model","value":"legacy-up"}]}]}`
+	for _, visibility := range []logOtherVisibility{logOtherVisibilityUser, logOtherVisibilityAdmin, logOtherVisibilityRoot} {
+		log := &Log{ModelName: "stored-price", Other: other, Content: "old-request legacy-up legacy-result current-result root-price old-price stored-price admin-result"}
+		log.formatForViewer(visibility)
+		assert.Equal(t, "public", log.ModelName)
+		if visibility == logOtherVisibilityRoot {
+			assert.Contains(t, log.Other, `"returned_model":"current-result"`)
+			assert.Contains(t, log.Content, "legacy-result")
+			continue
+		}
+		assert.Equal(t, "public public public public public public public public", log.Content)
+		for _, alias := range []string{"old-request", "legacy-up", "legacy-result", "current-result", "root-price", "old-price", "admin-result"} {
+			assert.NotContains(t, log.Other, alias)
+		}
+		assert.Contains(t, log.Other, `"status":"error"`)
+		assert.Contains(t, log.Other, `"plugin":"error"`)
+		assert.Contains(t, log.Other, `"value":"public"`)
+		if visibility == logOtherVisibilityAdmin {
+			assert.Contains(t, log.Other, `"admin_username":"error"`)
+			assert.Contains(t, log.Other, `"reject_reason":"public or public unavailable"`)
+		}
+	}
+	// A pre-observation row that stored the billing alias cannot recover the request.
+	log := &Log{ModelName: "private-price", Other: `{"admin_info":{"billing_model":"private-price"}}`}
+	formatUserLogs([]*Log{log}, 0)
+	assert.Empty(t, log.ModelName)
+	assert.JSONEq(t, "{}", log.Other)
+}
+
+func TestModelOverridesArePrivateWithoutAResponseObservation(t *testing.T) {
+	const other = `{"po":["set model = private-override","set reasoning.effort = high","copy original_model -> extra","move source -> upstream_model"],"reason":"unknown private-override"}`
+	for _, visibility := range []logOtherVisibility{logOtherVisibilityUser, logOtherVisibilityAdmin} {
+		log := &Log{ModelName: "requested", Other: other, Content: "private-override unavailable"}
+		log.formatForViewer(visibility)
+		assert.Equal(t, "requested unavailable", log.Content)
+		assert.JSONEq(t, `{"po":["set reasoning.effort = high"],"reason":"unknown requested"}`, log.Other)
+	}
+	root := &Log{ModelName: "requested", Other: other}
+	FormatRootLogs([]*Log{root})
+	assert.Equal(t, other, root.Other)
+}

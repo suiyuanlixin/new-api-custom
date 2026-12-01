@@ -56,7 +56,7 @@ func seedExportLogs(t *testing.T, mainDB *gorm.DB, logDB *gorm.DB, now int64) {
 	t.Helper()
 	require.NoError(t, mainDB.Create(&model.Channel{Id: 9, Name: "primary"}).Error)
 	logs := []model.Log{
-		{UserId: 1, Username: "alice", CreatedAt: now - 3600, Type: model.LogTypeConsume, ModelName: "gpt-a", ChannelId: 9, Quota: 10, RequestId: "a-1", Other: `{"admin_info":{"use_channel":["9"]}}`},
+		{UserId: 1, Username: "alice", CreatedAt: now - 3600, Type: model.LogTypeConsume, ModelName: "gpt-a", ChannelId: 9, Quota: 10, RequestId: "a-1", TokenId: 17, Other: `{"admin_info":{"use_channel":["9"]},"is_model_mapped":true,"upstream_model_name":"private-route","response_model":{"requested_model":"gpt-a","returned_model":"private-result"}}`},
 		{UserId: 2, Username: "bob", CreatedAt: now - 1800, Type: model.LogTypeConsume, ModelName: "gpt-b", ChannelId: 9, Quota: 20, RequestId: "b-1"},
 		{UserId: 1, Username: "alice", CreatedAt: now - 60, Type: model.LogTypeError, ModelName: "gpt-a", RequestId: "a-2"},
 		{UserId: 1, Username: "alice", CreatedAt: now - 400*24*3600, Type: model.LogTypeConsume, ModelName: "gpt-a", RequestId: "a-old"},
@@ -107,7 +107,7 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 				mainType = common.DatabaseTypeSQLite
 			}
 			useLogExportDatabases(t, mainDB, db, mainType, tc.typ)
-			require.NoError(t, mainDB.AutoMigrate(&model.Channel{}))
+			require.NoError(t, mainDB.AutoMigrate(&model.Channel{}, &model.User{}))
 			if tc.kind == "clickhouse" {
 				t.Setenv("LOG_SQL_DSN", isolatedDSN)
 				require.NoError(t, model.InitLogDB())
@@ -122,6 +122,20 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			require.NoError(t, model.LOG_DB.Raw(versionSQL).Scan(&version).Error)
 			t.Logf("log database: %s %s", tc.kind, version)
 			now := time.Now().Unix()
+			// Filter by the actual client request, not its internal pricing identity.
+			require.NoError(t, mainDB.Create(&model.User{Id: 8, Username: "alias-user"}).Error)
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			ctx.Set("original_model", "public-alias")
+			ctx.Set(common.RequestIdKey, "alias-test")
+			previousLog, previousExport := common.LogConsumeEnabled, common.DataExportEnabled
+			common.LogConsumeEnabled, common.DataExportEnabled = true, false
+			t.Cleanup(func() { common.LogConsumeEnabled, common.DataExportEnabled = previousLog, previousExport })
+			model.RecordConsumeLog(ctx, 8, model.RecordConsumeLogParams{ModelName: "pricing-canonical", Other: model.NewLogOther()})
+			logs, _, err := model.GetUserLogs(8, model.LogFilter{ModelName: "public-alias"}, 0, 10)
+			require.NoError(t, err)
+			require.Len(t, logs, 1)
+			assert.Equal(t, "public-alias", logs[0].ModelName)
 			seedExportLogs(t, mainDB, model.LOG_DB, now)
 			query := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-2*24*3600, now+3600)
 
@@ -131,6 +145,26 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			listed = callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query+"&username=alice")[0]
 			require.Equal(t, true, listed["success"])
 			assert.EqualValues(t, 2, listed["data"].(map[string]any)["total"])
+
+			for _, view := range []struct {
+				handler gin.HandlerFunc
+				role    int
+				root    bool
+			}{
+				{GetAllLogs, common.RoleRootUser, true}, {GetAllLogs, common.RoleAdminUser, false}, {GetUserLogs, common.RoleRootUser, false},
+			} {
+				result := callLogHandler(t, view.handler, 1, view.role, query+"&request_id=a-1")[0]
+				require.Equal(t, true, result["success"])
+				items := result["data"].(map[string]any)["items"].([]any)
+				require.Len(t, items, 1)
+				row := items[0].(map[string]any)
+				assert.Equal(t, "gpt-a", row["model_name"])
+				if view.root {
+					assert.Contains(t, row["other"], "private-result")
+				} else {
+					assert.NotContains(t, row["other"], "private-")
+				}
+			}
 
 			own := callLogHandler(t, ExportUserLogs, 1, common.RoleCommonUser, query)
 			require.Len(t, own, 3)
@@ -146,6 +180,17 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, "primary", all[2]["channel_name"])
 			assert.Contains(t, all[2]["other"], "admin_info")
 			assert.Equal(t, true, all[3]["success"])
+			assert.NotContains(t, own[1]["other"], "private-")
+			assert.NotContains(t, all[2]["other"], "private-")
+			root := callLogHandler(t, ExportAllLogs, 3, common.RoleRootUser, query+"&request_id=a-1")
+			require.Len(t, root, 2)
+			assert.Contains(t, root[0]["other"], "private-route")
+			assert.Contains(t, root[0]["other"], "private-result")
+			byKey, err := model.GetLogByTokenId(17)
+			require.NoError(t, err)
+			require.Len(t, byKey, 1)
+			assert.Equal(t, "gpt-a", byKey[0].ModelName)
+			assert.NotContains(t, byKey[0].Other, "private-")
 		})
 	}
 }

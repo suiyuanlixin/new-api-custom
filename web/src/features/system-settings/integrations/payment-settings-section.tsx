@@ -56,6 +56,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
+import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -953,7 +954,9 @@ export function PaymentSettingsSection({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Price (local currency / USD)')}
+                          {t('Local price per balance unit ({{currency}})', {
+                            currency: DEFAULT_BILLING_CURRENCY.label,
+                          })}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -964,9 +967,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t(
-                            'How much to charge for each US dollar of balance (Epay)'
-                          )}
+                          {t('Local price per unit of balance (Epay)')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -978,7 +979,11 @@ export function PaymentSettingsSection({
                     name='MinTopUp'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
+                        <FormLabel>
+                          {t('Minimum top-up ({{currency}})', {
+                            currency: DEFAULT_BILLING_CURRENCY.label,
+                          })}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type='number'
@@ -988,7 +993,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t('Smallest USD amount users can recharge (Epay)')}
+                          {t('Minimum balance users can add through Epay')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -1516,7 +1521,9 @@ export function PaymentSettingsSection({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Unit price (local currency / USD)')}
+                          {t('Local price per balance unit ({{currency}})', {
+                            currency: DEFAULT_BILLING_CURRENCY.label,
+                          })}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -1527,7 +1534,9 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t('e.g., 8 means 8 local currency per USD')}
+                          {t(
+                            'For example, 8 means 8 local currency units for 1 balance unit'
+                          )}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -1539,7 +1548,11 @@ export function PaymentSettingsSection({
                     name='StripeMinTopUp'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
+                        <FormLabel>
+                          {t('Minimum top-up ({{currency}})', {
+                            currency: DEFAULT_BILLING_CURRENCY.label,
+                          })}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type='number'
@@ -1549,7 +1562,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t('Minimum recharge amount in USD')}
+                          {t('Minimum amount users can add to their balance')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

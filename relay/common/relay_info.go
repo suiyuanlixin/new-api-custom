@@ -72,6 +72,7 @@ type ChannelMeta struct {
 	ChannelSetting       dto.ChannelSettings
 	ChannelOtherSettings dto.ChannelOtherSettings
 	UpstreamModelName    string
+	overrideModelForLog  string // actual model in the overridden body; never used for routing or billing
 	IsModelMapped        bool
 	SupportStreamOptions bool // 是否支持流式选项
 }

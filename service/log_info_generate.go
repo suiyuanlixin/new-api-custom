@@ -65,17 +65,14 @@ func appendRequestPath(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other
 	}
 }
 
-// AppendRelayLogAdminInfo records relay routing and conversion diagnostics in
-// the admin-only scope shared by successful and failed request logs.
+// AppendRelayLogAdminInfo records role-scoped diagnostics for both successful and failed requests.
 func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
+	appendModelLogDiagnostics(relayInfo, other)
 	if ctx == nil || other == nil {
 		return
 	}
 	other.SetAdmin("use_channel", ctx.GetStringSlice("use_channel"))
 	if relayInfo != nil {
-		if billingModel := relayInfo.GetBillingModelName(); billingModel != "" && billingModel != relayInfo.OriginModelName {
-			other.SetAdmin("billing_model", billingModel)
-		}
 		if diagnostics := relayInfo.ConversionDiagnostics(); len(diagnostics) > 0 {
 			other.SetAdmin("conversion_diagnostics", diagnostics)
 		}
@@ -115,10 +112,6 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	if relayInfo.ReasoningEffort != "" {
 		other.SetPublic("reasoning_effort", relayInfo.ReasoningEffort)
 	}
-	if relayInfo.IsModelMapped {
-		other.SetPublic("is_model_mapped", true)
-		other.SetPublic("upstream_model_name", relayInfo.UpstreamModelName)
-	}
 
 	isSystemPromptOverwritten := common.GetContextKeyBool(ctx, constant.ContextKeySystemPromptOverride)
 	if isSystemPromptOverwritten {
@@ -126,7 +119,6 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	}
 
 	AppendRelayLogAdminInfo(ctx, relayInfo, other)
-	AppendResponseModelLogInfo(relayInfo, other)
 	appendRequestPath(ctx, relayInfo, other)
 	appendRequestConversionChain(relayInfo, other)
 	appendFinalRequestFormat(relayInfo, other)
@@ -137,17 +129,32 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	return other
 }
 
-func AppendResponseModelLogInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
-	if relayInfo == nil || relayInfo.ResponseModel == nil || other == nil {
+func appendModelLogDiagnostics(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
+	if relayInfo == nil || other == nil {
 		return
 	}
+	if billingModel := relayInfo.GetBillingModelName(); billingModel != "" && billingModel != relayInfo.OriginModelName {
+		other.SetRoot("billing_model", billingModel)
+	}
+	// An adaptor can resolve a different upstream model even without a channel mapping rule.
+	upstream := relayInfo.UpstreamModelForLog()
+	if upstream != "" && (upstream != relayInfo.OriginModelName || relayInfo.IsModelMapped) {
+		other.SetRoot("is_model_mapped", true)
+		other.SetRoot("upstream_model_name", upstream)
+	}
+	if mapped := relayInfo.GetUpstreamModelName(); mapped != "" && mapped != relayInfo.OriginModelName && mapped != upstream {
+		other.SetRoot("channel_mapped_model", mapped)
+	}
 	observation := relayInfo.ResponseModel
+	if observation == nil {
+		return
+	}
 	if observation.ReturnedModel == observation.RequestedModel &&
 		(observation.UpstreamModel == "" || observation.UpstreamModel == observation.RequestedModel) &&
 		(relayInfo.ChannelMeta == nil || !relayInfo.IsModelMapped) {
 		return
 	}
-	other.SetPublic("response_model", *observation)
+	other.SetRoot("response_model", *observation)
 }
 
 func appendParamOverrideInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {

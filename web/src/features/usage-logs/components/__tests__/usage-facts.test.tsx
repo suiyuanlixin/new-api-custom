@@ -64,7 +64,11 @@ function makeLog(other: LogOtherData): UsageLog {
   }
 }
 
-function renderDetails(other: LogOtherData, promptTokens = 0): QueryClient {
+function renderDetails(
+  other: LogOtherData,
+  promptTokens = 0,
+  isRoot = false
+): QueryClient {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -80,8 +84,8 @@ function renderDetails(other: LogOtherData, promptTokens = 0): QueryClient {
     <QueryClientProvider client={queryClient}>
       <DetailsDialog
         log={{ ...makeLog(other), prompt_tokens: promptTokens }}
-        isAdmin={false}
-        isRoot={false}
+        isAdmin={isRoot}
+        isRoot={isRoot}
         open
         onOpenChange={() => undefined}
       />
@@ -94,20 +98,37 @@ function rowValue(label: string): string | null {
   return screen.getByText(label).nextElementSibling?.textContent ?? null
 }
 
-test('shows the recorded request and response models in log details', () => {
-  const queryClient = renderDetails({
-    response_model: {
-      requested_model: 'requested-model',
-      upstream_model: 'mapped-model',
-      returned_model: 'unexpected-model',
-    },
-  })
-  expect(screen.getByText('Response model: unexpected-model')).toBeVisible()
-  expect(rowValue('Request Model')).toBe('requested-model')
-  expect(rowValue('Upstream Model')).toBe('mapped-model')
-  expect(screen.getByText('unexpected-model')).toBeVisible()
-  queryClient.clear()
-})
+test.each([false, true])(
+  'restricts model diagnostics in log details (root: %s)',
+  (isRoot) => {
+    const queryClient = renderDetails(
+      {
+        root_info: {
+          response_model: {
+            requested_model: 'requested-model',
+            upstream_model: 'mapped-model',
+            returned_model: 'unexpected-model',
+          },
+        },
+      },
+      0,
+      isRoot
+    )
+    if (!isRoot) {
+      expect(rowValue('Request Model')).toBe('wan2.5-i2v-preview')
+      expect(
+        screen.queryByText(/mapped-model|unexpected-model|Upstream Model/)
+      ).not.toBeInTheDocument()
+      queryClient.clear()
+      return
+    }
+    expect(screen.getByText('Response model: unexpected-model')).toBeVisible()
+    expect(rowValue('Request Model')).toBe('requested-model')
+    expect(rowValue('Upstream Model')).toBe('mapped-model')
+    expect(screen.getByText('unexpected-model')).toBeVisible()
+    queryClient.clear()
+  }
+)
 
 test('splits OpenAI cache writes into 30-minute and 12-hour rows with their prices', () => {
   const queryClient = renderDetails(
@@ -127,8 +148,8 @@ test('splits OpenAI cache writes into 30-minute and 12-hour rows with their pric
   expect(rowValue('Cache Write (30m)')).toBe('500')
   expect(rowValue('Cache Write (12h)')).toBe('1,000')
   expect(screen.queryByText('Cache Write')).toBeNull()
-  expect(rowValue('Cache Creation (30m)')).toBe('$12.5/M')
-  expect(rowValue('Cache Creation (12h)')).toBe('$25/M')
+  expect(rowValue('Cache Creation (30m)')).toBe('$/￥12.5/M')
+  expect(rowValue('Cache Creation (12h)')).toBe('$/￥25/M')
   queryClient.clear()
 })
 

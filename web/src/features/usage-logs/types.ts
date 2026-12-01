@@ -235,6 +235,15 @@ export interface LogOtherData {
     task_plugin?: TaskPluginInfo
   }
   root_info?: {
+    is_model_mapped?: boolean
+    upstream_model_name?: string
+    // Diagnostic only. Whether the names disagree is derived in the UI via
+    // isResponseModelMismatch so old rows follow the current comparison rule.
+    response_model?: {
+      requested_model: string
+      upstream_model: string
+      returned_model: string
+    }
     task_plugin?: TaskPluginRuntimeInfo
     upstream_task_id?: string
     node_name?: string
@@ -289,15 +298,6 @@ export interface LogOtherData {
   cache_creation_ratio_5m?: number
   cache_creation_ratio_1h?: number
   cache_creation_ratio_12h?: number
-  is_model_mapped?: boolean
-  upstream_model_name?: string
-  // Diagnostic only. Whether the names disagree is derived in the UI via
-  // isResponseModelMismatch so old rows follow the current comparison rule.
-  response_model?: {
-    requested_model: string
-    upstream_model: string
-    returned_model: string
-  }
   audio_ratio?: number
   audio_completion_ratio?: number
   frt?: number

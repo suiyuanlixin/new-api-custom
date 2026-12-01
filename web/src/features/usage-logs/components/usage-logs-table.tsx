@@ -248,6 +248,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       )}
       mobile={
         <UsageLogsMobileList
+          isRoot={isRoot}
           table={table}
           isLoading={isLoadingData}
           logCategory={logCategory}

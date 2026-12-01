@@ -27,7 +27,9 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
 import { createRef } from 'react'
+import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { evaluateBillingExpression } from '@/features/pricing/lib/billing-expression/runtime'
@@ -39,6 +41,7 @@ import {
   type ModelPricingEditorPanelHandle,
   type ModelRatioData,
 } from '@/features/system-settings/models/model-pricing-sheet'
+import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import {
@@ -47,6 +50,7 @@ import {
 } from '@/stores/system-config-store'
 
 import { previewModelPricing } from '../api'
+import { PricingCurrencySelector } from '../pricing-currency-selector'
 
 const clients: QueryClient[] = []
 
@@ -308,11 +312,11 @@ it.each([
       if (fixture.mode === 'openai_ttl') label = 'Cache Creation (30m)'
       expect(
         within(panel).getByText(label).nextElementSibling
-      ).toHaveTextContent(`$${fixture.ratio * 2} / 1M token`)
+      ).toHaveTextContent(`$/￥${fixture.ratio * 2} / 1M token`)
       if (fixture.mode === 'claude_ttl') {
         expect(
           within(panel).getByText('Cache create (1h) price').nextElementSibling
-        ).toHaveTextContent('$4.8 / 1M token')
+        ).toHaveTextContent('$/￥4.8 / 1M token')
       } else {
         expect(
           within(panel).queryByText('Cache create (1h) price')
@@ -321,7 +325,7 @@ it.each([
       if (fixture.mode === 'openai_ttl') {
         expect(
           within(panel).getByText('Cache create (12h) price').nextElementSibling
-        ).toHaveTextContent('$6 / 1M token')
+        ).toHaveTextContent('$/￥6 / 1M token')
       } else {
         expect(
           within(panel).queryByText('Cache create (12h) price')
@@ -406,11 +410,11 @@ it.each([
       } else {
         expect(
           within(panel).getByText('Cache read price').nextElementSibling
-        ).toHaveTextContent('$0 / 1M token')
+        ).toHaveTextContent('$/￥0 / 1M token')
       }
       expect(
         within(panel).getByText('Input price').nextElementSibling
-      ).toHaveTextContent(`$${fixture.inputRatio * 2} / 1M token`)
+      ).toHaveTextContent(`$/￥${fixture.inputRatio * 2} / 1M token`)
     }
     await userEvent
       .setup()
@@ -437,7 +441,7 @@ it('discards a conversion preview when the model being edited changes', async ()
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Preview pricing conversion',
   })
-  expect(within(dialog).getAllByText(/^\$0 \/ request$/)).toHaveLength(2)
+  expect(within(dialog).getAllByText(/^\$\/￥0 \/ request$/)).toHaveLength(2)
   editor.reload({ name: 'another-model', ratio: '3' })
   await waitFor(() =>
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -482,7 +486,7 @@ it('previews and retains image quantity and nested quality rules when applying a
     const panel = within(dialog).getByRole('region', { name })
     expect(
       within(panel).getByText('Price per image').nextElementSibling
-    ).toHaveTextContent('$0.04 / image')
+    ).toHaveTextContent('$/￥0.04 / image')
     expect(
       within(panel).getByText('Image count').nextElementSibling
     ).toHaveTextContent('Reserve requested images; settle returned images.')
@@ -529,7 +533,7 @@ it('shows Gemini audio pricing when the legacy text price is zero without creati
     const panel = within(dialog).getByRole('region', { name })
     expect(
       within(panel).getByText('Audio input price').nextElementSibling
-    ).toHaveTextContent('$1 / 1M token')
+    ).toHaveTextContent('$/￥1 / 1M token')
   }
   await userEvent
     .setup()
@@ -568,7 +572,7 @@ it.each([0, 2])(
       expect(within(panel).getByText('Image input price')).toBeVisible()
       expect(
         within(panel).getByText('Image input price').nextElementSibling
-      ).toHaveTextContent(`$${imageRatio * 2} / 1M token`)
+      ).toHaveTextContent(`$/￥${imageRatio * 2} / 1M token`)
     }
   }
 )
@@ -616,7 +620,7 @@ it('defaults to USD, remembers a currency choice and restores it when reopened',
   const editor = renderEditor()
   expect(
     screen.getByRole('combobox', { name: 'Pricing currency' })
-  ).toHaveTextContent('US dollar (USD)')
+  ).toHaveTextContent('US dollar / Chinese yuan (USD/CNY)')
   expect(screen.getByRole('textbox', { name: 'Input price' })).toHaveValue('2')
   await selectCurrency('Site currency (CNY)')
   expect(screen.getByRole('textbox', { name: 'Input price' })).toHaveValue('14')
@@ -643,7 +647,7 @@ it('opens currency help by keyboard and restores focus after Escape', async () =
     name: 'About pricing currency',
   })
   expect(
-    within(dialog).getByText(/The system always bills in USD/)
+    within(dialog).getByText(/Billing expressions use USD as the base unit/)
   ).toBeVisible()
   expect(
     within(dialog).getByText('Current exchange rate: 1 USD = 7 CNY')
@@ -657,7 +661,7 @@ it('switches currencies and refreshes exchange rates without changing stored pri
   const before = await commit(editor.ref)
   editor.dirty.mockClear()
   await selectCurrency('Site currency (CNY)')
-  await selectCurrency('US dollar (USD)')
+  await selectCurrency('US dollar / Chinese yuan (USD/CNY)')
   await selectCurrency('Site currency (CNY)')
   act(() =>
     useSystemConfigStore.getState().setConfig({
@@ -689,7 +693,7 @@ it('converts edited token prices to USD ratios while preserving unfinished decim
     completionRatio: '2',
     cacheRatio: '',
   })
-  await selectCurrency('US dollar (USD)')
+  await selectCurrency('US dollar / Chinese yuan (USD/CNY)')
   expect(input).toHaveValue('3')
   expect(await commit(editor.ref)).toMatchObject({
     ratio: '1.5',
@@ -706,7 +710,7 @@ it.each(['0', '0.0000007', '14'])(
     fireEvent.change(fixed, { target: { value: price } })
     const expected = { '0': '0', '0.0000007': '0.0000001', '14': '2' }[price]
     expect(Number((await commit(editor.ref))?.price)).toBe(Number(expected))
-    await selectCurrency('US dollar (USD)')
+    await selectCurrency('US dollar / Chinese yuan (USD/CNY)')
     expect(fixed).toHaveValue(expected)
   }
 )
@@ -746,7 +750,7 @@ it.each([0, -1, Infinity, Number.NaN, undefined])(
     )
     expect(
       screen.getByText(
-        'The site exchange rate is invalid. Prices are shown in USD.'
+        'The site exchange rate is invalid. Prices use the default USD/CNY display.'
       )
     ).toBeVisible()
     await userEvent.click(
@@ -771,7 +775,7 @@ it.each(['USD', 'TOKENS'] as const)(
     )
     expect(screen.getAllByRole('option')).toHaveLength(1)
     expect(
-      screen.getByRole('option', { name: 'US dollar (USD)' })
+      screen.getByRole('option', { name: 'US dollar / Chinese yuan (USD/CNY)' })
     ).toBeVisible()
   }
 )
@@ -917,7 +921,7 @@ it('converts task base charges and second, token and credit prices, including wh
   })
   expect(config?.tiers[1].unitPrices.seconds).toBe(2)
   expect(saved?.billingExpr).toContain('/ 1000000')
-  await selectCurrency('US dollar (USD)')
+  await selectCurrency('US dollar / Chinese yuan (USD/CNY)')
   expect(await commit(editor.ref)).toEqual(saved)
 })
 
@@ -964,7 +968,7 @@ it('shows the estimated token cost in the selected currency while token quantiti
   })
   const tokens = screen.getByRole('spinbutton', { name: 'Input tokens' })
   fireEvent.change(tokens, { target: { value: '1000000' } })
-  expect(screen.getByText('Estimated cost: $2')).toBeVisible()
+  expect(screen.getByText('Estimated cost: $/￥2')).toBeVisible()
   await selectCurrency('Site currency (CNY)')
   expect(tokens).toHaveValue(1000000)
   expect(screen.getByText('Estimated cost: ¥14')).toBeVisible()
@@ -1050,4 +1054,22 @@ it('preserves time billing on direct save and blocks incomplete local conditions
     billingExpr: expression.replace('>= 9', '>= 10'),
     requestRuleExpr,
   })
+})
+
+it('labels the default pricing currency in Chinese without changing the saved preference', async () => {
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'zh',
+    resources: { zh },
+    interpolation: { escapeValue: false },
+  })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <PricingCurrencySelector siteCurrency={null} />
+    </I18nextProvider>
+  )
+  expect(screen.getByRole('combobox', { name: '定价货币' })).toHaveTextContent(
+    '美元/人民币（USD/CNY）'
+  )
+  expect(usePricingPreferencesStore.getState().currency).toBe('USD')
 })

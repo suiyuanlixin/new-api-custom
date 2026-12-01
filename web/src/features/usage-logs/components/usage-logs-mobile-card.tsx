@@ -47,6 +47,7 @@ interface UsageLogsMobileListProps<TData> {
   emptyTitle?: string
   emptyDescription?: string
   logCategory: LogCategory
+  isRoot: boolean
 }
 
 function UsageLogsMobileSkeleton(props: { separate: boolean }) {
@@ -238,6 +239,7 @@ export function UsageLogsMobileList<TData>({
   emptyTitle,
   emptyDescription,
   logCategory,
+  isRoot,
 }: UsageLogsMobileListProps<TData>) {
   const { t } = useTranslation()
 
@@ -299,6 +301,7 @@ export function UsageLogsMobileList<TData>({
           >
             {logCategory === 'common' && (
               <CommonLogMobileCard
+                isRoot={isRoot}
                 log={row.original as UsageLog}
                 cells={cells}
               />

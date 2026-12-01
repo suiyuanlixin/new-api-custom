@@ -118,9 +118,9 @@ describe('pricing synchronization', () => {
   it('shows every dollar price inline, including explicit zero cache and audio prices', () => {
     render(<TableFixture prices={prices} />)
     expect(screen.queryAllByText('Model ratio')).toHaveLength(0)
-    expect(screen.getAllByText('$2')).toHaveLength(2)
-    expect(screen.getByText('$8')).toBeVisible()
-    expect(screen.getByText('$0')).toBeVisible()
+    expect(screen.getAllByText('$/￥2')).toHaveLength(2)
+    expect(screen.getByText('$/￥8')).toBeVisible()
+    expect(screen.getByText('$/￥0')).toBeVisible()
     expect(screen.getByText('Cache Read')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: /details/i })
@@ -136,10 +136,10 @@ describe('pricing synchronization', () => {
         (key) => key
       )
     ).toEqual([
-      { label: 'Input', value: '$4' },
-      { label: 'Image input', value: '$0' },
-      { label: 'Audio input', value: '$12' },
-      { label: 'Audio output', value: '$48' },
+      { label: 'Input', value: '$/￥4' },
+      { label: 'Image input', value: '$/￥0' },
+      { label: 'Audio input', value: '$/￥12' },
+      { label: 'Audio output', value: '$/￥48' },
     ])
   })
 
@@ -160,9 +160,9 @@ describe('pricing synchronization', () => {
       />
     )
     expect(screen.queryByText(expression)).not.toBeInTheDocument()
-    expect(screen.getByText('$2')).toBeVisible()
-    expect(screen.getByText('$8')).toBeVisible()
-    expect(screen.getByText('$0')).toBeVisible()
+    expect(screen.getByText('$/￥2')).toBeVisible()
+    expect(screen.getByText('$/￥8')).toBeVisible()
+    expect(screen.getByText('$/￥0')).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Copy billing expression' })
     ).toBeVisible()
@@ -201,8 +201,8 @@ describe('pricing synchronization', () => {
     )
     expect(screen.queryByText(tiered)).not.toBeInTheDocument()
     expect(screen.getByText(/128,000/)).toBeVisible()
-    expect(screen.getByText('$0.2')).toBeVisible()
-    expect(screen.getByText('$0.4')).toBeVisible()
+    expect(screen.getByText('$/￥0.2')).toBeVisible()
+    expect(screen.getByText('$/￥0.4')).toBeVisible()
     expect(screen.getByText(custom)).toBeVisible()
   })
 
@@ -440,10 +440,10 @@ describe('pricing synchronization', () => {
       name: 'Preview price changes',
     })
     expect(within(preview).getByText(/Expression pricing/)).toHaveTextContent(
-      'Input: $2'
+      'Input: $/￥2'
     )
     expect(within(preview).getByText(/Expression pricing/)).toHaveTextContent(
-      'Output: $8'
+      'Output: $/￥8'
     )
     expect(within(preview).queryByText(expression)).not.toBeInTheDocument()
     expect(patch).not.toHaveBeenCalled()
@@ -789,13 +789,13 @@ it('applies bulk changes only to existing selections, allows row overrides and s
     name: 'Preview price changes',
   })
   const rowA = within(dialog).getByText('a').closest('tr')
-  expect(rowA).toHaveTextContent('Per-request: $1')
+  expect(rowA).toHaveTextContent('Per-request: $/￥1')
   expect(rowA).toHaveTextContent('Per-request: ¥7')
   expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
-    'Input: $49'
+    'Input: $/￥49'
   )
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
-    'Per-request: $21'
+    'Per-request: $/￥21'
   )
   await act(async () =>
     useSystemConfigStore.getState().setConfig({
@@ -858,7 +858,7 @@ it('does not compound repeated bulk conversion and resets adjustments when switc
   }
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   expect(
-    within(screen.getByRole('alertdialog')).getByText(/Per-request: \$1/)
+    within(screen.getByRole('alertdialog')).getByText(/Per-request: \$\/￥1/)
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(
@@ -931,7 +931,9 @@ it('allows matching prices to be selected and adjusted in the mobile list', asyn
     screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
   )
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
-  expect(screen.getByRole('alertdialog')).toHaveTextContent('Per-request: $1')
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'Per-request: $/￥1'
+  )
   await user.click(screen.getByRole('button', { name: 'Confirm Changes' }))
   await waitFor(() => expect(patch).toHaveBeenCalled())
 })
@@ -1022,7 +1024,7 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
   )
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
-  expect(dialog).toHaveTextContent('Per-request: $3.5')
+  expect(dialog).toHaveTextContent('Per-request: $/￥3.5')
   expect(dialog).toHaveTextContent('Per-request: €7')
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   await act(async () =>
@@ -1054,7 +1056,7 @@ it('shows a positive converted price below display precision without labeling it
   const adjusted = adjustSyncPrice({ model_price: 1e-10 }, 'divide', 1e7)
   expect(adjusted.values).toBeDefined()
   expect(getSyncPriceLines(adjusted.values ?? {}, (key) => key)).toEqual([
-    { label: 'Per-request', value: '$1e-17' },
+    { label: 'Per-request', value: '$/￥1e-17' },
   ])
 })
 
@@ -1065,7 +1067,7 @@ it('adjusts a price from its source cell without expanding the model column or r
   })
   const row = button.closest('tr')
   expect(row).not.toBeNull()
-  expect(button.closest('td')).toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('$/￥7')
   expect(
     screen.queryByRole('combobox', { name: /Price adjustment for/ })
   ).not.toBeInTheDocument()
@@ -1091,8 +1093,8 @@ it('adjusts a price from its source cell without expanding the model column or r
     })
   ).toBeChecked()
   expect(button).toHaveTextContent('÷ 7')
-  expect(button.closest('td')).toHaveTextContent('$1')
-  expect(button.closest('td')).not.toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('$/￥1')
+  expect(button.closest('td')).not.toHaveTextContent('$/￥7')
   expect(screen.getByText('a').closest('td')).not.toHaveTextContent('÷ 7')
   expect(screen.queryByText('Final saved price')).not.toBeInTheDocument()
   await user.click(button)
@@ -1102,7 +1104,7 @@ it('adjusts a price from its source cell without expanding the model column or r
   await user.click(
     screen.getByRole('menuitemradio', { name: 'Keep source price' })
   )
-  expect(button.closest('td')).toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('$/￥7')
   expect(button).toHaveAttribute('title', 'Keep source price')
 })
 
@@ -1162,13 +1164,13 @@ it('applies multiply and divide shortcuts to selected models across filters with
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
   expect(within(dialog).getByText('a').closest('tr')).toHaveTextContent(
-    'Per-request: $1'
+    'Per-request: $/￥1'
   )
   expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
-    'Input: $1'
+    'Input: $/￥1'
   )
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
-    'Per-request: $21'
+    'Per-request: $/￥21'
   )
 })
 
@@ -1180,15 +1182,13 @@ it('disables both batch shortcuts when the configured exchange rate becomes inva
     })
   )
   await act(async () =>
-    useSystemConfigStore
-      .getState()
-      .setConfig({
-        currency: {
-          ...DEFAULT_CURRENCY_CONFIG,
-          quotaDisplayType: 'CNY',
-          usdExchangeRate: 0,
-        },
-      })
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CNY',
+        usdExchangeRate: 0,
+      },
+    })
   )
   expect(
     screen.getByRole('button', { name: /Multiply by exchange rate/ })

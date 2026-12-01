@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -24,6 +25,9 @@ var legacySensitiveLogOtherKeys = []string{
 	"channel_type",
 	"reject_reason",
 }
+
+// Older rows stored model diagnostics at the top level instead of under root_info.
+var rootOnlyLogModelKeys = []string{"is_model_mapped", "upstream_model_name", "response_model", "billing_model", "channel_mapped_model"}
 
 type logOtherVisibility int
 
@@ -52,7 +56,7 @@ func isReservedLogOtherKey(key string) bool {
 	case logOtherAdminInfoKey, logOtherRootInfoKey, logOtherAuditInfoKey:
 		return true
 	default:
-		return slices.Contains(legacySensitiveLogOtherKeys, key)
+		return slices.Contains(legacySensitiveLogOtherKeys, key) || slices.Contains(rootOnlyLogModelKeys, key)
 	}
 }
 
@@ -92,7 +96,7 @@ func (o *LogOther) setContent(parts []*common.Message) string {
 }
 
 func (o *LogOther) SetAdmin(key string, value any) bool {
-	if o == nil || key == "" {
+	if o == nil || key == "" || slices.Contains(rootOnlyLogModelKeys, key) {
 		return false
 	}
 	if o.adminInfo == nil {
@@ -201,80 +205,117 @@ func (o *LogOther) MarshalJSON() ([]byte, error) {
 	return common.Marshal(o.toMap())
 }
 
-func normalizeLegacyRejectReason(values map[string]json.RawMessage) bool {
-	rejectReason, ok := values["reject_reason"]
-	if !ok {
+// moveLegacyLogFields folds historical top-level fields into their current scope.
+// Prefer the scoped value if a row contains both representations.
+func moveLegacyLogFields(values map[string]json.RawMessage, scope string, keys ...string) bool {
+	var scoped map[string]json.RawMessage
+	for _, key := range keys {
+		legacy, exists := values[key]
+		if !exists {
+			continue
+		}
+		if scoped == nil {
+			if raw := values[scope]; len(raw) > 0 {
+				_ = common.Unmarshal(raw, &scoped)
+			}
+			if scoped == nil {
+				scoped = make(map[string]json.RawMessage)
+			}
+		}
+		if _, exists := scoped[key]; !exists {
+			scoped[key] = legacy
+		}
+		delete(values, key)
+	}
+	if scoped == nil {
 		return false
 	}
-
-	adminInfo := make(map[string]json.RawMessage)
-	if rawAdminInfo, exists := values[logOtherAdminInfoKey]; exists {
-		_ = common.Unmarshal(rawAdminInfo, &adminInfo)
-	}
-	if adminInfo == nil {
-		adminInfo = make(map[string]json.RawMessage)
-	}
-	if _, exists := adminInfo["reject_reason"]; !exists {
-		adminInfo["reject_reason"] = rejectReason
-	}
-	encodedAdminInfo, err := common.Marshal(adminInfo)
-	if err != nil {
-		return false
-	}
-	values[logOtherAdminInfoKey] = encodedAdminInfo
-	delete(values, "reject_reason")
+	values[scope], _ = common.Marshal(scoped) // values have already been decoded as valid JSON
 	return true
 }
 
-// formatLogOtherJSON applies the role projection while keeping untouched JSON
-// values as RawMessage. This preserves integers larger than JavaScript's safe
-// range instead of round-tripping them through float64.
-func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
-	if value == "" {
-		return ""
+// formatForViewer projects a log after loading it, identically for lists and
+// exports. Keep untouched JSON as RawMessage to preserve large integer IDs.
+func (log *Log) formatForViewer(visibility logOtherVisibility) {
+	if log.Other == "" {
+		return
 	}
-
 	var values map[string]json.RawMessage
-	if err := common.UnmarshalJsonStr(value, &values); err != nil {
-		if visibility == logOtherVisibilityRoot {
-			return value
+	if err := common.UnmarshalJsonStr(log.Other, &values); err != nil {
+		if visibility != logOtherVisibilityRoot {
+			log.Other = "{}"
 		}
-		return "{}"
+		return
 	}
 
-	changed := false
-	if visibility == logOtherVisibilityUser {
-		for _, key := range []string{logOtherAdminInfoKey, logOtherRootInfoKey, logOtherAuditInfoKey} {
-			if _, exists := values[key]; exists {
-				delete(values, key)
-				changed = true
-			}
-		}
-		for _, key := range legacySensitiveLogOtherKeys {
-			if _, exists := values[key]; exists {
-				delete(values, key)
-				changed = true
-			}
+	// Read both representations independently: a transitional row may contain
+	// different aliases in each, even though Root sees the scoped value first.
+	originalLen := len(values)
+	legacy := readLogModelFields(values)
+	admin, changed := extractAdminLogModels(values, visibility)
+	var root logModelDiagnostics
+	if raw := values[logOtherRootInfoKey]; raw != nil {
+		_ = common.Unmarshal(raw, &root)
+	}
+	storedModel := log.ModelName
+	requested := cmp.Or(root.Response.Requested, legacy.Response.Requested, admin.Response.Requested)
+	if requested != "" {
+		log.ModelName = requested
+	}
+	if visibility != logOtherVisibilityUser && moveLegacyLogFields(values, logOtherAdminInfoKey, "reject_reason") {
+		changed = true
+	}
+	if visibility == logOtherVisibilityRoot {
+		if moveLegacyLogFields(values, logOtherRootInfoKey, rootOnlyLogModelKeys...) {
+			changed = true
 		}
 	} else {
-		changed = normalizeLegacyRejectReason(values)
-		if visibility == logOtherVisibilityAdmin {
-			if _, exists := values[logOtherRootInfoKey]; exists {
-				delete(values, logOtherRootInfoKey)
-				changed = true
+		delete(values, logOtherRootInfoKey)
+		for _, key := range rootOnlyLogModelKeys {
+			delete(values, key)
+		}
+		if visibility == logOtherVisibilityUser {
+			delete(values, logOtherAdminInfoKey)
+			delete(values, logOtherAuditInfoKey)
+			for _, key := range legacySensitiveLogOtherKeys {
+				delete(values, key)
+			}
+		}
+		private := []string{
+			root.Upstream, root.Mapped, root.Billing, root.Response.Upstream, root.Response.Returned,
+			legacy.Upstream, legacy.Mapped, legacy.Billing, legacy.Response.Upstream, legacy.Response.Returned, legacy.Response.Requested,
+			admin.Upstream, admin.Mapped, admin.Billing, admin.Response.Upstream, admin.Response.Returned, admin.Response.Requested,
+		}
+		if overrides, filtered := removeLogModelOverrides(values); filtered {
+			private = append(private, overrides...)
+			changed = true
+		}
+		if requested == "" && storedModel != "" && slices.Contains([]string{legacy.Upstream, legacy.Billing, admin.Upstream, admin.Billing}, storedModel) {
+			// Do not present a known private alias as the request when the
+			// original name was never recorded.
+			log.ModelName = ""
+		} else if requested != "" && storedModel != requested {
+			private = append(private, storedModel)
+		}
+		if r := newLogModelRedactor(log.ModelName, private...); len(r.names) > 0 {
+			log.Content = r.text(log.Content)
+			for key, fields := range modelDiagnosticText {
+				if next, replaced := r.redactJSON(values[key], fields); replaced {
+					values[key] = next
+					changed = true
+				}
 			}
 		}
 	}
-
-	if !changed {
-		return value
+	if !changed && len(values) == originalLen {
+		return
 	}
 	formatted, err := common.Marshal(values)
 	if err != nil {
-		if visibility == logOtherVisibilityRoot {
-			return value
+		if visibility != logOtherVisibilityRoot {
+			log.Other = "{}"
 		}
-		return "{}"
+		return
 	}
-	return string(formatted)
+	log.Other = string(formatted)
 }

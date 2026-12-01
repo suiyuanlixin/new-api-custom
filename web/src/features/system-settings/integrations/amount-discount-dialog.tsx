@@ -34,6 +34,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 
 const createAmountDiscountDialogSchema = (t: (key: string) => string) =>
   z.object({
@@ -147,7 +148,11 @@ export function AmountDiscountDialog({
             name='amount'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t('Recharge Amount (USD)')}</FormLabel>
+                <FormLabel>
+                  {t('Recharge Amount ({{currency}})', {
+                    currency: DEFAULT_BILLING_CURRENCY.label,
+                  })}
+                </FormLabel>
                 <FormControl>
                   <Input
                     type='number'

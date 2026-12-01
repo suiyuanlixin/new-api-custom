@@ -202,6 +202,9 @@ func buildLegacyParamOverride(paramOverride map[string]any) map[string]any {
 
 func ApplyParamOverrideWithRelayInfo(jsonData []byte, info *RelayInfo) ([]byte, error) {
 	paramOverride := getParamOverrideMap(info)
+	if info != nil && info.ChannelMeta != nil {
+		info.overrideModelForLog = ""
+	}
 	if len(paramOverride) == 0 {
 		return jsonData, nil
 	}
@@ -221,6 +224,11 @@ func ApplyParamOverrideWithRelayInfo(jsonData []byte, info *RelayInfo) ([]byte, 
 	syncRuntimeHeaderOverrideFromContext(info, overrideCtx)
 	if info != nil {
 		if recorder != nil {
+			// Override operations can change the actual model even without a model mapping rule.
+			// Store it on this attempt only; the channel and billing identities remain untouched.
+			if sent := ojson.GetBytes(result, "model"); sent.Type == ojson.String {
+				info.overrideModelForLog = sent.Str
+			}
 			info.ParamOverrideAudit = recorder.lines
 		} else {
 			info.ParamOverrideAudit = nil

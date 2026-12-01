@@ -32,6 +32,7 @@ beforeAll(async () => {
   await i18next.use(initReactI18next).init({
     lng: 'en',
     fallbackLng: 'en',
+    interpolation: { escapeValue: false }, // Match i18n/config.ts; React escapes text nodes.
     resources: {
       en: {
         translation: {},

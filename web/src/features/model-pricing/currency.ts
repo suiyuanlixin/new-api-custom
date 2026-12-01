@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
+import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 import type { CurrencyConfig } from '@/stores/system-config-store'
 
 export type PricingCurrency = {
@@ -25,11 +26,7 @@ export type PricingCurrency = {
   exchangeRate: number
 }
 
-export const USD_PRICING_CURRENCY: PricingCurrency = {
-  label: 'USD',
-  symbol: '$',
-  exchangeRate: 1,
-}
+export const USD_PRICING_CURRENCY: PricingCurrency = DEFAULT_BILLING_CURRENCY
 
 export function getSitePricingCurrency(
   config: CurrencyConfig

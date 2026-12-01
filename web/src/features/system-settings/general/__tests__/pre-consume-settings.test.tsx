@@ -87,7 +87,7 @@ test.each(['0.5', '1.5', '2.5', '0.0001'])(
     expect(input).toHaveValue(1)
     expect(
       screen.getByRole('spinbutton', {
-        name: 'Wallet pre-consume bypass threshold (USD)',
+        name: 'Wallet pre-consume bypass threshold (USD/CNY)',
       })
     ).toHaveValue(10)
     await user.clear(input)
@@ -120,7 +120,7 @@ test.each(['0', '-0.5', ''])(
 test('zero threshold disables bypass and saves as zero', async () => {
   await renderSettings()
   const input = screen.getByRole('spinbutton', {
-    name: 'Wallet pre-consume bypass threshold (USD)',
+    name: 'Wallet pre-consume bypass threshold (USD/CNY)',
   })
   fireEvent.change(input, { target: { value: '0' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
@@ -137,7 +137,7 @@ test.each(['', '-1'])(
   async (value) => {
     await renderSettings()
     const input = screen.getByRole('spinbutton', {
-      name: 'Wallet pre-consume bypass threshold (USD)',
+      name: 'Wallet pre-consume bypass threshold (USD/CNY)',
     })
     fireEvent.change(input, { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))

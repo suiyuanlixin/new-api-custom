@@ -272,7 +272,6 @@ it.each(
 )
 
 it.each([
-  '',
   'custom-model',
   'o2',
   'o30',
@@ -284,8 +283,18 @@ it.each([
 ])('keeps unknown model %s in Other with the dot fallback', (model) => {
   expect(getModelCategory(model)).toBe('Other')
   const { container } = render(<ModelBadge modelName={model} />)
-  expect(container.querySelector('svg, img')).toBeNull()
+  expect(
+    container.querySelector(
+      '[data-slot="status-badge"] svg, [data-slot="status-badge"] img'
+    )
+  ).toBeNull()
   expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull()
+})
+
+it('does not offer to copy an unknown historical request model', () => {
+  render(<ModelBadge modelName='' />)
+  expect(screen.getByText('—')).toBeVisible()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
 it('preserves model names and input order when grouping models', () => {
@@ -368,8 +377,11 @@ it.each([false, true])(
         }
       />
     )
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    await user.click(screen.getByText('requested-model'))
+    await user.tab()
+    expect(
+      screen.getByRole('button', { name: 'Model: requested-model' })
+    ).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(copy).toHaveBeenCalledWith('requested-model')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText('Response Model')).not.toBeInTheDocument()

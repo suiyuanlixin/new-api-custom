@@ -59,9 +59,7 @@ export function PriceInput(props: {
         disabled={props.disabled}
         onChange={props.onChange}
       />
-      <InputGroupAddon align='inline-end'>
-        {(props.currency ?? USD_PRICING_CURRENCY).symbol}/1M
-      </InputGroupAddon>
+      <InputGroupAddon align='inline-end'>/1M</InputGroupAddon>
     </InputGroup>
   )
 }

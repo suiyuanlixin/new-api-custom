@@ -459,6 +459,12 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 			}
 		}
 		item := relay.TaskModel2Dto(task)
+		if viewerRole != common.RoleRootUser {
+			properties := task.Properties
+			item.FailReason = model.RedactLogModelText(item.FailReason, properties.OriginModelName, properties.UpstreamModelName)
+			properties.UpstreamModelName = ""
+			item.Properties = properties
+		}
 		item.LegacyVideoAvailable = legacyVideoAvailable(task)
 		item.ResultDiscarded = task.PrivateData.ResultDiscarded
 		if task.Status == model.TaskStatusSuccess {
@@ -490,7 +496,7 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 				item.AdminInfo = adminInfo
 			}
 		}
-		if viewerRole >= common.RoleRootUser {
+		if viewerRole == common.RoleRootUser {
 			rootInfo := &dto.TaskRootInfo{
 				UpstreamTaskID: task.PrivateData.UpstreamTaskID,
 				NodeName:       task.PrivateData.NodeName,

@@ -31,26 +31,27 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
 
-import { isResponseModelMismatch } from '../lib/response-model'
-import type { LogOtherData } from '../types'
+import {
+  isResponseModelMismatch,
+  type ResponseModelObservation,
+} from '../lib/response-model'
 import { DetailRow } from './dialogs/log-detail-layout'
 
 interface ModelBadgeProps {
   modelName: string
   actualModel?: string
-  responseModel?: LogOtherData['response_model']
+  responseModel?: ResponseModelObservation
   className?: string
   wrapText?: boolean
   onInspect?: () => void
 }
 
-function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
+function ModelBadgeContent(props: ModelBadgeProps) {
   const provider = resolveModelProvider(props.modelName)
 
   return (
     <StatusBadge
-      copyText={props.modelName}
-      copyable={props.copyable}
+      copyable={false}
       size='sm'
       showDot={!provider?.icon}
       autoColor={provider?.icon ? undefined : props.modelName}
@@ -112,26 +113,28 @@ export function ModelBadge(props: ModelBadgeProps) {
             props.responseModel.requested_model))
     )
 
+  if (!props.modelName) return <span className='text-muted-foreground'>—</span>
   if (!hasDetails) {
-    if (props.onInspect) {
-      return (
-        <CopyButton
-          value={props.modelName}
-          aria-label={modelLabel}
-          size='sm'
-          iconClassName='hidden'
-          className='h-auto min-h-8 max-w-full min-w-0 justify-start px-0 py-0 text-left font-normal whitespace-normal'
-        >
-          <ModelBadgeContent {...props} copyable={false} />
-        </CopyButton>
-      )
-    }
-    return <ModelBadgeContent {...props} copyable />
+    return (
+      <CopyButton
+        value={props.modelName}
+        aria-label={modelLabel}
+        tooltip={t('Copy model name')}
+        size='sm'
+        iconClassName='hidden'
+        className={cn(
+          'h-auto max-w-full min-w-0 justify-start p-0 text-left font-normal',
+          props.wrapText && 'min-h-8 whitespace-normal'
+        )}
+      >
+        <ModelBadgeContent {...props} />
+      </CopyButton>
+    )
   }
 
   const content = (
     <>
-      <ModelBadgeContent {...props} copyable={false} />
+      <ModelBadgeContent {...props} />
       {mismatch && (
         <StatusBadge
           icon={AlertTriangle}
@@ -205,7 +208,7 @@ export function ModelBadge(props: ModelBadgeProps) {
 }
 
 export function ResponseModelDetails(props: {
-  observation: NonNullable<LogOtherData['response_model']>
+  observation: ResponseModelObservation
 }) {
   const { t } = useTranslation()
   const mismatch = isResponseModelMismatch(props.observation)

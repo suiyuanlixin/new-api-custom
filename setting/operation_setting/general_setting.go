@@ -4,10 +4,11 @@ import "github.com/QuantumNous/new-api/setting/config"
 
 // 额度展示类型
 const (
-	QuotaDisplayTypeUSD    = "USD"
-	QuotaDisplayTypeCNY    = "CNY"
-	QuotaDisplayTypeTokens = "TOKENS"
-	QuotaDisplayTypeCustom = "CUSTOM"
+	DefaultBillingCurrencySymbol = "$/￥"
+	QuotaDisplayTypeUSD          = "USD"
+	QuotaDisplayTypeCNY          = "CNY"
+	QuotaDisplayTypeTokens       = "TOKENS"
+	QuotaDisplayTypeCustom       = "CUSTOM"
 )
 
 type GeneralSetting struct {
@@ -60,7 +61,7 @@ func GetQuotaDisplayType() string {
 func GetCurrencySymbol() string {
 	switch generalSetting.QuotaDisplayType {
 	case QuotaDisplayTypeUSD:
-		return "$"
+		return DefaultBillingCurrencySymbol
 	case QuotaDisplayTypeCNY:
 		return "¥"
 	case QuotaDisplayTypeCustom:

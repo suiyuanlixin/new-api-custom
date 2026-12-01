@@ -12,8 +12,10 @@ import (
 
 func TestTaskLogDTOSeparatesUserAdminAndRootDetails(t *testing.T) {
 	task := &model.Task{
-		TaskID:   "task_public",
-		Platform: "document-parser",
+		TaskID:     "task_public",
+		FailReason: "internal-model unavailable",
+		Platform:   "document-parser",
+		Properties: model.Properties{OriginModelName: "requested", UpstreamModelName: "internal-model"},
 		PrivateData: model.TaskPrivateData{
 			Key:            "channel-secret-canary",
 			UpstreamTaskID: "upstream-private",
@@ -37,10 +39,14 @@ func TestTaskLogDTOSeparatesUserAdminAndRootDetails(t *testing.T) {
 	}
 
 	userView := tasksToDto([]*model.Task{task}, false, common.RoleCommonUser)[0]
+	assert.Equal(t, model.Properties{OriginModelName: "requested"}, userView.Properties)
 	assert.Nil(t, userView.AdminInfo)
 	assert.Nil(t, userView.RootInfo)
 
 	adminView := tasksToDto([]*model.Task{task}, false, common.RoleAdminUser)[0]
+	assert.Equal(t, userView.Properties, adminView.Properties)
+	assert.Equal(t, "requested unavailable", userView.FailReason)
+	assert.Equal(t, userView.FailReason, adminView.FailReason)
 	require.NotNil(t, adminView.AdminInfo)
 	require.NotNil(t, adminView.AdminInfo.TaskPlugin)
 	assert.Equal(t, "document-parser", adminView.AdminInfo.TaskPlugin.Key)
@@ -54,6 +60,7 @@ func TestTaskLogDTOSeparatesUserAdminAndRootDetails(t *testing.T) {
 	assert.Nil(t, adminView.RootInfo)
 
 	rootView := tasksToDto([]*model.Task{task}, false, common.RoleRootUser)[0]
+	assert.Equal(t, "internal-model", rootView.Properties.(model.Properties).UpstreamModelName)
 	require.NotNil(t, rootView.AdminInfo)
 	require.NotNil(t, rootView.RootInfo)
 	require.NotNil(t, rootView.RootInfo.TaskPlugin)
