@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input'
 import { InputGroupInput } from '@/components/ui/input-group'
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
 
-import { USD_PRICING_CURRENCY, type PricingCurrency } from './currency'
+import { getPointsUnit, type PricingCurrency } from './currency'
 
 type PricingAmountInputProps = Omit<
   ComponentProps<'input'>,
@@ -35,15 +35,16 @@ type PricingAmountInputProps = Omit<
   grouped?: boolean
 }
 
-/** The parent owns USD; only this input owns the uncommitted display string. */
+/** The parent stores the canonical price in points; only this input owns the uncommitted display string. */
 export function PricingAmountInput({
   value,
   onChange,
-  currency = USD_PRICING_CURRENCY,
+  currency: selectedCurrency,
   grouped,
   ...props
 }: PricingAmountInputProps) {
   const { t } = useTranslation()
+  const currency = selectedCurrency ?? getPointsUnit(t)
   const errorId = useId()
   const source = String(value)
   const [draft, setDraft] = useState<{

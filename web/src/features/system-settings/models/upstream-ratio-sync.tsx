@@ -368,7 +368,7 @@ export function UpstreamRatioSync() {
           after
         ),
         exchangeRateSummary: isValidPricingCurrency(currency)
-          ? t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
+          ? t('Display conversion: 1 point = {{rate}} {{currency}}', {
               rate: String(rate),
               currency: currency.label,
             })
@@ -397,7 +397,7 @@ export function UpstreamRatioSync() {
         />
         <span className='text-muted-foreground text-xs'>
           {isValidPricingCurrency(currency)
-            ? t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
+            ? t('Display conversion: 1 point = {{rate}} {{currency}}', {
                 rate: String(rate),
                 currency: currency.label,
               })

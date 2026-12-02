@@ -18,6 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
+import { formatCurrencyFromUSD, getCurrencyDisplay } from '@/lib/currency'
+import { formatNumber } from '@/lib/format'
+
 import { DEFAULT_DISCOUNT_RATE } from '../constants'
 
 // ============================================================================
@@ -36,19 +39,6 @@ export function formatCreemPrice(
 }
 
 /**
- * Format large quota numbers with K/M suffix
- */
-export function formatQuotaShort(quota: number): string {
-  if (quota >= 1000000) {
-    return `${(quota / 1000000).toFixed(1)}M`
-  }
-  if (quota >= 1000) {
-    return `${(quota / 1000).toFixed(1)}K`
-  }
-  return quota.toString()
-}
-
-/**
  * Format currency amount that is already in local currency.
  * This is used for payment amounts that have been calculated via priceRatio.
  */
@@ -61,6 +51,12 @@ export function formatCurrency(amount: number | string): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: Math.abs(numeric) >= 1 ? 2 : 4,
   }).format(numeric)
+}
+
+/** The API accepts raw quotas only in its legacy tokens mode; never multiply those again. */
+export function formatTopupCredit(amount: number, t: TFunction): string {
+  if (getCurrencyDisplay(t).meta.kind === 'tokens') return formatNumber(amount)
+  return formatCurrencyFromUSD(amount, { digitsLarge: 2, digitsSmall: 2, t })
 }
 
 /**
@@ -80,17 +76,14 @@ export function getDiscountLabel(discount: number, t: TFunction): string {
 export function calculatePresetPricing(
   presetValue: number,
   priceRatio: number,
-  discount: number,
-  usdExchangeRate: number = 1
+  discount: number
 ) {
   const originalPrice = presetValue * priceRatio
   const actualPrice = originalPrice * discount
   const savedAmount = originalPrice - actualPrice
   const hasDiscount = discount < 1.0
-  const displayValue = presetValue * usdExchangeRate
 
   return {
-    displayValue,
     originalPrice,
     actualPrice,
     savedAmount,

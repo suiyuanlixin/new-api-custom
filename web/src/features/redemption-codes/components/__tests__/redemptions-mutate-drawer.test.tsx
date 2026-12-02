@@ -146,7 +146,7 @@ function getSaveButton(): HTMLButtonElement {
 
 function getControlByLabel(labelText: 'Name'): HTMLInputElement
 function getControlByLabel(labelText: 'Quota (CNY)'): HTMLInputElement
-function getControlByLabel(labelText: 'Quota (USD/CNY)'): HTMLInputElement
+function getControlByLabel(labelText: 'Quota (Points)'): HTMLInputElement
 function getControlByLabel(labelText: string): HTMLElement {
   const label = [...document.querySelectorAll<HTMLLabelElement>('label')].find(
     (candidate) => candidate.textContent?.trim() === labelText
@@ -255,7 +255,7 @@ describe('redemption drawer', () => {
 
     await renderDrawer(original)
     await waitForLoadedForm()
-    expect(getControlByLabel('Quota (USD/CNY)').value).toBe('1')
+    expect(getControlByLabel('Quota (Points)').value).toBe('1')
 
     changeInput(getControlByLabel('Name'), 'renamed')
     submitForm()
@@ -277,7 +277,7 @@ describe('redemption drawer', () => {
 
     await renderDrawer(original)
     await waitForLoadedForm()
-    changeInput(getControlByLabel('Quota (USD/CNY)'), '2')
+    changeInput(getControlByLabel('Quota (Points)'), '2')
     submitForm()
     await waitFor(() => expect(updates).toHaveLength(1))
 

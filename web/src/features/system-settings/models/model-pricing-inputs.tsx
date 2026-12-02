@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import {
-  USD_PRICING_CURRENCY,
+  getPointsUnit,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -42,14 +42,16 @@ export function PriceInput(props: {
   disabled?: boolean
   onChange: (value: string) => void
 }) {
+  const { t } = useTranslation()
+  const currency = props.currency ?? getPointsUnit(t)
   return (
     <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-      <InputGroupAddon>
-        {(props.currency ?? USD_PRICING_CURRENCY).symbol}
-      </InputGroupAddon>
+      {currency.kind !== 'points' && (
+        <InputGroupAddon>{currency.symbol}</InputGroupAddon>
+      )}
       <PricingAmountInput
         grouped
-        currency={props.currency}
+        currency={currency}
         id={props.id}
         aria-label={props['aria-label']}
         aria-describedby={props['aria-describedby']}
@@ -59,7 +61,9 @@ export function PriceInput(props: {
         disabled={props.disabled}
         onChange={props.onChange}
       />
-      <InputGroupAddon align='inline-end'>/1M</InputGroupAddon>
+      <InputGroupAddon align='inline-end'>
+        {currency.kind === 'points' && currency.symbol}/1M
+      </InputGroupAddon>
     </InputGroup>
   )
 }
@@ -113,7 +117,7 @@ export function PriceLane(props: {
         <p className='text-muted-foreground text-xs'>
           {props.enabled
             ? t('{{currency}} price per 1M tokens.', {
-                currency: (props.currency ?? USD_PRICING_CURRENCY).label,
+                currency: (props.currency ?? getPointsUnit(t)).label,
               })
             : t('Disabled lanes are omitted on save.')}
         </p>

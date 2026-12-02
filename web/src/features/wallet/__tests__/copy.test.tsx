@@ -27,6 +27,7 @@ import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 
+import { CreemConfirmDialog } from '../components/dialogs/creem-confirm-dialog'
 import { RechargeFormCard } from '../components/recharge-form-card'
 
 const i18n = createInstance()
@@ -50,10 +51,10 @@ it('translates billing history statuses and updates them when the language chang
         items: ['success', 'pending', 'expired'].map((status, id) => ({
           id,
           status,
-          amount: 10,
-          money: 10,
+          amount: [10, 500_000, 0][id],
+          money: [12.5, 4, 20][id],
           trade_no: `order-${id}`,
-          payment_method: 'stripe',
+          payment_method: ['stripe', 'creem', 'stripe'][id],
           create_time: 1,
         })),
       },
@@ -65,13 +66,47 @@ it('translates billing history statuses and updates them when the language chang
     </I18nextProvider>
   )
   await screen.findByText('order-0')
-  for (const label of ['成功', '待确认', '已过期']) {
+  for (const label of [
+    '成功',
+    '待确认',
+    '已过期',
+    '12.5 积分',
+    '1 积分',
+    '0 积分',
+    '查看支付凭证',
+    '20',
+  ]) {
     expect(screen.getByText(label)).toBeVisible()
   }
   await act(() => i18n.changeLanguage('en'))
   for (const label of ['Success', 'Pending', 'Expired']) {
     expect(screen.getByText(label)).toBeVisible()
   }
+})
+
+it('shows the credited points and the separate cash price at checkout in both languages', async () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <CreemConfirmDialog
+        open
+        processing={false}
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+        product={{
+          name: 'Credit pack',
+          productId: 'pack',
+          quota: 500_000,
+          price: 3,
+          currency: 'EUR',
+        }}
+      />
+    </I18nextProvider>
+  )
+  expect(screen.getByText('1 积分')).toBeVisible()
+  expect(screen.getByText('€3.00')).toBeVisible()
+  await act(() => i18n.changeLanguage('en'))
+  expect(screen.getByText('1 pts')).toBeVisible()
+  expect(screen.getByText('€3.00')).toBeVisible()
 })
 
 it.each([
@@ -110,7 +145,7 @@ it.each([
       </I18nextProvider>
     )
     expect(screen.getByRole('button', { name: /^100 / })).toHaveTextContent(
-      `优惠 20%支付 ${paid} • 节省 ${saved}`
+      `100 积分优惠 20%支付 ${paid} • 节省 ${saved}`
     )
     expect(screen.getByRole('button', { name: /^20 / })).toHaveTextContent(
       `支付 ${full}`
@@ -118,7 +153,7 @@ it.each([
     expect(screen.getByPlaceholderText('最低 1')).toBeVisible()
     await act(() => i18n.changeLanguage('en'))
     expect(screen.getByRole('button', { name: /^100 / })).toHaveTextContent(
-      `20% OFFPay ${paid} • Save ${saved}`
+      `100 pts20% OFFPay ${paid} • Save ${saved}`
     )
     expect(screen.getByRole('button', { name: /^20 / })).toHaveTextContent(
       `Pay ${full}`

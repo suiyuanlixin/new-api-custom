@@ -257,12 +257,13 @@ export interface TopupRecord {
   id: number
   /** User ID */
   user_id: number
-  /** Topup amount (quota) */
+  /** Base credit amount, raw Creem quota, or Stripe checkout quantity */
   amount: number
-  /** Payment amount (actual money paid) */
+  /** Payment amount, or base wallet credit for a Stripe top-up */
   money: number
   /** Trade/order number */
   trade_no: string
+  payment_provider?: string
   /** Payment method type */
   payment_method: string
   /** Creation timestamp */

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
@@ -145,7 +146,7 @@ func LogQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return common.LogText("%d quota points", quota)
 	default: // USD
-		return common.LogText("%s%.6f quota", operation_setting.DefaultBillingCurrencySymbol, q/common.QuotaPerUnit)
+		return common.LogText("%.6f pts", q/common.QuotaPerUnit)
 	}
 }
 
@@ -171,8 +172,17 @@ func FormatQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return fmt.Sprintf("%d", quota)
 	default:
-		return fmt.Sprintf("%s%.6f", operation_setting.DefaultBillingCurrencySymbol, q/common.QuotaPerUnit)
+		return fmt.Sprintf("%.6f %s", q/common.QuotaPerUnit, operation_setting.BillingPointsUnit)
 	}
+}
+
+// FormatQuotaForLanguage localizes the unit for a reader, not for the server log.
+func FormatQuotaForLanguage(quota int, lang string) string {
+	if operation_setting.GetQuotaDisplayType() != operation_setting.QuotaDisplayTypeUSD {
+		return FormatQuota(quota)
+	}
+	amount := fmt.Sprintf("%.6f", float64(quota)/common.QuotaPerUnit)
+	return i18n.Translate(lang, i18n.MsgQuotaPoints, map[string]any{"Amount": amount})
 }
 
 // LogJson 仅供测试使用 only for test

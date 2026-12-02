@@ -43,9 +43,7 @@ export function PricingCurrencySelector(props: {
   const setCurrency = usePricingPreferencesStore((state) => state.setCurrency)
   const available = isValidPricingCurrency(props.siteCurrency)
   const value = available && preference === 'site' ? 'site' : 'USD'
-  const items = [
-    { value: 'USD', label: t('US dollar / Chinese yuan (USD/CNY)') },
-  ]
+  const items = [{ value: 'USD', label: t('Points') }]
   if (props.siteCurrency) {
     items.push({
       value: 'site',
@@ -58,16 +56,16 @@ export function PricingCurrencySelector(props: {
   return (
     <Field className='mb-4 gap-2'>
       <div className='flex items-center gap-1'>
-        <FieldLabel htmlFor={id}>{t('Pricing currency')}</FieldLabel>
+        <FieldLabel htmlFor={id}>{t('Pricing unit')}</FieldLabel>
         <Dialog
-          title={t('About pricing currency')}
+          title={t('About the pricing unit')}
           contentClassName='sm:max-w-lg'
           trigger={
             <Button
               type='button'
               size='icon-sm'
               variant='ghost'
-              aria-label={t('About pricing currency')}
+              aria-label={t('About the pricing unit')}
             >
               <HelpCircle aria-hidden='true' />
             </Button>
@@ -75,12 +73,12 @@ export function PricingCurrencySelector(props: {
         >
           <p className='text-sm'>
             {t(
-              'USD/CNY is a display label, not an exchange rate. Billing expressions use USD as the base unit. Selecting a site currency converts the displayed prices without changing the charge.'
+              'Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.'
             )}
           </p>
           {available && props.siteCurrency && (
             <p className='mt-3 text-sm'>
-              {t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
+              {t('Display conversion: 1 point = {{rate}} {{currency}}', {
                 rate: String(props.siteCurrency.exchangeRate),
                 currency: props.siteCurrency.label,
               })}
@@ -120,9 +118,7 @@ export function PricingCurrencySelector(props: {
       </Select>
       {props.siteCurrency && !available && (
         <p id={`${id}-error`} className='text-muted-foreground text-xs'>
-          {t(
-            'The site exchange rate is invalid. Prices use the default USD/CNY display.'
-          )}
+          {t('The site exchange rate is invalid. Prices are shown in points.')}
         </p>
       )}
     </Field>

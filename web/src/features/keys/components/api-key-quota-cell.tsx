@@ -37,7 +37,7 @@ type ApiKeyQuotaCellProps = {
 export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
-  const { meta: currency } = getCurrencyDisplay()
+  const { meta: currency } = getCurrencyDisplay(t)
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const used = props.apiKey.used_quota
   const remaining = props.apiKey.remain_quota

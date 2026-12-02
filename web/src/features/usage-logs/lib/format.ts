@@ -24,6 +24,7 @@ import {
   splitBillingExprAndRequestRules,
   type ParsedTier,
 } from '@/features/pricing/lib/billing-expr'
+import { formatQuotaWithCurrency, localizeQuotaParams } from '@/lib/currency'
 import { translateServerText } from '@/lib/server-error-message'
 
 import type { UsageLog } from '../data/schema'
@@ -573,7 +574,23 @@ export function renderLogContent(
 ): string | null {
   const parts = other?.content_parts
   if (!Array.isArray(parts) || parts.length === 0) return null
-  return parts.map((part) => t(part.key, part.params)).join(', ')
+  return parts
+    .map(({ key, params }) => {
+      // Older Creem records stored the credited raw quota directly in this message.
+      if (
+        key ===
+          '{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}' &&
+        params?.provider === 'Creem' &&
+        typeof params.quota === 'number'
+      ) {
+        return t(key, {
+          ...params,
+          quota: formatQuotaWithCurrency(params.quota, { digitsSmall: 6, t }),
+        })
+      }
+      return t(key, localizeQuotaParams(params, t, key))
+    })
+    .join(', ')
 }
 
 /**
@@ -629,6 +646,5 @@ export function renderAuditContent(
   if (quotaOperation) {
     return `${quotaOperation.summary} · ${quotaOperation.description}`
   }
-  const params = { ...op.params }
-  return t(template, params)
+  return t(template, localizeQuotaParams(op.params, t))
 }

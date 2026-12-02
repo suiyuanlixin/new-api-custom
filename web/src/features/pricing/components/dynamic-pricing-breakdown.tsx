@@ -22,7 +22,12 @@ import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
-import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
+import {
+  formatPricingAmount,
+  getPointsUnit,
+  getSitePricingCurrency,
+  type PricingCurrency,
+} from '@/features/model-pricing/currency'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -198,8 +203,7 @@ function formatBreakdownConditionSummary(
 function formatBreakdownPrice(
   value: number,
   field: BreakdownPriceField,
-  symbol: string,
-  rate: number,
+  currency: PricingCurrency,
   t: (key: string) => string,
   taskPriceOptions: DynamicPricingBreakdownProps['taskPriceOptions'],
   language: string
@@ -208,8 +212,12 @@ function formatBreakdownPrice(
     field.labelKind === 'schema' ||
     field.unit === 'request' ||
     field.unit === 'image'
-      ? formatTaskUsageUnitPrice(value, { tokenUnit: 'M', ...taskPriceOptions })
-      : `${symbol}${(value * rate).toFixed(4)}`
+      ? formatTaskUsageUnitPrice(value, {
+          tokenUnit: 'M',
+          ...taskPriceOptions,
+          t,
+        })
+      : formatPricingAmount(value, currency, (price) => price.toFixed(4))
   if (field.unit === 'second') return `${amount}/${t('s')}`
   if (field.unit === 'count') {
     return `${amount}/${taskUsageUnitLabel(field, language, t('unit'))}`
@@ -294,20 +302,8 @@ export function DynamicPricingBreakdown({
 }: DynamicPricingBreakdownProps) {
   const { t, i18n } = useTranslation()
   const expr = billingExpr || ''
-  const currency = useSystemConfigStore((s) => s.config.currency)
-
-  const { symbol, rate } = useMemo(() => {
-    if (currency.quotaDisplayType === 'CNY') {
-      return { symbol: '¥', rate: currency.usdExchangeRate || 7 }
-    }
-    if (currency.quotaDisplayType === 'CUSTOM') {
-      return {
-        symbol: currency.customCurrencySymbol || '¤',
-        rate: currency.customCurrencyExchangeRate || 1,
-      }
-    }
-    return { symbol: DEFAULT_BILLING_CURRENCY.symbol, rate: 1 }
-  }, [currency])
+  const config = useSystemConfigStore((s) => s.config.currency)
+  const currency = getSitePricingCurrency(config) ?? getPointsUnit(t)
 
   const { tiers, ruleGroups } = useMemo(() => {
     const split = splitBillingExprAndRequestRules(expr)
@@ -565,8 +561,7 @@ export function DynamicPricingBreakdown({
                               ? formatBreakdownPrice(
                                   value,
                                   field,
-                                  symbol,
-                                  rate,
+                                  currency,
                                   t,
                                   taskPriceOptions,
                                   i18n.language
@@ -679,8 +674,7 @@ export function DynamicPricingBreakdown({
                       {formatBreakdownPrice(
                         value,
                         field,
-                        symbol,
-                        rate,
+                        currency,
                         t,
                         taskPriceOptions,
                         i18n.language

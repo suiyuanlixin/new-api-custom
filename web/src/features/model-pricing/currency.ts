@@ -17,16 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
-import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
+import { formatBaseBillingAmount, getPointsUnit } from '@/lib/currency'
 import type { CurrencyConfig } from '@/stores/system-config-store'
 
 export type PricingCurrency = {
+  kind?: 'points'
   label: string
   symbol: string
   exchangeRate: number
 }
 
-export const USD_PRICING_CURRENCY: PricingCurrency = DEFAULT_BILLING_CURRENCY
+export { getPointsUnit }
 
 export function getSitePricingCurrency(
   config: CurrencyConfig
@@ -57,10 +58,14 @@ export function isValidPricingCurrency(
 
 export function formatPricingAmount(
   value: string | number,
-  currency = USD_PRICING_CURRENCY
+  currency: PricingCurrency = getPointsUnit(),
+  formatAmount: (amount: number) => string = formatPricingNumber
 ): string {
   if (value === '') return ''
   const amount = Number(value) * currency.exchangeRate
   if (!Number.isFinite(amount)) return '—'
-  return `${currency.symbol}${formatPricingNumber(amount)}`
+  const text = formatAmount(amount)
+  return currency.kind === 'points'
+    ? formatBaseBillingAmount(text, currency.symbol)
+    : `${currency.symbol}${text}`
 }

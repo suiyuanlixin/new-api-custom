@@ -339,7 +339,7 @@ export function NotificationTab({
                   {quotaWarningEnabled && (
                     <SettingsControlChildren className='space-y-1.5 pb-1'>
                       <Label htmlFor='threshold'>
-                        {t('Reminder threshold')} ({getCurrencyLabel()})
+                        {t('Reminder threshold')} ({getCurrencyLabel(t)})
                       </Label>
                       <Input
                         id='threshold'

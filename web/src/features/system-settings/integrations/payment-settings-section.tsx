@@ -56,7 +56,6 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
-import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -954,9 +953,7 @@ export function PaymentSettingsSection({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Local price per balance unit ({{currency}})', {
-                            currency: DEFAULT_BILLING_CURRENCY.label,
-                          })}
+                          {t('Price per point (payment currency)')}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -981,7 +978,7 @@ export function PaymentSettingsSection({
                       <FormItem>
                         <FormLabel>
                           {t('Minimum top-up ({{currency}})', {
-                            currency: DEFAULT_BILLING_CURRENCY.label,
+                            currency: t('Points'),
                           })}
                         </FormLabel>
                         <FormControl>
@@ -1521,9 +1518,7 @@ export function PaymentSettingsSection({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Local price per balance unit ({{currency}})', {
-                            currency: DEFAULT_BILLING_CURRENCY.label,
-                          })}
+                          {t('Price per point (payment currency)')}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -1535,7 +1530,7 @@ export function PaymentSettingsSection({
                         </FormControl>
                         <FormDescription>
                           {t(
-                            'For example, 8 means 8 local currency units for 1 balance unit'
+                            'For example, 8 means the user pays 8 units of the payment currency for 1 point.'
                           )}
                         </FormDescription>
                         <FormMessage />
@@ -1550,7 +1545,7 @@ export function PaymentSettingsSection({
                       <FormItem>
                         <FormLabel>
                           {t('Minimum top-up ({{currency}})', {
-                            currency: DEFAULT_BILLING_CURRENCY.label,
+                            currency: t('Points'),
                           })}
                         </FormLabel>
                         <FormControl>

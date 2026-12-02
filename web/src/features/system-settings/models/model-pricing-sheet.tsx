@@ -69,7 +69,7 @@ import {
 import {
   getSitePricingCurrency,
   isValidPricingCurrency,
-  USD_PRICING_CURRENCY,
+  getPointsUnit,
 } from '@/features/model-pricing/currency'
 import { pricingFromDraft, pricingRow } from '@/features/model-pricing/pricing'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -218,7 +218,7 @@ export const ModelPricingEditorPanel = forwardRef<
   const currency =
     preference === 'site' && isValidPricingCurrency(siteCurrency)
       ? siteCurrency
-      : USD_PRICING_CURRENCY
+      : getPointsUnit(t)
   const [pricingMode, setPricingMode] = useState<PricingMode>('tiered_expr')
   const [promptPrice, setPromptPrice] = useState('')
   const [lanePrices, setLanePrices] = useState<Record<LaneKey, string>>({
@@ -1144,9 +1144,11 @@ export const ModelPricingEditorPanel = forwardRef<
                               <Field>
                                 <FormLabel>{t('Fixed price')}</FormLabel>
                                 <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-                                  <InputGroupAddon>
-                                    {currency.symbol}
-                                  </InputGroupAddon>
+                                  {currency.kind !== 'points' && (
+                                    <InputGroupAddon>
+                                      {currency.symbol}
+                                    </InputGroupAddon>
+                                  )}
                                   <FormControl>
                                     <PricingAmountInput
                                       {...field}
@@ -1158,6 +1160,8 @@ export const ModelPricingEditorPanel = forwardRef<
                                     />
                                   </FormControl>
                                   <InputGroupAddon align='inline-end'>
+                                    {currency.kind === 'points' &&
+                                      `${currency.symbol} `}
                                     {t('per request')}
                                   </InputGroupAddon>
                                 </InputGroup>

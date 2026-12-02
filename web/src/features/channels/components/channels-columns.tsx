@@ -47,11 +47,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
-import {
-  formatCurrencyFromUSD,
-  formatQuotaWithCurrency,
-  getCurrencyLabel,
-} from '@/lib/currency'
+import { formatQuotaWithCurrency, getCurrencyLabel } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -358,10 +354,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const balanceQueryable = useChannelBalanceQueryable(channel)
   const detail = channel.balance_detail
   const usedPercent = getChannelBalanceUsedPercent(detail?.windows)
-  const ownCurrency =
-    detail?.amount != null &&
-    Boolean(detail.currency?.trim()) &&
-    detail.currency?.trim().toUpperCase() !== 'USD'
   const [isUpdating, setIsUpdating] = useState(false)
   const [rawBalanceResponse, setRawBalanceResponse] = useState<string | null>(
     null
@@ -369,7 +361,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const [codexUsageOpen, setCodexUsageOpen] = useState(false)
   const [codexUsageResponse, setCodexUsageResponse] =
     useState<CodexUsageDialogData | null>(null)
-  const currencyLabel = getCurrencyLabel()
+  const currencyLabel = getCurrencyLabel(t)
   const tokenSuffix = currencyLabel === 'Tokens' ? ' Tokens' : ''
   const withSuffix = (value: string) =>
     tokenSuffix && value !== '-' ? `${value}${tokenSuffix}` : value
@@ -400,41 +392,16 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           })
         )
       : usedFull
-  let remainingFull = withSuffix(
-    formatCurrencyFromUSD(balance, balanceFormatOptions)
-  )
-  let remainingDisplay =
+  const remainingFull = balanceQueryable
+    ? formatChannelBalanceSummary(detail, balance, {
+        ...balanceFormatOptions,
+        locale,
+      })
+    : '-'
+  const remainingDisplay =
     remainingFull.length > MAX_INLINE_BALANCE_CHARS
-      ? withSuffix(
-          formatCurrencyFromUSD(balance, {
-            compact: true,
-            locale,
-            showSymbol: layout !== 'card',
-          })
-        )
+      ? formatChannelBalanceSummary(detail, balance, { compact: true, locale })
       : remainingFull
-  if (!balanceQueryable) {
-    remainingFull = '-'
-    remainingDisplay = '-'
-  } else if (
-    detail?.unlimited ||
-    ownCurrency ||
-    (detail?.amount == null && usedPercent !== null)
-  ) {
-    // The upstream's own currency, an unlimited balance or its limits
-    // replace the USD amount when the upstream reports them.
-    remainingFull = formatChannelBalanceSummary(detail, balance, {
-      ...balanceFormatOptions,
-      locale,
-    })
-    remainingDisplay =
-      remainingFull.length > MAX_INLINE_BALANCE_CHARS
-        ? formatChannelBalanceSummary(detail, balance, {
-            compact: true,
-            locale,
-          })
-        : remainingFull
-  }
   const usedLabel = `${t('Used:')} ${usedFull}`
   const remainingLabel = `${t('Remaining:')} ${remainingFull}`
   const maskedUsedLabel = `${t('Used:')} ${SENSITIVE_MASK}`

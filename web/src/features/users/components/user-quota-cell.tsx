@@ -33,7 +33,7 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
   const { t } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
 
-  const { meta: currency } = getCurrencyDisplay()
+  const { meta: currency } = getCurrencyDisplay(t)
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const hasQuota = props.remaining !== 0 || props.used !== 0
   const formattedRemaining = formatQuotaWithCurrency(props.remaining, {

@@ -161,7 +161,8 @@ describe('conversation collection permission', () => {
 
 /** The body a PUT sends over the wire: undefined fields are left out. */
 function sentBody(put: { mock: { calls: unknown[][] } }): unknown {
-  return JSON.parse(JSON.stringify(put.mock.calls[0][1]))
+  const wireBody = JSON.stringify(put.mock.calls[0][1])
+  return JSON.parse(wireBody)
 }
 
 describe('user settings saves across profile and security', () => {
@@ -290,7 +291,7 @@ describe('user settings saves across profile and security', () => {
       screen.queryByRole('switch', { name: 'Record IP Address' })
     ).not.toBeInTheDocument()
     fireEvent.change(
-      screen.getByRole('spinbutton', { name: 'Reminder threshold (USD/CNY)' }),
+      screen.getByRole('spinbutton', { name: 'Reminder threshold (Points)' }),
       { target: { value: '0.0054' } }
     )
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
@@ -389,12 +390,12 @@ describe('notifications a user receives', () => {
     const put = mockSave(ROLE.USER, { notify_type: 'email' })
     const onUpdate = renderNotificationTab(ROLE.USER, { notify_type: 'email' })
     const threshold = screen.getByRole('spinbutton', {
-      name: 'Reminder threshold (USD/CNY)',
+      name: 'Reminder threshold (Points)',
     })
     expect(threshold).toHaveValue(null)
     expect(threshold).toHaveAttribute('placeholder', '0.002')
     expect(
-      screen.getByText('Leave empty to use the site default ($/￥0.002)')
+      screen.getByText('Leave empty to use the site default (0.002 pts)')
     ).toBeInTheDocument()
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ quota_warning_threshold: 0 })
@@ -405,7 +406,7 @@ describe('notifications a user receives', () => {
     const put = mockSave(ROLE.USER, setting)
     const onUpdate = renderNotificationTab(ROLE.USER, setting)
     expect(
-      screen.getByRole('spinbutton', { name: 'Reminder threshold (USD/CNY)' })
+      screen.getByRole('spinbutton', { name: 'Reminder threshold (Points)' })
     ).toHaveValue(0.002468)
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ quota_warning_threshold: 1234 })
@@ -418,7 +419,7 @@ describe('notifications a user receives', () => {
       screen.getByRole('switch', { name: 'Low balance reminder' })
     )
     expect(
-      screen.queryByRole('spinbutton', { name: 'Reminder threshold (USD/CNY)' })
+      screen.queryByRole('spinbutton', { name: 'Reminder threshold (Points)' })
     ).not.toBeInTheDocument()
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ quota_warning_enabled: false })

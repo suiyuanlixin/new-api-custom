@@ -23,7 +23,7 @@ import type {
   ProcessedUserChartData,
 } from '@/features/dashboard/types'
 import { chartSeriesColors, fallbackChartPalette } from '@/lib/chart-palette'
-import { getCurrencyDisplay } from '@/lib/currency'
+import { formatBaseBillingAmount, getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
 type TFunction = (key: string) => string
@@ -38,17 +38,24 @@ type TooltipLineItem = {
   shapeSize?: number
 }
 
-function renderQuotaCompat(rawQuota: number, digits = 4): string {
-  const { config, meta } = getCurrencyDisplay()
+function renderQuotaCompat(
+  rawQuota: number,
+  digits: number,
+  t?: TFunction
+): string {
+  const { config, meta } = getCurrencyDisplay(t)
   if (meta.kind === 'tokens') return rawQuota.toLocaleString()
   const usd = rawQuota / config.quotaPerUnit
   const { symbol, exchangeRate } = meta
   const value = usd * exchangeRate
   const fixed = value.toFixed(digits)
-  if (Number.parseFloat(fixed) === 0 && rawQuota > 0 && value > 0) {
-    return symbol + Math.pow(10, -digits).toFixed(digits)
-  }
-  return symbol + fixed
+  const amount =
+    Number(fixed) === 0 && rawQuota > 0 && value > 0
+      ? (10 ** -digits).toFixed(digits)
+      : fixed
+  return meta.kind === 'points'
+    ? formatBaseBillingAmount(amount, symbol)
+    : symbol + amount
 }
 
 /**
@@ -66,8 +73,8 @@ export function processChartData(
 
   const formatInt = (value: number) =>
     Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
-  const formatQuotaValue = (value: number) => renderQuotaCompat(value, 4)
-  const formatQuotaTotal = (value: number) => renderQuotaCompat(value, 2)
+  const formatQuotaValue = (value: number) => renderQuotaCompat(value, 4, t)
+  const formatQuotaTotal = (value: number) => renderQuotaCompat(value, 2, t)
 
   const MAX_TOOLTIP_MODELS = 15
   const isOtherTooltipKey = (key: string) =>
@@ -687,7 +694,7 @@ export function processUserChartData(
   const { config } = getCurrencyDisplay()
   const quotaPerUnit = config.quotaPerUnit
 
-  const formatVal = (raw: number) => renderQuotaCompat(raw, 2)
+  const formatVal = (raw: number) => renderQuotaCompat(raw, 2, t)
 
   const emptyResult: ProcessedUserChartData = {
     spec_user_rank: {

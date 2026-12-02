@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import i18next from 'i18next'
 
 import {
-  formatCurrencyFromUSD,
   getCurrencyFractionDigits,
   type CurrencyFormatOptions,
 } from '@/lib/currency'
@@ -28,10 +27,7 @@ import { formatNumber } from '@/lib/format'
 import type { ChannelBalanceResult, ChannelBalanceWindow } from '../types'
 
 /**
- * A balance amount in the currency the upstream reports it in. A USD amount
- * follows the site's display currency, as the balance column always has; any
- * other currency is shown as reported, and a unit that is no ISO currency
- * code (credits, points) follows the number.
+ * Keep the provider’s currency separate from local usage points.
  */
 export function formatChannelBalanceAmount(
   amount: number,
@@ -39,9 +35,6 @@ export function formatChannelBalanceAmount(
   options: CurrencyFormatOptions = {}
 ): string {
   const code = currency?.trim() || 'USD'
-  if (code.toUpperCase() === 'USD') {
-    return formatCurrencyFromUSD(amount, options)
-  }
   try {
     return new Intl.NumberFormat(options.locale, {
       style: 'currency',
@@ -87,5 +80,5 @@ export function formatChannelBalanceSummary(
   if (result && percent !== null) {
     return i18next.t('{{percent}}% used', { percent })
   }
-  return formatCurrencyFromUSD(usdBalance, options)
+  return formatChannelBalanceAmount(usdBalance, 'USD', options)
 }

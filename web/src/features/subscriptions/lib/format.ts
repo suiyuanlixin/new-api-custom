@@ -18,9 +18,22 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
+import { formatBaseBillingAmount } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 
 import type { SubscriptionPlan } from '../types'
+
+export function formatPlanPrice(
+  plan: Pick<SubscriptionPlan, 'price_amount'> & {
+    allow_balance_pay?: boolean
+  },
+  t: TFunction
+): string {
+  const amount = plan.price_amount.toFixed(2)
+  return plan.allow_balance_pay === false
+    ? t('{{amount}} (payment currency)', { amount })
+    : formatBaseBillingAmount(amount, t('pts'))
+}
 
 export function formatDuration(
   plan: Partial<SubscriptionPlan>,

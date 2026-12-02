@@ -142,7 +142,7 @@ test('keeps log details open when the parent refreshes with unchanged data', asy
   const { rerender } = render(<DetailPreview other={other} isAdmin />, {
     wrapper,
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Per-call · $/￥0.25' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Per-call · 0.25 pts' }))
   expect(await screen.findByRole('dialog')).toBeVisible()
   rerender(<DetailPreview other={other} isAdmin />)
   expect(screen.getByRole('dialog')).toBeVisible()
@@ -158,7 +158,7 @@ test.each([
       matched_tier: 'free',
       expr_b64: btoa('tier("free", fixed(0))'),
     },
-    expected: 'free · Per-call $/￥0/request',
+    expected: 'free · Per-call 0 pts/request',
   },
   {
     name: 'fixed expression trace outside the display grammar',
@@ -171,7 +171,7 @@ test.each([
         'param("fast") == true ? tier("priority", fixed(0.01)) : tier("tokens", p * 2)'
       ),
     },
-    expected: 'priority · Per-call $/￥0.01/request',
+    expected: 'priority · Per-call 0.01 pts/request',
   },
   {
     name: 'parsed token expression',
@@ -180,17 +180,17 @@ test.each([
       matched_tier: 'standard',
       expr_b64: btoa('tier("standard", p * 2 + c * 10)'),
     },
-    expected: 'standard · $/￥2 / $/￥10/M',
+    expected: 'standard · 2 pts / 10 pts/M',
   },
   {
     name: 'per-call',
     other: { model_price: 0.25 },
-    expected: 'Per-call · $/￥0.25',
+    expected: 'Per-call · 0.25 pts',
   },
   {
     name: 'standard',
     other: { model_ratio: 1, completion_ratio: 2 },
-    expected: 'Standard · $/￥2 / $/￥4/M',
+    expected: 'Standard · 2 pts / 4 pts/M',
   },
   {
     name: 'zero price fallback',
@@ -223,7 +223,7 @@ test.each([
     tier: 'free_small_output',
     billingUnit: 'request' as const,
     fixedPrice: 0,
-    expected: 'free_small_output · Per-call $/￥0/request',
+    expected: 'free_small_output · Per-call 0 pts/request',
   },
 ])(
   'nested expression preserves the recorded $tier settlement in the list',
@@ -290,6 +290,7 @@ test.each([false, true])(
 
 test('top-up content_parts render in the viewer language', async () => {
   i18n.addResourceBundle('zh', 'translation', {
+    pts: '积分',
     'Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}':
       '在线充值成功，充值额度：{{quota}}，支付金额：{{amount}}',
   })
@@ -307,8 +308,27 @@ test('top-up content_parts render in the viewer language', async () => {
     1
   )
   expect(preview.textContent).toBe(
-    '在线充值成功，充值额度：$10.000000，支付金额：10.00'
+    '在线充值成功，充值额度：10.000000 积分，支付金额：10.00'
   )
+})
+
+test('a legacy Creem entry displays raw credit in points and retains the paid amount', async () => {
+  i18n.addResourceBundle('zh', 'translation', zh.translation)
+  await i18n.changeLanguage('zh')
+  const preview = renderPreview(
+    {
+      content_parts: [
+        {
+          key: '{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}',
+          params: { provider: 'Creem', quota: 500_000, amount: '3.00' },
+        },
+      ],
+    },
+    false,
+    1
+  )
+  expect(preview).toHaveTextContent('1 积分')
+  expect(preview).toHaveTextContent('3.00')
 })
 
 test('quota saturation remains first and only billing adds to the counter', () => {
@@ -334,7 +354,7 @@ test.each([true, false])(
       { model_price: 0.25, admin_info: { task_plugin: plugin } },
       isAdmin
     )
-    expect(preview.textContent).toBe('Per-call · $/￥0.25')
+    expect(preview.textContent).toBe('Per-call · 0.25 pts')
     fireEvent.click(preview)
     const dialog = within(await screen.findByRole('dialog'))
     if (isAdmin) {
@@ -352,29 +372,29 @@ test.each([
   {
     expression: 'tier("music", u("clips") * 0.25)',
     tier: 'music',
-    expected: 'music · clips $/￥0.25/unit',
+    expected: 'music · clips 0.25 pts/unit',
   },
   {
     expression:
       'u("mode") == "pro" ? tier("pro", u("seconds") * 0.8) : tier("std", u("seconds") * 0.4)',
     tier: 'pro',
-    expected: 'pro · seconds $/￥0.8/second',
+    expected: 'pro · seconds 0.8 pts/second',
   },
   {
     expression: 'tier("tokens", u("tokens") * 9.8 / 1000000)',
     tier: 'tokens',
-    expected: 'tokens · tokens $/￥9.8/1M token',
+    expected: 'tokens · tokens 9.8 pts/1M token',
   },
   {
     expression: 'tier("free", u("clips") * 0)',
     tier: 'free',
-    expected: 'free · clips $/￥0/unit',
+    expected: 'free · clips 0 pts/unit',
   },
   {
     expression: 'tier("mixed", 0.1 + u("clips") * 0.25 + u("units") * 0.14)',
     tier: 'mixed',
     expected:
-      'mixed · clips $/￥0.25/unit · units $/￥0.14/credit · Additional charge $/￥0.1/request',
+      'mixed · clips 0.25 pts/unit · units 0.14 pts/credit · Additional charge 0.1 pts/request',
   },
 ])(
   'task expression $tier shows its recorded unit price',
@@ -429,11 +449,12 @@ test('task log prices use localized unit labels from pricing metadata', async ()
     expr_b64: btoa('tier("images", u("images") * 0.25)'),
     matched_tier: 'images',
   })
-  expect(preview).toHaveTextContent('images · images $/￥0.25/image')
+  expect(preview).toHaveTextContent('images · images 0.25 pts/image')
+  i18n.addResourceBundle('zh-CN', 'translation', zh.translation)
   await act(() => i18n.changeLanguage('zh-CN'))
   expect(
     screen.getByRole('button', { name: /images · images/ })
-  ).toHaveTextContent('images · images $/￥0.25/张')
+  ).toHaveTextContent('images · images 0.25 积分/张')
 })
 
 test('task log prices select the executing provider’s schema', () => {
@@ -469,7 +490,7 @@ test('task log prices select the executing provider’s schema', () => {
       task_plugin: { key: 'beta', name: 'Beta', version: '1.0.0' },
     },
   })
-  expect(preview).toHaveTextContent('images · images $/￥0.25/image')
+  expect(preview).toHaveTextContent('images · images 0.25 pts/image')
 })
 
 test.each(['missing schema', 'unsupported expression', 'unknown tier'])(

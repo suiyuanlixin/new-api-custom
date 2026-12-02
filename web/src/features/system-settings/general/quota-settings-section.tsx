@@ -35,7 +35,6 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 import { formatQuota } from '@/lib/format'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -174,7 +173,7 @@ export function QuotaSettingsSection({
                 <FormItem>
                   <FormLabel>
                     {t('Wallet pre-consume bypass threshold ({{currency}})', {
-                      currency: DEFAULT_BILLING_CURRENCY.label,
+                      currency: t('Points'),
                     })}
                   </FormLabel>
                   <FormControl>

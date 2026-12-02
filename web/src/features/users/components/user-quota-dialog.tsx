@@ -47,7 +47,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const [loading, setLoading] = useState(false)
 
   const { meta: currencyMeta } = getCurrencyDisplay()
-  const currencyLabel = getCurrencyLabel()
+  const currencyLabel = getCurrencyLabel(t)
   const tokensOnly = currencyMeta.kind === 'tokens'
 
   const amountValue = Number.parseFloat(amount) || 0

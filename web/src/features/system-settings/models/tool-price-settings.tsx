@@ -27,7 +27,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { DEFAULT_BILLING_CURRENCY } from '@/lib/currency'
 
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -267,7 +266,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           <div>
             {t(
               'Configure per-tool unit prices ({{currency}} per 1K calls). Per-request models do not incur additional tool fees.',
-              { currency: DEFAULT_BILLING_CURRENCY.label }
+              { currency: t('Points') }
             )}
           </div>
           <div>
@@ -344,7 +343,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             {
               id: 'price',
               header: t('Price ({{currency}} per 1K calls)', {
-                currency: DEFAULT_BILLING_CURRENCY.label,
+                currency: t('Points'),
               }),
               className: 'w-[200px]',
               cell: (row) => {
@@ -357,7 +356,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                       step={0.0001}
                       value={row.price}
                       aria-invalid={isInvalid}
-                      aria-label={`${t('Price ({{currency}} per 1K calls)', { currency: DEFAULT_BILLING_CURRENCY.label })}: ${row.key || t('Tool identifier')}`}
+                      aria-label={`${t('Price ({{currency}} per 1K calls)', { currency: t('Points') })}: ${row.key || t('Tool identifier')}`}
                       onChange={(e) =>
                         updateRow(row.id, 'price', e.target.value)
                       }

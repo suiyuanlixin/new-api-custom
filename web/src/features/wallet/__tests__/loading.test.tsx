@@ -142,6 +142,29 @@ it('shows placeholders only for confirmed plans while the user subscription requ
   ).not.toBeInTheDocument()
 })
 
+it('labels wallet prices in points and gateway-only prices in the payment currency', async () => {
+  renderWalletContent(<SubscriptionPlansCard topupInfo={null} />)
+  await act(async () => {
+    subscriptions.resolve({ success: true, data: noSubscriptions })
+    plans.resolve({
+      success: true,
+      data: [
+        monthly,
+        {
+          plan: {
+            ...monthly.plan,
+            id: 2,
+            title: 'Card only',
+            allow_balance_pay: false,
+          },
+        },
+      ],
+    })
+  })
+  expect(await screen.findByText('10.00 pts')).toBeVisible()
+  expect(screen.getByText('10.00 (payment currency)')).toBeVisible()
+})
+
 it('retains historical subscriptions without inventing purchasable plan placeholders', async () => {
   const available = vi.fn()
   const { container } = renderWalletContent(

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { localizeQuotaText } from '@/lib/currency'
 import { formatLogQuota } from '@/lib/format'
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
@@ -37,9 +38,11 @@ const QUOTA_OPERATIONS: Record<string, { label: string; named: string }> = {
 
 function quotaText(value: unknown, t: Translate): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
-    return formatLogQuota(value)
+    return formatLogQuota(value, t)
   }
-  if (typeof value === 'string' && value.trim()) return value
+  if (typeof value === 'string' && value.trim()) {
+    return localizeQuotaText(value, t)
+  }
   return t('Not recorded')
 }
 

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { DEFAULT_GROUP } from '@/lib/constants'
-import { formatCurrencyFromUSD, formatQuotaWithCurrency } from '@/lib/currency'
+import { formatQuotaWithCurrency } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
 
 import {
@@ -29,6 +29,7 @@ import {
   TYPE_TO_KEY_PROMPT,
 } from '../constants'
 import type { Channel, ChannelSettings, ChannelOtherSettings } from '../types'
+import { formatChannelBalanceAmount } from './channel-balance'
 
 // ============================================================================
 // Channel Type Utilities
@@ -334,7 +335,7 @@ export function formatBalance(balance: number | null | undefined): string {
   if (balance == null || Number.isNaN(balance)) {
     return '-'
   }
-  return formatCurrencyFromUSD(balance, {
+  return formatChannelBalanceAmount(balance, 'USD', {
     digitsLarge: 2,
     digitsSmall: 4,
     abbreviate: false,

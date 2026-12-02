@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import {
   formatPricingAmount,
-  USD_PRICING_CURRENCY,
+  getPointsUnit,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -103,6 +103,7 @@ type TaskBillingPreviewProps = {
 
 function TaskBillingPreview(props: TaskBillingPreviewProps) {
   const { t, i18n } = useTranslation()
+  const currency = props.currency ?? getPointsUnit(t)
   const enumFields = getTaskEnumFields(props.usageSchema)
   const numberFields = getTaskNumberFields(props.usageSchema)
   const result = props.config
@@ -111,7 +112,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
 
   const formulaParts = (result?.parts ?? []).map((part) => {
     if (part.kind === 'constant') {
-      return `${t('Additional charge')}: ${formatPricingAmount(part.amount, props.currency)}`
+      return `${t('Additional charge')}: ${formatPricingAmount(part.amount, currency)}`
     }
 
     const definition = props.usageSchema[part.field ?? '']
@@ -131,13 +132,13 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
       definition?.unit === 'second'
         ? `${formatPricingNumber(part.quantity)}${quantityUnitLabel}`
         : `${formatPricingNumber(part.quantity)} ${quantityUnitLabel}`
-    return `${taskPriceLabel(definition?.description, part.field ?? '', i18n.language)}: ${quantityLabel} × ${formatPricingAmount(part.unitPrice ?? 0, props.currency)}/${priceUnitLabel}`
+    return `${taskPriceLabel(definition?.description, part.field ?? '', i18n.language)}: ${quantityLabel} × ${formatPricingAmount(part.unitPrice ?? 0, currency)}/${priceUnitLabel}`
   })
   const formulaLeft =
     formulaParts.length > 0
       ? formulaParts.join(' + ')
-      : formatPricingAmount(0, props.currency)
-  const formula = `${formulaLeft} = ${formatPricingAmount(result?.total ?? 0, props.currency)}`
+      : formatPricingAmount(0, currency)
+  const formula = `${formulaLeft} = ${formatPricingAmount(result?.total ?? 0, currency)}`
 
   return (
     <div className='bg-muted/30 flex flex-col gap-3 rounded-md border p-3'>
@@ -473,8 +474,8 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
       <Alert>
         <AlertDescription className='text-xs'>
           {t(
-            'Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.',
-            { currency: (props.currency ?? USD_PRICING_CURRENCY).label }
+            'Prices are in {{currency}}. In raw expressions, enter prices in points.',
+            { currency: (props.currency ?? getPointsUnit(t)).label }
           )}
         </AlertDescription>
       </Alert>
@@ -553,11 +554,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                 className='font-mono'
                               />
                               <span className='text-muted-foreground shrink-0 text-xs'>
-                                {
-                                  (props.currency ?? USD_PRICING_CURRENCY)
-                                    .symbol
-                                }
-                                /
+                                {(props.currency ?? getPointsUnit(t)).symbol}/
                                 {taskUsageUnitLabel(
                                   definition,
                                   i18n.language,
@@ -599,7 +596,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                             className='font-mono'
                           />
                           <span className='text-muted-foreground shrink-0 text-xs'>
-                            {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
+                            {(props.currency ?? getPointsUnit(t)).symbol}/
                             {t('request')}
                           </span>
                         </div>

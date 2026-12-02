@@ -79,15 +79,19 @@ export function formatCurrencyUSD(value: number | null | undefined): string {
 }
 
 // ============================================================================
-// Quota Formatting (500,000 units = $1)
+// Quota formatting
 // ============================================================================
 
 /**
  * Format quota into the configured display amount.
- * Quota is stored in units where `quotaPerUnit` equals 1 USD.
+ * One point equals `quotaPerUnit` raw accounting units.
  */
-export function formatQuota(quota: number): string {
+export function formatQuota(
+  quota: number,
+  t?: (key: string) => string
+): string {
   return formatQuotaWithCurrency(quota, {
+    t,
     digitsLarge: 2,
     digitsSmall: 4,
     abbreviate: true,
@@ -107,8 +111,7 @@ export function parseQuotaFromDollars(amount: number): number {
     return Math.round(amount)
   }
 
-  const exchangeRate =
-    meta.kind === 'currency' || meta.kind === 'custom' ? meta.exchangeRate : 1
+  const exchangeRate = meta.exchangeRate
 
   const usdAmount = exchangeRate > 0 ? amount / exchangeRate : amount
 
@@ -250,8 +253,12 @@ export function formatTimeStr(date: Date): string {
  * Format quota for usage logs with higher precision
  * Uses 6 decimal places to show very small costs accurately
  */
-export function formatLogQuota(quota: number): string {
+export function formatLogQuota(
+  quota: number,
+  t?: (key: string) => string
+): string {
   return formatQuotaWithCurrency(quota, {
+    t,
     digitsLarge: 4,
     digitsSmall: 6,
     abbreviate: false,

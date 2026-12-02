@@ -20,7 +20,7 @@ import { createContext, useContext } from 'react'
 
 import {
   formatPricingAmount,
-  USD_PRICING_CURRENCY,
+  getPointsUnit,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import {
@@ -98,12 +98,10 @@ function formatSyncPriceAmount(
   value: number,
   currency: PricingCurrency
 ): string {
-  const formatted = formatPricingAmount(value, currency)
-  const amount = value * currency.exchangeRate
-  if (amount > 0 && formatted === `${currency.symbol}0`) {
-    return `${currency.symbol}${amount}`
-  }
-  return formatted
+  return formatPricingAmount(value, currency, (amount) => {
+    const formatted = formatPricingNumber(amount)
+    return amount > 0 && formatted === '0' ? String(amount) : formatted
+  })
 }
 
 // Prices are USD before group or recharge adjustments. Audio output uses
@@ -111,7 +109,7 @@ function formatSyncPriceAmount(
 export function getSyncPriceLines(
   values: PricingSyncValues,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency: PricingCurrency = getPointsUnit(t)
 ): Array<{ label: string; value: string }> {
   if (getSyncPriceKind(values) === 'request') {
     return [
@@ -161,7 +159,7 @@ export function getSyncPriceLines(
 export function getSyncExpressionPricing(
   expression: string,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency: PricingCurrency = getPointsUnit(t)
 ) {
   const { billingExpr, requestRuleExpr } =
     splitBillingExprAndRequestRules(expression)
@@ -211,7 +209,7 @@ export function getSyncExpressionPricing(
 export function describeSyncPrice(
   values: PricingSyncValues,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency: PricingCurrency = getPointsUnit(t)
 ): string {
   const kind = getSyncPriceKind(values)
   if (kind === 'expression') {

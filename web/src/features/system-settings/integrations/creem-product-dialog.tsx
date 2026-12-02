@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { CreemProduct } from '@/features/wallet/types'
+import { formatQuota } from '@/lib/format'
 
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
@@ -251,7 +252,9 @@ export function CreemProductDialog({
                   />
                 </FormControl>
                 <FormDescription>
-                  {t('Amount of quota to credit to user account.')}
+                  {t('Raw quota units. The account receives {{amount}}.', {
+                    amount: formatQuota(Number(field.value) || 0),
+                  })}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

@@ -45,7 +45,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { formatCurrencyFromUSD } from '@/lib/currency'
+import { formatCurrencyFromUSD, formatQuotaWithCurrency } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 
 import { useBillingHistory } from '../../hooks/use-billing-history'
@@ -188,6 +188,21 @@ export function BillingHistoryDialog({
               <div className='space-y-3'>
                 {records.map((record) => {
                   const statusConfig = getStatusConfig(record.status)
+                  // Subscription purchases have amount 0 and credit no wallet points.
+                  const provider =
+                    record.payment_provider || record.payment_method
+                  const stripeTopup = provider === 'stripe' && record.amount > 0
+                  const credited =
+                    provider === 'creem'
+                      ? formatQuotaWithCurrency(record.amount, { t })
+                      : formatCurrencyFromUSD(
+                          stripeTopup ? record.money : record.amount,
+                          { digitsSmall: 2, t }
+                        )
+                  // Stripe stores the checkout quantity and the wallet credit, not the receipt total.
+                  const payment = stripeTopup
+                    ? t('See payment receipt')
+                    : formatNumber(record.money)
                   return (
                     <div
                       key={record.id}
@@ -248,11 +263,7 @@ export function BillingHistoryDialog({
                             {t('Amount')}
                           </Label>
                           <div className='text-sm font-semibold'>
-                            {formatCurrencyFromUSD(record.amount, {
-                              digitsLarge: 2,
-                              digitsSmall: 2,
-                              abbreviate: false,
-                            })}
+                            {credited}
                           </div>
                         </div>
                         <div className='space-y-1'>
@@ -260,7 +271,7 @@ export function BillingHistoryDialog({
                             {t('Payment')}
                           </Label>
                           <div className='text-destructive text-sm font-semibold'>
-                            {formatNumber(record.money)}
+                            {payment}
                           </div>
                         </div>
                       </div>
