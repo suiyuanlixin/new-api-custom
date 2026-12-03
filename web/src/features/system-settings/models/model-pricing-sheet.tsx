@@ -1144,11 +1144,9 @@ export const ModelPricingEditorPanel = forwardRef<
                               <Field>
                                 <FormLabel>{t('Fixed price')}</FormLabel>
                                 <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-                                  {currency.kind !== 'points' && (
-                                    <InputGroupAddon>
-                                      {currency.symbol}
-                                    </InputGroupAddon>
-                                  )}
+                                  <InputGroupAddon>
+                                    {currency.symbol}
+                                  </InputGroupAddon>
                                   <FormControl>
                                     <PricingAmountInput
                                       {...field}
@@ -1160,8 +1158,6 @@ export const ModelPricingEditorPanel = forwardRef<
                                     />
                                   </FormControl>
                                   <InputGroupAddon align='inline-end'>
-                                    {currency.kind === 'points' &&
-                                      `${currency.symbol} `}
                                     {t('per request')}
                                   </InputGroupAddon>
                                 </InputGroup>

@@ -161,7 +161,7 @@ it('labels wallet prices in points and gateway-only prices in the payment curren
       ],
     })
   })
-  expect(await screen.findByText('10.00 pts')).toBeVisible()
+  expect(await screen.findByText('Ⓟ10.00')).toBeVisible()
   expect(screen.getByText('10.00 (payment currency)')).toBeVisible()
 })
 

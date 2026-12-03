@@ -23,7 +23,7 @@ import type {
   ProcessedUserChartData,
 } from '@/features/dashboard/types'
 import { chartSeriesColors, fallbackChartPalette } from '@/lib/chart-palette'
-import { formatBaseBillingAmount, getCurrencyDisplay } from '@/lib/currency'
+import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
 type TFunction = (key: string) => string
@@ -53,9 +53,7 @@ function renderQuotaCompat(
     Number(fixed) === 0 && rawQuota > 0 && value > 0
       ? (10 ** -digits).toFixed(digits)
       : fixed
-  return meta.kind === 'points'
-    ? formatBaseBillingAmount(amount, symbol)
-    : symbol + amount
+  return symbol + amount
 }
 
 /**

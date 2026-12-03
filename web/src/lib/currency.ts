@@ -31,37 +31,36 @@ import {
 
 type TranslateUnit = (key: string) => string
 
+// Display glyph, not an ISO currency code or a change to the stored USD unit.
+export const POINTS_SYMBOL = 'Ⓟ'
+
 export function getPointsUnit(t: TranslateUnit = i18next.t) {
   return {
     kind: 'points',
     label: t('Points'),
-    symbol: t('pts'),
+    symbol: POINTS_SYMBOL,
     exchangeRate: 1,
   } as const
 }
 
-/** Preserve the caller's precision. Points follow the number, unlike a currency prefix. */
-export function formatBaseBillingAmount(
-  amount: number | string,
-  symbol = i18next.t('pts')
-): string {
-  return `${amount} ${symbol}`
+/** Prices with a fixed display format use the same prefix as the original dollar price. */
+export function formatBaseBillingAmount(amount: number | string): string {
+  return `${POINTS_SYMBOL}${amount}`
 }
 
-/** Translate canonical point amounts and the former default quota markers in stored messages. */
-export function localizeQuotaText(value: string, t: TranslateUnit) {
+/** Normalize old structured quota values for display without rewriting stored messages. */
+export function normalizeQuotaText(value: string) {
   const match =
     /^(?:(\$\/￥|＄|\$)(-?\d+(?:\.\d+)?)|(-?\d+(?:\.\d+)?) pts)$/.exec(value)
   if (!match || (match[1] === '$' && getConfig().quotaDisplayType !== 'USD')) {
     return value
   }
-  return formatBaseBillingAmount(match[2] ?? match[3], t('pts'))
+  return formatBaseBillingAmount(match[2] ?? match[3])
 }
 
 /** Only quota parameters are display units. Never rewrite payment amounts, IDs or user text. */
-export function localizeQuotaParams(
+export function normalizeQuotaParams(
   params: Record<string, unknown> | undefined,
-  t: TranslateUnit,
   messageKey?: string
 ) {
   if (!params) return params
@@ -76,10 +75,10 @@ export function localizeQuotaParams(
   for (const key of keys) {
     const value = params[key]
     if (typeof value !== 'string') continue
-    const localized = localizeQuotaText(value, t)
-    if (localized === value) continue
+    const normalized = normalizeQuotaText(value)
+    if (normalized === value) continue
     if (result === params) result = { ...params }
-    result[key] = localized
+    result[key] = normalized
   }
   return result
 }
@@ -312,21 +311,30 @@ function formatCurrencyValue(
     minimumFractionDigits: 0,
     maximumFractionDigits: options.compact ? 1 : digits,
   }
-  if (options.showSymbol && meta.kind === 'currency') {
-    return new Intl.NumberFormat(options.locale, {
+  if (
+    options.showSymbol &&
+    (meta.kind === 'currency' || meta.kind === 'points')
+  ) {
+    // Use the original currency layout (sign, spacing, locale and compact notation).
+    // USD is only the formatting template for points, never the payment currency.
+    const formatter = new Intl.NumberFormat(options.locale, {
       ...numberOptions,
       style: 'currency',
-      currency: meta.currencyCode,
+      currency: meta.kind === 'points' ? 'USD' : meta.currencyCode,
       currencyDisplay: 'narrowSymbol',
-    }).format(adjustedValue)
+    })
+    if (meta.kind === 'currency') return formatter.format(adjustedValue)
+    return formatter
+      .formatToParts(adjustedValue)
+      .map((part) => (part.type === 'currency' ? meta.symbol : part.value))
+      .join('')
   }
   const decimal = new Intl.NumberFormat(options.locale, numberOptions).format(
     adjustedValue
   )
-  if (!options.showSymbol) return decimal
-  return meta.kind === 'points'
-    ? formatBaseBillingAmount(decimal, meta.symbol)
-    : `${meta.symbol} ${decimal}`
+  return options.showSymbol && meta.kind === 'custom'
+    ? `${meta.symbol} ${decimal}`
+    : decimal
 }
 
 /**
@@ -405,20 +413,16 @@ export function formatQuotaWithCurrency(
 
 /** Human-readable unit for balance inputs and column headings. */
 export function getCurrencyLabel(t: TranslateUnit = i18next.t): string {
-  const { config, meta } = getCurrencyDisplay(t)
-
-  if (meta.kind === 'tokens') {
-    return 'Tokens'
-  }
-
-  switch (config.quotaDisplayType) {
-    case 'CNY':
-      return 'CNY'
-    case 'CUSTOM':
-      return meta.kind === 'custom' ? meta.symbol : 'Custom'
-    case 'USD':
-    default:
-      return t('Points')
+  const { meta } = getCurrencyDisplay(t)
+  switch (meta.kind) {
+    case 'points':
+      return meta.label
+    case 'currency':
+      return meta.currencyCode
+    case 'custom':
+      return meta.symbol
+    case 'tokens':
+      return 'Tokens'
   }
 }
 

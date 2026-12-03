@@ -113,7 +113,7 @@ export const DEFAULT_FEATURES = [
   {
     title: 'Transparent Billing',
     description: 'Pay-as-you-go with real-time usage monitoring',
-    iconName: 'DollarSign',
+    iconName: 'Points',
   },
   {
     title: 'Team Collaboration',

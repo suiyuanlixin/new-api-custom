@@ -24,7 +24,7 @@ import {
   splitBillingExprAndRequestRules,
   type ParsedTier,
 } from '@/features/pricing/lib/billing-expr'
-import { formatQuotaWithCurrency, localizeQuotaParams } from '@/lib/currency'
+import { formatQuotaWithCurrency, normalizeQuotaParams } from '@/lib/currency'
 import { translateServerText } from '@/lib/server-error-message'
 
 import type { UsageLog } from '../data/schema'
@@ -588,7 +588,7 @@ export function renderLogContent(
           quota: formatQuotaWithCurrency(params.quota, { digitsSmall: 6, t }),
         })
       }
-      return t(key, localizeQuotaParams(params, t, key))
+      return t(key, normalizeQuotaParams(params, key))
     })
     .join(', ')
 }
@@ -646,5 +646,5 @@ export function renderAuditContent(
   if (quotaOperation) {
     return `${quotaOperation.summary} · ${quotaOperation.description}`
   }
-  return t(template, localizeQuotaParams(op.params, t))
+  return t(template, normalizeQuotaParams(op.params))
 }

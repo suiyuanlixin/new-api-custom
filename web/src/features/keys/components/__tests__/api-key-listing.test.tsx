@@ -154,7 +154,7 @@ afterEach(() => {
 it('shows desktop remaining and used amounts side by side without labels, with the currency only in the header', () => {
   renderQuota()
   expect(
-    screen.getByRole('columnheader', { name: 'Quota (pts)' })
+    screen.getByRole('columnheader', { name: 'Quota (Ⓟ)' })
   ).toBeInTheDocument()
   const trigger = screen.getByRole('button', {
     name: /Remaining 80; Remaining percentage 40%; Used amount 120/,
@@ -360,7 +360,7 @@ it('combines creation and last use while keeping expiry, models and IP restricti
   ).toBeInTheDocument()
   const timeCell = screen.getByRole('cell', { name: /Created.*Last Used/ })
   expect(within(timeCell).getByText('Last Used')).toBeInTheDocument()
-  const quotaHeader = screen.getByRole('columnheader', { name: 'Quota (pts)' })
+  const quotaHeader = screen.getByRole('columnheader', { name: 'Quota (Ⓟ)' })
   const quotaTrigger = screen.getByRole('button', {
     name: /Remaining 80; Remaining percentage 40%; Used amount 120/,
   })
@@ -457,8 +457,8 @@ it('keeps full mobile information without group or quota section headings', asyn
   try {
     await renderKeysPage()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.queryByText('额度 (积分)')).not.toBeInTheDocument()
-    expect(screen.getByText('(积分)')).toBeInTheDocument()
+    expect(screen.queryByText('额度 (Ⓟ)')).not.toBeInTheDocument()
+    expect(screen.getByText('(Ⓟ)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /剩余 80;/ })).toBeInTheDocument()
     expect(screen.getByText('80')).toBeInTheDocument()
     expect(screen.getByText('120')).toBeInTheDocument()
@@ -496,7 +496,7 @@ it('keeps mobile quota readable and opens complete model and IP restrictions by 
   const quota = screen.getByRole('button', {
     name: /Unlimited; Used amount 4,490.16/,
   })
-  expect(quota).toHaveTextContent('Remaining(pts)UnlimitedUsed amount4,490.16')
+  expect(quota).toHaveTextContent('Remaining(Ⓟ)UnlimitedUsed amount4,490.16')
   expect(quota.parentElement).toHaveClass('w-full')
   expect(quota.parentElement).not.toHaveClass('max-w-45')
   expect(quota.querySelector('[data-slot="api-key-quota-values"]')).toHaveClass(

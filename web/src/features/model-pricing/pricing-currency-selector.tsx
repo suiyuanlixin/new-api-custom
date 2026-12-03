@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { POINTS_SYMBOL } from '@/lib/currency'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 
 import { isValidPricingCurrency, type PricingCurrency } from './currency'
@@ -43,7 +44,12 @@ export function PricingCurrencySelector(props: {
   const setCurrency = usePricingPreferencesStore((state) => state.setCurrency)
   const available = isValidPricingCurrency(props.siteCurrency)
   const value = available && preference === 'site' ? 'site' : 'USD'
-  const items = [{ value: 'USD', label: t('Points') }]
+  const items = [
+    {
+      value: 'USD',
+      label: t('Points ({{symbol}})', { symbol: POINTS_SYMBOL }),
+    },
+  ]
   if (props.siteCurrency) {
     items.push({
       value: 'site',

@@ -32,7 +32,7 @@ export function formatPlanPrice(
   const amount = plan.price_amount.toFixed(2)
   return plan.allow_balance_pay === false
     ? t('{{amount}} (payment currency)', { amount })
-    : formatBaseBillingAmount(amount, t('pts'))
+    : formatBaseBillingAmount(amount)
 }
 
 export function formatDuration(

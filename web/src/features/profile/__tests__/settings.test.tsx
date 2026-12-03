@@ -395,7 +395,7 @@ describe('notifications a user receives', () => {
     expect(threshold).toHaveValue(null)
     expect(threshold).toHaveAttribute('placeholder', '0.002')
     expect(
-      screen.getByText('Leave empty to use the site default (0.002 pts)')
+      screen.getByText('Leave empty to use the site default (Ⓟ0.002)')
     ).toBeInTheDocument()
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ quota_warning_threshold: 0 })

@@ -22,13 +22,14 @@ import {
   Globe,
   Code,
   Gauge,
-  DollarSign,
   Users,
   HeartHandshake,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+
+import { getFeatureIcon } from '../../lib/icon-mapper'
 
 interface FeaturesProps {
   className?: string
@@ -163,7 +164,7 @@ export function Features(_props: FeaturesProps) {
       desc: t('Support for high concurrency with automatic load balancing'),
     },
     {
-      icon: <DollarSign className='size-5' strokeWidth={1.5} />,
+      icon: getFeatureIcon('Points', 'size-5 text-xl leading-none'),
       title: t('Transparent Billing'),
       desc: t('Pay-as-you-go with real-time usage monitoring'),
     },

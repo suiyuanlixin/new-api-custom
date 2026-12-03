@@ -110,14 +110,14 @@ export const getPriceSummary = (
   }
   if (row.billingMode === 'per-request') {
     return row.price
-      ? `${formatBaseBillingAmount(row.price, t('pts'))} / ${t('request')}`
+      ? `${formatBaseBillingAmount(row.price)} / ${t('request')}`
       : t('Unset price')
   }
 
   const inputPrice = ratioToPrice(row.ratio)
   if (!inputPrice) return t('Unset price')
 
-  return `${t('Input')} ${formatBaseBillingAmount(inputPrice, t('pts'))}`
+  return `${t('Input')} ${formatBaseBillingAmount(inputPrice)}`
 }
 
 export const getPriceDetail = (
@@ -138,11 +138,11 @@ export const getPriceDetail = (
 
   const details = [
     row.completionRatio &&
-      `${t('Output')} ${formatBaseBillingAmount(ratioToPrice(row.completionRatio, inputPrice), t('pts'))}`,
+      `${t('Output')} ${formatBaseBillingAmount(ratioToPrice(row.completionRatio, inputPrice))}`,
     row.cacheRatio &&
-      `${t('Cache')} ${formatBaseBillingAmount(ratioToPrice(row.cacheRatio, inputPrice), t('pts'))}`,
+      `${t('Cache')} ${formatBaseBillingAmount(ratioToPrice(row.cacheRatio, inputPrice))}`,
     row.createCacheRatio &&
-      `${t('Cache write')} ${formatBaseBillingAmount(ratioToPrice(row.createCacheRatio, inputPrice), t('pts'))}`,
+      `${t('Cache write')} ${formatBaseBillingAmount(ratioToPrice(row.createCacheRatio, inputPrice))}`,
   ]
     .filter(Boolean)
     .slice(0, 2)

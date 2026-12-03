@@ -81,17 +81,17 @@ it('shows localized schema explanations in the price table and calculator', asyn
 
 it('uses count unit labels in the price matrix and calculator without changing the charge', async () => {
   renderPricing({ en: 'song', zh: '首' })
-  expect(within(screen.getByRole('table')).getByText('pts/song')).toBeVisible()
+  expect(within(screen.getByRole('table')).getByText('Ⓟ/song')).toBeVisible()
   expect(
     screen.getByText(
-      'Additional charge: 1 pts + Song generation unit price: 1 song × 11 pts/song = 12 pts'
+      'Additional charge: Ⓟ1 + Song generation unit price: 1 song × Ⓟ11/song = Ⓟ12'
     )
   ).toBeVisible()
   i18next.addResourceBundle('zhCN', 'translation', zh.translation)
   await act(() => i18next.changeLanguage('zhCN'))
-  expect(within(screen.getByRole('table')).getByText('积分/首')).toBeVisible()
+  expect(within(screen.getByRole('table')).getByText('Ⓟ/首')).toBeVisible()
   expect(screen.getByText('首')).toBeVisible()
-  expect(screen.getByText(/1 首 × 11 积分\/首 = 12 积分/)).toBeVisible()
+  expect(screen.getByText(/1 首 × Ⓟ11\/首 = Ⓟ12/)).toBeVisible()
 })
 
 it('identifies pricing conditions and keeps the additional charge unchanged when sample usage changes', async () => {
@@ -101,7 +101,7 @@ it('identifies pricing conditions and keeps the additional charge unchanged when
   ).toBeVisible()
   expect(
     screen.getByText(
-      'Additional charge: 1 pts + Song generation unit price: 1 unit × 11 pts/unit = 12 pts'
+      'Additional charge: Ⓟ1 + Song generation unit price: 1 unit × Ⓟ11/unit = Ⓟ12'
     )
   ).toBeVisible()
   const user = userEvent.setup()
@@ -112,7 +112,7 @@ it('identifies pricing conditions and keeps the additional charge unchanged when
   await user.type(quantity, '2')
   expect(
     screen.getByText(
-      'Additional charge: 1 pts + Song generation unit price: 2 unit × 11 pts/unit = 23 pts'
+      'Additional charge: Ⓟ1 + Song generation unit price: 2 unit × Ⓟ11/unit = Ⓟ23'
     )
   ).toBeVisible()
 })
@@ -345,7 +345,7 @@ it.each(['image', 'video'] as const)(
       screen.queryByRole('spinbutton', { name: `Usage · ${absentLabel}` })
     ).not.toBeInTheDocument()
     if (kind === 'image') {
-      expect(screen.getByText('pts/image')).toBeVisible()
+      expect(screen.getByText('Ⓟ/image')).toBeVisible()
       expect(
         screen.queryByRole('combobox', { name: 'Resolution' })
       ).not.toBeInTheDocument()

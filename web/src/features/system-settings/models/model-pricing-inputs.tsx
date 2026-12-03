@@ -46,9 +46,7 @@ export function PriceInput(props: {
   const currency = props.currency ?? getPointsUnit(t)
   return (
     <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-      {currency.kind !== 'points' && (
-        <InputGroupAddon>{currency.symbol}</InputGroupAddon>
-      )}
+      <InputGroupAddon>{currency.symbol}</InputGroupAddon>
       <PricingAmountInput
         grouped
         currency={currency}
@@ -61,9 +59,7 @@ export function PriceInput(props: {
         disabled={props.disabled}
         onChange={props.onChange}
       />
-      <InputGroupAddon align='inline-end'>
-        {currency.kind === 'points' && currency.symbol}/1M
-      </InputGroupAddon>
+      <InputGroupAddon align='inline-end'>/1M</InputGroupAddon>
     </InputGroup>
   )
 }

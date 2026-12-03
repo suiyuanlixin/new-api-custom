@@ -241,9 +241,8 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 			if quotaErr != nil {
 				userQuota = 0
 			}
-			lang := i18n.StatedLang(c)
 			return types.NewErrorWithStatusCode(
-				errors.New(i18n.Translate(lang, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuotaForLanguage(userQuota, lang)})),
+				errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
@@ -401,16 +400,14 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 			return nil, types.NewError(err, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 		}
 		if userQuota <= 0 {
-			lang := i18n.StatedLang(c)
 			return nil, types.NewErrorWithStatusCode(
-				errors.New(i18n.Translate(lang, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuotaForLanguage(userQuota, lang)})),
+				errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
 		if userQuota-preConsumedQuota < 0 {
-			lang := i18n.StatedLang(c)
 			return nil, types.NewErrorWithStatusCode(
-				errors.New(i18n.Translate(lang, i18n.MsgQuotaPreConsumeInsufficient, map[string]any{"Remaining": logger.FormatQuotaForLanguage(userQuota, lang), "Required": logger.FormatQuotaForLanguage(preConsumedQuota, lang)})),
+				errors.New(i18n.T(c, i18n.MsgQuotaPreConsumeInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota), "Required": logger.FormatQuota(preConsumedQuota)})),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}

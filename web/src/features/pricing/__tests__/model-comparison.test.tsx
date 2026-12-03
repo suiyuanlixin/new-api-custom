@@ -387,7 +387,7 @@ describe('model comparison', () => {
       within(option).getByRole('heading', { name: 'premium-model' })
     ).toBeVisible()
     expect(within(option).getByText('Premium description')).toBeVisible()
-    expect(within(option).getByText('6 pts')).toBeVisible()
+    expect(within(option).getByText('Ⓟ6')).toBeVisible()
     expect(option.querySelector('[data-slot=card]')).toHaveAttribute(
       'data-card-hover',
       'false'
@@ -542,13 +542,13 @@ describe('model comparison', () => {
       name: 'Model price comparison',
     })
     const input = within(table).getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('0.003 pts')
-    expect(input).toHaveTextContent('0.006 pts')
+    expect(input).toHaveTextContent('Ⓟ0.003')
+    expect(input).toHaveTextContent('Ⓟ0.006')
     expect(within(input).getByText('Lower by 50%')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '/1M' }))
-    await waitFor(() => expect(input).toHaveTextContent('3 pts'))
+    await waitFor(() => expect(input).toHaveTextContent('Ⓟ3'))
     await user.click(screen.getByRole('button', { name: 'Standard' }))
-    await waitFor(() => expect(input).toHaveTextContent('6 pts'))
+    await waitFor(() => expect(input).toHaveTextContent('Ⓟ6'))
     await user.click(screen.getByRole('link', { name: 'Back to Model Square' }))
     expect(
       await screen.findByRole('heading', { name: 'Model Square' })
@@ -567,14 +567,14 @@ describe('model comparison', () => {
     )
     const row = await screen.findByRole('row', { name: /^Input / })
     const cells = within(row).getAllByRole('cell')
-    expect(cells[1]).toHaveTextContent('6 pts')
-    expect(cells[2]).toHaveTextContent('4 pts')
+    expect(cells[1]).toHaveTextContent('Ⓟ6')
+    expect(cells[2]).toHaveTextContent('Ⓟ4')
     await user.click(
       screen.getByRole('combobox', { name: 'Second model group' })
     )
     await user.click(screen.getByRole('option', { name: 'premium' }))
-    await waitFor(() => expect(cells[2]).toHaveTextContent('12 pts'))
-    expect(cells[1]).toHaveTextContent('6 pts')
+    await waitFor(() => expect(cells[2]).toHaveTextContent('Ⓟ12'))
+    expect(cells[1]).toHaveTextContent('Ⓟ6')
   })
 
   it.each([
@@ -654,8 +654,8 @@ describe('comparison price items', () => {
       />
     )
     const input = screen.getByRole('row', { name: /^Input / })
-    const day = within(input).getByText('1.3 pts').parentElement
-    const night = within(input).getByText('0.65 pts').parentElement
+    const day = within(input).getByText('Ⓟ1.3').parentElement
+    const night = within(input).getByText('Ⓟ0.65').parentElement
     expect(day).toHaveTextContent('09:00–18:00')
     expect(day).toHaveTextContent('Asia/Shanghai')
     expect(night).toHaveTextContent('Outside these times')
@@ -676,16 +676,14 @@ describe('comparison price items', () => {
       />
     )
     const input = screen.getByRole('row', { name: /^Input / })
-    expect(
-      within(input).queryByText('0.65 pts – 1.3 pts')
-    ).not.toBeInTheDocument()
-    expect(within(input).getByText('1.3 pts').parentElement).toHaveTextContent(
+    expect(within(input).queryByText('Ⓟ0.65 – Ⓟ1.3')).not.toBeInTheDocument()
+    expect(within(input).getByText('Ⓟ1.3').parentElement).toHaveTextContent(
       'Full input length > 200,000'
     )
-    expect(within(input).getByText('0.65 pts').parentElement).toHaveTextContent(
+    expect(within(input).getByText('Ⓟ0.65').parentElement).toHaveTextContent(
       'Full input length <= 200,000'
     )
-    for (const amount of ['1.3 pts', '0.65 pts']) {
+    for (const amount of ['Ⓟ1.3', 'Ⓟ0.65']) {
       expect(within(input).getByText(amount).parentElement).toHaveClass(
         'py-3',
         'first:pt-0',
@@ -718,10 +716,10 @@ describe('comparison price items', () => {
         options={{}}
       />
     )
-    expect(screen.getByText('0.8 pts').parentElement).toHaveTextContent(
+    expect(screen.getByText('Ⓟ0.8').parentElement).toHaveTextContent(
       'mode: pro'
     )
-    expect(screen.getByText('0.4 pts').parentElement).toHaveTextContent(
+    expect(screen.getByText('Ⓟ0.4').parentElement).toHaveTextContent(
       'mode: std'
     )
     expect(screen.getAllByText(/param\("fast"\) == true.*× 2/)).toHaveLength(2)
@@ -750,8 +748,8 @@ describe('comparison price items', () => {
     const thirtyMinutes = screen.getByRole('row', {
       name: /^Cache Write \(30m\) /,
     })
-    expect(fiveMinutes).toHaveTextContent('2.5 pts')
-    expect(thirtyMinutes).toHaveTextContent('3 pts')
+    expect(fiveMinutes).toHaveTextContent('Ⓟ2.5')
+    expect(thirtyMinutes).toHaveTextContent('Ⓟ3')
     expect(
       within(fiveMinutes).queryByText('Lower price')
     ).not.toBeInTheDocument()
@@ -806,7 +804,7 @@ describe('comparison price items', () => {
         model({ model_name: 'claude-model', create_cache_ratio: 1.25 }),
         {}
       ).entries.find((entry) => entry.label === 'Cache Write (1h)')
-    ).toMatchObject({ min: 4, formatted: '4 pts' })
+    ).toMatchObject({ min: 4, formatted: 'Ⓟ4' })
     expect(
       getComparisonPrices(
         model({
@@ -816,7 +814,7 @@ describe('comparison price items', () => {
         }),
         { tokenUnit: 'K' }
       ).entries[0]
-    ).toMatchObject({ min: 0.07, formatted: '0.07 pts', unit: '1K tokens' })
+    ).toMatchObject({ min: 0.07, formatted: 'Ⓟ0.07', unit: '1K tokens' })
   })
 
   it('includes every provider variant and refuses to rank partial provider prices as a definite cheaper option', () => {
@@ -854,7 +852,7 @@ describe('comparison price items', () => {
     expect(result.entries[0]).toMatchObject({
       min: 0.4,
       max: 0.8,
-      formatted: '0.4 pts – 0.8 pts',
+      formatted: 'Ⓟ0.4 – Ⓟ0.8',
       comparable: false,
     })
     expect(result.notice).toBe('Not configured for some providers')
@@ -902,7 +900,7 @@ describe('comparison price items', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Endpoints')).not.toBeInTheDocument()
     const cache = screen.getByRole('row', { name: /^Cache Read / })
-    expect(cache).toHaveTextContent('0 pts')
+    expect(cache).toHaveTextContent('Ⓟ0')
     expect(within(cache).getByText('Lower by 100%')).toBeVisible()
     const table = screen.getByRole('table', { name: 'Model price comparison' })
     expect(table).toHaveClass('[&_td]:py-5', '[&_td]:px-5')
@@ -955,7 +953,7 @@ describe('comparison price items', () => {
     const row = screen.getByRole('row', {
       name: /^Video generation unit price /,
     })
-    expect(row).toHaveTextContent('0.4 pts')
+    expect(row).toHaveTextContent('Ⓟ0.4')
     expect(row).toHaveTextContent('/ second')
     expect(row).toHaveTextContent('Not configured')
     expect(screen.queryByText('Lower price')).not.toBeInTheDocument()
@@ -979,7 +977,7 @@ describe('comparison price items', () => {
     expect(screen.queryByText('Lower price')).not.toBeInTheDocument()
     expect(
       screen.getByRole('row', { name: /^Per-request / })
-    ).toHaveTextContent('0.01 pts')
+    ).toHaveTextContent('Ⓟ0.01')
   })
 
   it('marks unavailable groups and preserves long model names in the header', () => {
@@ -1047,7 +1045,7 @@ describe('shared token estimator', () => {
     const results = screen.getByLabelText('Estimated cost comparison')
     expect(
       within(results).getByRole('region', { name: 'model-a' })
-    ).toHaveTextContent('0.01 pts')
+    ).toHaveTextContent('Ⓟ0.01')
   })
   it('estimates both model costs from shared inputs, highlights savings and changes both results when usage changes', async () => {
     render(
@@ -1063,20 +1061,20 @@ describe('shared token estimator', () => {
     const results = screen.getByLabelText('Estimated cost comparison')
     expect(
       within(results).getByRole('region', { name: 'model-a' })
-    ).toHaveTextContent('0.008 pts')
+    ).toHaveTextContent('Ⓟ0.008')
     expect(
       within(results).getByRole('region', { name: 'model-b' })
-    ).toHaveTextContent('0.016 pts')
-    expect(within(results).getByText('Save 0.008 pts (50%)')).toBeVisible()
+    ).toHaveTextContent('Ⓟ0.016')
+    expect(within(results).getByText('Save Ⓟ0.008 (50%)')).toBeVisible()
     fireEvent.change(screen.getByLabelText('Input tokens'), {
       target: { value: '2000' },
     })
     expect(
       within(results).getByRole('region', { name: 'model-a' })
-    ).toHaveTextContent('0.01 pts')
+    ).toHaveTextContent('Ⓟ0.01')
     expect(
       within(results).getByRole('region', { name: 'model-b' })
-    ).toHaveTextContent('0.02 pts')
+    ).toHaveTextContent('Ⓟ0.02')
     fireEvent.change(screen.getByLabelText('Input tokens'), {
       target: { value: '-1' },
     })

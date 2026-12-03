@@ -141,7 +141,7 @@ test('shows chained tiers as peer rules and edits a later rule without changing 
   }
   await user.click(expand)
   expect(expand).toHaveAttribute('aria-expanded', 'false')
-  expect(expand).toHaveTextContent('Output: 10 pts')
+  expect(expand).toHaveTextContent('Output: Ⓟ10')
   await user.click(expand)
   expect(short.getByRole('textbox', { name: 'Output price' })).toHaveValue('10')
   expect(short.getByRole('textbox', { name: 'Condition value' })).toHaveValue(
@@ -572,12 +572,7 @@ describe('visual time billing editor', () => {
     expect(onBillingExprChange).toHaveBeenLastCalledWith(
       'tier("request", fixed(0.02))'
     )
-    rerender(
-      <TieredPricingEditor
-        {...props}
-        currency={{ label: 'USD', symbol: '$', exchangeRate: 1 }}
-      />
-    )
+    rerender(<TieredPricingEditor {...props} />)
     expect(
       screen.getByRole('textbox', { name: 'Price per request' })
     ).toHaveValue('0.02')

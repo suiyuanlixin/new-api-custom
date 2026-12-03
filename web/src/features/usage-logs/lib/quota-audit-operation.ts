@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { localizeQuotaText } from '@/lib/currency'
+import { normalizeQuotaText } from '@/lib/currency'
 import { formatLogQuota } from '@/lib/format'
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
@@ -41,7 +41,7 @@ function quotaText(value: unknown, t: Translate): string {
     return formatLogQuota(value, t)
   }
   if (typeof value === 'string' && value.trim()) {
-    return localizeQuotaText(value, t)
+    return normalizeQuotaText(value)
   }
   return t('Not recorded')
 }

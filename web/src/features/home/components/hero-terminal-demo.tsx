@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useState, useEffect, useRef, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { formatBaseBillingAmount } from '@/lib/currency'
 import { cn } from '@/lib/utils'
@@ -171,7 +170,6 @@ interface HeroTerminalDemoProps {
 }
 
 export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
-  const { t } = useTranslation()
   const [activeIndex, setActiveIndex] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined)
@@ -307,10 +305,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
             <span className='flex items-center gap-1'>
               <span className='tracking-wider uppercase'>cost</span>
               <span className='font-mono'>
-                {formatBaseBillingAmount(
-                  (demo.tokens * 0.00003).toFixed(5),
-                  t('pts')
-                )}
+                {formatBaseBillingAmount((demo.tokens * 0.00003).toFixed(5))}
               </span>
             </span>
           </div>
