@@ -79,6 +79,7 @@ export function ModelComparison() {
   }
   const backSearch = {
     search: search.search,
+    sort: search.sort,
     vendor: search.vendor,
     quotaType: search.quotaType,
     endpointType: search.endpointType,

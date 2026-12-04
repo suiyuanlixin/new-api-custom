@@ -66,6 +66,8 @@ function toolbarProps(): PricingToolbarProps {
   return {
     filteredCount: 2,
     totalCount: 2,
+    sortBy: 'name',
+    onSortChange: vi.fn(),
     tokenUnit: 'M',
     viewMode: 'card',
     quotaTypeFilter: 'all',
@@ -164,10 +166,10 @@ describe('pricing controls', () => {
     }
   })
 
-  it('keeps the unit and filter controls at the same height as the view switch', () => {
+  it('keeps the sort, unit and filter controls at the same height as the view switch', () => {
     render(<PricingToolbar {...toolbarProps()} />)
     expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass('h-8')
-    for (const name of ['/1M', 'Filter']) {
+    for (const name of ['/1M', 'Filter', 'Sort: Sort by name']) {
       expect(screen.getByRole('button', { name })).toHaveClass('h-8')
     }
   })
@@ -676,11 +678,8 @@ describe('pricing controls', () => {
     )
   })
 
-  it('has no sort menu or price display toggle', () => {
+  it('keeps the price display toggle removed', () => {
     render(<PricingToolbar {...toolbarProps()} />)
-    expect(
-      screen.queryByRole('button', { name: /sort|recommendations/i })
-    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('group', { name: 'Price display mode' })
     ).not.toBeInTheDocument()

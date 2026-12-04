@@ -18,8 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import z from 'zod'
 
+import { PRICING_SORT_MODES } from '../constants'
+
 export const pricingSearchSchema = z.object({
   search: z.string().optional(),
+  sort: z.enum(PRICING_SORT_MODES).optional().catch(undefined),
   vendor: z.string().optional(),
   group: z.string().optional(),
   quotaType: z.string().optional(),

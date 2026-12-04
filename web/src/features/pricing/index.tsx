@@ -68,6 +68,7 @@ export function Pricing() {
     tagFilter,
     tokenUnit,
     viewMode,
+    sortBy,
     setSearchInput,
     setVendorFilter,
     setGroupFilter,
@@ -76,6 +77,7 @@ export function Pricing() {
     setTagFilter,
     setTokenUnit,
     setViewMode,
+    setSortBy,
     filteredModels,
     recommendations,
     hasActiveFilters,
@@ -126,6 +128,7 @@ export function Pricing() {
     if (viewMode === VIEW_MODES.CARD) {
       return (
         <ModelCardGrid
+          key={sortBy}
           models={filteredModels}
           recommendations={recommendations}
           onModelClick={handleModelClick}
@@ -135,6 +138,7 @@ export function Pricing() {
               search: {
                 first: modelName,
                 search: searchInput || undefined,
+                sort: sortBy,
                 vendor: vendorFilter,
                 quotaType: quotaTypeFilter,
                 endpointType: endpointTypeFilter,
@@ -153,6 +157,7 @@ export function Pricing() {
 
     return (
       <PricingTable
+        key={sortBy}
         models={filteredModels}
         recommendations={recommendations}
         tokenUnit={tokenUnit}
@@ -187,6 +192,7 @@ export function Pricing() {
                     to='/pricing/compare'
                     search={{
                       search: searchInput || undefined,
+                      sort: sortBy,
                       vendor: vendorFilter,
                       group: groupFilter,
                       quotaType: quotaTypeFilter,
@@ -234,6 +240,8 @@ export function Pricing() {
               <PricingToolbar
                 filteredCount={filteredModels.length}
                 totalCount={models?.length}
+                sortBy={sortBy}
+                onSortChange={setSortBy}
                 tokenUnit={tokenUnit}
                 onTokenUnitChange={setTokenUnit}
                 viewMode={viewMode}

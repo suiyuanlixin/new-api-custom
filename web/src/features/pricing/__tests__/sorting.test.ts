@@ -22,14 +22,17 @@ import { pricingSearchSchema } from '../lib/search'
 
 // Every catalog route uses these same validated filters, including return links.
 describe('catalog search parameters', () => {
-  it('preserves filters and ignores the old sort and recharge flags', () => {
-    expect(
-      pricingSearchSchema.parse({
-        sort: 'name',
-        rechargePrice: true,
-        group: 'default',
-        tokenUnit: 'K',
-      })
-    ).toEqual({ group: 'default', tokenUnit: 'K' })
-  })
+  it.each(['name', 'recommended'])(
+    'keeps %s and filters but drops the old recharge flag',
+    (sort) => {
+      expect(
+        pricingSearchSchema.parse({
+          sort,
+          rechargePrice: true,
+          group: 'default',
+          tokenUnit: 'K',
+        })
+      ).toEqual({ sort, group: 'default', tokenUnit: 'K' })
+    }
+  )
 })

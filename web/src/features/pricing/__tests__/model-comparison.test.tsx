@@ -518,7 +518,7 @@ describe('model comparison', () => {
     expect(second).toHaveFocus()
   })
 
-  it('carries the catalog selection and shows standard prices even from a legacy recharge link', async () => {
+  it('preserves catalog sorting and filters when returning from comparison, without recharge pricing', async () => {
     const user = userEvent.setup()
     const router = await renderComparison(
       '/pricing/?group=premium&tokenUnit=K&sort=name&rechargePrice=true'
@@ -533,6 +533,7 @@ describe('model comparison', () => {
       first: 'model-a',
       group: 'premium',
       tokenUnit: 'K',
+      sort: 'name',
     })
     await user.click(screen.getByRole('combobox', { name: 'Second model' }))
     await user.type(screen.getByPlaceholderText('Search models...'), 'model-b')
@@ -558,8 +559,11 @@ describe('model comparison', () => {
     expect(router.state.location.search).toMatchObject({
       group: 'premium',
       tokenUnit: 'M',
+      sort: 'name',
     })
-    expect(router.state.location.search).not.toHaveProperty('sort')
+    expect(
+      screen.getByRole('button', { name: 'Sort: Sort by name' })
+    ).toBeVisible()
     expect(router.state.location.search).not.toHaveProperty('rechargePrice')
   })
 

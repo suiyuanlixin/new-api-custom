@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Filter } from 'lucide-react'
+import { ArrowUpDown, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -29,6 +29,13 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -39,13 +46,19 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
-import type { ViewMode } from '../constants'
+import {
+  PRICING_SORT_MODES,
+  type PricingSortMode,
+  type ViewMode,
+} from '../constants'
 import type { PricingModel, PricingVendor, TokenUnit } from '../types'
 import { PricingSidebar } from './pricing-sidebar'
 
 export interface PricingToolbarProps {
   filteredCount: number
   totalCount?: number
+  sortBy: PricingSortMode
+  onSortChange: (value: PricingSortMode) => void
   tokenUnit: TokenUnit
   onTokenUnitChange: (value: TokenUnit) => void
   viewMode: ViewMode
@@ -74,6 +87,10 @@ export function PricingToolbar(props: PricingToolbarProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const sortLabels = {
+    recommended: t('Pinned recommendations'),
+    name: t('Sort by name'),
+  }
 
   return (
     <div className='editorial-section py-3'>
@@ -122,6 +139,40 @@ export function PricingToolbar(props: PricingToolbarProps) {
             <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
             <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
           </ToggleGroup>
+
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='outline'
+                  aria-label={`${t('Sort')}: ${sortLabels[props.sortBy]}`}
+                  className='text-xs'
+                />
+              }
+            >
+              <ArrowUpDown aria-hidden='true' className='size-3.5' />
+              <span>{sortLabels[props.sortBy]}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='w-max max-w-(--available-width) min-w-(--anchor-width)'
+            >
+              <DropdownMenuRadioGroup
+                value={props.sortBy}
+                onValueChange={(value) => {
+                  const sort = PRICING_SORT_MODES.find((mode) => mode === value)
+                  if (sort) props.onSortChange(sort)
+                }}
+              >
+                {PRICING_SORT_MODES.map((mode) => (
+                  <DropdownMenuRadioItem key={mode} value={mode} closeOnClick>
+                    {sortLabels[mode]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <DataTableViewModeToggle
             value={props.viewMode}

@@ -27,6 +27,8 @@ import type { TokenUnit } from './types'
 // ----------------------------------------------------------------------------
 
 export const MODEL_SQUARE_MAX_MOST_USED = 3
+export const PRICING_SORT_MODES = ['recommended', 'name'] as const
+export type PricingSortMode = (typeof PRICING_SORT_MODES)[number]
 
 /** Filter values */
 export const FILTER_ALL = 'all'

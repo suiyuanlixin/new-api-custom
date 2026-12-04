@@ -196,6 +196,70 @@ describe('model recommendations in the catalog', () => {
     expect(screen.getAllByText('Pinned recommendation')).toHaveLength(3)
   })
 
+  it.each(['card', 'table'] as const)(
+    'switches between recommendations and name order without clearing filters in %s view',
+    async (view) => {
+      const user = userEvent.setup()
+      await renderCatalog({ view })
+      const sort = screen.getByRole('button', {
+        name: 'Sort: Pinned recommendations',
+      })
+      sort.focus()
+      await user.keyboard('{Enter}')
+      const menu = await screen.findByRole('menu')
+      expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(2)
+      expect(
+        within(menu).getByRole('menuitemradio', {
+          name: 'Pinned recommendations',
+        })
+      ).toHaveAttribute('aria-checked', 'true')
+      const byName = within(menu).getByRole('menuitemradio', {
+        name: 'Sort by name',
+      })
+      byName.focus()
+      await user.keyboard('{Enter}')
+      const nameTrigger = await screen.findByRole('button', {
+        name: 'Sort: Sort by name',
+      })
+      expect(catalogNames(view)).toEqual(names)
+      expect(
+        screen.queryByText('Most used', { exact: true })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Pinned recommendation', { exact: true })
+      ).not.toBeInTheDocument()
+
+      const search = screen.getByRole('textbox')
+      await user.type(search, '-pro')
+      await waitFor(() =>
+        expect(catalogNames(view)).toEqual(['delta-pro', 'echo-pro'])
+      )
+      await user.click(nameTrigger)
+      expect(
+        screen.getByRole('menuitemradio', { name: 'Sort by name' })
+      ).toHaveAttribute('aria-checked', 'true')
+      await user.click(
+        screen.getByRole('menuitemradio', { name: 'Pinned recommendations' })
+      )
+      await waitFor(() =>
+        expect(catalogNames(view)).toEqual(['echo-pro', 'delta-pro'])
+      )
+      expect(search).toHaveValue('-pro')
+      expect(screen.getAllByText('Most used', { exact: true })).toHaveLength(2)
+      expect(
+        screen.getByText('Pinned recommendation', { exact: true })
+      ).toBeVisible()
+    }
+  )
+
+  it('opens shared name-order links in name order', async () => {
+    await renderCatalog({ sort: 'name' })
+    expect(
+      screen.getByRole('button', { name: 'Sort: Sort by name' })
+    ).toBeVisible()
+    expect(catalogNames('card')).toEqual(names)
+  })
+
   it('orders the table by name when there are no recommendations', async () => {
     await renderCatalog({ view: 'table', order: { most_used: [], pinned: [] } })
     expect(catalogNames('table')).toEqual(names)
@@ -203,22 +267,18 @@ describe('model recommendations in the catalog', () => {
     expect(screen.queryByText('Pinned recommendation')).not.toBeInTheDocument()
   })
 
-  it.each([
-    'weekly-leaders',
-    'input-price-low',
-    'requests',
-    'tokens',
-    'name',
-    'recommended',
-  ])('ignores the old %s sort in shared links', async (sort) => {
-    await renderCatalog({ sort })
-    expect(catalogNames('card')).toEqual([
-      'zulu',
-      'echo-pro',
-      'delta-pro',
-      'beta',
-      'omega',
-      'alpha',
-    ])
-  })
+  it.each(['weekly-leaders', 'input-price-low', 'requests', 'tokens'])(
+    'ignores the old %s sort in shared links',
+    async (sort) => {
+      await renderCatalog({ sort })
+      expect(catalogNames('card')).toEqual([
+        'zulu',
+        'echo-pro',
+        'delta-pro',
+        'beta',
+        'omega',
+        'alpha',
+      ])
+    }
+  )
 })

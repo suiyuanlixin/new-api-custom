@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
 
 import { useDebounce } from '@/hooks/use-debounce'
@@ -27,6 +27,7 @@ import {
   ENDPOINT_TYPES,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
+  type PricingSortMode,
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
@@ -53,6 +54,7 @@ function normalizeViewMode(value: unknown): ViewMode {
 
 export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const search = useSearch({ from: '/pricing/' })
+  const navigate = useNavigate({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
     vendor: search.vendor,
@@ -74,6 +76,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const tokenUnit: TokenUnit =
     filterState.tokenUnit === 'K' ? 'K' : DEFAULT_TOKEN_UNIT
   const viewMode = normalizeViewMode(filterState.view)
+  const sortBy = search.sort ?? 'recommended'
 
   const updateFilters = useCallback((updates: Record<string, unknown>) => {
     setFilterState((prev) => {
@@ -126,12 +129,26 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     [updateFilters]
   )
 
+  const setSortBy = useCallback(
+    (sort: PricingSortMode) => {
+      if (sort === sortBy) return
+      void navigate({
+        search: (previous) => ({ ...previous, sort }),
+        replace: true,
+        resetScroll: false,
+      })
+    },
+    [navigate, sortBy]
+  )
+
   const availableTags = useMemo(() => {
     if (!models || models.length === 0) return []
     return extractAllTags(models)
   }, [models])
 
-  const recommendations = useModelRecommendations(modelOrder)
+  const recommendations = useModelRecommendations(
+    sortBy === 'recommended' ? modelOrder : undefined
+  )
 
   const filteredModels = useMemo(() => {
     if (!models || models.length === 0) return []
@@ -202,6 +219,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     tagFilter,
     tokenUnit,
     viewMode,
+    sortBy,
     setSearchInput,
     setVendorFilter,
     setGroupFilter,
@@ -210,6 +228,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     setTagFilter,
     setTokenUnit,
     setViewMode,
+    setSortBy,
     filteredModels,
     recommendations,
     hasActiveFilters,
