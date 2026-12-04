@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Pin, Trophy } from 'lucide-react'
+import {
+  Medal01Icon,
+  PinIcon,
+  StarAward02Icon,
+  TrophyIcon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -24,24 +30,35 @@ import { cn } from '@/lib/utils'
 
 const badgeClass =
   'border-current/35 bg-paper gap-1.5 text-[11px] font-semibold'
+const usageMedals = [
+  { icon: TrophyIcon, ink: 'text-medal-gold', labelKey: 'Gold medal' },
+  { icon: Medal01Icon, ink: 'text-medal-silver', labelKey: 'Silver medal' },
+  { icon: StarAward02Icon, ink: 'text-medal-bronze', labelKey: 'Bronze medal' },
+] as const
 
 export function ModelRecommendationBadges(props: {
-  mostUsed?: boolean
+  usageRank?: number
   pinned?: boolean
 }) {
   const { t } = useTranslation()
-  if (!props.mostUsed && !props.pinned) return null
+  const medal = props.usageRank ? usageMedals[props.usageRank - 1] : undefined
+  if (!medal && !props.pinned) return null
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-      {props.mostUsed && (
-        <Badge variant='outline' className={cn(badgeClass, 'text-medal-gold')}>
-          <Trophy aria-hidden='true' />
+      {medal && (
+        <Badge variant='outline' className={cn(badgeClass, medal.ink)}>
+          <HugeiconsIcon
+            icon={medal.icon}
+            strokeWidth={2}
+            role='img'
+            aria-label={t(medal.labelKey)}
+          />
           {t('Most used')}
         </Badge>
       )}
       {props.pinned && (
         <Badge variant='outline' className={cn(badgeClass, 'text-foreground')}>
-          <Pin aria-hidden='true' />
+          <HugeiconsIcon icon={PinIcon} strokeWidth={2} aria-hidden='true' />
           {t('Pinned recommendation')}
         </Badge>
       )}

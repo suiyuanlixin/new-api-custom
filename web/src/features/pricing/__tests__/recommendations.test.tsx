@@ -128,7 +128,7 @@ function catalogNames(view: ViewMode) {
 
 describe('model recommendations in the catalog', () => {
   it.each(['card', 'table'] as const)(
-    'caps legacy usage rankings at three before paginating in %s view',
+    'shows three distinct unnumbered usage medals before paginating in %s view',
     async (view) => {
       const additional = Array.from(
         { length: DEFAULT_PRICING_PAGE_SIZE - 1 },
@@ -149,7 +149,17 @@ describe('model recommendations in the catalog', () => {
         'omega',
         ...additional.slice(0, DEFAULT_PRICING_PAGE_SIZE - 5),
       ])
-      expect(screen.getAllByText('Most used', { exact: true })).toHaveLength(3)
+      const badges = screen.getAllByText('Most used', { exact: true })
+      expect(badges).toHaveLength(3)
+      const medals = [
+        ['Gold medal', 'text-medal-gold'],
+        ['Silver medal', 'text-medal-silver'],
+        ['Bronze medal', 'text-medal-bronze'],
+      ]
+      medals.forEach(([name, ink], index) => {
+        expect(badges[index]).toHaveClass(ink)
+        expect(within(badges[index]).getByRole('img', { name })).toBeVisible()
+      })
       const rankedAndPinned =
         view === 'card'
           ? (screen
@@ -246,6 +256,8 @@ describe('model recommendations in the catalog', () => {
       )
       expect(search).toHaveValue('-pro')
       expect(screen.getAllByText('Most used', { exact: true })).toHaveLength(2)
+      expect(screen.getByRole('img', { name: 'Silver medal' })).toBeVisible()
+      expect(screen.getByRole('img', { name: 'Bronze medal' })).toBeVisible()
       expect(
         screen.getByText('Pinned recommendation', { exact: true })
       ).toBeVisible()

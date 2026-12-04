@@ -231,6 +231,9 @@ export const STATIC_I18N_KEYS = [
   'Drawing task polling',
 
   // Pricing constants
+  'Gold medal',
+  'Silver medal',
+  'Bronze medal',
   'Name',
   'Input Price: Low to High',
   'Input Price: High to Low',

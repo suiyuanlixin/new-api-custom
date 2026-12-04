@@ -61,13 +61,13 @@ export function usePricingColumns(
         const modelIconKey = model.icon || model.vendor_icon
         const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 14) : null
 
-        const mostUsed = options.recommendations?.rankByName.has(
+        const usageRank = options.recommendations?.rankByName.get(
           model.model_name
         )
         const pinned = options.recommendations?.pinned.has(model.model_name)
         return (
           <div className='flex min-w-0 flex-col items-start gap-1'>
-            <ModelRecommendationBadges mostUsed={mostUsed} pinned={pinned} />
+            <ModelRecommendationBadges usageRank={usageRank} pinned={pinned} />
             <div className='flex max-w-full min-w-0 items-center gap-2'>
               {modelIcon}
               <span

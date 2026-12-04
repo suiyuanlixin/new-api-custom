@@ -47,7 +47,7 @@ import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelRecommendationBadges } from './model-recommendation-badges'
 
 export interface ModelCardProps {
-  mostUsed?: boolean
+  usageRank?: number
   pinned?: boolean
   model: PricingModel
   onClick?: (modelName: string) => void
@@ -282,10 +282,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         props.compact && 'h-auto gap-2 border-0 py-3'
       )}
     >
-      {(props.mostUsed || props.pinned) && (
+      {(props.usageRank || props.pinned) && (
         <div className='after:bg-rule mx-2 flex items-center gap-2 after:h-px after:w-10 after:shrink-0'>
           <ModelRecommendationBadges
-            mostUsed={props.mostUsed}
+            usageRank={props.usageRank}
             pinned={props.pinned}
           />
         </div>
