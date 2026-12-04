@@ -45,6 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { MODEL_SQUARE_MAX_MOST_USED } from '@/features/pricing/constants'
 import {
   getOptionValue,
   useSystemOptions,
@@ -67,11 +68,9 @@ const MODELS_KEY = 'model_square_setting.sort_models'
 const DEFAULTS = {
   [METRIC_KEY]: 'tokens',
   [DAYS_KEY]: 7,
-  [LIMIT_KEY]: 3,
+  [LIMIT_KEY]: MODEL_SQUARE_MAX_MOST_USED,
   [MODELS_KEY]: [] as unknown[],
 }
-const MAX_RANKED_MODELS = 100
-const PREVIEW_LIMIT = 10
 
 type RecommendationSettings = {
   metric: 'requests' | 'tokens'
@@ -81,7 +80,9 @@ type RecommendationSettings = {
 }
 
 function isUsageLimit(value: number) {
-  return Number.isInteger(value) && value >= 1 && value <= MAX_RANKED_MODELS
+  return (
+    Number.isInteger(value) && value >= 1 && value <= MODEL_SQUARE_MAX_MOST_USED
+  )
 }
 
 function normalizePinnedModels(names: unknown[]): string[] {
@@ -193,11 +194,7 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
   }
   const disabled = !optionsQuery.isSuccess || saveOrder.isPending
   const canSave = !disabled && validLimit && Object.keys(changes).length > 0
-  const preview = ranked.slice(
-    0,
-    validLimit ? Math.min(limit, PREVIEW_LIMIT) : 0
-  )
-  const previewRemainder = Math.min(limit, ranked.length) - preview.length
+  const preview = ranked.slice(0, validLimit ? limit : 0)
   const previewPending = usageQuery.isPending || usageQuery.isPlaceholderData
 
   const periods = [
@@ -305,7 +302,7 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
                   id={`${formId}-limit`}
                   type='number'
                   min={1}
-                  max={MAX_RANKED_MODELS}
+                  max={MODEL_SQUARE_MAX_MOST_USED}
                   step={1}
                   className='min-w-0 tabular-nums'
                   value={limitInput}
@@ -320,7 +317,9 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
                 />
                 {!validLimit && (
                   <FieldError id={`${formId}-limit-error`}>
-                    {t('Enter a whole number from 1 to 100.')}
+                    {t('Enter a whole number from 1 to {{max}}.', {
+                      max: formatNumber(MODEL_SQUARE_MAX_MOST_USED, locale),
+                    })}
                   </FieldError>
                 )}
               </Field>
@@ -377,7 +376,9 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
               {t('Site-wide usage preview')}
             </div>
             <p className='text-muted-foreground text-xs'>
-              {t('Visitors only see ranks for models they can access.')}
+              {t(
+                'Visitors only see recommendations for models they can access.'
+              )}
             </p>
             {usageQuery.isError && (
               <div className='flex items-center gap-2' role='alert'>
@@ -405,39 +406,27 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
               </p>
             )}
             {preview.length > 0 && (
-              <>
-                <ol
-                  aria-label={t('Site-wide usage preview')}
-                  className='divide-rule max-h-52 divide-y overflow-y-auto'
-                >
-                  {preview.map((model, index) => (
-                    <li
-                      key={model.name}
-                      className='flex items-center gap-2 py-1.5 text-sm'
+              <ol
+                aria-label={t('Site-wide usage preview')}
+                className='divide-rule max-h-52 divide-y overflow-y-auto'
+              >
+                {preview.map((model) => (
+                  <li
+                    key={model.name}
+                    className='flex items-center gap-2 py-1.5 text-sm'
+                  >
+                    <span
+                      className='min-w-0 flex-1 truncate font-medium'
+                      title={model.name}
                     >
-                      <span className='text-muted-foreground w-6 shrink-0 text-center tabular-nums'>
-                        {formatNumber(index + 1, locale)}
-                      </span>
-                      <span
-                        className='min-w-0 flex-1 truncate font-medium'
-                        title={model.name}
-                      >
-                        {model.name}
-                      </span>
-                      <span className='shrink-0 tabular-nums'>
-                        {formatCompactNumber(model.usage, locale)}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {previewRemainder > 0 && (
-                  <p className='text-muted-foreground text-xs'>
-                    {t('And {{count}} more models', {
-                      count: previewRemainder,
-                    })}
-                  </p>
-                )}
-              </>
+                      {model.name}
+                    </span>
+                    <span className='shrink-0 tabular-nums'>
+                      {formatCompactNumber(model.usage, locale)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
         </form>

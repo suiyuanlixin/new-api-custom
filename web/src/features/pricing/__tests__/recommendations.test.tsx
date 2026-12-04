@@ -128,29 +128,37 @@ function catalogNames(view: ViewMode) {
 
 describe('model recommendations in the catalog', () => {
   it.each(['card', 'table'] as const)(
-    'keeps one ranked entry with both badges and sorts before paginating in %s view',
+    'caps legacy usage rankings at three before paginating in %s view',
     async (view) => {
       const additional = Array.from(
         { length: DEFAULT_PRICING_PAGE_SIZE - 1 },
         (_, i) => `a-${String(i).padStart(2, '0')}`
       )
-      const mostUsed = [...order.most_used, ...additional]
+      const mostUsed = [...order.most_used, 'omega', ...additional]
       const user = userEvent.setup()
       await renderCatalog({
         view,
         models: [...names, ...additional],
         order: { ...order, most_used: mostUsed },
       })
-      expect(catalogNames(view)).toEqual(
-        mostUsed.slice(0, DEFAULT_PRICING_PAGE_SIZE)
-      )
+      expect(catalogNames(view)).toEqual([
+        'zulu',
+        'echo-pro',
+        'delta-pro',
+        'beta',
+        'omega',
+        ...additional.slice(0, DEFAULT_PRICING_PAGE_SIZE - 5),
+      ])
+      expect(screen.getAllByText('Most used', { exact: true })).toHaveLength(3)
       const rankedAndPinned =
         view === 'card'
           ? (screen
               .getByRole('heading', { name: 'echo-pro' })
               .closest('[data-slot=card]') as HTMLElement)
           : screen.getByRole('row', { name: /echo-pro/ })
-      expect(within(rankedAndPinned).getByText('Most used #2')).toBeVisible()
+      expect(
+        within(rankedAndPinned).getByText('Most used', { exact: true })
+      ).toBeVisible()
       expect(
         within(rankedAndPinned).getByText('Pinned recommendation')
       ).toBeVisible()
@@ -158,24 +166,20 @@ describe('model recommendations in the catalog', () => {
         screen.getByRole('button', { name: /^(Go to )?Next page$/i })
       )
       expect(catalogNames(view)).toEqual([
-        ...mostUsed.slice(DEFAULT_PRICING_PAGE_SIZE),
-        'beta',
-        'omega',
+        ...additional.slice(DEFAULT_PRICING_PAGE_SIZE - 5),
         'alpha',
       ])
-      expect(
-        screen.getByText(`Most used #${DEFAULT_PRICING_PAGE_SIZE + 1}`)
-      ).toBeVisible()
+      expect(screen.queryByText('Most used')).not.toBeInTheDocument()
     }
   )
 
-  it('preserves a model’s original usage rank after searching', async () => {
+  it('does not promote an unranked model into the usage leaders after searching', async () => {
     const user = userEvent.setup()
     await renderCatalog()
-    await user.type(screen.getByRole('textbox'), 'delta-pro')
-    await waitFor(() => expect(catalogNames('card')).toEqual(['delta-pro']))
-    expect(screen.getByText('Most used #3')).toBeVisible()
-    expect(screen.queryByText('Most used #1')).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox'), 'omega')
+    await waitFor(() => expect(catalogNames('card')).toEqual(['omega']))
+    expect(screen.getByText('Pinned recommendation')).toBeVisible()
+    expect(screen.queryByText('Most used')).not.toBeInTheDocument()
   })
 
   it('retains pins without usage data', async () => {
@@ -188,14 +192,14 @@ describe('model recommendations in the catalog', () => {
       'delta-pro',
       'zulu',
     ])
-    expect(screen.queryByText(/Most used #/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Most used')).not.toBeInTheDocument()
     expect(screen.getAllByText('Pinned recommendation')).toHaveLength(3)
   })
 
   it('orders the table by name when there are no recommendations', async () => {
     await renderCatalog({ view: 'table', order: { most_used: [], pinned: [] } })
     expect(catalogNames('table')).toEqual(names)
-    expect(screen.queryByText(/Most used #/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Most used')).not.toBeInTheDocument()
     expect(screen.queryByText('Pinned recommendation')).not.toBeInTheDocument()
   })
 

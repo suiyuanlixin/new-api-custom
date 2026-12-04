@@ -40,7 +40,7 @@ func TestBuildModelSquareOrder(t *testing.T) {
 		{ModelName: "beta", CreatedAt: hourAgo, Count: 9, TokenUsed: 100},
 		{ModelName: "beta", CreatedAt: hourAgo - 3600, Count: 1, TokenUsed: 50},
 		// Per-call models can have requests without tokens.
-		{ModelName: "delta", CreatedAt: hourAgo, Count: 3},
+		{ModelName: "delta", CreatedAt: hourAgo, Count: 7},
 		{ModelName: "alpha", CreatedAt: hourAgo - 10*24*3600, Count: 99, TokenUsed: 9999},
 		{ModelName: "retired", CreatedAt: hourAgo, Count: 50, TokenUsed: 5000},
 	}).Error)
@@ -65,9 +65,15 @@ func TestBuildModelSquareOrder(t *testing.T) {
 		},
 		{
 			name:       "requests include per-call models with zero tokens",
-			setting:    operation_setting.ModelSquareSetting{SortMetric: "requests", SortDays: 1, SortLimit: 100},
+			setting:    operation_setting.ModelSquareSetting{SortMetric: "requests", SortDays: 1, SortLimit: 3},
 			dataExport: true,
-			want:       ModelSquareOrder{MostUsed: []string{"beta", "Kappa", "gamma", "delta"}, Pinned: []string{}},
+			want:       ModelSquareOrder{MostUsed: []string{"beta", "delta", "Kappa"}, Pinned: []string{}},
+		},
+		{
+			name:       "caps legacy settings at three without limiting pins",
+			setting:    operation_setting.ModelSquareSetting{SortMetric: "requests", SortDays: 1, SortLimit: 100, SortModels: []string{"alpha", "beta", "delta", "zeta"}},
+			dataExport: true,
+			want:       ModelSquareOrder{MostUsed: []string{"beta", "delta", "Kappa"}, Pinned: []string{"alpha", "beta", "delta", "zeta"}},
 		},
 		{
 			name:       "longer period includes older usage",

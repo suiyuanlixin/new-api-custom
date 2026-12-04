@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo } from 'react'
 
+import { MODEL_SQUARE_MAX_MOST_USED } from '../constants'
 import type { ModelOrder, ModelRecommendations } from '../types'
 
 export function useModelRecommendations(order?: ModelOrder) {
@@ -25,7 +26,9 @@ export function useModelRecommendations(order?: ModelOrder) {
     if (!order) return undefined
     return {
       rankByName: new Map(
-        (order.most_used ?? []).map((name, index) => [name, index + 1])
+        (order.most_used ?? [])
+          .slice(0, MODEL_SQUARE_MAX_MOST_USED)
+          .map((name, index) => [name, index + 1])
       ),
       pinned: new Set(order.pinned),
     }

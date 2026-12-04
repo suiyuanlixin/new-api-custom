@@ -16,43 +16,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Award, Pin, Trophy } from 'lucide-react'
+import { Pin, Trophy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const badgeClass =
   'border-current/35 bg-paper gap-1.5 text-[11px] font-semibold'
-const medalInk = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze']
 
 export function ModelRecommendationBadges(props: {
-  rank?: number
+  mostUsed?: boolean
   pinned?: boolean
 }) {
-  const { t, i18n } = useTranslation()
-  if (!props.rank && !props.pinned) return null
-  const RankIcon = props.rank === 1 ? Trophy : Award
+  const { t } = useTranslation()
+  if (!props.mostUsed && !props.pinned) return null
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-      {props.rank && (
-        <Badge
-          variant='outline'
-          className={cn(
-            badgeClass,
-            'tabular-nums',
-            medalInk[props.rank - 1] ?? 'text-muted-foreground'
-          )}
-        >
-          <RankIcon aria-hidden='true' />
-          {t('Most used #{{rank}}', {
-            rank: formatNumber(
-              props.rank,
-              toIntlLocale(i18n.resolvedLanguage || i18n.language)
-            ),
-          })}
+      {props.mostUsed && (
+        <Badge variant='outline' className={cn(badgeClass, 'text-medal-gold')}>
+          <Trophy aria-hidden='true' />
+          {t('Most used')}
         </Badge>
       )}
       {props.pinned && (

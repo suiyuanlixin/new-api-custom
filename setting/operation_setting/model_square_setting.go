@@ -12,8 +12,8 @@ const (
 	ModelSquareOptionPrefix = "model_square_setting."
 
 	ModelSquareDefaultDays  = 7
-	ModelSquareDefaultLimit = 3
-	ModelSquareMaxLimit     = 100
+	ModelSquareMaxLimit     = 3
+	ModelSquareDefaultLimit = ModelSquareMaxLimit
 
 	ModelSquareMetricRequests = "requests"
 	ModelSquareMetricTokens   = "tokens"

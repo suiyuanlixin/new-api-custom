@@ -64,7 +64,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
           <ModelCard
             key={model.id ?? model.model_name}
             model={model}
-            rank={props.recommendations?.rankByName.get(model.model_name)}
+            mostUsed={props.recommendations?.rankByName.has(model.model_name)}
             pinned={props.recommendations?.pinned.has(model.model_name)}
             tokenUnit={tokenUnit}
             priceRate={props.priceRate}

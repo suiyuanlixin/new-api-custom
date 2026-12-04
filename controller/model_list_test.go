@@ -399,15 +399,15 @@ func TestModelSquareOrderPatchIsAtomic(t *testing.T) {
 				status             int
 				success, failWrite bool
 			}{
-				{map[string]string{prefix + "sort_limit": "2", prefix + "sort_metric": "requests"}, http.StatusOK, true, false},
-				{map[string]string{prefix + "sort_limit": "5", prefix + "sort_days": "3"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "3", prefix + "sort_metric": "requests"}, http.StatusOK, true, false},
+				{map[string]string{prefix + "sort_limit": "2", prefix + "sort_days": "3"}, http.StatusBadRequest, false, false},
 				{map[string]string{prefix + "sort_limit": "0", prefix + "sort_metric": "tokens"}, http.StatusBadRequest, false, false},
-				{map[string]string{prefix + "sort_limit": "101"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "4"}, http.StatusBadRequest, false, false},
 				{map[string]string{prefix + "sort_limit": "1.5"}, http.StatusBadRequest, false, false},
 				{map[string]string{prefix + "sort_mode": "manual"}, http.StatusBadRequest, false, false},
 				{map[string]string{prefix + "sort_models": "null"}, http.StatusBadRequest, false, false},
-				{map[string]string{prefix + "sort_limit": "5", "Notice": "unrelated"}, http.StatusBadRequest, false, false},
-				{map[string]string{prefix + "sort_limit": "5", prefix + "sort_metric": "tokens"}, http.StatusOK, false, true},
+				{map[string]string{prefix + "sort_limit": "2", "Notice": "unrelated"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "2", prefix + "sort_metric": "tokens"}, http.StatusOK, false, true},
 			} {
 				dbFailure = step.failWrite
 				var response struct{ Success bool }
@@ -417,12 +417,12 @@ func TestModelSquareOrderPatchIsAtomic(t *testing.T) {
 				var persisted []model.Option
 				require.NoError(t, db.Find(&persisted).Error)
 				assert.ElementsMatch(t, []model.Option{
-					{Key: prefix + "sort_limit", Value: "2"},
+					{Key: prefix + "sort_limit", Value: "3"},
 					{Key: prefix + "sort_metric", Value: "requests"},
 					{Key: prefix + "sort_models", Value: `["pinned"]`},
 				}, persisted)
 				current := operation_setting.GetModelSquareSetting()
-				assert.Equal(t, 2, current.SortLimit)
+				assert.Equal(t, 3, current.SortLimit)
 				assert.Equal(t, "requests", current.SortMetric)
 				assert.Equal(t, []string{"pinned"}, current.SortModels)
 			}

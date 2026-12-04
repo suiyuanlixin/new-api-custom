@@ -26,6 +26,8 @@ import type { TokenUnit } from './types'
 // Pricing Constants
 // ----------------------------------------------------------------------------
 
+export const MODEL_SQUARE_MAX_MOST_USED = 3
+
 /** Filter values */
 export const FILTER_ALL = 'all'
 

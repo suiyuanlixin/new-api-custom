@@ -125,7 +125,7 @@ describe('model square recommendation settings', () => {
       screen.getByRole('spinbutton', { name: 'Number of models' })
     ).toHaveValue(3)
     await screen.findByRole('list', { name: 'Site-wide usage preview' })
-    expect(previewRows()[0]).toHaveTextContent(/^1.*gamma.*9K$/)
+    expect(previewRows()[0]).toHaveTextContent(/^gamma.*9K$/)
   })
 
   it('saves only changes in one request, independently of the ranking preview', async () => {
@@ -149,7 +149,7 @@ describe('model square recommendation settings', () => {
     await user.click(await screen.findByRole('option', { name: 'alpha' }))
     expect(screen.getByRole('button', { name: 'Remove alpha' })).toBeVisible()
     expect(previewRows()).toHaveLength(1)
-    expect(previewRows()[0]).toHaveTextContent(/^1.*alpha.*8$/)
+    expect(previewRows()[0]).toHaveTextContent(/^alpha.*8$/)
     expect(patch).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -167,6 +167,37 @@ describe('model square recommendation settings', () => {
     expect(success).toHaveBeenCalledExactlyOnceWith(
       'Setting updated successfully'
     )
+  })
+
+  it('caps a legacy setting at three and prevents saving four', async () => {
+    const patch = mockApi({ 'model_square_setting.sort_limit': '10' }, () => [
+      alpha,
+      { ...beta, tokens: 50 },
+      gamma,
+      { model_name: 'delta', requests: 2, tokens: 80 },
+    ])
+    const user = userEvent.setup()
+    renderDialog()
+
+    const count = await screen.findByRole('spinbutton', {
+      name: 'Number of models',
+    })
+    expect(count).toHaveValue(3)
+    expect(count).toHaveAttribute('max', '3')
+    await screen.findByRole('list', { name: 'Site-wide usage preview' })
+    expect(previewRows()).toHaveLength(3)
+    expect(previewRows()[2]).toHaveTextContent(/^delta.*80$/)
+
+    await user.clear(count)
+    await user.type(count, '4')
+    expect(count).toHaveAccessibleDescription(
+      'Enter a whole number from 1 to 3.'
+    )
+    expect(count).toHaveAttribute('aria-invalid', 'true')
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+    await user.click(save)
+    expect(patch).not.toHaveBeenCalled()
   })
 
   it('does not show the previous period while the new preview is loading', async () => {
@@ -213,7 +244,7 @@ describe('model square recommendation settings', () => {
       name: 'Number of models',
     })
     await user.clear(count)
-    await user.type(count, '5')
+    await user.type(count, '2')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(error).toHaveBeenCalledExactlyOnceWith(
@@ -221,12 +252,12 @@ describe('model square recommendation settings', () => {
       )
     )
     expect(onOpenChange).not.toHaveBeenCalled()
-    expect(count).toHaveValue(5)
+    expect(count).toHaveValue(2)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(patch).toHaveBeenCalledTimes(2)
     expect(patch).toHaveBeenLastCalledWith('/api/option/model_square_order', {
-      options: { 'model_square_setting.sort_limit': '5' },
+      options: { 'model_square_setting.sort_limit': '2' },
     })
   })
 
