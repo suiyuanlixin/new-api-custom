@@ -50,7 +50,7 @@ function mockApi(
     }
     return { data: { success: true, data: {} } }
   })
-  return vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+  return vi.spyOn(api, 'patch').mockResolvedValue({ data: { success: true } })
 }
 
 function renderDialog(onOpenChange = vi.fn(), initiallyOpen = true) {
@@ -101,7 +101,7 @@ describe('model square order dialog', () => {
   })
 
   it('keeps list edits as a draft and saves only the changed setting', async () => {
-    const put = mockApi({
+    const patch = mockApi({
       'model_square_setting.sort_mode': 'manual',
       'model_square_setting.sort_models': '["beta","alpha"]',
     })
@@ -115,19 +115,18 @@ describe('model square order dialog', () => {
     await user.click(screen.getByRole('combobox', { name: 'Add model' }))
     await user.click(await screen.findByRole('option', { name: /gamma/ }))
     expect(screen.getByRole('button', { name: 'Remove gamma' })).toBeVisible()
-    expect(put).not.toHaveBeenCalled()
+    expect(patch).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
-    expect(put).toHaveBeenCalledWith('/api/option/', {
-      key: 'model_square_setting.sort_models',
-      value: '["alpha","gamma"]',
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+    expect(patch).toHaveBeenCalledWith('/api/option/model_square_order', {
+      options: { 'model_square_setting.sort_models': '["alpha","gamma"]' },
     })
   })
 
-  it('shows one success toast for several changed settings', async () => {
-    const put = mockApi({ 'model_square_setting.sort_mode': 'manual' })
+  it('sends all changed settings together and reports a single success', async () => {
+    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
     const success = vi.spyOn(toast, 'success')
     const onOpenChange = vi.fn()
     const user = userEvent.setup()
@@ -138,15 +137,20 @@ describe('model square order dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(put).toHaveBeenCalledTimes(2)
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenCalledWith('/api/option/model_square_order', {
+      options: {
+        'model_square_setting.sort_mode': 'usage',
+        'model_square_setting.sort_metric': 'requests',
+      },
+    })
     expect(success).toHaveBeenCalledTimes(1)
     expect(success).toHaveBeenCalledWith('Setting updated successfully')
   })
 
   it('keeps the dialog and the draft open when saving fails', async () => {
-    const put = mockApi({ 'model_square_setting.sort_mode': 'manual' })
-    put.mockResolvedValueOnce({ data: { success: true } })
-    put.mockResolvedValueOnce({
+    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
+    patch.mockResolvedValueOnce({
       data: { success: false, message: 'Invalid model square order setting' },
     })
     const success = vi.spyOn(toast, 'success')
@@ -170,7 +174,7 @@ describe('model square order dialog', () => {
   })
 
   it('discards the draft when the dialog is cancelled', async () => {
-    const put = mockApi({ 'model_square_setting.sort_mode': 'manual' })
+    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
     const onOpenChange = vi.fn()
     const user = userEvent.setup()
     const dialog = renderDialog(onOpenChange)
@@ -188,7 +192,7 @@ describe('model square order dialog', () => {
     expect(
       await screen.findByRole('button', { name: 'Manual order' })
     ).toHaveAttribute('aria-pressed', 'true')
-    expect(put).not.toHaveBeenCalled()
+    expect(patch).not.toHaveBeenCalled()
   })
 
   it('ranks the other models by the chosen metric after the pinned ones', async () => {

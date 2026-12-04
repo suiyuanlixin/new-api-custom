@@ -151,6 +151,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/option/rawdata/file":                               accessTokenSessionRule,
 	"DELETE /api/option/rawdata/files":                           accessTokenSessionRule,
 	"GET /api/option/request_policy":                             accessTokenScopeRule("option:read"),
+	"PATCH /api/option/model_square_order":                       accessTokenScopeRule("option:write"),
 	"PATCH /api/option/request_policy":                           accessTokenScopeRule("option:write"),
 	"PUT /api/option/":                                           accessTokenScopeRule("option:write"),
 	"PUT /api/option/passkey/domains":                            accessTokenScopeRule("option:write"),

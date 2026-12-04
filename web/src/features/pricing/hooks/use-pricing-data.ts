@@ -18,21 +18,44 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
+import { getPerfMetrics } from '@/features/performance-metrics/api'
 import { useStatus } from '@/hooks/use-status'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getPricing } from '../api'
+
+// The catalog, its prices and performance groups depend on the viewer, even
+// when the session stays the same. Only guests share the unscoped public key.
+function usePricingViewerScope() {
+  return useAuthStore(
+    useShallow(({ auth: { user } }) => (user ? [user.id, user.group] : []))
+  )
+}
+
+export function useModelPerformance(modelName: string) {
+  const viewer = usePricingViewerScope()
+  return useQuery({
+    queryKey: ['perf-metrics', modelName, ...viewer],
+    queryFn: async ({ signal }) =>
+      requireServerSuccess(await getPerfMetrics(modelName, 24, signal)),
+    staleTime: 60 * 1000,
+  })
+}
 
 export function usePricingData(
   enabled = true,
   options: { errorRedirect?: boolean } = {}
 ) {
   const { status } = useStatus()
+  const viewer = usePricingViewerScope()
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['pricing'],
-    queryFn: async () => requireServerSuccess(await getPricing()),
+    queryKey: ['pricing', ...viewer],
+    queryFn: async ({ signal }) =>
+      requireServerSuccess(await getPricing(signal)),
     staleTime: 5 * 60 * 1000,
     enabled,
     meta: { errorRedirect: options.errorRedirect },

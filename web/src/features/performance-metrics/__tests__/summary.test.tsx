@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PerformanceOverview } from '@/features/dashboard/components/models/performance-overview'
@@ -25,6 +25,7 @@ import { PerformanceHealthPanel } from '@/features/dashboard/components/overview
 import { ModelDetailsPerformance } from '@/features/pricing/components/model-details-performance'
 import { UptimeSparkline } from '@/features/pricing/components/model-details-uptime-sparkline'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 const chart = vi.hoisted(() =>
   vi.fn(
@@ -85,26 +86,28 @@ const groups = [
   },
 ]
 
-function renderModelDetails() {
-  client.setQueryData(['perf-metrics', 'test-model'], {
-    success: true,
-    data: {
-      model_name: 'test-model',
-      summary,
-      series: [
-        {
-          ts: windowStart,
-          avg_ttft_ms: 100,
-          avg_latency_ms: 1009,
-          success_rate: 99.01,
-          avg_tps: 5,
-        },
-      ],
-      window_start: windowStart,
-      window_end: windowEnd,
-      groups,
-    },
-  })
+function renderModelDetails(seed = true) {
+  if (seed) {
+    client.setQueryData(['perf-metrics', 'test-model'], {
+      success: true,
+      data: {
+        model_name: 'test-model',
+        summary,
+        series: [
+          {
+            ts: windowStart,
+            avg_ttft_ms: 100,
+            avg_latency_ms: 1009,
+            success_rate: 99.01,
+            avg_tps: 5,
+          },
+        ],
+        window_start: windowStart,
+        window_end: windowEnd,
+        groups,
+      },
+    })
+  }
   return render(
     <QueryClientProvider client={client}>
       <ModelDetailsPerformance
@@ -122,6 +125,43 @@ function renderModelDetails() {
 }
 
 describe('server performance summaries', () => {
+  it('does not show a previous group metrics after changing groups in the same session', async () => {
+    const { user: previous, setUser } = useAuthStore.getState().auth
+    const reader = { id: 17, username: 'reader', role: 1, group: 'internal' }
+    setUser(reader)
+    const request = vi
+      .spyOn(api, 'get')
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            model_name: 'test-model',
+            groups: [{ ...groups[0], group: 'internal-only' }],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            model_name: 'test-model',
+            groups: [{ ...groups[1], group: 'public-only' }],
+          },
+        },
+      })
+    const { unmount } = renderModelDetails(false)
+    try {
+      expect(await screen.findByText('internal-only')).toBeVisible()
+      act(() => setUser({ ...reader, group: 'default' }))
+      expect(screen.queryByText('internal-only')).not.toBeInTheDocument()
+      expect(await screen.findByText('public-only')).toBeVisible()
+    } finally {
+      unmount()
+      setUser(previous)
+      request.mockRestore()
+    }
+  })
+
   it.each([PerformanceHealthPanel, PerformanceOverview])(
     'shows the site-wide weighted summary on the administrator dashboard',
     async (Component) => {

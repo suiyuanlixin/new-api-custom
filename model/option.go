@@ -4,6 +4,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -23,6 +24,10 @@ type Option struct {
 	Key   string `json:"key" gorm:"primaryKey"`
 	Value string `json:"value"`
 }
+
+// Serialize order edits and reloads so an older DB snapshot cannot overwrite
+// a just-committed order in this process.
+var modelSquareOrderMu sync.Mutex
 
 func AllOption() ([]*Option, error) {
 	var options []*Option
@@ -206,6 +211,8 @@ func LoadOptionsFromDatabase() error {
 	defer requestPolicyOptionMutex.Unlock()
 	passkeyOptionMutex.Lock()
 	defer passkeyOptionMutex.Unlock()
+	modelSquareOrderMu.Lock()
+	defer modelSquareOrderMu.Unlock()
 	if err := MigrateRawdataConfig(); err != nil {
 		return err
 	}
@@ -219,7 +226,12 @@ func LoadOptionsFromDatabase() error {
 		}
 	}()
 	passkeyOptions := make(map[string]string)
+	squareOptions := make(map[string]string)
 	for _, option := range options {
+		if strings.HasPrefix(option.Key, operation_setting.ModelSquareOptionPrefix) {
+			squareOptions[option.Key] = option.Value
+			continue
+		}
 		if IsPasskeyDomainOption(option.Key) {
 			passkeyOptions[option.Key] = option.Value
 			continue
@@ -230,6 +242,7 @@ func LoadOptionsFromDatabase() error {
 		}
 	}
 	applyPasskeyDomainOptions(passkeyOptions)
+	applyModelSquareOptions(squareOptions)
 	return nil
 }
 
@@ -306,7 +319,7 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
-	if key == rawdata_setting.OptionKey {
+	if key == rawdata_setting.OptionKey || strings.HasPrefix(key, operation_setting.ModelSquareOptionPrefix) {
 		return UpdateOptionsBulk(map[string]string{key: value})
 	}
 	if key == "AutoGroupEnabled" || key == "AutoGroupDescription" {
@@ -384,6 +397,16 @@ func UpdateOptionsBulk(values map[string]string) error {
 		}
 	}
 
+	squareOptions := make(map[string]string)
+	for key, value := range values {
+		if strings.HasPrefix(key, operation_setting.ModelSquareOptionPrefix) {
+			squareOptions[key] = value
+		}
+	}
+	if len(squareOptions) != 0 {
+		modelSquareOrderMu.Lock()
+		defer modelSquareOrderMu.Unlock()
+	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		for k, v := range values {
 			option := Option{Key: k}
@@ -400,8 +423,12 @@ func UpdateOptionsBulk(values map[string]string) error {
 	if err != nil {
 		return err
 	}
+	applyModelSquareOptions(squareOptions)
 	BumpSyncTopic(SyncTopicOptions)
 	for k, v := range values {
+		if _, applied := squareOptions[k]; applied {
+			continue
+		}
 		if err := updateOptionMap(k, v); err != nil {
 			return err
 		}
@@ -410,6 +437,19 @@ func UpdateOptionsBulk(values map[string]string) error {
 		requestPolicySnapshot.Store(policySnapshot)
 	}
 	return nil
+}
+
+// Publish all order fields together for both the catalog and the settings UI.
+func applyModelSquareOptions(values map[string]string) {
+	if len(values) == 0 {
+		return
+	}
+	common.OptionMapRWMutex.Lock()
+	defer common.OptionMapRWMutex.Unlock()
+	for key, value := range values {
+		common.OptionMap[key] = value
+		handleConfigUpdate(key, value)
+	}
 }
 
 func updateOptionMap(key string, value string) (err error) {

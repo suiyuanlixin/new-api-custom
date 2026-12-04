@@ -42,12 +42,10 @@ import {
 } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { compareModelUsage } from '@/features/pricing/lib/filters'
-import { updateSystemOption } from '@/features/system-settings/api'
 import {
   getOptionValue,
   useSystemOptions,
 } from '@/features/system-settings/hooks/use-system-options'
-import type { UpdateOptionRequest } from '@/features/system-settings/types'
 import {
   SEGMENTED_SWITCH_CLASS,
   SEGMENTED_SWITCH_ITEM_CLASS,
@@ -59,7 +57,7 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
-import { getModelSquareUsage } from '../../api'
+import { getModelSquareUsage, updateModelSquareOrder } from '../../api'
 import { modelsQueryKeys } from '../../lib'
 import type { ModelSquareUsage } from '../../types'
 
@@ -164,11 +162,8 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
 
   // One toast for the whole order, however many settings changed
   const saveOrder = useMutation({
-    mutationFn: async (changes: UpdateOptionRequest[]) => {
-      for (const change of changes) {
-        requireServerSuccess(await updateSystemOption(change))
-      }
-    },
+    mutationFn: async (changes: Record<string, string>) =>
+      requireServerSuccess(await updateModelSquareOrder(changes)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pricing'] })
       toast.success(t('Setting updated successfully'))
@@ -179,21 +174,16 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
       queryClient.invalidateQueries({ queryKey: ['system-options'] }),
   })
 
-  const handleSave = () => {
-    const keys = Object.keys(order) as (keyof OrderOptions)[]
-    saveOrder.mutate(
-      keys
-        .filter(
-          (key) => JSON.stringify(order[key]) !== JSON.stringify(saved[key])
-        )
-        .map((key) => {
-          const value = order[key]
-          return {
-            key,
-            value: Array.isArray(value) ? JSON.stringify(value) : value,
-          }
-        })
-    )
+  const changes: Record<string, string> = {}
+  if (draft) {
+    for (const key of Object.keys(draft) as (keyof OrderOptions)[]) {
+      const value = draft[key]
+      if (JSON.stringify(value) !== JSON.stringify(saved[key])) {
+        changes[key] = Array.isArray(value)
+          ? JSON.stringify(value)
+          : String(value)
+      }
+    }
   }
 
   const modes = [
@@ -235,9 +225,11 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
             {t('Cancel')}
           </Button>
           <Button
-            onClick={handleSave}
+            onClick={() => saveOrder.mutate(changes)}
             disabled={
-              draft === null || !optionsQuery.isSuccess || saveOrder.isPending
+              !Object.keys(changes).length ||
+              !optionsQuery.isSuccess ||
+              saveOrder.isPending
             }
           >
             {t('Save')}
@@ -245,7 +237,10 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
         </>
       }
     >
-      <FieldSet disabled={!optionsQuery.isSuccess} className='min-w-0 gap-5'>
+      <FieldSet
+        disabled={!optionsQuery.isSuccess || saveOrder.isPending}
+        className='min-w-0 gap-5'
+      >
         <div className='flex flex-col gap-2'>
           <div className='text-sm font-medium'>{t('Sort method')}</div>
           <ToggleGroup

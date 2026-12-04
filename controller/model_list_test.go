@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -193,6 +194,8 @@ func modelSquareData[T any](t *testing.T, handler gin.HandlerFunc, path, userGro
 }
 
 func TestModelSquareGroupVisibility(t *testing.T) {
+	originalAuto := setting.AutoGroupEnabled
+	t.Cleanup(func() { setting.AutoGroupEnabled = originalAuto })
 	originalGroups := setting.UserUsableGroups2JSONString()
 	originalRatios := ratio_setting.GroupRatio2JSONString()
 	t.Cleanup(func() {
@@ -257,6 +260,31 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 			assert.Len(t, dashboard.Models, 2)
 			require.NotNil(t, dashboard.Summary)
 			assert.Equal(t, 33.33, dashboard.Summary.SuccessRate)
+
+			// Unresolved Auto attempts and an administrator's literal "auto" pool
+			// are distinct metric series. Only grant the latter with a real ratio.
+			require.NoError(t, db.Create(&[]model.PerfMetric{
+				{ModelName: "routing", Group: common.AutoGroup, BucketTs: ts, RequestCount: 1},
+				{ModelName: "routing", Group: "auto", BucketTs: ts, RequestCount: 1, SuccessCount: 1},
+			}).Error)
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"Named pool"}`))
+			const routing = "/api/perf-metrics?model=routing"
+			setting.AutoGroupEnabled = true
+			auto := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "")
+			require.Len(t, auto.Groups, 1)
+			assert.Equal(t, common.AutoGroup, auto.Groups[0].Group)
+			setting.AutoGroupEnabled = false
+			assert.Empty(t, modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "").Groups)
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"internal":2,"auto":1}`))
+			named := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "")
+			require.Len(t, named.Groups, 1)
+			assert.Equal(t, "auto", named.Groups[0].Group)
+			dashboard = modelSquareData[perfmetrics.SummaryAllResult](t, GetDashboardPerfMetricsSummary, "/api/data/perf-metrics/summary", "")
+			rates := make(map[string]float64, len(dashboard.Models))
+			for _, row := range dashboard.Models {
+				rates[row.ModelName] = row.SuccessRate
+			}
+			assert.Equal(t, 50.0, rates["routing"])
 		})
 	}
 }
@@ -348,6 +376,61 @@ func TestModelSquareOrderFollowsSavedSetting(t *testing.T) {
 				{ModelName: "alpha", Requests: 5, Tokens: 100},
 				{ModelName: "vip-only", Requests: 1},
 			}, totals)
+		})
+	}
+}
+
+func TestModelSquareOrderPatchIsAtomic(t *testing.T) {
+	const prefix = operation_setting.ModelSquareOptionPrefix
+	const path = "/api/option/model_square_order"
+	previous := *operation_setting.GetModelSquareSetting()
+	t.Cleanup(func() { *operation_setting.GetModelSquareSetting() = previous })
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, model.UpdateOption(prefix+"sort_models", `["pinned"]`))
+			dbFailure := false
+			writes := 0
+			require.NoError(t, db.Callback().Update().Before("gorm:update").Register("square_order_failure", func(tx *gorm.DB) {
+				if dbFailure && tx.Statement.Table == "options" {
+					writes++
+					if writes == 2 {
+						tx.AddError(errors.New("order write failed"))
+					}
+				}
+			}))
+			t.Cleanup(func() { require.NoError(t, db.Callback().Update().Remove("square_order_failure")) })
+			for _, step := range []struct {
+				options            map[string]string
+				status             int
+				success, failWrite bool
+			}{
+				{map[string]string{prefix + "sort_mode": "mixed", prefix + "sort_metric": "requests"}, http.StatusOK, true, false},
+				{map[string]string{prefix + "sort_mode": "usage", prefix + "sort_days": "3"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_mode": "usage", "Notice": "unrelated"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_mode": "usage", prefix + "sort_metric": "tokens"}, http.StatusOK, false, true},
+			} {
+				dbFailure = step.failWrite
+				var response struct{ Success bool }
+				recorder := modelManagementRequest(t, UpdateModelSquareOrder, http.MethodPatch, path, gin.H{"options": step.options}, &response)
+				require.Equal(t, step.status, recorder.Code)
+				require.Equal(t, step.success, response.Success, recorder.Body.String())
+				var persisted []model.Option
+				require.NoError(t, db.Find(&persisted).Error)
+				assert.ElementsMatch(t, []model.Option{
+					{Key: prefix + "sort_mode", Value: "mixed"},
+					{Key: prefix + "sort_metric", Value: "requests"},
+					{Key: prefix + "sort_models", Value: `["pinned"]`},
+				}, persisted)
+				current := operation_setting.GetModelSquareSetting()
+				assert.Equal(t, "mixed", current.SortMode)
+				assert.Equal(t, "requests", current.SortMetric)
+				assert.Equal(t, []string{"pinned"}, current.SortModels)
+			}
+			require.Equal(t, 2, writes)
 		})
 	}
 }

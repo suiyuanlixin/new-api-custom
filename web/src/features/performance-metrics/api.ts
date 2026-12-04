@@ -45,9 +45,12 @@ export async function getPerfMetricsSummary(
 
 export async function getPerfMetrics(
   modelName: string,
-  hours = 24
+  hours = 24,
+  signal?: AbortSignal
 ): Promise<PerformanceMetricsData> {
   const res = await api.get<PerformanceMetricsData>('/api/perf-metrics', {
+    signal,
+    disableDuplicate: true,
     params: {
       model: modelName,
       hours,

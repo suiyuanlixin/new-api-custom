@@ -1,8 +1,11 @@
 package controller
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -116,6 +119,33 @@ func GetModelSquareUsage(c *gin.Context) {
 		})
 	}
 	common.ApiSuccess(c, rows)
+}
+
+// UpdateModelSquareOrder saves only the changed order fields, in one transaction.
+func UpdateModelSquareOrder(c *gin.Context) {
+	var request struct {
+		Options map[string]string `json:"options"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &request); err != nil || len(request.Options) == 0 {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid model square order setting"))
+		return
+	}
+	for key, value := range request.Options {
+		if !strings.HasPrefix(key, operation_setting.ModelSquareOptionPrefix) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid model square order setting"))
+			return
+		}
+		if err := operation_setting.ValidateModelSquareOption(key, value); err != nil {
+			common.ApiErrorStatus(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if err := model.UpdateOptionsBulk(request.Options); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordManageAudit(c, "option.update", map[string]any{"key": strings.Join(slices.Sorted(maps.Keys(request.Options)), ", ")})
+	common.ApiSuccess(c, nil)
 }
 
 func ResetModelRatio(c *gin.Context) {

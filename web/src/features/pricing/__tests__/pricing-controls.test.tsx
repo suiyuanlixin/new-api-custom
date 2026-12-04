@@ -25,8 +25,10 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -35,8 +37,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
+import { api } from '@/lib/api'
 import { Route as PricingRoute } from '@/routes/pricing'
 import { Route as ModelDetailsRoute } from '@/routes/pricing/$modelId'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { Pricing } from '..'
 import { LoadingSkeleton } from '../components/loading-skeleton'
@@ -47,6 +51,7 @@ import {
   PricingToolbar,
   type PricingToolbarProps,
 } from '../components/pricing-toolbar'
+import { usePricingData } from '../hooks/use-pricing-data'
 import { extractAllTags, filterByQuotaType } from '../lib/filters'
 import type { PricingModel } from '../types'
 
@@ -91,6 +96,78 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('drops stale models, order and personal ratios when the viewer changes during a refresh', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClients.push(client)
+    client.setQueryData(['status'], {})
+    const { user: previous, setUser } = useAuthStore.getState().auth
+    const reader = { id: 19, username: 'reader', role: 1, group: 'vip' }
+    setUser(reader)
+    const originalAdapter = api.defaults.adapter
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const started = vi.fn()
+    let hold = false
+    api.defaults.adapter = async (config) => {
+      if (config.url !== '/api/pricing') {
+        throw new Error(`Unexpected request: ${config.url}`)
+      }
+      const viewer = useAuthStore.getState().auth.user
+      const name = viewer?.group === 'vip' ? 'vip-only' : 'public-model'
+      let ratio = 1
+      if (viewer?.group === 'vip') ratio = 0.5
+      else if (viewer?.id !== reader.id) ratio = 0.8
+      if (hold && name === 'vip-only') {
+        started()
+        await gate
+      }
+      const data = {
+        success: true,
+        data: [{ model_name: name }],
+        vendors: [],
+        group_ratio: { default: ratio },
+        model_order: { recommended: [name] },
+      }
+      return { data, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    const { result, unmount } = renderHook(() => usePricingData(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    })
+    try {
+      await waitFor(() =>
+        expect(result.current.models[0]?.model_name).toBe('vip-only')
+      )
+      expect(result.current.groupRatio.default).toBe(0.5)
+      hold = true
+      const pending = result.current.refetch()
+      await waitFor(() => expect(started).toHaveBeenCalled())
+      act(() => setUser({ ...reader, group: 'default' }))
+      expect(result.current.models).toEqual([])
+      expect(result.current.modelOrder).toBeUndefined()
+      expect(result.current.groupRatio).toEqual({})
+      await waitFor(() =>
+        expect(result.current.models[0]?.model_name).toBe('public-model')
+      )
+      release()
+      await pending
+      expect(result.current.modelOrder?.recommended).toEqual(['public-model'])
+      expect(result.current.groupRatio.default).toBe(1)
+      act(() => setUser({ ...reader, id: 20, group: 'default' }))
+      await waitFor(() => expect(result.current.groupRatio.default).toBe(0.8))
+    } finally {
+      release()
+      unmount()
+      setUser(previous)
+      api.defaults.adapter = originalAdapter
+    }
+  })
+
   it('keeps price, unit and sort controls at the same height as the view switch', () => {
     render(<PricingToolbar {...toolbarProps()} />)
     expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass('h-8')

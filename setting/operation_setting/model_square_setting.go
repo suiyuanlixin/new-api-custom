@@ -9,6 +9,8 @@ import (
 )
 
 const (
+	ModelSquareOptionPrefix = "model_square_setting."
+
 	ModelSquareSortManual = "manual"
 	ModelSquareSortUsage  = "usage"
 	ModelSquareSortMixed  = "mixed"
@@ -43,7 +45,7 @@ func GetModelSquareSetting() *ModelSquareSetting {
 
 // ValidateModelSquareOption rejects model square order values the square cannot use.
 func ValidateModelSquareOption(key, value string) error {
-	setting, ok := strings.CutPrefix(key, "model_square_setting.")
+	setting, ok := strings.CutPrefix(key, ModelSquareOptionPrefix)
 	if !ok {
 		return nil
 	}

@@ -146,6 +146,26 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 	}
 }
 
+// A dashboard request with a scoped PAT at the supplied role (zero is a guest).
+func dashboardScopeRequest(t *testing.T, method, path string, role int, scope string) *http.Request {
+	t.Helper()
+	req := httptest.NewRequest(method, path, nil)
+	if role == 0 {
+		return req
+	}
+	name := strconv.Itoa(role) + "-" + strings.ReplaceAll(scope, ":", "-")
+	user := model.User{Username: name, AffCode: name, Role: role, Group: common.DefaultGroup, Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&user).Error)
+	suffix, err := common.GenerateRandomCharsKey(43)
+	require.NoError(t, err)
+	raw := model.AccessTokenPrefix + suffix
+	token := model.UserAccessToken{Name: name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+	require.NoError(t, token.SetScopes([]string{scope}))
+	require.NoError(t, model.CreateUserAccessToken(user.Id, &token, service.AccessTokenMaxPerUser))
+	req.Header.Set("Authorization", "Bearer "+raw)
+	return req
+}
+
 func TestDashboardPerfMetricsRequiresAdminReadAccess(t *testing.T) {
 	setupRelayRouterTestDB(t)
 	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.PerfMetric{}))
@@ -161,23 +181,37 @@ func TestDashboardPerfMetricsRequiresAdminReadAccess(t *testing.T) {
 		{"admin-log", "log:read", common.RoleAdminUser, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/data/perf-metrics/summary", nil)
-			if tc.role != 0 {
-				user := model.User{Username: tc.name, AffCode: tc.name, Role: tc.role, Group: "default", Status: common.UserStatusEnabled}
-				require.NoError(t, model.DB.Create(&user).Error)
-				suffix, err := common.GenerateRandomCharsKey(43)
-				require.NoError(t, err)
-				raw := model.AccessTokenPrefix + suffix
-				token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
-				require.NoError(t, token.SetScopes([]string{tc.scope}))
-				require.NoError(t, model.CreateUserAccessToken(user.Id, &token, service.AccessTokenMaxPerUser))
-				req.Header.Set("Authorization", "Bearer "+raw)
-			}
+			req := dashboardScopeRequest(t, http.MethodGet, "/api/data/perf-metrics/summary", tc.role, tc.scope)
 			recorder := httptest.NewRecorder()
 			engine.ServeHTTP(recorder, req)
 			assert.Equal(t, tc.want, recorder.Code)
 			assert.Contains(t, recorder.Header().Get("Cache-Control"), "no-store")
 		})
+	}
+}
+
+func TestModelSquareOrderRequiresRootWriteAccess(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	for _, tc := range []struct {
+		role  int
+		scope string
+		want  int
+	}{
+		{0, "", http.StatusUnauthorized},
+		{common.RoleAdminUser, "option:write", http.StatusForbidden},
+		{common.RoleRootUser, "option:read", http.StatusForbidden},
+		// An authorized request reaches order validation (its body is empty).
+		{common.RoleRootUser, "option:write", http.StatusBadRequest},
+	} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodPatch, "/api/option/model_square_order", tc.role, tc.scope))
+		assert.Equal(t, tc.want, rec.Code, rec.Body.String())
+		if tc.want == http.StatusBadRequest {
+			assert.Contains(t, rec.Body.String(), "Invalid model square order setting")
+		}
 	}
 }
 

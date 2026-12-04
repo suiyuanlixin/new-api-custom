@@ -87,7 +87,7 @@ async function renderCatalog(
     )
   }
   client.setQueryData(['notice'], { success: true, data: '' })
-  client.setQueryData(['pricing'], {
+  const pricing = {
     success: true,
     data: (options.models ?? names).map((name, i) => ({
       id: i + 1,
@@ -102,7 +102,10 @@ async function renderCatalog(
     usable_group: {},
     supported_endpoint: {},
     auto_groups: [],
-  })
+  }
+  client.setQueryData(['pricing'], pricing)
+  const user = useAuthStore.getState().auth.user
+  if (user) client.setQueryData(['pricing', user.id, user.group], pricing)
   if (options.ranks) {
     client.setQueryData(
       ['rankings', 'week'],

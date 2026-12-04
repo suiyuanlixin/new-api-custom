@@ -20,7 +20,7 @@ func usablePerfMetricGroups(c *gin.Context) []string {
 	// A non-nil empty list restricts the metrics query to zero groups.
 	groups := make([]string, 0, len(usableGroups))
 	for group := range usableGroups {
-		if group == "auto" || ratio_setting.ContainsGroupRatio(group) {
+		if group == common.AutoGroup || ratio_setting.ContainsGroupRatio(group) {
 			groups = append(groups, group)
 		}
 	}
@@ -32,7 +32,7 @@ func GetPerfMetricsSummary(c *gin.Context) {
 }
 
 func GetDashboardPerfMetricsSummary(c *gin.Context) {
-	getPerfMetricsSummary(c, append(lo.Keys(ratio_setting.GetGroupRatioCopy()), "auto"))
+	getPerfMetricsSummary(c, append(lo.Keys(ratio_setting.GetGroupRatioCopy()), common.AutoGroup))
 }
 
 func getPerfMetricsSummary(c *gin.Context, groups []string) {

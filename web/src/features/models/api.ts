@@ -252,6 +252,13 @@ export async function getModelSquareUsage(
   return res.data
 }
 
+export async function updateModelSquareOrder(
+  options: Record<string, string>
+): Promise<{ success: boolean; message?: string }> {
+  const res = await api.patch('/api/option/model_square_order', { options })
+  return res.data
+}
+
 /**
  * Get prefill groups
  */

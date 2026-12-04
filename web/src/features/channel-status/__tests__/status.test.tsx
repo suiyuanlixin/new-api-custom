@@ -1210,7 +1210,7 @@ it('uses configured catalog vendor icons and model overrides from the pricing AP
   expect(vendorIcon).toHaveAttribute('fill', 'currentColor')
   expect(vendorIcon?.parentElement).toHaveClass('text-foreground')
   expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()
-  expect(get).toHaveBeenCalledWith('/api/pricing')
+  expect(get.mock.calls.some(([url]) => url === '/api/pricing')).toBe(true)
   await userEvent.click(screen.getByRole('combobox', { name: 'Select Model' }))
   await userEvent.click(screen.getByRole('option', { name: 'claude-sonnet-4' }))
   expect(await screen.findByTitle('DeepSeek')).toBeInTheDocument()
