@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ArrowUpDown, Filter } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableViewModeToggle } from '@/components/data-table'
@@ -33,6 +33,7 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -47,6 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   getSortLabels,
   SORT_OPTIONS,
+  MODEL_ORDER_SORTS,
   type SortOption,
   type ViewMode,
 } from '../constants'
@@ -92,6 +94,16 @@ export function PricingToolbar(props: PricingToolbarProps) {
   const sortOptions = Object.values(SORT_OPTIONS).filter(
     (value) => value !== SORT_OPTIONS.WEEKLY_LEADERS || props.hasWeeklyLeaders
   )
+  const sortGroups = [
+    sortOptions.filter(
+      (value) =>
+        value === SORT_OPTIONS.WEEKLY_LEADERS || MODEL_ORDER_SORTS.has(value)
+    ),
+    sortOptions.filter(
+      (value) =>
+        value !== SORT_OPTIONS.WEEKLY_LEADERS && !MODEL_ORDER_SORTS.has(value)
+    ),
+  ]
 
   return (
     <div className='editorial-section py-3'>
@@ -164,16 +176,27 @@ export function PricingToolbar(props: PricingToolbarProps) {
               <span>{sortLabels[props.sortBy]}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-44'>
-              <DropdownMenuRadioGroup
-                value={props.sortBy}
-                onValueChange={(value: SortOption) => props.onSortChange(value)}
-              >
-                {sortOptions.map((value) => (
-                  <DropdownMenuRadioItem key={value} value={value} closeOnClick>
-                    {sortLabels[value]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
+              {sortGroups.map((group, index) => (
+                <Fragment key={group[0]}>
+                  {index > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuRadioGroup
+                    value={props.sortBy}
+                    onValueChange={(value: SortOption) =>
+                      props.onSortChange(value)
+                    }
+                  >
+                    {group.map((value) => (
+                      <DropdownMenuRadioItem
+                        key={value}
+                        value={value}
+                        closeOnClick
+                      >
+                        {sortLabels[value]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </Fragment>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
 

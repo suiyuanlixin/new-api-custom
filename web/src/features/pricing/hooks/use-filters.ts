@@ -32,7 +32,12 @@ import {
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
-import type { CatalogPodium, PricingModel, TokenUnit } from '../types'
+import type {
+  CatalogPodium,
+  ModelOrder,
+  PricingModel,
+  TokenUnit,
+} from '../types'
 
 type FilterState = {
   search?: string
@@ -54,7 +59,11 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[], podium: CatalogPodium) {
+export function useFilters(
+  models: PricingModel[],
+  podium: CatalogPodium,
+  modelOrder?: ModelOrder
+) {
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
@@ -165,12 +174,14 @@ export function useFilters(models: PricingModel[], podium: CatalogPodium) {
         endpointType: endpointTypeFilter,
         tag: tagFilter,
         sortBy,
+        modelOrder,
       },
       podium
     )
   }, [
     models,
     podium,
+    modelOrder,
     debouncedSearchInput,
     vendorFilter,
     groupFilter,

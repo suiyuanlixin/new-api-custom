@@ -140,6 +140,9 @@ describe('group settings workspace', () => {
       .getByRole('button', { name: 'Rules for 42' })
       .closest('[data-slot=collapsible]')
     expect(rules).not.toBeNull()
+    const trigger = screen.getByRole('button', { name: 'Rules for 42' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await user.click(trigger)
     await user.click(
       within(rules as HTMLElement).getByRole('button', {
         name: 'Add ratio override',

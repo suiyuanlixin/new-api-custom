@@ -20,6 +20,7 @@ import { compareCatalogNames } from '@/lib/catalog-sorting'
 
 import {
   SORT_OPTIONS,
+  MODEL_ORDER_SORTS,
   FILTER_ALL,
   QUOTA_TYPES,
   QUOTA_TYPE_VALUES,
@@ -27,7 +28,7 @@ import {
   type QuotaTypeOption,
   type SortOption,
 } from '../constants'
-import type { CatalogPodium, PricingModel } from '../types'
+import type { CatalogPodium, ModelOrder, PricingModel } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
 import { visitExpression } from './billing-expression/types'
 import {
@@ -191,12 +192,32 @@ function getSortPrice(
   return calculateTokenPrice(model, kind, 1)
 }
 
+function compareModelNames(a: PricingModel, b: PricingModel): number {
+  return compareCatalogNames(a.model_name || '', b.model_name || '')
+}
+
+/**
+ * Orders models for the usage sorts of the model square: most used first,
+ * equal usage in plain string order like the server's list, and models
+ * without usage by name like the rest of the square.
+ */
+export function compareModelUsage(
+  a: { name: string; usage: number },
+  b: { name: string; usage: number }
+): number {
+  if (a.usage !== b.usage) return b.usage - a.usage
+  if (a.usage === 0) return a.name.localeCompare(b.name)
+  if (a.name === b.name) return 0
+  return a.name < b.name ? -1 : 1
+}
+
 /**
  * Sort models by specified option
  */
 export function sortModels(
   models: PricingModel[],
   sortBy: string,
+  modelOrder?: ModelOrder,
   podium?: CatalogPodium
 ): PricingModel[] {
   const sorted = [...models]
@@ -216,6 +237,18 @@ export function sortModels(
       }
       return priceSort.dir * (priceA - priceB)
     })
+    return sorted
+  }
+
+  if (MODEL_ORDER_SORTS.has(sortBy)) {
+    // Models missing from the order follow it by name
+    const order = modelOrder?.[sortBy as keyof ModelOrder] ?? []
+    const rank = new Map(order.map((name, index) => [name, index]))
+    sorted.sort(
+      (a, b) =>
+        (rank.get(a.model_name) ?? order.length) -
+          (rank.get(b.model_name) ?? order.length) || compareModelNames(a, b)
+    )
     return sorted
   }
 
@@ -244,6 +277,7 @@ export function filterAndSortModels(
     endpointType: string
     tag: string
     sortBy: string
+    modelOrder?: ModelOrder
   },
   podium?: CatalogPodium
 ): PricingModel[] {
@@ -253,7 +287,7 @@ export function filterAndSortModels(
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
-  return sortModels(result, filters.sortBy, podium)
+  return sortModels(result, filters.sortBy, filters.modelOrder, podium)
 }
 
 /**

@@ -883,9 +883,9 @@ describe('comparison price items', () => {
       'Input',
       'Output',
       'Cache Read',
-      'Cache Write (5m)',
-      'Cache Write (1h)',
-      'Cache Write (12h)',
+      'Cache Write',
+      'Cache Write (Claude 1h)',
+      'Cache Write (GPT 12h)',
       'Image Cache',
       'Image Out',
     ]) {
