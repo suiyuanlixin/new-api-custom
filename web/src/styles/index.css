@@ -26,13 +26,15 @@ For commercial licensing, please contact support@quantumnous.com
 @import './theme-presets.css';
 
 /* The regional UI subsets omit U+24C5. Keep it and the tabular digits in
- * one face, even in plain strings, native inputs and canvas labels. */
+ * one face, even in plain strings, native inputs and canvas labels.
+ * Keep the digit-pair spacing enabled at small sizes without changing other faces. */
 @font-face {
   font-family: 'Noto Site Figures';
   src: url('../assets/fonts/noto-sans-sc-figures.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
+  font-feature-settings: 'kern' 1;
   unicode-range:
     U+0024, U+002B-002E, U+0030-0039, U+00A0, U+00A5, U+20AC, U+2212, U+24C5,
     U+FFE5;

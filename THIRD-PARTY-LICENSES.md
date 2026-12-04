@@ -341,8 +341,10 @@ License, Version 1.1. The full license text is available at:
 https://openfontlicense.org/open-font-license-official-text/
 
 The bundled `noto-sans-sc-figures.woff2` is the Google Fonts Noto Sans SC variable
-subset for site figures (100–900), with an extra 0.25 em of right-side spacing on U+24C5 only. Its SHA-256 is
-`79a4402cd1c3295b4b2e32e7efccba29312441ce860ca3d3575325bac37f3c82`.
+subset for site figures (100–900). U+24C5 keeps its symmetric advance; the
+OpenType `kern` feature adds 0.25 em only between U+24C5 and a following
+digit or decimal point, or between a preceding digit and U+24C5. Its SHA-256 is
+`522d42addeb63e00634e2fbec0e0a0738b33d1719deccd4e8dd52dc7053ef48f`.
 The Noto notices and full license text ship in `web/public/licenses/`.
 
 When distributing font files, preserve the OFL license text, copyright notices,
