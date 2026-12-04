@@ -133,7 +133,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
       </div>
       <span
         className={cn(
-          'inline-flex shrink-0 items-center gap-0.5 font-mono text-xs font-semibold tabular-nums',
+          'inline-flex shrink-0 items-center gap-0.5 numeric-value text-xs font-semibold',
           props.intent === 'up' ? 'text-success' : 'text-destructive'
         )}
       >

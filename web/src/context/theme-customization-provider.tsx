@@ -29,13 +29,10 @@ import {
   CONTENT_LAYOUT_VALUES,
   type ContentLayout,
   DEFAULT_THEME_CUSTOMIZATION,
-  resolveThemeFont,
-  THEME_FONT_VALUES,
   THEME_PRESET_VALUES,
   THEME_RADIUS_VALUES,
   THEME_SCALE_VALUES,
   type ThemeCustomization,
-  type ThemeFont,
   type ThemePreset,
   type ThemeRadius,
   type ThemeScale,
@@ -61,7 +58,6 @@ type ThemeCustomizationContextType = {
   defaults: ThemeCustomization
   customization: ThemeCustomization
   setPreset: (preset: ThemePreset) => void
-  setFont: (font: ThemeFont) => void
   setRadius: (radius: ThemeRadius) => void
   setScale: (scale: ThemeScale) => void
   setContentLayout: (contentLayout: ContentLayout) => void
@@ -76,7 +72,6 @@ const FALLBACK_CONTEXT: ThemeCustomizationContextType = {
   defaults: DEFAULT_THEME_CUSTOMIZATION,
   customization: DEFAULT_THEME_CUSTOMIZATION,
   setPreset: () => {},
-  setFont: () => {},
   setRadius: () => {},
   setScale: () => {},
   setContentLayout: () => {},
@@ -94,13 +89,6 @@ export function ThemeCustomizationProvider(props: {
       THEME_STORAGE_KEYS.preset,
       THEME_PRESET_VALUES,
       DEFAULT_THEME_CUSTOMIZATION.preset
-    )
-  )
-  const [font, _setFont] = useState<ThemeFont>(() =>
-    readThemePreference<ThemeFont>(
-      THEME_STORAGE_KEYS.font,
-      THEME_FONT_VALUES,
-      DEFAULT_THEME_CUSTOMIZATION.font
     )
   )
   const [radius, _setRadius] = useState<ThemeRadius>(() =>
@@ -134,12 +122,6 @@ export function ThemeCustomizationProvider(props: {
     )
   }, [preset])
 
-  // Resolve Auto into the preset font or the browser's sans-serif while
-  // keeping an explicit Sans choice distinct from that browser fallback.
-  useEffect(() => {
-    applyAttribute('data-theme-font', resolveThemeFont(font, preset))
-  }, [font, preset])
-
   useEffect(() => {
     applyAttribute(
       'data-theme-radius',
@@ -163,14 +145,6 @@ export function ThemeCustomizationProvider(props: {
     writeThemePreference(
       THEME_STORAGE_KEYS.preset,
       value === DEFAULT_THEME_CUSTOMIZATION.preset ? null : value
-    )
-  }, [])
-
-  const setFont = useCallback((value: ThemeFont) => {
-    _setFont(value)
-    writeThemePreference(
-      THEME_STORAGE_KEYS.font,
-      value === DEFAULT_THEME_CUSTOMIZATION.font ? null : value
     )
   }, [])
 
@@ -200,18 +174,16 @@ export function ThemeCustomizationProvider(props: {
 
   const resetCustomization = useCallback(() => {
     setPreset(DEFAULT_THEME_CUSTOMIZATION.preset)
-    setFont(DEFAULT_THEME_CUSTOMIZATION.font)
     setRadius(DEFAULT_THEME_CUSTOMIZATION.radius)
     setScale(DEFAULT_THEME_CUSTOMIZATION.scale)
     setContentLayout(DEFAULT_THEME_CUSTOMIZATION.contentLayout)
-  }, [setPreset, setFont, setRadius, setScale, setContentLayout])
+  }, [setPreset, setRadius, setScale, setContentLayout])
 
   const value = useMemo<ThemeCustomizationContextType>(
     () => ({
       defaults: DEFAULT_THEME_CUSTOMIZATION,
-      customization: { preset, font, radius, scale, contentLayout },
+      customization: { preset, radius, scale, contentLayout },
       setPreset,
-      setFont,
       setRadius,
       setScale,
       setContentLayout,
@@ -219,12 +191,10 @@ export function ThemeCustomizationProvider(props: {
     }),
     [
       preset,
-      font,
       radius,
       scale,
       contentLayout,
       setPreset,
-      setFont,
       setRadius,
       setScale,
       setContentLayout,

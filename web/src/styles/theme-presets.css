@@ -486,11 +486,6 @@ For commercial licensing, please contact support@quantumnous.com
   --skeleton-highlight: oklch(0.96 0.006 92);
 
   --radius: 0.625rem;
-
-  /* Default typography for the Anthropic preset is the editorial serif.
-   * Users can override this with the Font axis (`data-theme-font='sans'`).
-   * The `--font-serif` token itself is declared once in theme.css. */
-  --font-body: var(--font-serif);
 }
 .dark [data-theme-preset='anthropic'] {
   /* Warm near-black product surfaces, not pure black — keeps the editorial
@@ -534,25 +529,6 @@ For commercial licensing, please contact support@quantumnous.com
 
   --skeleton-base: oklch(0.305 0.004 60);
   --skeleton-highlight: oklch(0.41 0.004 60);
-}
-
-/* ── Font axis ────────────────────────────────────────────────────────────
- * Mirrors how `data-theme-radius` overrides a preset's default radius:
- * presets may set `--font-body` (Anthropic → serif), and the user's
- * explicit Font choice wins because these blocks sit AFTER preset blocks.
- *
- * Auto resolves to the browser's sans-serif unless a preset specifies a
- * font. Explicit Sans also updates `font-sans` utilities to Public Sans. */
-[data-theme-font='system'] {
-  --font-body: var(--font-ui-sans);
-}
-[data-theme-font='sans'] {
-  --font-display: var(--font-public-sans);
-  --font-ui-sans: var(--font-public-sans);
-  --font-body: var(--font-ui-sans);
-}
-[data-theme-font='serif'] {
-  --font-body: var(--font-serif);
 }
 
 /* ── Border radius ────────────────────────────────────────────────────── */

@@ -81,7 +81,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
               variant='success'
               label={`${status.latency}${t('ms')}`}
               className={cn(
-                'font-mono font-medium',
+                'numeric-value font-medium',
                 getLatencyColorClass(status.latency)
               )}
               copyable={false}

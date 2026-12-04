@@ -61,7 +61,7 @@ function StatCard(props: {
       </span>
       <span
         className={cn(
-          'text-foreground font-mono text-lg font-semibold tabular-nums',
+          'text-foreground numeric-value text-lg font-semibold',
           props.valueClassName
         )}
       >

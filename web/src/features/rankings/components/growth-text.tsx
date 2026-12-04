@@ -34,7 +34,7 @@ export function GrowthText(props: GrowthTextProps) {
     return (
       <span
         className={cn(
-          'text-muted-foreground/80 font-mono tabular-nums',
+          'text-muted-foreground/80 numeric-value',
           props.className
         )}
       >
@@ -46,7 +46,7 @@ export function GrowthText(props: GrowthTextProps) {
   return (
     <span
       className={cn(
-        'font-mono tabular-nums',
+        'numeric-value',
         isUp ? 'text-success' : 'text-destructive',
         props.className
       )}

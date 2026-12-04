@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useEffect, useState } from 'react'
 
+import { useFontRevision } from '@/context/font-provider'
 import { useTheme } from '@/context/theme-provider'
 
 import { useThemeValue } from './theme-color'
@@ -31,18 +32,19 @@ let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
 > | null = null
 
-// Canvas cannot resolve CSS variables, nor does its text inherit from <body>.
-function readChartFont() {
-  return getComputedStyle(document.body).fontFamily
+// Canvas cannot resolve CSS variables or inherit the body's font on its own.
+function readChartTypography() {
+  return {
+    family: getComputedStyle(document.body).fontFamily,
+    language: document.documentElement.lang,
+  }
 }
 
 export function useChartTheme() {
   const { resolvedTheme } = useTheme()
   const [themeReady, setThemeReady] = useState(false)
-  const fontFamily = useThemeValue(readChartFont, {
-    root: 'lang',
-    body: 'data-theme-font',
-  })
+  const font = useThemeValue(readChartTypography, { root: 'lang' })
+  const revision = useFontRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -66,8 +68,8 @@ export function useChartTheme() {
 
   return {
     // VChart caches text metrics on its canvas; remount if the actual face changes.
-    themeKey: `${resolvedTheme}:${fontFamily}`,
-    themeReady: themeReady && Boolean(fontFamily),
-    chartTheme: { type: resolvedTheme, fontFamily },
+    themeKey: `${resolvedTheme}:${font?.language}:${font?.family}:${revision}`,
+    themeReady: themeReady && Boolean(font?.family),
+    chartTheme: { type: resolvedTheme, fontFamily: font?.family },
   }
 }

@@ -106,7 +106,7 @@ function FilterChip(props: {
       )}
       <span className='truncate'>{props.option.label}</span>
       {(props.option.suffix || props.option.count != null) && (
-        <span className='text-muted-foreground font-mono text-xs tabular-nums'>
+        <span className='text-muted-foreground numeric-value text-xs'>
           {props.option.suffix ?? props.option.count}
         </span>
       )}

@@ -190,7 +190,7 @@ export const ContextContentHeader = ({
         <>
           <div className='flex items-center justify-between gap-3 text-xs'>
             <p>{displayPct}</p>
-            <p className='text-muted-foreground font-mono'>
+            <p className='text-muted-foreground numeric-value'>
               {used} / {total}
             </p>
           </div>

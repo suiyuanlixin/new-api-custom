@@ -153,7 +153,7 @@ function DataTableFacetedFilterInner<TData, TValue>({
                       {t(option.label)}
                     </span>
                     {typeof option.count === 'number' || count ? (
-                      <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
+                      <span className='text-muted-foreground numeric-value ms-auto flex h-4 min-w-4 items-center justify-center text-xs'>
                         {count}
                       </span>
                     ) : null}

@@ -142,7 +142,7 @@ describe('log cost display', () => {
     expect(amount.closest('[data-slot="status-badge"]')).toHaveClass(
       'border',
       'rounded-full',
-      'tabular-nums'
+      'numeric-value'
     )
     expect(rendered.container.firstElementChild).toHaveClass('inline-flex')
     expect(rendered.container.firstElementChild).not.toHaveClass('flex-col')

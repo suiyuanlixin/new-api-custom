@@ -368,7 +368,7 @@ export function useCommonLogsColumns(
 
           return (
             <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate font-mono text-xs tabular-nums'>
+              <span className='numeric-value truncate text-xs'>
                 {formatTimestampToDate(timestamp)}
               </span>
               <StatusBadge
@@ -755,7 +755,7 @@ export function useCommonLogsColumns(
 
           return (
             <div className='flex flex-col gap-0.5'>
-              <span className='font-mono text-xs font-medium tabular-nums'>
+              <span className='numeric-value text-xs font-medium'>
                 {promptTokens.toLocaleString()} /{' '}
                 {completionTokens.toLocaleString()}
               </span>

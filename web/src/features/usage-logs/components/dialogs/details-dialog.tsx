@@ -370,7 +370,7 @@ function BillingBreakdown(props: {
   return (
     <DetailSection label={t('Billing Details')}>
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} mono />
+        <DetailRow key={row.label} label={row.label} value={row.value} />
       ))}
       {usageFacts.length > 0 && (
         <>
@@ -387,11 +387,7 @@ function BillingBreakdown(props: {
           ))}
         </>
       )}
-      <DetailRow
-        label={t('Total Cost')}
-        value={formatLogQuota(log.quota)}
-        mono
-      />
+      <DetailRow label={t('Total Cost')} value={formatLogQuota(log.quota)} />
     </DetailSection>
   )
 }
@@ -486,7 +482,7 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
   return (
     <DetailSection label={t('Token Breakdown')}>
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} mono />
+        <DetailRow key={row.label} label={row.label} value={row.value} />
       ))}
       {other.billing_tokens && (
         <div
@@ -505,7 +501,6 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
                 key={variable.key}
                 label={t(variable.shortLabel)}
                 value={count.toLocaleString()}
-                mono
               />
             )
           })}
@@ -878,12 +873,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
             <DetailRow
               label={t('Original value')}
               value={String(other.admin_info.quota_saturation.original)}
-              mono
             />
             <DetailRow
               label={t('Clamped to')}
               value={String(other.admin_info.quota_saturation.clamped)}
-              mono
             />
             <DetailRow
               label={t('Operation')}
@@ -927,7 +920,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
             <DetailRow
               label={t('Fee Amount')}
               value={formatLogQuota(other.fee_quota ?? props.log.quota)}
-              mono
             />
           </DetailSection>
         )}
@@ -1144,28 +1136,24 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <DetailRow
                 label={t('Audio Input')}
                 value={formatTokens(other.audio_input)}
-                mono
               />
             )}
             {other.audio_output != null && other.audio_output > 0 && (
               <DetailRow
                 label={t('Audio Output')}
                 value={formatTokens(other.audio_output)}
-                mono
               />
             )}
             {other.text_input != null && other.text_input > 0 && (
               <DetailRow
                 label={t('Text Input')}
                 value={formatTokens(other.text_input)}
-                mono
               />
             )}
             {other.text_output != null && other.text_output > 0 && (
               <DetailRow
                 label={t('Text Output')}
                 value={formatTokens(other.text_output)}
-                mono
               />
             )}
           </DetailSection>
@@ -1342,7 +1330,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <DetailRow
                 label={t('Pre-consumed')}
                 value={formatLogQuota(other.subscription_pre_consumed)}
-                mono
               />
             )}
             {other.subscription_post_delta != null &&
@@ -1350,21 +1337,18 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 <DetailRow
                   label={t('Post Delta')}
                   value={formatLogQuota(other.subscription_post_delta)}
-                  mono
                 />
               )}
             {other.subscription_consumed != null && (
               <DetailRow
                 label={t('Final Consumed')}
                 value={formatLogQuota(other.subscription_consumed)}
-                mono
               />
             )}
             {other.subscription_remain != null && (
               <DetailRow
                 label={t('Remaining')}
                 value={`${formatLogQuota(other.subscription_remain)}${other.subscription_total != null ? ` / ${formatLogQuota(other.subscription_total)}` : ''}`}
-                mono
               />
             )}
           </DetailSection>

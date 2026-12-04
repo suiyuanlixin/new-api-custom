@@ -95,7 +95,7 @@ function ModelList(props: {
               : 'flex items-center gap-3 py-2.5'
           }
         >
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
+          <span className='text-muted-foreground/80 numeric-value w-6 shrink-0 text-right text-xs'>
             {row.rank}.
           </span>
           <span
@@ -137,8 +137,8 @@ function ModelList(props: {
             <div
               className={
                 compact
-                  ? 'text-foreground font-mono text-xs font-semibold tabular-nums'
-                  : 'text-foreground font-mono text-sm font-semibold tabular-nums'
+                  ? 'text-foreground numeric-value text-xs font-semibold'
+                  : 'text-foreground numeric-value text-sm font-semibold'
               }
             >
               {formatTokens(row.total_tokens)}

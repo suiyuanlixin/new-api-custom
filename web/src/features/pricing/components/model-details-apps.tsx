@@ -51,7 +51,7 @@ function RankBadge(props: { rank: number }) {
     <Badge
       variant='secondary'
       className={cn(
-        'size-7 shrink-0 p-0 font-mono text-xs font-bold tabular-nums',
+        'size-7 shrink-0 p-0 numeric-value text-xs font-bold',
         'bg-muted text-muted-foreground',
         rank === 1 &&
           'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
@@ -76,7 +76,7 @@ function GrowthChip(props: { value: number }) {
     <Badge
       variant='secondary'
       className={cn(
-        'bg-muted text-muted-foreground gap-0.5 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums',
+        'bg-muted text-muted-foreground gap-0.5 px-1.5 py-0.5 numeric-value text-[11px] font-semibold',
         isUp && 'bg-success/10 text-success',
         isDown && 'bg-destructive/10 text-destructive'
       )}
@@ -125,7 +125,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
           <div className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
             {t('Tracked apps')}
           </div>
-          <div className='text-foreground mt-1 font-mono text-lg font-semibold tabular-nums'>
+          <div className='text-foreground numeric-value mt-1 text-lg font-semibold'>
             {apps.length}
           </div>
           <p className='text-muted-foreground/70 text-[11px]'>
@@ -136,7 +136,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
           <div className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
             {t('Monthly tokens')}
           </div>
-          <div className='text-foreground mt-1 font-mono text-lg font-semibold tabular-nums'>
+          <div className='text-foreground numeric-value mt-1 text-lg font-semibold'>
             {COMPACT_NUMBER.format(totalMonthlyTokens)}
           </div>
           <p className='text-muted-foreground/70 text-[11px]'>
@@ -208,7 +208,7 @@ export function ModelDetailsApps(props: { model: PricingModel }) {
             id: 'monthly-tokens',
             header: t('Monthly tokens'),
             className: tableStyles.compactHeaderCellRight,
-            cellClassName: cn(tableStyles.compactNumericCell, 'tabular-nums'),
+            cellClassName: tableStyles.compactNumericCell,
             cell: (app) => formatTokenVolume(app.monthly_tokens),
           },
           {

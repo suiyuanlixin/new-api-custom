@@ -122,25 +122,18 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             label={t('Action')}
             value={t(taskActionMapper.getLabel(props.log.action))}
           />
-          <DetailRow
-            label={t('Progress')}
-            value={props.log.progress || '-'}
-            mono
-          />
+          <DetailRow label={t('Progress')} value={props.log.progress || '-'} />
           <DetailRow
             label={t('Submit Time')}
             value={formatTaskTimestamp(props.log.submit_time)}
-            mono
           />
           <DetailRow
             label={t('Start Time')}
             value={formatTaskTimestamp(props.log.start_time)}
-            mono
           />
           <DetailRow
             label={t('Finish Time')}
             value={formatTaskTimestamp(props.log.finish_time)}
-            mono
           />
           {properties?.origin_model_name ? (
             <DetailRow
@@ -188,7 +181,6 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             <DetailRow
               label={t('Quota')}
               value={formatLogQuota(props.log.quota)}
-              mono
             />
             {props.log.admin_info?.request_id ? (
               <DetailRow

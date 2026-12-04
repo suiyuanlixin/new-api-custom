@@ -115,7 +115,7 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
                 aria-hidden
               />
             </TooltipTrigger>
-            <TooltipContent side='top' className='font-mono text-xs'>
+            <TooltipContent side='top' className='numeric-value text-xs'>
               <div className='font-medium'>{day.date}</div>
               <div>{formatUptimePct(day.uptime_pct)}</div>
               {day.outage_minutes > 0 && (
@@ -130,7 +130,7 @@ export function UptimeSparkline(props: UptimeSparklineProps) {
       {showOverall && (
         <span
           className={cn(
-            'font-mono text-sm font-semibold tabular-nums',
+            'numeric-value text-sm font-semibold',
             getSuccessRateTextClass(overall)
           )}
         >

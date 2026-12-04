@@ -58,7 +58,7 @@ export function ModelComparisonPriceCases(props: {
           >
             <span
               data-comparison-price
-              className='block font-mono text-lg font-semibold tabular-nums'
+              className='numeric-value block text-lg font-semibold'
             >
               {item.formatted}
             </span>

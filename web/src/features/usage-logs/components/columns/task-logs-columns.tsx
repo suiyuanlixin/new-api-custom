@@ -99,11 +99,11 @@ export function useTaskLogsColumns(
 
           return (
             <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate font-mono text-xs tabular-nums'>
+              <span className='numeric-value truncate text-xs'>
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground/60 truncate font-mono text-[11px] tabular-nums'>
+                <span className='text-muted-foreground/60 numeric-value truncate text-[11px]'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (

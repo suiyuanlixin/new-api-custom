@@ -1253,7 +1253,7 @@ export function useChannelsColumns(
                   }
                 />
                 <TooltipContent side='top'>
-                  <p className='font-mono text-sm'>{fullDate}</p>
+                  <p className='numeric-value text-sm'>{fullDate}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

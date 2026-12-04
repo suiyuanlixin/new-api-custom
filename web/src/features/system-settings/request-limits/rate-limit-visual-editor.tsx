@@ -161,7 +161,7 @@ export function RateLimitVisualEditor({
             className: 'text-right',
             cellClassName: 'text-right',
             cell: (limit) => (
-              <span className='font-mono'>
+              <span className='numeric-value'>
                 {limit.maxRequests === 0
                   ? t('Unlimited')
                   : limit.maxRequests.toLocaleString()}
@@ -174,7 +174,7 @@ export function RateLimitVisualEditor({
             className: 'text-right',
             cellClassName: 'text-right',
             cell: (limit) => (
-              <span className='font-mono'>
+              <span className='numeric-value'>
                 {limit.maxSuccess.toLocaleString()}
               </span>
             ),

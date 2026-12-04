@@ -20,6 +20,8 @@ import i18n from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
+import { loadRegionalFont } from '@/config/fonts'
+
 import { convertDetectedLanguage, toIntlLocale } from './languages'
 import en from './locales/en.json'
 import fr from './locales/fr.json'
@@ -43,8 +45,11 @@ i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .on('languageChanged', (language) => {
-    document.documentElement.lang =
-      toIntlLocale(i18n.resolvedLanguage || language) ?? 'en'
+    const locale = toIntlLocale(i18n.resolvedLanguage || language) ?? 'en'
+    document.documentElement.lang = locale
+    void loadRegionalFont(locale).catch(() => {
+      // System CJK fallbacks keep the UI usable if a chunk cannot load.
+    })
   })
   .init({
     resources,

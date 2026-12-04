@@ -238,7 +238,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
                       Number.isFinite(value) && value >= 0 ? value : 0
                     )
                   }}
-                  className='font-mono'
+                  className='numeric-value'
                 />
                 <span className='text-muted-foreground shrink-0 text-xs'>
                   {taskUsageUnitLabel(
@@ -551,7 +551,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                     },
                                   })
                                 }}
-                                className='font-mono'
+                                className='numeric-value'
                               />
                               <span className='text-muted-foreground shrink-0 text-xs'>
                                 {(props.currency ?? getPointsUnit(t)).symbol}/
@@ -593,7 +593,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                     : 0,
                               })
                             }}
-                            className='font-mono'
+                            className='numeric-value'
                           />
                           <span className='text-muted-foreground shrink-0 text-xs'>
                             {(props.currency ?? getPointsUnit(t)).symbol}/

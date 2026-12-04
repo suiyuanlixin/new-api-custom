@@ -92,7 +92,7 @@ export function createTimestampColumn<T>(config: {
         return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
       return (
-        <span className='font-mono text-xs tabular-nums'>
+        <span className='numeric-value text-xs'>
           {formatTimestampToDate(timestamp, unit)}
         </span>
       )
@@ -152,7 +152,7 @@ export function createDurationColumn<T>(config: {
           variant={variant}
           size='sm'
           copyable={false}
-          className={cn('font-mono', durationBgMap[variant])}
+          className={cn('numeric-value', durationBgMap[variant])}
         />
       )
     },
@@ -265,7 +265,7 @@ export function createProgressColumn<T>(config: {
         return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
       return (
-        <span className='border-border/60 bg-muted/30 inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-xs'>
+        <span className='border-border/60 bg-muted/30 numeric-value inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs'>
           {progress}
         </span>
       )

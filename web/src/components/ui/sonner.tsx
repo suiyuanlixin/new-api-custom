@@ -76,6 +76,7 @@ const Toaster = (props: ToasterProps) => {
       }}
       style={
         {
+          fontFamily: 'var(--font-body)',
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',

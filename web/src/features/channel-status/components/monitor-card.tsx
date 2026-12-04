@@ -78,7 +78,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             <Zap className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Probe response time')}</span>
           </dt>
-          <dd className='font-mono text-sm font-semibold tabular-nums'>
+          <dd className='numeric-value text-sm font-semibold'>
             {hasPing ? (
               <>
                 {formatNumber(latest.ping, locale)}{' '}
@@ -96,7 +96,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
           </dt>
-          <dd className='font-mono text-sm font-semibold tabular-nums'>
+          <dd className='numeric-value text-sm font-semibold'>
             {hasTime ? (
               <time dateTime={latest.time}>
                 {new Date(latest.time).toLocaleTimeString(locale)}
@@ -111,7 +111,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             <Activity className='size-3 shrink-0' aria-hidden='true' />
             {t('24h uptime')}
           </dt>
-          <dd className='font-mono text-2xl leading-none font-semibold tabular-nums'>
+          <dd className='numeric-value text-2xl leading-none font-semibold'>
             {hasUptime ? percent.format(monitor.uptime) : '—'}
           </dd>
         </div>

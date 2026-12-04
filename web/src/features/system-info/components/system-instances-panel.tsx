@@ -214,7 +214,7 @@ function ResourceCell(props: ResourceCellProps) {
   const content = (
     <div className='flex items-center gap-2'>
       <RingProgress percent={percent} />
-      <span className='font-mono text-[11px] tabular-nums'>
+      <span className='numeric-value text-[11px]'>
         {formatPercent(props.value)}
       </span>
     </div>
@@ -500,19 +500,19 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             <span className='text-muted-foreground'>
                               {t('Used')}
                             </span>
-                            <span className='font-mono'>
+                            <span className='numeric-value'>
                               {formatBytes(storage.used_bytes)}
                             </span>
                             <span className='text-muted-foreground'>
                               {t('Free')}
                             </span>
-                            <span className='font-mono'>
+                            <span className='numeric-value'>
                               {formatBytes(storage.free_bytes)}
                             </span>
                             <span className='text-muted-foreground'>
                               {t('Total')}
                             </span>
-                            <span className='font-mono'>
+                            <span className='numeric-value'>
                               {formatBytes(storage.total_bytes)}
                             </span>
                           </div>

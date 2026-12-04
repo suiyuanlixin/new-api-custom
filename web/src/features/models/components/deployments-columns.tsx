@@ -235,7 +235,7 @@ export function useDeploymentsColumns(opts: {
           ts = Number(row.original.created_at)
         }
         return (
-          <div className='min-w-[140px] font-mono text-sm'>
+          <div className='numeric-value min-w-[140px] text-sm'>
             {formatTimestampToDate(ts)}
           </div>
         )

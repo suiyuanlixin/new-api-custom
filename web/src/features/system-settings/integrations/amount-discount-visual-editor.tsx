@@ -153,7 +153,7 @@ export function AmountDiscountVisualEditor({
                 id: 'amount',
                 header: t('Recharge Amount'),
                 cell: (discount) => (
-                  <span className='font-mono text-sm'>
+                  <span className='numeric-value text-sm'>
                     {formatBaseBillingAmount(discount.amount)}
                   </span>
                 ),
@@ -173,7 +173,7 @@ export function AmountDiscountVisualEditor({
                 cell: (discount) => (
                   <StatusBadge
                     variant={discount.discountRate < 1 ? 'info' : 'neutral'}
-                    className='font-mono'
+                    className='numeric-value'
                     copyable={false}
                   >
                     {formatPercentage(discount.discountRate)} {t('off')}
@@ -204,12 +204,12 @@ export function AmountDiscountVisualEditor({
               <div key={discount.amount} className='p-4'>
                 <div className='mb-3 flex items-start justify-between'>
                   <div className='flex-1'>
-                    <div className='mb-2 font-mono text-base font-medium'>
+                    <div className='numeric-value mb-2 text-base font-medium'>
                       {formatBaseBillingAmount(discount.amount)}
                     </div>
                     <StatusBadge
                       variant={discount.discountRate < 1 ? 'info' : 'neutral'}
-                      className='font-mono'
+                      className='numeric-value'
                       copyable={false}
                     >
                       {formatPercentage(discount.discountRate)} {t('off')}

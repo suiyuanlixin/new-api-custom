@@ -352,7 +352,7 @@ export function PaymentMethodsVisualEditor({
                 header: t('Min Top-up'),
                 cell: (method) =>
                   method.min_topup ? (
-                    <span className='font-mono text-sm'>
+                    <span className='numeric-value text-sm'>
                       {method.min_topup}
                     </span>
                   ) : (
@@ -452,7 +452,9 @@ export function PaymentMethodsVisualEditor({
                         <span className='text-muted-foreground min-w-20'>
                           {t('Min Top-up:')}
                         </span>
-                        <span className='font-mono'>{method.min_topup}</span>
+                        <span className='numeric-value'>
+                          {method.min_topup}
+                        </span>
                       </div>
                     )}
                   </div>

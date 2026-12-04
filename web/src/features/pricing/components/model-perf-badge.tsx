@@ -93,7 +93,7 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
             className='text-muted-foreground flex items-center justify-between gap-1 text-[11px] leading-4'
           >
             <span>{t('Status')}</span>
-            <span className='font-mono'>
+            <span className='numeric-value'>
               {hasSuccessRate ? `${successRate.toFixed(2)}%` : '—'}
             </span>
           </dt>
@@ -123,7 +123,7 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
           <dt className='text-muted-foreground text-[11px] leading-4'>
             {t('Latency short')}
           </dt>
-          <dd className='mt-1 font-mono whitespace-nowrap'>
+          <dd className='numeric-value mt-1 whitespace-nowrap'>
             {latencyText === '—' ? '—s' : latencyText}
           </dd>
         </div>
@@ -131,7 +131,7 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
           <dt className='text-muted-foreground text-[11px] leading-4'>
             {t('Throughput short')}
           </dt>
-          <dd className='mt-1 font-mono whitespace-nowrap'>
+          <dd className='numeric-value mt-1 whitespace-nowrap'>
             {throughputText === '—' ? '—t/s' : throughputText}
           </dd>
         </div>

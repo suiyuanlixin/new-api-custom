@@ -16,10 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { FontProvider } from '@/context/font-provider'
+
 import { resolveThemeColor, useThemeColor } from '../theme-color'
+import { useChartTheme } from '../use-chart-theme'
+
+vi.mock('@visactor/vchart', () => ({
+  ThemeManager: { setCurrentTheme: vi.fn() },
+}))
 
 // jsdom does not resolve var() in computed styles, so stand in for the CSS
 // cascade: the dark class lives on <html> and the preset attribute on <body>,
@@ -100,4 +107,38 @@ describe('resolveThemeColor', () => {
     expect(context.fillStyle).toBe('oklch(0.965 0 0)')
     expect(color).toBe('rgba(245, 245, 245, 1.00)')
   })
+})
+
+// Canvas text measurements must not survive a font swap, even when the
+// computed font-family string is unchanged.
+test('redraws charts after webfonts load and when the interface language changes', async () => {
+  const fonts = new EventTarget()
+  const previous = Object.getOwnPropertyDescriptor(document, 'fonts')
+  const oldLang = document.documentElement.lang
+  const oldFamily = document.body.style.fontFamily
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+  document.body.style.fontFamily = 'sans-serif'
+  document.documentElement.lang = 'en'
+  try {
+    const { result } = renderHook(() => useChartTheme(), {
+      wrapper: FontProvider,
+    })
+    await waitFor(() => expect(result.current.themeReady).toBe(true))
+    expect(result.current.chartTheme.fontFamily).toBe('sans-serif')
+    const first = result.current.themeKey
+    act(() => {
+      fonts.dispatchEvent(new Event('loadingdone'))
+    })
+    expect(result.current.themeKey).not.toBe(first)
+    const loaded = result.current.themeKey
+    await act(async () => {
+      document.documentElement.lang = 'fr'
+    })
+    expect(result.current.themeKey).not.toBe(loaded)
+  } finally {
+    if (previous) Object.defineProperty(document, 'fonts', previous)
+    else Reflect.deleteProperty(document, 'fonts')
+    document.documentElement.lang = oldLang
+    document.body.style.fontFamily = oldFamily
+  }
 })

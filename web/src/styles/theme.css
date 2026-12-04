@@ -18,22 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 @custom-variant dark (&:is(.dark *));
 
-/* Non-inline so title utilities also resolve font overrides on the body. */
+/* Editorial titles keep their distinct serif face. */
 @theme {
   --font-display: var(--font-serif);
-  --font-public-sans: 'Public Sans Variable', 'Public Sans', sans-serif;
   --font-serif: 'Lora Variable', Georgia, var(--font-cjk-serif), serif;
 }
 
 @theme inline {
   --font-sans: var(--font-ui-sans);
-  --font-inter:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  --font-manrope:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-
   /* Match the visible ink of the wordmark, including its curved letter overshoot. */
   --spacing-wordmark: 1.12cap;
 
@@ -127,10 +119,13 @@ body {
 }
 
 :root:lang(zh-TW) {
+  --font-cjk-sans: 'Noto Sans TC Variable', 'PingFang TC', 'Microsoft JhengHei';
   --font-cjk-serif:
     'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', PMingLiU, MingLiU;
 }
 :root:lang(ja) {
+  --font-cjk-sans:
+    'Noto Sans JP Variable', 'Hiragino Sans', 'Yu Gothic', Meiryo;
   --font-cjk-serif:
     'Noto Serif JP', 'Source Han Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho',
     'MS PMincho';
@@ -141,10 +136,10 @@ body {
   --app-header-height: 3rem;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
-  /* Auto starts with the browser font, including before JS applies the
-   * saved preference. Explicit Sans selects Public Sans in theme-presets.css. */
   --font-cjk-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun;
-  --font-ui-sans: sans-serif;
+  --font-cjk-sans: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei';
+  --font-ui-sans:
+    'Noto Site Figures', 'Noto Sans Variable', var(--font-cjk-sans), sans-serif;
   --font-body: var(--font-ui-sans);
   --background: #dfe5ee;
   --foreground: #17212e;

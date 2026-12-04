@@ -219,7 +219,7 @@ export function ModelPricingPanel(props: {
                     {details.map((row) => (
                       <div key={row.key}>
                         <dt className='text-muted-foreground'>{row.label}</dt>
-                        <dd className='mt-1 font-mono tabular-nums'>
+                        <dd className='numeric-value mt-1'>
                           {row.value}
                           {row.unit !== 'none' && ' / 1M'}
                         </dd>

@@ -39,7 +39,7 @@ export function Hero(props: { isAuthenticated: boolean }) {
   return (
     <section className='editorial-cover mx-auto flex w-full max-w-7xl items-end px-4 pt-18 pb-6 sm:px-8 sm:pt-24 sm:pb-14 md:pb-18'>
       <div className='flex w-full min-w-0 flex-col items-start sm:pt-7'>
-        <p className='text-muted-foreground mb-5 font-mono text-xs'>
+        <p className='text-muted-foreground mb-5 text-xs'>
           {t('AI Application Infrastructure Foundation')}
         </p>
         <h1 className='max-w-full text-6xl leading-none font-medium wrap-anywhere sm:text-8xl lg:text-9xl'>
@@ -48,7 +48,7 @@ export function Hero(props: { isAuthenticated: boolean }) {
         <p className='text-foreground/80 mt-5 max-w-prose text-lg leading-relaxed sm:text-xl'>
           {t('Unified API Gateway for')} {t('Vast Range of AI Models')}
         </p>
-        <dl className='border-rule mt-6 w-fit max-w-full min-w-0 border-y py-2 font-mono'>
+        <dl className='border-rule mt-6 w-fit max-w-full min-w-0 border-y py-2'>
           <dt className='text-muted-foreground text-xs'>{t('API Base URL')}</dt>
           <dd className='flex min-w-0 items-center gap-2 text-sm'>
             <code className='min-w-0 wrap-anywhere'>{endpoint}</code>

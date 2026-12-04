@@ -41,7 +41,7 @@ function StatBadge(props: {
     <span className='inline-flex h-7 items-center gap-2 pe-2.5 text-xs'>
       <span className={cn('h-3.5 w-0.5 rounded-full', props.accent)} />
       <span className='text-muted-foreground'>{props.label}</span>
-      <span className='text-foreground font-mono font-semibold tabular-nums'>
+      <span className='text-foreground numeric-value font-semibold'>
         {props.value}
       </span>
     </span>

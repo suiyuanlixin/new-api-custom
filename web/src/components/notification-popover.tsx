@@ -240,7 +240,7 @@ function AnnouncementsContent({
                   ) : null}
                   <time
                     dateTime={publishDate.toISOString()}
-                    className='text-muted-foreground font-mono text-[11px] tabular-nums'
+                    className='text-muted-foreground numeric-value text-[11px]'
                   >
                     {formatDateTimeObject(publishDate)}
                   </time>

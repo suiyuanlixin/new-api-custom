@@ -18,60 +18,21 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createContext, useContext, useEffect, useState } from 'react'
 
-import { fonts } from '@/config/fonts'
-import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
+const FontRevisionContext = createContext(0)
 
-type Font = (typeof fonts)[number]
-
-const FONT_COOKIE_NAME = 'font'
-const FONT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
-
-type FontContextType = {
-  font: Font
-  setFont: (font: Font) => void
-  resetFont: () => void
-}
-
-const FontContext = createContext<FontContextType | null>(null)
-
+/** Canvas keeps its own text metrics. Notify all mounted charts when webfonts replace fallbacks. */
 export function FontProvider({ children }: { children: React.ReactNode }) {
-  const [font, _setFont] = useState<Font>(() => {
-    const savedFont = getCookie(FONT_COOKIE_NAME)
-    return fonts.includes(savedFont as Font) ? (savedFont as Font) : fonts[0]
-  })
-
+  const [revision, setRevision] = useState(0)
   useEffect(() => {
-    const applyFont = (font: string) => {
-      const root = document.documentElement
-      root.classList.forEach((cls) => {
-        if (cls.startsWith('font-')) root.classList.remove(cls)
-      })
-      root.classList.add(`font-${font}`)
-    }
+    const faces = document.fonts
+    if (!faces) return
+    const onLoad = () => setRevision((previous) => previous + 1)
+    faces.addEventListener('loadingdone', onLoad)
+    return () => faces.removeEventListener('loadingdone', onLoad)
+  }, [])
 
-    applyFont(font)
-  }, [font])
-
-  const setFont = (font: Font) => {
-    setCookie(FONT_COOKIE_NAME, font, FONT_COOKIE_MAX_AGE)
-    _setFont(font)
-  }
-
-  const resetFont = () => {
-    removeCookie(FONT_COOKIE_NAME)
-    _setFont(fonts[0])
-  }
-
-  return (
-    <FontContext value={{ font, setFont, resetFont }}>{children}</FontContext>
-  )
+  return <FontRevisionContext value={revision}>{children}</FontRevisionContext>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useFont = () => {
-  const context = useContext(FontContext)
-  if (!context) {
-    throw new Error('useFont must be used within a FontProvider')
-  }
-  return context
-}
+export const useFontRevision = () => useContext(FontRevisionContext)

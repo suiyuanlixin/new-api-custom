@@ -195,7 +195,7 @@ export function ModelComparisonEstimator(props: {
               ) : (
                 <p
                   className={cn(
-                    'font-mono text-2xl font-semibold tabular-nums',
+                    'numeric-value text-2xl font-semibold',
                     lower && 'text-success'
                   )}
                 >

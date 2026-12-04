@@ -91,7 +91,10 @@ Transitive dependencies should be audited before a final external release.
 | web      | production  | npm       | `@codemirror/state`                                     | `6.7.1`                              | MIT                     |
 | web      | production  | npm       | `@codemirror/view`                                      | `6.43.6`                             | MIT                     |
 | web      | production  | npm       | `@fontsource-variable/lora`                             | `5.3.0`                              | OFL-1.1                 |
-| web      | production  | npm       | `@fontsource-variable/public-sans`                      | `5.3.0`                              | OFL-1.1                 |
+| web      | production  | npm       | `@fontsource-variable/noto-sans`                        | `5.3.0`                              | OFL-1.1                 |
+| web      | production  | npm       | `@fontsource-variable/noto-sans-jp`                     | `5.3.1`                              | OFL-1.1                 |
+| web      | production  | npm       | `@fontsource-variable/noto-sans-sc`                     | `5.3.1`                              | OFL-1.1                 |
+| web      | production  | npm       | `@fontsource-variable/noto-sans-tc`                     | `5.3.1`                              | OFL-1.1                 |
 | web      | production  | npm       | `@hookform/resolvers`                                   | `5.4.0`                              | MIT                     |
 | web      | production  | npm       | `@hugeicons/core-free-icons`                            | `4.2.2`                              | MIT                     |
 | web      | production  | npm       | `@hugeicons/react`                                      | `1.1.9`                              | MIT                     |
@@ -333,9 +336,14 @@ The source code of the MPL-covered files is available from the upstream project 
 
 SIL Open Font License 1.1
 
-The font dependency listed under OFL-1.1 is licensed under the SIL Open Font
+The fonts listed under OFL-1.1 are licensed under the SIL Open Font
 License, Version 1.1. The full license text is available at:
 https://openfontlicense.org/open-font-license-official-text/
+
+The bundled `noto-sans-sc-figures.woff2` is the Google Fonts Noto Sans SC variable
+subset for site figures (100–900), including U+24C5. Its SHA-256 is
+`88808421cd12d29ed78bbeb7189e955b8c2aa13cca74fa5e62d303f0680b1195`.
+The Noto notices and full license text ship in `web/public/licenses/`.
 
 When distributing font files, preserve the OFL license text, copyright notices,
 and reserved font name restrictions supplied by the upstream font project.

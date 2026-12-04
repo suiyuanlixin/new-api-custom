@@ -134,7 +134,7 @@ export function PricingConversionDialog(props: {
                   className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'
                 >
                   <dt className='text-muted-foreground text-sm'>{row.label}</dt>
-                  <dd className='font-mono text-sm tabular-nums'>
+                  <dd className='numeric-value text-sm'>
                     {row.value}
                     {row.unit !== 'none' && <> / {unitLabel}</>}
                   </dd>
@@ -162,7 +162,7 @@ export function PricingConversionDialog(props: {
                     {row.tierLabel && `${row.tierLabel} · `}
                     {t(row.label)}
                   </dt>
-                  <dd className='font-mono text-sm tabular-nums'>
+                  <dd className='numeric-value text-sm'>
                     {formatPricingAmount(row.value, props.currency)} /{' '}
                     {unitLabel}
                   </dd>
@@ -175,7 +175,7 @@ export function PricingConversionDialog(props: {
                 className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'
               >
                 <dt className='text-muted-foreground text-sm'>{row.label}</dt>
-                <dd className='font-mono text-sm tabular-nums'>{row.value}</dd>
+                <dd className='numeric-value text-sm'>{row.value}</dd>
               </div>
             ))}
           </dl>

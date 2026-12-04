@@ -201,7 +201,7 @@ export function CreemProductsVisualEditor({
                 id: 'price',
                 header: t('Price'),
                 cell: (product) => (
-                  <span className='font-mono text-sm'>
+                  <span className='numeric-value text-sm'>
                     {formatCreemPrice(product.price, product.currency)}
                   </span>
                 ),
@@ -210,7 +210,7 @@ export function CreemProductsVisualEditor({
                 id: 'quota',
                 header: t('Quota'),
                 cell: (product) => (
-                  <span className='font-mono text-sm'>
+                  <span className='numeric-value text-sm'>
                     {formatQuota(product.quota)}
                   </span>
                 ),
@@ -276,7 +276,7 @@ export function CreemProductsVisualEditor({
                     <span className='text-muted-foreground min-w-16'>
                       {t('Price')}:
                     </span>
-                    <span className='font-mono'>
+                    <span className='numeric-value'>
                       {formatCreemPrice(product.price, product.currency)}
                     </span>
                   </div>
@@ -284,7 +284,7 @@ export function CreemProductsVisualEditor({
                     <span className='text-muted-foreground min-w-16'>
                       {t('Quota')}:
                     </span>
-                    <span className='font-mono'>
+                    <span className='numeric-value'>
                       {formatQuota(product.quota)}
                     </span>
                   </div>

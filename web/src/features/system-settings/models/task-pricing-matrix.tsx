@@ -155,7 +155,7 @@ function FillColumnPopover(props: FillColumnPopoverProps) {
               event.preventDefault()
               handleSubmit()
             }}
-            className='font-mono'
+            className='numeric-value'
           />
           <Button type='button' size='sm' onClick={handleSubmit}>
             {t('Apply to all rows')}
@@ -324,7 +324,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     onKeyDown={(event) =>
                       props.onPriceKeyDown(event, entry.index, field)
                     }
-                    className='min-w-28 font-mono'
+                    className='numeric-value min-w-28'
                   />
                 </TableCell>
               ))}
@@ -353,7 +353,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                   onKeyDown={(event) =>
                     props.onPriceKeyDown(event, entry.index, 'constant')
                   }
-                  className='min-w-28 font-mono'
+                  className='numeric-value min-w-28'
                 />
               </TableCell>
               <TableCell className='px-1 text-center'>

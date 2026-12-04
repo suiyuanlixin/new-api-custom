@@ -113,7 +113,7 @@ export function AmountOptionsVisualEditor({
                 className='text-base'
                 copyable={false}
               >
-                <span className='font-mono'>
+                <span className='numeric-value'>
                   {formatBaseBillingAmount(amount)}
                 </span>
                 <Button

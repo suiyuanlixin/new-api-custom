@@ -248,7 +248,7 @@ export function ModelPriceCell(props: {
               {metric.label}
             </span>
             <span
-              className='min-w-0 font-mono text-sm break-words whitespace-normal tabular-nums'
+              className='numeric-value min-w-0 text-sm break-words whitespace-normal'
               title={metric.value}
             >
               {metric.value}

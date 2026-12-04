@@ -152,7 +152,7 @@ function InlineMetric(props: {
       <span className='text-muted-foreground text-[11px]'>{props.label}</span>
       <span
         className={cn(
-          'font-mono text-xs font-semibold tabular-nums',
+          'numeric-value text-xs font-semibold',
           props.valueClassName
         )}
       >
@@ -179,7 +179,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
       />
       <span
         className={cn(
-          'font-mono text-[11px] font-semibold tabular-nums',
+          'numeric-value text-[11px] font-semibold',
           getSuccessRateTextClass(model.success_rate)
         )}
       >

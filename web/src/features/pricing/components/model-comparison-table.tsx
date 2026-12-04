@@ -168,7 +168,7 @@ export function ModelComparisonTable(props: {
                   <span
                     data-comparison-price
                     className={cn(
-                      'block font-mono text-lg font-semibold break-words tabular-nums',
+                      'block numeric-value text-lg font-semibold break-words',
                       lower && 'text-success'
                     )}
                   >

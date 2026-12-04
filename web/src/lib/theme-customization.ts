@@ -84,28 +84,8 @@ export type ThemeRadius = 'default' | 'none' | 'sm' | 'md' | 'lg' | 'xl'
 export type ThemeScale = 'default' | 'sm' | 'lg' | 'xl'
 export type ContentLayout = 'full' | 'centered'
 
-/**
- * Font axis for the theme.
- *
- * - `default` — use the browser's sans-serif unless the active preset
- *   specifies its own font (Anthropic uses serif).
- * - `sans` — explicitly use Public Sans.
- * - `serif` — use Lora + CJK fallbacks. Monospace contexts keep their
- *   own family via Tailwind preflight and `.font-mono`.
- */
-export type ThemeFont = 'default' | 'sans' | 'serif'
-
-/**
- * The resolved (non-`default`) font value applied to the DOM. The provider
- * always sets `data-theme-font` to one of these concrete values so CSS only
- * needs simple attribute selectors (no `:not()` gymnastics, no per-preset
- * font branches).
- */
-export type ResolvedThemeFont = 'system' | Exclude<ThemeFont, 'default'>
-
 export type ThemeCustomization = {
   preset: ThemePreset
-  font: ThemeFont
   radius: ThemeRadius
   scale: ThemeScale
   contentLayout: ContentLayout
@@ -113,7 +93,6 @@ export type ThemeCustomization = {
 
 export const DEFAULT_THEME_CUSTOMIZATION: ThemeCustomization = {
   preset: 'default',
-  font: 'default',
   radius: 'default',
   scale: 'default',
   contentLayout: 'full',
@@ -122,12 +101,6 @@ export const DEFAULT_THEME_CUSTOMIZATION: ThemeCustomization = {
 export const THEME_PRESET_VALUES = new Set(
   THEME_PRESETS.map((p) => p.value)
 ) as ReadonlySet<ThemePreset>
-
-export const THEME_FONT_VALUES: ReadonlySet<ThemeFont> = new Set([
-  'default',
-  'sans',
-  'serif',
-])
 
 export const THEME_RADIUS_VALUES: ReadonlySet<ThemeRadius> = new Set([
   'default',
@@ -149,32 +122,3 @@ export const CONTENT_LAYOUT_VALUES: ReadonlySet<ContentLayout> = new Set([
   'full',
   'centered',
 ])
-
-/**
- * Preset → default font mapping. Used by the provider to resolve the user's
- * `font: 'default'` preference against the active preset.
- *
- * Presets without a font override use the browser's sans-serif. Public
- * Sans is reserved for an explicit user choice.
- */
-export const PRESET_DEFAULT_FONT: Partial<
-  Record<ThemePreset, ResolvedThemeFont>
-> = {
-  anthropic: 'serif',
-}
-
-/**
- * Resolve a user font preference + active preset into the concrete font that
- * should drive the DOM. Pure function so it's safe to call inside both the
- * effect that applies the attribute and the UI preview that hints at what
- * `default` will render as.
- */
-export function resolveThemeFont(
-  font: ThemeFont,
-  preset: ThemePreset
-): ResolvedThemeFont {
-  if (font === 'default') {
-    return PRESET_DEFAULT_FONT[preset] ?? 'system'
-  }
-  return font
-}

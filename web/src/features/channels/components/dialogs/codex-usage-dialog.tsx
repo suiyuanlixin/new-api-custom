@@ -602,8 +602,8 @@ function InfoField(props: {
       <div className='mt-1 flex min-w-0 items-start justify-between gap-2'>
         <span
           className={cn(
-            'min-w-0 flex-1 text-xs leading-5 break-all',
-            props.mono && 'font-mono tabular-nums'
+            'min-w-0 flex-1 text-xs leading-5 break-all tabular-nums',
+            props.mono && 'font-mono'
           )}
         >
           {text || '-'}
@@ -792,13 +792,11 @@ function ResetCreditsPanel(props: {
         <InfoField
           label={t('Available reset credits')}
           value={availableCount}
-          mono
           copyable={false}
         />
         <InfoField
           label={t('Total earned')}
           value={totalEarnedCount}
-          mono
           copyable={false}
         />
         <InfoField

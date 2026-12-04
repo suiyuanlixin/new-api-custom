@@ -131,7 +131,7 @@ export function PerformanceHealthPanel() {
                       />
                       <span
                         className={cn(
-                          'font-mono text-[11px] font-semibold tabular-nums',
+                          'numeric-value text-[11px] font-semibold',
                           getSuccessRateTextClass(model.success_rate)
                         )}
                       >
@@ -171,7 +171,7 @@ function MetricCell(props: {
       ) : (
         <div
           className={cn(
-            'mt-1.5 font-mono text-sm font-semibold tabular-nums',
+            'mt-1.5 numeric-value text-sm font-semibold',
             props.valueClassName
           )}
         >

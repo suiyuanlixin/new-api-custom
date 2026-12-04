@@ -293,18 +293,18 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
         >
           <div className='text-foreground/40 flex items-center gap-3 text-[10px] tabular-nums'>
             <span className='flex items-center gap-1'>
-              <span className='font-mono'>{demo.latency}</span>
+              <span className='numeric-value'>{demo.latency}</span>
               <span className='tracking-wider uppercase'>ms</span>
             </span>
             <span className='bg-foreground/15 size-1 rounded-full' />
             <span className='flex items-center gap-1'>
-              <span className='font-mono'>{demo.tokens}</span>
+              <span className='numeric-value'>{demo.tokens}</span>
               <span className='tracking-wider uppercase'>tokens</span>
             </span>
             <span className='bg-foreground/15 size-1 rounded-full' />
             <span className='flex items-center gap-1'>
               <span className='tracking-wider uppercase'>cost</span>
-              <span className='font-mono'>
+              <span className='numeric-value'>
                 {formatBaseBillingAmount((demo.tokens * 0.00003).toFixed(5))}
               </span>
             </span>

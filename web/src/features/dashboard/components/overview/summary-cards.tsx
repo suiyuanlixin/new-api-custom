@@ -299,7 +299,7 @@ export function SummaryCards() {
               </span>
             </div>
 
-            <div className='font-mono text-xl font-semibold tracking-tight sm:text-2xl'>
+            <div className='numeric-value text-xl font-semibold sm:text-2xl'>
               {formatQuota(remainQuota, t)}
             </div>
 

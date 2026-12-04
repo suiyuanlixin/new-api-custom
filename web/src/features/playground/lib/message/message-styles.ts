@@ -39,7 +39,7 @@ export function getMessageContentStyles() {
     'group-[.is-user]:shadow-sm',
     'group-[.is-user]:shadow-black/5',
 
-    // Assistant response: flat reading surface using the active UI font axis.
+    // Assistant response: flat reading surface using the site body font.
     'group-[.is-assistant]:bg-transparent',
     'group-[.is-assistant]:p-0',
     'group-[.is-assistant]:rounded-none',
