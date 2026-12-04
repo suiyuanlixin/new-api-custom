@@ -1,7 +1,7 @@
 package operation_setting
 
 import (
-	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -11,27 +11,26 @@ import (
 const (
 	ModelSquareOptionPrefix = "model_square_setting."
 
-	ModelSquareSortManual = "manual"
-	ModelSquareSortUsage  = "usage"
-	ModelSquareSortMixed  = "mixed"
+	ModelSquareDefaultDays  = 7
+	ModelSquareDefaultLimit = 3
+	ModelSquareMaxLimit     = 100
 
 	ModelSquareMetricRequests = "requests"
 	ModelSquareMetricTokens   = "tokens"
 )
 
-// ModelSquareSetting holds the Recommended order of the model square.
+// ModelSquareSetting holds the usage ranking and pinned recommendations.
 type ModelSquareSetting struct {
-	SortMode   string   `json:"sort_mode"`   // manual, usage or mixed
 	SortMetric string   `json:"sort_metric"` // usage metric: requests or tokens
 	SortDays   int      `json:"sort_days"`   // usage period in days: 1, 7 or 30
-	SortModels []string `json:"sort_models"` // manual order, or the pinned models in mixed mode
+	SortLimit  int      `json:"sort_limit"`  // maximum number of ranked models
+	SortModels []string `json:"sort_models"` // pinned model names, in no particular order
 }
 
-// An empty manual list keeps the model square in name order.
 var modelSquareSetting = ModelSquareSetting{
-	SortMode:   ModelSquareSortManual,
 	SortMetric: ModelSquareMetricTokens,
-	SortDays:   7,
+	SortDays:   ModelSquareDefaultDays,
+	SortLimit:  ModelSquareDefaultLimit,
 	SortModels: []string{},
 }
 
@@ -51,15 +50,22 @@ func ValidateModelSquareOption(key, value string) error {
 	}
 	valid := false
 	switch setting {
-	case "sort_mode":
-		valid = slices.Contains([]string{ModelSquareSortManual, ModelSquareSortUsage, ModelSquareSortMixed}, value)
 	case "sort_metric":
 		valid = value == ModelSquareMetricRequests || value == ModelSquareMetricTokens
 	case "sort_days":
-		valid = slices.Contains([]string{"1", "7", "30"}, value)
+		valid = value == "1" || value == "7" || value == "30"
+	case "sort_limit":
+		limit, err := strconv.Atoi(value)
+		valid = err == nil && limit >= 1 && limit <= ModelSquareMaxLimit
 	case "sort_models":
 		var names []string
-		valid = common.UnmarshalJsonStr(value, &names) == nil
+		valid = common.UnmarshalJsonStr(value, &names) == nil && names != nil
+		for _, name := range names {
+			if strings.TrimSpace(name) == "" {
+				valid = false
+				break
+			}
+		}
 	}
 	if !valid {
 		return common.NewMessage("Invalid model square order setting")

@@ -1630,9 +1630,9 @@ export function ModelDetails() {
     usableGroup,
     endpointMap,
     autoGroups,
-    isLoading,
     priceRate,
     usdExchangeRate,
+    isLoading,
   } = usePricingData()
 
   const tokenUnit: TokenUnit =
@@ -1711,7 +1711,6 @@ export function ModelDetails() {
           priceRate={priceRate ?? 1}
           usdExchangeRate={usdExchangeRate ?? 1}
           tokenUnit={tokenUnit}
-          showRechargePrice={search.rechargePrice ?? false}
           endpointMap={
             (endpointMap as Record<
               string,

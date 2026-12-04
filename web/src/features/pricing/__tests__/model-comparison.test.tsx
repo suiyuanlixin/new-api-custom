@@ -518,10 +518,10 @@ describe('model comparison', () => {
     expect(second).toHaveFocus()
   })
 
-  it('carries catalog settings into selection, price rows and the shared estimator', async () => {
+  it('carries the catalog selection and shows standard prices even from a legacy recharge link', async () => {
     const user = userEvent.setup()
     const router = await renderComparison(
-      '/pricing/?group=premium&tokenUnit=K&rechargePrice=true'
+      '/pricing/?group=premium&tokenUnit=K&sort=name&rechargePrice=true'
     )
     await user.click(
       (await screen.findAllByRole('button', { name: 'Compare model' }))[0]
@@ -533,7 +533,6 @@ describe('model comparison', () => {
       first: 'model-a',
       group: 'premium',
       tokenUnit: 'K',
-      rechargePrice: true,
     })
     await user.click(screen.getByRole('combobox', { name: 'Second model' }))
     await user.type(screen.getByPlaceholderText('Search models...'), 'model-b')
@@ -542,13 +541,16 @@ describe('model comparison', () => {
       name: 'Model price comparison',
     })
     const input = within(table).getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('Ⓟ0.003')
-    expect(input).toHaveTextContent('Ⓟ0.006')
+    expect(within(input).getAllByRole('cell')[1]).toHaveTextContent('Ⓟ0.006')
+    expect(within(input).getAllByRole('cell')[2]).toHaveTextContent('Ⓟ0.012')
+    expect(
+      screen.queryByRole('group', { name: 'Price display mode' })
+    ).not.toBeInTheDocument()
     expect(within(input).getByText('Lower by 50%')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '/1M' }))
-    await waitFor(() => expect(input).toHaveTextContent('Ⓟ3'))
-    await user.click(screen.getByRole('button', { name: 'Standard' }))
-    await waitFor(() => expect(input).toHaveTextContent('Ⓟ6'))
+    await waitFor(() =>
+      expect(within(input).getAllByRole('cell')[1]).toHaveTextContent('Ⓟ6')
+    )
     await user.click(screen.getByRole('link', { name: 'Back to Model Square' }))
     expect(
       await screen.findByRole('heading', { name: 'Model Square' })
@@ -556,14 +558,15 @@ describe('model comparison', () => {
     expect(router.state.location.search).toMatchObject({
       group: 'premium',
       tokenUnit: 'M',
-      rechargePrice: false,
     })
+    expect(router.state.location.search).not.toHaveProperty('sort')
+    expect(router.state.location.search).not.toHaveProperty('rechargePrice')
   })
 
   it('restores independent groups from the URL and changes only one price column', async () => {
     const user = userEvent.setup()
     await renderComparison(
-      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default'
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default&rechargePrice=true'
     )
     const row = await screen.findByRole('row', { name: /^Input / })
     const cells = within(row).getAllByRole('cell')

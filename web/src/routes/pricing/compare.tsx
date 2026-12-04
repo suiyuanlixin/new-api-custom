@@ -20,25 +20,16 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
 import { ModelComparison } from '@/features/pricing/components/model-comparison'
+import { pricingSearchSchema } from '@/features/pricing/lib/search'
 import { getModuleAccessForGuard } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
 
 export const Route = createFileRoute('/pricing/compare')({
-  validateSearch: z.object({
+  validateSearch: pricingSearchSchema.extend({
     first: z.string().optional(),
     second: z.string().optional(),
     firstGroup: z.string().optional(),
     secondGroup: z.string().optional(),
-    search: z.string().optional(),
-    sort: z.string().optional(),
-    vendor: z.string().optional(),
-    quotaType: z.string().optional(),
-    endpointType: z.string().optional(),
-    tag: z.string().optional(),
-    view: z.enum(['card', 'table']).optional().catch(undefined),
-    group: z.string().optional(),
-    tokenUnit: z.enum(['M', 'K']).optional().catch(undefined),
-    rechargePrice: z.boolean().optional().catch(undefined),
   }),
   beforeLoad: async ({ context, location }) => {
     const access = await getModuleAccessForGuard(context.queryClient, 'pricing')

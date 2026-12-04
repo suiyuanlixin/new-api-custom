@@ -110,7 +110,7 @@ describe('catalog name ordering', () => {
       enable_groups: [],
     }))
 
-    const sorted = sortModels(models, 'name')
+    const sorted = sortModels(models)
 
     expect(sorted.map((model) => model.model_name)).toEqual([
       'claude-sonnet-4',

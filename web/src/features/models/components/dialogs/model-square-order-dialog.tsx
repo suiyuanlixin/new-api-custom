@@ -22,16 +22,21 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { Reorder } from 'motion/react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { AutoGroupOrderItem } from '@/components/auto-group-order-item'
 import { Dialog } from '@/components/dialog'
+import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
-import { FieldSet } from '@/components/ui/field'
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -40,57 +45,53 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { compareModelUsage } from '@/features/pricing/lib/filters'
 import {
   getOptionValue,
   useSystemOptions,
 } from '@/features/system-settings/hooks/use-system-options'
-import {
-  SEGMENTED_SWITCH_CLASS,
-  SEGMENTED_SWITCH_ITEM_CLASS,
-} from '@/features/task-plugins/components/plugin-kind-switch'
 import { toIntlLocale } from '@/i18n/languages'
-import { formatCompactNumber } from '@/lib/format'
+import { compareCatalogNames } from '@/lib/catalog-sorting'
+import { formatCompactNumber, formatNumber } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { cn } from '@/lib/utils'
 
 import { getModelSquareUsage, updateModelSquareOrder } from '../../api'
 import { modelsQueryKeys } from '../../lib'
-import type { ModelSquareUsage } from '../../types'
 
-const MODE_KEY = 'model_square_setting.sort_mode'
 const METRIC_KEY = 'model_square_setting.sort_metric'
 const DAYS_KEY = 'model_square_setting.sort_days'
+const LIMIT_KEY = 'model_square_setting.sort_limit'
 const MODELS_KEY = 'model_square_setting.sort_models'
 
-// The saved settings; with no setting the square stays in name order.
-const DEFAULT_ORDER = {
-  [MODE_KEY]: 'manual',
+const DEFAULTS = {
   [METRIC_KEY]: 'tokens',
   [DAYS_KEY]: 7,
-  [MODELS_KEY]: [] as string[],
+  [LIMIT_KEY]: 3,
+  [MODELS_KEY]: [] as unknown[],
 }
-
-type OrderOptions = typeof DEFAULT_ORDER
-
+const MAX_RANKED_MODELS = 100
 const PREVIEW_LIMIT = 10
 
-function modelIcon(name: string, model?: ModelSquareUsage): ReactNode {
-  return getLobeIcon(model?.icon || model?.vendor_icon || name, 18)
+type RecommendationSettings = {
+  metric: 'requests' | 'tokens'
+  days: number
+  limit: string
+  pins: string[]
 }
 
-function ModelIconTile(props: { children: ReactNode }) {
-  return (
-    <span
-      aria-hidden='true'
-      className='bg-muted/50 flex size-8 shrink-0 items-center justify-center rounded-md'
-    >
-      {props.children}
-    </span>
-  )
+function isUsageLimit(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= MAX_RANKED_MODELS
+}
+
+function normalizePinnedModels(names: unknown[]): string[] {
+  return [
+    ...new Set(
+      names.filter(
+        (name): name is string => typeof name === 'string' && name.trim() !== ''
+      )
+    ),
+  ].sort()
 }
 
 type ModelSquareOrderDialogProps = {
@@ -98,350 +99,349 @@ type ModelSquareOrderDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
-/** Lets the root admin choose the Recommended order of the model square. */
 export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const formId = useId()
   const queryClient = useQueryClient()
   const optionsQuery = useSystemOptions(props.open)
-  const [draft, setDraft] = useState<OrderOptions | null>(null)
+  const [draft, setDraft] = useState<Partial<RecommendationSettings>>({})
 
-  const saved = getOptionValue(optionsQuery.data?.data, DEFAULT_ORDER)
-  const order = draft ?? saved
-  const mode = order[MODE_KEY]
-  const metric = order[METRIC_KEY]
-  const days = order[DAYS_KEY]
-  const listed = order[MODELS_KEY]
-  const usesUsage = mode !== 'manual'
+  const saved = useMemo<RecommendationSettings>(() => {
+    const options = getOptionValue(optionsQuery.data?.data, DEFAULTS)
+    const days = options[DAYS_KEY]
+    return {
+      days: days === 1 || days === 30 ? days : DEFAULTS[DAYS_KEY],
+      metric: options[METRIC_KEY] === 'requests' ? 'requests' : 'tokens',
+      limit: String(
+        isUsageLimit(options[LIMIT_KEY])
+          ? options[LIMIT_KEY]
+          : DEFAULTS[LIMIT_KEY]
+      ),
+      pins: normalizePinnedModels(options[MODELS_KEY]),
+    }
+  }, [optionsQuery.data])
+  const { days, metric, limit: limitInput, pins } = { ...saved, ...draft }
+  const limit = Number(limitInput)
+  const validLimit = /^\d+$/.test(limitInput) && isUsageLimit(limit)
 
-  // Every square model, whichever group can see it, with its usage
   const usageQuery = useQuery({
     queryKey: modelsQueryKeys.squareUsage(days),
     queryFn: async () => requireServerSuccess(await getModelSquareUsage(days)),
-    enabled: props.open,
+    enabled: props.open && optionsQuery.isSuccess,
+    // The roster is independent of the period. Old totals must not be previewed.
     placeholderData: keepPreviousData,
   })
-  const squareModels = useMemo(
-    () => usageQuery.data?.data ?? [],
+  const pinOptions = useMemo(
+    () =>
+      (usageQuery.data?.data ?? [])
+        .map((model) => ({
+          value: model.model_name,
+          label: model.model_name,
+          hint: model.vendor_name,
+          icon: getLobeIcon(
+            model.icon || model.vendor_icon || model.model_name,
+            16
+          ),
+        }))
+        .sort((a, b) => compareCatalogNames(a.label, b.label)),
     [usageQuery.data]
   )
-
-  const modelByName = useMemo(
-    () => new Map(squareModels.map((model) => [model.model_name, model])),
-    [squareModels]
-  )
-
   const ranked = useMemo(() => {
-    const pinned = mode === 'mixed' ? listed : []
-    return squareModels
-      .filter((model) => !pinned.includes(model.model_name))
-      .map((model) => ({
-        model,
-        name: model.model_name,
-        usage: metric === 'requests' ? model.requests : model.tokens,
-      }))
-      .sort(compareModelUsage)
-  }, [metric, mode, listed, squareModels])
-  const hasUsage = ranked.some((row) => row.usage > 0)
-
-  const update = (changes: Partial<OrderOptions>) =>
-    setDraft({ ...order, ...changes })
-
-  const moveModel = (index: number, direction: 'up' | 'down') => {
-    const target = direction === 'up' ? index - 1 : index + 1
-    if (target < 0 || target >= listed.length) return
-    const next = [...listed]
-    ;[next[index], next[target]] = [next[target], next[index]]
-    update({ [MODELS_KEY]: next })
-  }
+    if (!usageQuery.isSuccess || usageQuery.isPlaceholderData) return []
+    return (usageQuery.data?.data ?? [])
+      .map((model) => ({ name: model.model_name, usage: model[metric] }))
+      .filter((model) => model.usage > 0)
+      .sort(
+        (a, b) =>
+          b.usage - a.usage || Number(a.name > b.name) - Number(a.name < b.name)
+      )
+  }, [
+    metric,
+    usageQuery.data,
+    usageQuery.isSuccess,
+    usageQuery.isPlaceholderData,
+  ])
 
   const handleOpenChange = (open: boolean) => {
-    if (!open) setDraft(null)
+    if (!open) setDraft({})
     props.onOpenChange(open)
   }
-
-  // One toast for the whole order, however many settings changed
   const saveOrder = useMutation({
     mutationFn: async (changes: Record<string, string>) =>
       requireServerSuccess(await updateModelSquareOrder(changes)),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pricing'] })
+      void queryClient.invalidateQueries({ queryKey: ['pricing'] })
+      void queryClient.invalidateQueries({ queryKey: ['system-options'] })
       toast.success(t('Setting updated successfully'))
       handleOpenChange(false)
     },
     onError: (error) => handleServerError(error, t('Failed to update setting')),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ['system-options'] }),
   })
 
   const changes: Record<string, string> = {}
-  if (draft) {
-    for (const key of Object.keys(draft) as (keyof OrderOptions)[]) {
-      const value = draft[key]
-      if (JSON.stringify(value) !== JSON.stringify(saved[key])) {
-        changes[key] = Array.isArray(value)
-          ? JSON.stringify(value)
-          : String(value)
-      }
-    }
+  if (days !== saved.days) changes[DAYS_KEY] = String(days)
+  if (metric !== saved.metric) changes[METRIC_KEY] = metric
+  if (validLimit && limit !== Number(saved.limit)) {
+    changes[LIMIT_KEY] = String(limit)
   }
+  if (
+    pins.length !== saved.pins.length ||
+    pins.some((name, index) => name !== saved.pins[index])
+  ) {
+    changes[MODELS_KEY] = JSON.stringify(pins)
+  }
+  const disabled = !optionsQuery.isSuccess || saveOrder.isPending
+  const canSave = !disabled && validLimit && Object.keys(changes).length > 0
+  const preview = ranked.slice(
+    0,
+    validLimit ? Math.min(limit, PREVIEW_LIMIT) : 0
+  )
+  const previewRemainder = Math.min(limit, ranked.length) - preview.length
+  const previewPending = usageQuery.isPending || usageQuery.isPlaceholderData
 
-  const modes = [
-    { value: 'manual', label: t('Manual order') },
-    { value: 'usage', label: t('Most used') },
-    { value: 'mixed', label: t('Pinned + most used') },
-  ]
   const periods = [
     { value: '1', label: t('Last 1 day') },
     { value: '7', label: t('Last 7 days') },
     { value: '30', label: t('Last 30 days') },
   ]
-  const metricLabel = metric === 'requests' ? t('Requests') : t('Tokens')
-  const addLabel = mode === 'mixed' ? t('Add pinned model') : t('Add model')
-  const candidates = squareModels
-    .filter((model) => !listed.includes(model.model_name))
-    .map((model) => ({
-      value: model.model_name,
-      label: model.model_name,
-      description: model.vendor_name,
-      icon: modelIcon(model.model_name, model),
-    }))
-  const previewRows = ranked.slice(0, PREVIEW_LIMIT)
-  const hiddenCount = ranked.length - previewRows.length
-  const rankOffset = mode === 'mixed' ? listed.length : 0
+  const metrics = [
+    { value: 'requests', label: t('Requests') },
+    { value: 'tokens', label: t('Tokens') },
+  ]
 
   return (
     <Dialog
       open={props.open}
-      onOpenChange={handleOpenChange}
-      title={t('Recommended order')}
+      onOpenChange={(open) => {
+        if (!saveOrder.isPending) handleOpenChange(open)
+      }}
+      title={t('Recommendation settings')}
       description={t(
-        'This sets the Recommended sort. The model square still opens with the weekly top three when available.'
+        'The model square shows usage leaders first, then pinned recommendations.'
       )}
       contentClassName='sm:max-w-xl'
       footer={
         <>
-          <Button variant='outline' onClick={() => handleOpenChange(false)}>
+          <Button
+            variant='outline'
+            disabled={saveOrder.isPending}
+            onClick={() => handleOpenChange(false)}
+          >
             {t('Cancel')}
           </Button>
-          <Button
-            onClick={() => saveOrder.mutate(changes)}
-            disabled={
-              !Object.keys(changes).length ||
-              !optionsQuery.isSuccess ||
-              saveOrder.isPending
-            }
-          >
+          <Button type='submit' form={formId} disabled={!canSave}>
             {t('Save')}
           </Button>
         </>
       }
     >
-      <FieldSet
-        disabled={!optionsQuery.isSuccess || saveOrder.isPending}
-        className='min-w-0 gap-5'
-      >
-        <div className='flex flex-col gap-2'>
-          <div className='text-sm font-medium'>{t('Sort method')}</div>
-          <ToggleGroup
-            value={[mode]}
-            onValueChange={(values) => {
-              const next = values.find((value) => value !== mode)
-              if (next) update({ [MODE_KEY]: next })
-            }}
-            aria-label={t('Sort method')}
-            spacing={1}
-            className={cn(SEGMENTED_SWITCH_CLASS, 'max-w-full flex-wrap')}
+      {optionsQuery.isError && (
+        <div className='flex items-center gap-2' role='alert'>
+          <p className='text-muted-foreground text-sm'>{t('Loading failed')}</p>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => void optionsQuery.refetch()}
           >
-            {modes.map((item) => (
-              <ToggleGroupItem
-                key={item.value}
-                value={item.value}
-                className={SEGMENTED_SWITCH_ITEM_CLASS}
-              >
-                {item.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            {t('Retry')}
+          </Button>
         </div>
-
-        {usesUsage && (
-          <div className='flex flex-wrap items-start gap-6'>
-            <div className='flex flex-col gap-2'>
-              <div className='text-sm font-medium'>{t('Rank by')}</div>
-              <ToggleGroup
-                value={[metric]}
-                onValueChange={(values) => {
-                  const next = values.find((value) => value !== metric)
-                  if (next) update({ [METRIC_KEY]: next })
-                }}
-                variant='outline'
-                size='sm'
-                aria-label={t('Rank by')}
-              >
-                <ToggleGroupItem value='requests'>
-                  {t('Requests')}
-                </ToggleGroupItem>
-                <ToggleGroupItem value='tokens'>{t('Tokens')}</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-            <div className='flex flex-col gap-2'>
-              <div className='text-sm font-medium'>{t('Period')}</div>
-              <Select
-                items={periods}
-                value={String(days)}
-                onValueChange={(value) => update({ [DAYS_KEY]: Number(value) })}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='w-36'
-                  aria-label={t('Period')}
+      )}
+      {optionsQuery.isPending && (
+        <p role='status' className='text-muted-foreground text-sm'>
+          {t('Loading settings...')}
+        </p>
+      )}
+      {optionsQuery.isSuccess && (
+        <form
+          id={formId}
+          className='flex min-w-0 flex-col gap-5'
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canSave) saveOrder.mutate(changes)
+          }}
+        >
+          <FieldSet disabled={disabled}>
+            <FieldLegend>{t('Most used')}</FieldLegend>
+            <div className='grid grid-cols-1 items-start gap-3 sm:grid-cols-3'>
+              <Field>
+                <FieldLabel id={`${formId}-period`}>{t('Period')}</FieldLabel>
+                <Select
+                  items={periods}
+                  value={String(days)}
+                  disabled={disabled}
+                  onValueChange={(value) => {
+                    if (value === '1' || value === '7' || value === '30') {
+                      setDraft((current) => ({
+                        ...current,
+                        days: Number(value),
+                      }))
+                    }
+                  }}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  <SelectGroup>
-                    {periods.map((period) => (
-                      <SelectItem key={period.value} value={period.value}>
-                        {period.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
-
-        {mode !== 'usage' && (
-          <div className='flex flex-col gap-2'>
-            <div className='flex items-baseline justify-between gap-3'>
-              <div className='text-sm font-medium'>
-                {mode === 'mixed' ? t('Pinned models') : t('Model order')}
-              </div>
-              {listed.length > 1 && (
-                <div className='text-muted-foreground text-xs'>
-                  {t('Drag to reorder')}
-                </div>
-              )}
-            </div>
-            {listed.length > 0 && (
-              <Reorder.Group
-                axis='y'
-                values={listed}
-                onReorder={(next: string[]) => update({ [MODELS_KEY]: next })}
-                className='flex flex-col gap-2'
-              >
-                {listed.map((name, index) => {
-                  const model = modelByName.get(name)
-                  return (
-                    <AutoGroupOrderItem
-                      key={name}
-                      group={name}
-                      index={index}
-                      count={listed.length}
-                      leading={
-                        <ModelIconTile>{modelIcon(name, model)}</ModelIconTile>
-                      }
-                      onMove={moveModel}
-                      onRemove={(removed) =>
-                        update({
-                          [MODELS_KEY]: listed.filter(
-                            (item) => item !== removed
-                          ),
-                        })
-                      }
-                    >
-                      {model?.vendor_name && (
-                        <span className='text-muted-foreground text-xs'>
-                          {model.vendor_name}
-                        </span>
-                      )}
-                    </AutoGroupOrderItem>
-                  )
-                })}
-              </Reorder.Group>
-            )}
-            <Combobox
-              aria-label={addLabel}
-              options={candidates}
-              value=''
-              onValueChange={(name) => {
-                if (name && !listed.includes(name)) {
-                  update({ [MODELS_KEY]: [...listed, name] })
-                }
-              }}
-              placeholder={addLabel}
-              className='sm:w-72'
-            />
-            {mode === 'manual' && (
-              <p className='text-sm'>
-                {t('Models not in the list follow by name.')}
-              </p>
-            )}
-          </div>
-        )}
-
-        {usesUsage && usageQuery.isSuccess && (
-          <div className='flex flex-col gap-2'>
-            <div className='flex items-baseline justify-between gap-3'>
-              <div className='text-sm font-medium'>
-                {mode === 'mixed' ? t('Other models') : t('Current order')}
-              </div>
-              {hasUsage && (
-                <div className='text-muted-foreground text-xs'>
-                  {metricLabel}
-                </div>
-              )}
-            </div>
-            {!hasUsage && (
-              <p className='text-sm'>
-                {t('No usage data, so models are ordered by name.')}
-              </p>
-            )}
-            {hasUsage && (
-              <ol
-                aria-label={
-                  mode === 'mixed' ? t('Other models') : t('Current order')
-                }
-                className='editorial-section divide-rule divide-y'
-              >
-                {previewRows.map((row, index) => (
-                  <li
-                    key={row.model.model_name}
-                    className='flex min-w-0 items-center gap-2 px-1 py-2'
+                  <SelectTrigger
+                    className='min-w-0'
+                    aria-labelledby={`${formId}-period`}
                   >
-                    <span className='text-muted-foreground numeric-value w-7 shrink-0 text-center text-sm'>
-                      {rankOffset + index + 1}
-                    </span>
-                    <ModelIconTile>
-                      {modelIcon(row.model.model_name, row.model)}
-                    </ModelIconTile>
-                    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-                      <span className='min-w-0 truncate text-sm font-medium'>
-                        {row.model.model_name}
-                      </span>
-                      {row.model.vendor_name && (
-                        <span className='text-muted-foreground text-xs'>
-                          {row.model.vendor_name}
-                        </span>
-                      )}
-                    </div>
-                    <span className='numeric-value shrink-0 pe-1 text-sm'>
-                      {formatCompactNumber(row.usage, locale)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {periods.map((period) => (
+                        <SelectItem key={period.value} value={period.value}>
+                          {period.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field data-invalid={!validLimit || undefined}>
+                <FieldLabel htmlFor={`${formId}-limit`}>
+                  {t('Number of models')}
+                </FieldLabel>
+                <Input
+                  id={`${formId}-limit`}
+                  type='number'
+                  min={1}
+                  max={MAX_RANKED_MODELS}
+                  step={1}
+                  className='min-w-0 tabular-nums'
+                  value={limitInput}
+                  aria-invalid={!validLimit}
+                  aria-describedby={
+                    !validLimit ? `${formId}-limit-error` : undefined
+                  }
+                  onChange={(event) => {
+                    const nextLimit = event.currentTarget.value
+                    setDraft((current) => ({ ...current, limit: nextLimit }))
+                  }}
+                />
+                {!validLimit && (
+                  <FieldError id={`${formId}-limit-error`}>
+                    {t('Enter a whole number from 1 to 100.')}
+                  </FieldError>
+                )}
+              </Field>
+              <Field>
+                <FieldLabel id={`${formId}-metric`}>{t('Rank by')}</FieldLabel>
+                <Select
+                  items={metrics}
+                  value={metric}
+                  disabled={disabled}
+                  onValueChange={(value) => {
+                    if (value === 'requests' || value === 'tokens') {
+                      setDraft((current) => ({ ...current, metric: value }))
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    className='min-w-0'
+                    aria-labelledby={`${formId}-metric`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {metrics.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+          </FieldSet>
+          <FieldSet disabled={disabled}>
+            <FieldLegend>{t('Pinned recommendations')}</FieldLegend>
+            <MultiSelect
+              aria-label={t('Pinned recommendations')}
+              placeholder={t('Search models to pin')}
+              options={pinOptions}
+              selected={pins}
+              onChange={(names) =>
+                setDraft((current) => ({
+                  ...current,
+                  pins: normalizePinnedModels(names),
+                }))
+              }
+              disabled={disabled}
+              maxVisibleChips={5}
+            />
+          </FieldSet>
+          <div className='bg-muted/35 flex min-w-0 flex-col gap-2 rounded-md px-3 py-2.5'>
+            <div className='text-sm font-medium'>
+              {t('Site-wide usage preview')}
+            </div>
+            <p className='text-muted-foreground text-xs'>
+              {t('Visitors only see ranks for models they can access.')}
+            </p>
+            {usageQuery.isError && (
+              <div className='flex items-center gap-2' role='alert'>
+                <p className='text-muted-foreground text-sm'>
+                  {t('Loading failed')}
+                </p>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() => void usageQuery.refetch()}
+                >
+                  {t('Retry')}
+                </Button>
+              </div>
             )}
-            {hasUsage && hiddenCount > 0 && (
-              <p className='text-muted-foreground text-sm'>
-                {t('And {{count}} more models', { count: hiddenCount })}
+            {previewPending && (
+              <p role='status' className='text-muted-foreground text-sm'>
+                {t('Loading...')}
               </p>
             )}
+            {usageQuery.isSuccess && !previewPending && ranked.length === 0 && (
+              <p className='text-muted-foreground text-sm'>
+                {t('No usage data for this period and metric.')}
+              </p>
+            )}
+            {preview.length > 0 && (
+              <>
+                <ol
+                  aria-label={t('Site-wide usage preview')}
+                  className='divide-rule max-h-52 divide-y overflow-y-auto'
+                >
+                  {preview.map((model, index) => (
+                    <li
+                      key={model.name}
+                      className='flex items-center gap-2 py-1.5 text-sm'
+                    >
+                      <span className='text-muted-foreground w-6 shrink-0 text-center tabular-nums'>
+                        {formatNumber(index + 1, locale)}
+                      </span>
+                      <span
+                        className='min-w-0 flex-1 truncate font-medium'
+                        title={model.name}
+                      >
+                        {model.name}
+                      </span>
+                      <span className='shrink-0 tabular-nums'>
+                        {formatCompactNumber(model.usage, locale)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {previewRemainder > 0 && (
+                  <p className='text-muted-foreground text-xs'>
+                    {t('And {{count}} more models', {
+                      count: previewRemainder,
+                    })}
+                  </p>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </FieldSet>
+        </form>
+      )}
     </Dialog>
   )
 }

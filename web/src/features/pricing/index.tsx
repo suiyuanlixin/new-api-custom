@@ -36,7 +36,6 @@ import {
 } from './components'
 import { PricingHeader } from './components/pricing-header'
 import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
-import { useCatalogPodium } from './hooks/use-catalog-podium'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
@@ -59,12 +58,9 @@ export function Pricing() {
     priceRate,
     usdExchangeRate,
   } = usePricingData()
-  const podium = useCatalogPodium(models)
 
   const {
     searchInput,
-    requestedSort,
-    sortBy,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
@@ -72,9 +68,7 @@ export function Pricing() {
     tagFilter,
     tokenUnit,
     viewMode,
-    showRechargePrice,
     setSearchInput,
-    setSortBy,
     setVendorFilter,
     setGroupFilter,
     setQuotaTypeFilter,
@@ -82,14 +76,14 @@ export function Pricing() {
     setTagFilter,
     setTokenUnit,
     setViewMode,
-    setShowRechargePrice,
     filteredModels,
+    recommendations,
     hasActiveFilters,
     activeFilterCount,
     availableTags,
     clearFilters,
     clearSearch,
-  } = useFilters(models, podium, modelOrder)
+  } = useFilters(models, modelOrder)
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
@@ -133,7 +127,7 @@ export function Pricing() {
       return (
         <ModelCardGrid
           models={filteredModels}
-          podium={podium}
+          recommendations={recommendations}
           onModelClick={handleModelClick}
           onModelCompare={(modelName) => {
             void navigate({
@@ -141,7 +135,6 @@ export function Pricing() {
               search: {
                 first: modelName,
                 search: searchInput || undefined,
-                sort: requestedSort,
                 vendor: vendorFilter,
                 quotaType: quotaTypeFilter,
                 endpointType: endpointTypeFilter,
@@ -149,14 +142,10 @@ export function Pricing() {
                 view: viewMode,
                 group: groupFilter,
                 tokenUnit,
-                rechargePrice: showRechargePrice,
               },
             })
           }}
-          priceRate={priceRate}
-          usdExchangeRate={usdExchangeRate}
           tokenUnit={tokenUnit}
-          showRechargePrice={showRechargePrice}
           selectedGroup={groupFilter}
         />
       )
@@ -165,11 +154,8 @@ export function Pricing() {
     return (
       <PricingTable
         models={filteredModels}
-        podium={podium}
-        priceRate={priceRate}
-        usdExchangeRate={usdExchangeRate}
+        recommendations={recommendations}
         tokenUnit={tokenUnit}
-        showRechargePrice={showRechargePrice}
         selectedGroup={groupFilter}
         onModelClick={handleModelClick}
       />
@@ -201,14 +187,12 @@ export function Pricing() {
                     to='/pricing/compare'
                     search={{
                       search: searchInput || undefined,
-                      sort: requestedSort,
                       vendor: vendorFilter,
                       group: groupFilter,
                       quotaType: quotaTypeFilter,
                       endpointType: endpointTypeFilter,
                       tag: tagFilter,
                       tokenUnit,
-                      rechargePrice: showRechargePrice,
                       view: viewMode,
                     }}
                   />
@@ -249,14 +233,9 @@ export function Pricing() {
             <main className='min-w-0 space-y-4'>
               <PricingToolbar
                 filteredCount={filteredModels.length}
-                hasWeeklyLeaders={podium.size > 0}
                 totalCount={models?.length}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
                 tokenUnit={tokenUnit}
                 onTokenUnitChange={setTokenUnit}
-                showRechargePrice={showRechargePrice}
-                onRechargePriceChange={setShowRechargePrice}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 quotaTypeFilter={quotaTypeFilter}
@@ -302,7 +281,6 @@ export function Pricing() {
               priceRate={priceRate ?? 1}
               usdExchangeRate={usdExchangeRate ?? 1}
               tokenUnit={tokenUnit}
-              showRechargePrice={showRechargePrice}
             />
           )}
         </PageTransition>

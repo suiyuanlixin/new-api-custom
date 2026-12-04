@@ -23,25 +23,18 @@ import { useDebounce } from '@/hooks/use-debounce'
 
 import {
   FILTER_ALL,
-  SORT_OPTIONS,
   QUOTA_TYPES,
   ENDPOINT_TYPES,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
-  type SortOption,
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
-import type {
-  CatalogPodium,
-  ModelOrder,
-  PricingModel,
-  TokenUnit,
-} from '../types'
+import type { ModelOrder, PricingModel, TokenUnit } from '../types'
+import { useModelRecommendations } from './use-model-recommendations'
 
 type FilterState = {
   search?: string
-  sort?: SortOption
   vendor?: string
   group?: string
   quotaType?: string
@@ -49,7 +42,6 @@ type FilterState = {
   tag?: string
   tokenUnit?: TokenUnit
   view?: ViewMode
-  rechargePrice?: boolean
 }
 
 function normalizeViewMode(value: unknown): ViewMode {
@@ -59,15 +51,10 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(
-  models: PricingModel[],
-  podium: CatalogPodium,
-  modelOrder?: ModelOrder
-) {
+export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
-    sort: Object.values(SORT_OPTIONS).find((option) => option === search.sort),
     vendor: search.vendor,
     group: search.group,
     quotaType: search.quotaType,
@@ -75,18 +62,10 @@ export function useFilters(
     tag: search.tag,
     tokenUnit: search.tokenUnit,
     view: search.view,
-    rechargePrice: search.rechargePrice,
   }))
 
   const searchInput = filterState.search || ''
   const debouncedSearchInput = useDebounce(searchInput, 200)
-  const defaultSort = podium.size
-    ? SORT_OPTIONS.WEEKLY_LEADERS
-    : SORT_OPTIONS.NAME
-  const sortBy =
-    !filterState.sort || filterState.sort === SORT_OPTIONS.WEEKLY_LEADERS
-      ? defaultSort
-      : filterState.sort
   const vendorFilter = filterState.vendor || FILTER_ALL
   const groupFilter = filterState.group || FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
@@ -95,7 +74,6 @@ export function useFilters(
   const tokenUnit: TokenUnit =
     filterState.tokenUnit === 'K' ? 'K' : DEFAULT_TOKEN_UNIT
   const viewMode = normalizeViewMode(filterState.view)
-  const showRechargePrice = filterState.rechargePrice === true
 
   const updateFilters = useCallback((updates: Record<string, unknown>) => {
     setFilterState((prev) => {
@@ -111,10 +89,6 @@ export function useFilters(
 
   const setSearchInput = useCallback(
     (v: string) => updateFilters({ search: v || undefined }),
-    [updateFilters]
-  )
-  const setSortBy = useCallback(
-    (v: SortOption) => updateFilters({ sort: v }),
     [updateFilters]
   )
   const setVendorFilter = useCallback(
@@ -151,15 +125,13 @@ export function useFilters(
       updateFilters({ view: v === VIEW_MODES.CARD ? undefined : v }),
     [updateFilters]
   )
-  const setShowRechargePrice = useCallback(
-    (v: boolean) => updateFilters({ rechargePrice: v || undefined }),
-    [updateFilters]
-  )
 
   const availableTags = useMemo(() => {
     if (!models || models.length === 0) return []
     return extractAllTags(models)
   }, [models])
+
+  const recommendations = useModelRecommendations(modelOrder)
 
   const filteredModels = useMemo(() => {
     if (!models || models.length === 0) return []
@@ -173,22 +145,18 @@ export function useFilters(
         quotaType: quotaTypeFilter,
         endpointType: endpointTypeFilter,
         tag: tagFilter,
-        sortBy,
-        modelOrder,
       },
-      podium
+      recommendations
     )
   }, [
     models,
-    podium,
-    modelOrder,
+    recommendations,
     debouncedSearchInput,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
     endpointTypeFilter,
     tagFilter,
-    sortBy,
   ])
 
   const hasActiveFilters = useMemo(
@@ -227,8 +195,6 @@ export function useFilters(
 
   return {
     searchInput,
-    requestedSort: filterState.sort,
-    sortBy,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
@@ -236,9 +202,7 @@ export function useFilters(
     tagFilter,
     tokenUnit,
     viewMode,
-    showRechargePrice,
     setSearchInput,
-    setSortBy,
     setVendorFilter,
     setGroupFilter,
     setQuotaTypeFilter,
@@ -246,8 +210,8 @@ export function useFilters(
     setTagFilter,
     setTokenUnit,
     setViewMode,
-    setShowRechargePrice,
     filteredModels,
+    recommendations,
     hasActiveFilters,
     activeFilterCount,
     availableTags,

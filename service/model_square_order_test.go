@@ -45,8 +45,6 @@ func TestBuildModelSquareOrder(t *testing.T) {
 		{ModelName: "retired", CreatedAt: hourAgo, Count: 50, TokenUsed: 5000},
 	}).Error)
 	pricing := []model.Pricing{{ModelName: "alpha"}, {ModelName: "beta"}, {ModelName: "delta"}, {ModelName: "gamma"}, {ModelName: "Kappa"}, {ModelName: "zeta"}}
-	requests := []string{"beta", "Kappa", "gamma", "delta"}
-	tokens := []string{"Kappa", "gamma", "beta"}
 
 	for _, tc := range []struct {
 		name       string
@@ -55,60 +53,46 @@ func TestBuildModelSquareOrder(t *testing.T) {
 		want       ModelSquareOrder
 	}{
 		{
-			name:       "no config keeps name order",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "manual", SortMetric: "tokens", SortDays: 7, SortModels: []string{}},
+			name:       "defaults to the top three by tokens in the last week",
 			dataExport: true,
-			want:       ModelSquareOrder{Recommended: []string{}, Requests: requests, Tokens: tokens},
+			want:       ModelSquareOrder{MostUsed: []string{"Kappa", "gamma", "beta"}, Pinned: []string{}},
 		},
 		{
-			name:       "manual drops unlisted and repeated names",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "manual", SortMetric: "tokens", SortDays: 7, SortModels: []string{"zeta", "retired", "alpha", "zeta"}},
+			name:       "limit applies after excluding hidden models and permits overlap with pins",
+			setting:    operation_setting.ModelSquareSetting{SortMetric: "tokens", SortDays: 7, SortLimit: 2, SortModels: []string{"zeta", "retired", "gamma", "zeta"}},
 			dataExport: true,
-			want:       ModelSquareOrder{Recommended: []string{"zeta", "alpha"}, Requests: requests, Tokens: tokens},
+			want:       ModelSquareOrder{MostUsed: []string{"Kappa", "gamma"}, Pinned: []string{"gamma", "zeta"}},
 		},
 		{
-			name:       "most requests",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "usage", SortMetric: "requests", SortDays: 7},
+			name:       "requests include per-call models with zero tokens",
+			setting:    operation_setting.ModelSquareSetting{SortMetric: "requests", SortDays: 1, SortLimit: 100},
 			dataExport: true,
-			want:       ModelSquareOrder{Recommended: requests, Requests: requests, Tokens: tokens},
+			want:       ModelSquareOrder{MostUsed: []string{"beta", "Kappa", "gamma", "delta"}, Pinned: []string{}},
 		},
 		{
-			name:       "most tokens leaves models without tokens to the name tail",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "usage", SortMetric: "tokens", SortDays: 7},
+			name:       "longer period includes older usage",
+			setting:    operation_setting.ModelSquareSetting{SortMetric: "tokens", SortDays: 30, SortLimit: 1},
 			dataExport: true,
-			want:       ModelSquareOrder{Recommended: tokens, Requests: requests, Tokens: tokens},
+			want:       ModelSquareOrder{MostUsed: []string{"alpha"}, Pinned: []string{}},
 		},
 		{
-			name:       "pinned models come before the most used",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "mixed", SortMetric: "tokens", SortDays: 7, SortModels: []string{"delta", "retired", "beta"}},
-			dataExport: true,
-			want:       ModelSquareOrder{Recommended: []string{"delta", "beta", "Kappa", "gamma"}, Requests: requests, Tokens: tokens},
-		},
-		{
-			name:       "longer period counts older usage",
-			setting:    operation_setting.ModelSquareSetting{SortMode: "usage", SortMetric: "tokens", SortDays: 30},
-			dataExport: true,
-			want:       ModelSquareOrder{Recommended: []string{"alpha", "Kappa", "gamma", "beta"}, Requests: []string{"alpha", "beta", "Kappa", "gamma", "delta"}, Tokens: []string{"alpha", "Kappa", "gamma", "beta"}},
-		},
-		{
-			name:    "without dashboard data usage sorts fall back to names",
-			setting: operation_setting.ModelSquareSetting{SortMode: "mixed", SortMetric: "requests", SortDays: 7, SortModels: []string{"gamma"}},
-			want:    ModelSquareOrder{Recommended: []string{"gamma"}, Requests: []string{}, Tokens: []string{}},
+			name:    "pins remain available when data export is disabled",
+			setting: operation_setting.ModelSquareSetting{SortDays: 7, SortModels: []string{"gamma"}},
+			want:    ModelSquareOrder{MostUsed: []string{}, Pinned: []string{"gamma"}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			*operation_setting.GetModelSquareSetting() = tc.setting
 			common.DataExportEnabled = tc.dataExport
 			modelUsageCache = map[int]modelUsageCacheItem{}
-
 			assert.Equal(t, tc.want, BuildModelSquareOrder(pricing))
 		})
 	}
 
-	// The public model square gets names only, never usage figures.
-	*operation_setting.GetModelSquareSetting() = operation_setting.ModelSquareSetting{SortMode: "usage", SortMetric: "requests", SortDays: 7}
+	// Even a failed usage lookup leaves pins intact and exposes no totals.
 	common.DataExportEnabled = true
+	require.NoError(t, database.Migrator().DropTable(&model.QuotaData{}))
 	encoded, err := common.Marshal(BuildModelSquareOrder(pricing))
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"recommended":["beta","Kappa","gamma","delta"],"requests":["beta","Kappa","gamma","delta"],"tokens":["Kappa","gamma","beta"]}`, string(encoded))
+	assert.JSONEq(t, `{"most_used":[],"pinned":["gamma"]}`, string(encoded))
 }

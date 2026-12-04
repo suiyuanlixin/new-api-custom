@@ -29,18 +29,18 @@ import { StatusBadge } from '@/components/status-badge'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { parseTags } from '../lib/filters'
-import type { CatalogPodium, PricingModel } from '../types'
+import type { ModelRecommendations, PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelPriceCell, type ModelPriceCellOptions } from './model-price-cell'
-import { ModelRankMark } from './model-rank-mark'
+import { ModelRecommendationBadges } from './model-recommendation-badges'
 
 // ----------------------------------------------------------------------------
 // Pricing Table Columns
 // ----------------------------------------------------------------------------
 
 export type PricingColumnsOptions = ModelPriceCellOptions & {
-  podium?: CatalogPodium
+  recommendations?: ModelRecommendations
 }
 
 export function usePricingColumns(
@@ -61,10 +61,11 @@ export function usePricingColumns(
         const modelIconKey = model.icon || model.vendor_icon
         const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 14) : null
 
-        const rank = options.podium?.get(model.model_name)
+        const rank = options.recommendations?.rankByName.get(model.model_name)
+        const pinned = options.recommendations?.pinned.has(model.model_name)
         return (
           <div className='flex min-w-0 flex-col items-start gap-1'>
-            {rank && <ModelRankMark rank={rank} />}
+            <ModelRecommendationBadges rank={rank} pinned={pinned} />
             <div className='flex max-w-full min-w-0 items-center gap-2'>
               {modelIcon}
               <span

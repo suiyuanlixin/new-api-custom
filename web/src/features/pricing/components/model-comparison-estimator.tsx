@@ -89,7 +89,7 @@ export function ModelComparisonEstimator(props: {
     <TitledCard
       title={<h2>{t('Token estimator')}</h2>}
       description={t(
-        'Enter the same token usage to compare both estimated costs, including selected groups and recharge settings.'
+        'Enter the same token usage to compare estimated costs for the selected groups.'
       )}
       disableHoverEffect
       className='shadow-none'

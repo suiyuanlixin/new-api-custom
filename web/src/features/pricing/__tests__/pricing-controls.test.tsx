@@ -66,18 +66,14 @@ function toolbarProps(): PricingToolbarProps {
   return {
     filteredCount: 2,
     totalCount: 2,
-    sortBy: 'name',
     tokenUnit: 'M',
-    showRechargePrice: false,
     viewMode: 'card',
     quotaTypeFilter: 'all',
     endpointTypeFilter: 'all',
     vendorFilter: 'all',
     groupFilter: 'all',
     tagFilter: 'all',
-    onSortChange: vi.fn(),
     onTokenUnitChange: vi.fn(),
-    onRechargePriceChange: vi.fn(),
     onViewModeChange: vi.fn(),
     onQuotaTypeChange: vi.fn(),
     onEndpointTypeChange: vi.fn(),
@@ -130,7 +126,7 @@ describe('pricing controls', () => {
         data: [{ model_name: name }],
         vendors: [],
         group_ratio: { default: ratio },
-        model_order: { recommended: [name] },
+        model_order: { most_used: [name], pinned: [] },
       }
       return { data, status: 200, statusText: 'OK', headers: {}, config }
     }
@@ -156,7 +152,7 @@ describe('pricing controls', () => {
       )
       release()
       await pending
-      expect(result.current.modelOrder?.recommended).toEqual(['public-model'])
+      expect(result.current.modelOrder?.most_used).toEqual(['public-model'])
       expect(result.current.groupRatio.default).toBe(1)
       act(() => setUser({ ...reader, id: 20, group: 'default' }))
       await waitFor(() => expect(result.current.groupRatio.default).toBe(0.8))
@@ -168,10 +164,10 @@ describe('pricing controls', () => {
     }
   })
 
-  it('keeps price, unit and sort controls at the same height as the view switch', () => {
+  it('keeps the unit and filter controls at the same height as the view switch', () => {
     render(<PricingToolbar {...toolbarProps()} />)
     expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass('h-8')
-    for (const name of ['Standard', '/1M', 'Name', 'Filter']) {
+    for (const name of ['/1M', 'Filter']) {
       expect(screen.getByRole('button', { name })).toHaveClass('h-8')
     }
   })
@@ -191,6 +187,7 @@ describe('pricing controls', () => {
         data: { models: [] },
       })
       const modelName = 'provider/example-model'
+      const otherModel = 'another-model'
       client.setQueryData(['perf-metrics', modelName], {
         success: true,
         data: {
@@ -204,6 +201,14 @@ describe('pricing controls', () => {
           {
             id: 1,
             model_name: modelName,
+            quota_type: 0,
+            model_ratio: 1,
+            completion_ratio: 1,
+            enable_groups: ['default'],
+          },
+          {
+            id: 2,
+            model_name: otherModel,
             quota_type: 0,
             model_ratio: 1,
             completion_ratio: 1,
@@ -244,9 +249,14 @@ describe('pricing controls', () => {
         </QueryClientProvider>
       )
       const user = userEvent.setup()
+      expect(await screen.findByText(otherModel, { exact: true })).toBeVisible()
       await user.type(await screen.findByRole('textbox'), 'provider/')
+      await waitFor(() =>
+        expect(
+          screen.queryByText(otherModel, { exact: true })
+        ).not.toBeInTheDocument()
+      )
       await user.click(screen.getByRole('button', { name: '/1K' }))
-      await user.click(screen.getByRole('button', { name: 'Recharge' }))
       const catalogHref = router.state.location.href
       if (view === 'card') {
         await user.click(screen.getByRole('button', { name: 'Details' }))
@@ -282,10 +292,6 @@ describe('pricing controls', () => {
       ).toBeVisible()
       expect(screen.getByRole('textbox')).toHaveValue('provider/')
       expect(screen.getByRole('button', { name: '/1K' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
         'aria-pressed',
         'true'
       )
@@ -654,23 +660,6 @@ describe('pricing controls', () => {
     expect(props.onTokenUnitChange).toHaveBeenCalledTimes(1)
   })
 
-  it('changes the recharge display mode with an accessible selected state', async () => {
-    const props = toolbarProps()
-    const user = userEvent.setup()
-    const { rerender } = render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Recharge' }))
-    expect(props.onRechargePriceChange).toHaveBeenCalledWith(true)
-    rerender(<PricingToolbar {...props} showRechargePrice />)
-    expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-  })
-
   it('switches to table view with the keyboard and exposes the selected view', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
@@ -687,40 +676,14 @@ describe('pricing controls', () => {
     )
   })
 
-  it('selects price sorting from the shared dropdown', async () => {
-    const props = toolbarProps()
-    const user = userEvent.setup()
-    render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Name' }))
-    await user.click(
-      screen.getByRole('menuitemradio', {
-        name: 'Input Price: Low to High',
-        checked: false,
-      })
-    )
-    expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
-  })
-
-  it('lists the model order sorts above the name and price sorts', async () => {
-    const props = { ...toolbarProps(), sortBy: 'recommended' as const }
-    const user = userEvent.setup()
-    render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Recommended' }))
-    const [orderGroup, otherGroup] = within(
-      await screen.findByRole('menu')
-    ).getAllByRole('group')
+  it('has no sort menu or price display toggle', () => {
+    render(<PricingToolbar {...toolbarProps()} />)
     expect(
-      within(orderGroup)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent)
-    ).toEqual(['Recommended', 'Most requests', 'Most tokens'])
+      screen.queryByRole('button', { name: /sort|recommendations/i })
+    ).not.toBeInTheDocument()
     expect(
-      within(otherGroup).getAllByRole('menuitemradio')[0]
-    ).toHaveTextContent('Name')
-    await user.click(
-      within(orderGroup).getByRole('menuitemradio', { name: 'Most requests' })
-    )
-    expect(props.onSortChange).toHaveBeenCalledWith('requests')
+      screen.queryByRole('group', { name: 'Price display mode' })
+    ).not.toBeInTheDocument()
   })
 
   it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {

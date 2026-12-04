@@ -26,11 +26,19 @@ import { api } from '@/lib/api'
 
 import { ModelSquareOrderDialog } from '../components/dialogs/model-square-order-dialog'
 
+const alpha = { model_name: 'alpha', requests: 8, tokens: 100 }
+const beta = { model_name: 'beta', requests: 0, tokens: 0 }
+const gamma = { model_name: 'gamma', requests: 3, tokens: 9000 }
+
 function mockApi(
-  saved: Record<string, string> | Promise<Record<string, string>>,
-  usage: Record<string, { requests: number; tokens: number }> = {}
+  saved: Record<string, string> | Promise<Record<string, string>> = {},
+  usage = (_days: number): (typeof alpha)[] | Promise<(typeof alpha)[]> => [
+    alpha,
+    beta,
+    gamma,
+  ]
 ) {
-  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+  vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
     if (url === '/api/option/') {
       const data = Object.entries(await saved).map(([key, value]) => ({
         key,
@@ -39,195 +47,209 @@ function mockApi(
       return { data: { success: true, data } }
     }
     if (url === '/api/models/square_usage') {
-      // Every square model, including ones only other groups can see
-      const data = ['alpha', 'beta', 'gamma'].map((name) => ({
-        model_name: name,
-        vendor_name: 'Acme',
-        requests: usage[name]?.requests ?? 0,
-        tokens: usage[name]?.tokens ?? 0,
-      }))
-      return { data: { success: true, data } }
+      return {
+        data: {
+          success: true,
+          data: await usage(
+            (config?.params as { days: number } | undefined)?.days ?? 7
+          ),
+        },
+      }
     }
-    return { data: { success: true, data: {} } }
+    throw new Error(`Unexpected API call: ${url}`)
   })
   return vi.spyOn(api, 'patch').mockResolvedValue({ data: { success: true } })
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+const clients: QueryClient[] = []
 function renderDialog(onOpenChange = vi.fn(), initiallyOpen = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  const view = render(
+  clients.push(client)
+  const dialog = (open: boolean) => (
     <QueryClientProvider client={client}>
-      <ModelSquareOrderDialog
-        open={initiallyOpen}
-        onOpenChange={onOpenChange}
-      />
+      <ModelSquareOrderDialog open={open} onOpenChange={onOpenChange} />
     </QueryClientProvider>
   )
-  return {
-    rerender: (open: boolean) =>
-      view.rerender(
-        <QueryClientProvider client={client}>
-          <ModelSquareOrderDialog open={open} onOpenChange={onOpenChange} />
-        </QueryClientProvider>
-      ),
-  }
+  const view = render(dialog(initiallyOpen))
+  return (open: boolean) => view.rerender(dialog(open))
+}
+
+function previewRows() {
+  return within(
+    screen.getByRole('list', { name: 'Site-wide usage preview' })
+  ).getAllByRole('listitem')
 }
 
 afterEach(() => {
+  clients.splice(0).forEach((client) => client.clear())
   vi.restoreAllMocks()
 })
 
-describe('model square order dialog', () => {
-  it('loads the saved order on open before allowing edits', async () => {
-    let resolveOptions!: (value: Record<string, string>) => void
-    const saved = new Promise<Record<string, string>>((resolve) => {
-      resolveOptions = resolve
+describe('model square recommendation settings', () => {
+  it('waits for saved options and treats the legacy list as independent pins', async () => {
+    const { promise, resolve } = deferred<Record<string, string>>()
+    mockApi(promise)
+    const setOpen = renderDialog(vi.fn(), false)
+    expect(api.get).not.toHaveBeenCalled()
+
+    setOpen(true)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    resolve({
+      'model_square_setting.sort_mode': 'manual',
+      'model_square_setting.sort_models': '["beta","gamma","beta"]',
     })
-    mockApi(saved)
-    const dialog = renderDialog(vi.fn(), false)
-    expect(api.get).not.toHaveBeenCalledWith('/api/option/')
-
-    dialog.rerender(true)
-    const usageMode = screen.getByRole('button', { name: 'Most used' })
-    expect(usageMode).toBeDisabled()
-
-    resolveOptions({ 'model_square_setting.sort_models': '["beta"]' })
     expect(
       await screen.findByRole('button', { name: 'Remove beta' })
     ).toBeVisible()
-    expect(usageMode).toBeEnabled()
-  })
-
-  it('keeps list edits as a draft and saves only the changed setting', async () => {
-    const patch = mockApi({
-      'model_square_setting.sort_mode': 'manual',
-      'model_square_setting.sort_models': '["beta","alpha"]',
-    })
-    const user = userEvent.setup()
-    renderDialog()
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Move alpha up' })
+    expect(screen.getAllByRole('button', { name: 'Remove beta' })).toHaveLength(
+      1
     )
-    await user.click(screen.getByRole('button', { name: 'Remove beta' }))
-    await user.click(screen.getByRole('combobox', { name: 'Add model' }))
-    await user.click(await screen.findByRole('option', { name: /gamma/ }))
-    expect(screen.getByRole('button', { name: 'Remove gamma' })).toBeVisible()
-    expect(patch).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
-    expect(patch).toHaveBeenCalledWith('/api/option/model_square_order', {
-      options: { 'model_square_setting.sort_models': '["alpha","gamma"]' },
-    })
+    expect(screen.queryByText('Manual order')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveTextContent(
+      'Last 7 days'
+    )
+    expect(screen.getByRole('combobox', { name: 'Rank by' })).toHaveTextContent(
+      'Tokens'
+    )
+    expect(
+      screen.getByRole('spinbutton', { name: 'Number of models' })
+    ).toHaveValue(3)
+    await screen.findByRole('list', { name: 'Site-wide usage preview' })
+    expect(previewRows()[0]).toHaveTextContent(/^1.*gamma.*9K$/)
   })
 
-  it('sends all changed settings together and reports a single success', async () => {
-    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
+  it('saves only changes in one request, independently of the ranking preview', async () => {
+    const patch = mockApi()
     const success = vi.spyOn(toast, 'success')
     const onOpenChange = vi.fn()
     const user = userEvent.setup()
     renderDialog(onOpenChange)
 
-    await user.click(await screen.findByRole('button', { name: 'Most used' }))
-    await user.click(screen.getByRole('button', { name: 'Requests' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Rank by' }))
+    await user.click(await screen.findByRole('option', { name: 'Requests' }))
+    const count = screen.getByRole('spinbutton', { name: 'Number of models' })
+    await user.clear(count)
+    expect(count).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.type(count, '1')
+    await user.type(
+      screen.getByRole('combobox', { name: 'Pinned recommendations' }),
+      'alpha'
+    )
+    await user.click(await screen.findByRole('option', { name: 'alpha' }))
+    expect(screen.getByRole('button', { name: 'Remove alpha' })).toBeVisible()
+    expect(previewRows()).toHaveLength(1)
+    expect(previewRows()[0]).toHaveTextContent(/^1.*alpha.*8$/)
+    expect(patch).not.toHaveBeenCalled()
 
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(patch).toHaveBeenCalledTimes(1)
-    expect(patch).toHaveBeenCalledWith('/api/option/model_square_order', {
-      options: {
-        'model_square_setting.sort_mode': 'usage',
-        'model_square_setting.sort_metric': 'requests',
-      },
-    })
-    expect(success).toHaveBeenCalledTimes(1)
-    expect(success).toHaveBeenCalledWith('Setting updated successfully')
+    expect(patch).toHaveBeenCalledExactlyOnceWith(
+      '/api/option/model_square_order',
+      {
+        options: {
+          'model_square_setting.sort_metric': 'requests',
+          'model_square_setting.sort_limit': '1',
+          'model_square_setting.sort_models': '["alpha"]',
+        },
+      }
+    )
+    expect(success).toHaveBeenCalledExactlyOnceWith(
+      'Setting updated successfully'
+    )
   })
 
-  it('keeps the dialog and the draft open when saving fails', async () => {
-    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
+  it('does not show the previous period while the new preview is loading', async () => {
+    const { promise, resolve } = deferred<(typeof alpha)[]>()
+    const patch = mockApi({}, (days) =>
+      days === 30 ? promise : [alpha, beta, gamma]
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await screen.findByRole('list', { name: 'Site-wide usage preview' })
+    expect(previewRows()[0]).toHaveTextContent('gamma')
+    await user.click(screen.getByRole('combobox', { name: 'Period' }))
+    await user.click(
+      await screen.findByRole('option', { name: 'Last 30 days' })
+    )
+    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(
+      screen.queryByRole('list', { name: 'Site-wide usage preview' })
+    ).not.toBeInTheDocument()
+    resolve([{ ...alpha, tokens: 400 }])
+    await screen.findByRole('list', { name: 'Site-wide usage preview' })
+    expect(previewRows()[0]).toHaveTextContent('alpha400')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        '/api/option/model_square_order',
+        {
+          options: { 'model_square_setting.sort_days': '30' },
+        }
+      )
+    )
+  })
+
+  it('keeps a failed draft so it can be saved again', async () => {
+    const patch = mockApi()
     patch.mockResolvedValueOnce({
       data: { success: false, message: 'Invalid model square order setting' },
     })
-    const success = vi.spyOn(toast, 'success')
     const error = vi.spyOn(toast, 'error')
     const onOpenChange = vi.fn()
     const user = userEvent.setup()
     renderDialog(onOpenChange)
-
-    await user.click(await screen.findByRole('button', { name: 'Most used' }))
-    await user.click(screen.getByRole('button', { name: 'Requests' }))
+    const count = await screen.findByRole('spinbutton', {
+      name: 'Number of models',
+    })
+    await user.clear(count)
+    await user.type(count, '5')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
-    expect(error).toHaveBeenCalledWith('Invalid model square order setting')
-    expect(success).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        'Invalid model square order setting'
+      )
+    )
     expect(onOpenChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Requests' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    expect(count).toHaveValue(5)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(patch).toHaveBeenCalledTimes(2)
+    expect(patch).toHaveBeenLastCalledWith('/api/option/model_square_order', {
+      options: { 'model_square_setting.sort_limit': '5' },
+    })
   })
 
-  it('discards the draft when the dialog is cancelled', async () => {
-    const patch = mockApi({ 'model_square_setting.sort_mode': 'manual' })
-    const onOpenChange = vi.fn()
-    const user = userEvent.setup()
-    const dialog = renderDialog(onOpenChange)
-
-    await user.click(await screen.findByRole('button', { name: 'Most used' }))
-    expect(screen.getByRole('button', { name: 'Most used' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    dialog.rerender(false)
-    dialog.rerender(true)
-
-    expect(
-      await screen.findByRole('button', { name: 'Manual order' })
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(patch).not.toHaveBeenCalled()
-  })
-
-  it('ranks the other models by the chosen metric after the pinned ones', async () => {
-    mockApi(
-      {
-        'model_square_setting.sort_mode': 'mixed',
-        'model_square_setting.sort_metric': 'tokens',
-        'model_square_setting.sort_models': '["beta"]',
-      },
-      {
-        gamma: { requests: 3, tokens: 9000 },
-        alpha: { requests: 8, tokens: 100 },
-      }
+  it('discards unsaved settings on cancel without clearing saved pins', async () => {
+    const patch = mockApi(
+      { 'model_square_setting.sort_models': '["beta"]' },
+      () => [beta]
     )
     const user = userEvent.setup()
-    renderDialog()
-
-    const others = await screen.findByRole('list', { name: 'Other models' })
-    const rows = () => within(others).getAllByRole('listitem')
-    expect(rows()).toHaveLength(2)
-    expect(rows()[0]).toHaveTextContent(/^2.*gamma.*9K$/)
-    expect(rows()[1]).toHaveTextContent(/^3.*alpha.*100$/)
-
-    await user.click(screen.getByRole('button', { name: 'Requests' }))
-
-    expect(rows()[0]).toHaveTextContent(/^2.*alpha.*8$/)
-    expect(rows()[1]).toHaveTextContent(/^3.*gamma.*3$/)
-  })
-
-  it('says the order falls back to names when there is no usage', async () => {
-    mockApi({ 'model_square_setting.sort_mode': 'usage' })
-    renderDialog()
-
+    const setOpen = renderDialog()
     expect(
-      await screen.findByText('No usage data, so models are ordered by name.')
+      await screen.findByText('No usage data for this period and metric.')
     ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Remove beta' }))
+    expect(
+      screen.queryByRole('button', { name: 'Remove beta' })
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    setOpen(false)
+    setOpen(true)
+    expect(
+      await screen.findByRole('button', { name: 'Remove beta' })
+    ).toBeVisible()
+    expect(patch).not.toHaveBeenCalled()
   })
 })

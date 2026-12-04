@@ -12,13 +12,11 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 )
 
-// ModelSquareOrder lists model names for the model square sorts. Models
-// missing from a list follow it by name. It holds no usage figures, because
-// the model square can be public while the rankings page is off.
+// ModelSquareOrder describes the recommendations visible to a catalog viewer.
+// Only the usage list is ranked. Neither list exposes usage figures.
 type ModelSquareOrder struct {
-	Recommended []string `json:"recommended"`
-	Requests    []string `json:"requests"`
-	Tokens      []string `json:"tokens"`
+	MostUsed []string `json:"most_used"`
+	Pinned   []string `json:"pinned"`
 }
 
 type modelUsageCacheItem struct {
@@ -55,9 +53,12 @@ func GetModelUsageTotals(days int) ([]model.ModelUsageTotal, error) {
 	return totals, nil
 }
 
-// BuildModelSquareOrder orders the listed models for the model square sorts.
-// Names that are not listed are left out.
+// BuildModelSquareOrder ranks only models that the viewer can see.
 func BuildModelSquareOrder(pricing []model.Pricing) ModelSquareOrder {
+	order := ModelSquareOrder{MostUsed: []string{}, Pinned: []string{}}
+	if len(pricing) == 0 {
+		return order
+	}
 	listed := make(map[string]struct{}, len(pricing))
 	for _, item := range pricing {
 		listed[item.ModelName] = struct{}{}
@@ -66,57 +67,52 @@ func BuildModelSquareOrder(pricing []model.Pricing) ModelSquareOrder {
 	setting := *operation_setting.GetModelSquareSetting()
 	setting.SortModels = slices.Clone(setting.SortModels)
 	common.OptionMapRWMutex.RUnlock()
+
+	pinned := make(map[string]struct{}, len(setting.SortModels))
+	for _, name := range setting.SortModels {
+		if _, ok := listed[name]; ok {
+			pinned[name] = struct{}{}
+		}
+	}
+	for name := range pinned {
+		order.Pinned = append(order.Pinned, name)
+	}
+	slices.Sort(order.Pinned)
+
+	if setting.SortDays != 1 && setting.SortDays != 7 && setting.SortDays != 30 {
+		setting.SortDays = operation_setting.ModelSquareDefaultDays
+	}
+	if setting.SortLimit < 1 || setting.SortLimit > operation_setting.ModelSquareMaxLimit {
+		setting.SortLimit = operation_setting.ModelSquareDefaultLimit
+	}
 	totals, err := GetModelUsageTotals(setting.SortDays)
 	if err != nil {
 		common.SysError(common.LogText("failed to load model usage for the model square: %s", err.Error()))
-	}
-	order := ModelSquareOrder{
-		Requests: modelNamesByUsage(totals, operation_setting.ModelSquareMetricRequests, listed),
-		Tokens:   modelNamesByUsage(totals, operation_setting.ModelSquareMetricTokens, listed),
-	}
-	byMetric := order.Tokens
-	if setting.SortMetric == operation_setting.ModelSquareMetricRequests {
-		byMetric = order.Requests
-	}
-	if setting.SortMode == operation_setting.ModelSquareSortUsage {
-		order.Recommended = byMetric
 		return order
 	}
 
-	order.Recommended = make([]string, 0, len(setting.SortModels))
-	for _, name := range setting.SortModels {
-		if _, ok := listed[name]; ok && !slices.Contains(order.Recommended, name) {
-			order.Recommended = append(order.Recommended, name)
-		}
+	type modelUsage struct {
+		name  string
+		value int64
 	}
-	if setting.SortMode == operation_setting.ModelSquareSortMixed {
-		pinned := len(order.Recommended)
-		for _, name := range byMetric {
-			if !slices.Contains(order.Recommended[:pinned], name) {
-				order.Recommended = append(order.Recommended, name)
-			}
-		}
-	}
-	return order
-}
-
-// modelNamesByUsage lists the listed models that have usage of the metric,
-// most used first and equal usage in byte order, as the web console does.
-func modelNamesByUsage(totals []model.ModelUsageTotal, metric string, listed map[string]struct{}) []string {
-	usage := make(map[string]int64, len(totals))
-	names := make([]string, 0, len(totals))
+	ranked := make([]modelUsage, 0, min(len(listed), len(totals)))
 	for _, total := range totals {
+		if _, ok := listed[total.ModelName]; !ok {
+			continue
+		}
 		value := total.Tokens
-		if metric == operation_setting.ModelSquareMetricRequests {
+		if setting.SortMetric == operation_setting.ModelSquareMetricRequests {
 			value = total.Requests
 		}
-		if _, ok := listed[total.ModelName]; ok && value > 0 {
-			usage[total.ModelName] = value
-			names = append(names, total.ModelName)
+		if value > 0 {
+			ranked = append(ranked, modelUsage{name: total.ModelName, value: value})
 		}
 	}
-	slices.SortFunc(names, func(a, b string) int {
-		return cmp.Or(cmp.Compare(usage[b], usage[a]), strings.Compare(a, b))
+	slices.SortFunc(ranked, func(a, b modelUsage) int {
+		return cmp.Or(cmp.Compare(b.value, a.value), strings.Compare(a.name, b.name))
 	})
-	return names
+	for _, item := range ranked[:min(len(ranked), setting.SortLimit)] {
+		order.MostUsed = append(order.MostUsed, item.name)
+	}
+	return order
 }

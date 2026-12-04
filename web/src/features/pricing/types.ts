@@ -20,9 +20,6 @@ For commercial licensing, please contact support@quantumnous.com
 // Pricing Types
 // ----------------------------------------------------------------------------
 
-export type PodiumRank = 1 | 2 | 3
-export type CatalogPodium = ReadonlyMap<string, PodiumRank>
-
 export type PricingVendor = {
   id: number
   name: string
@@ -127,7 +124,15 @@ export type ModelCapability =
   | 'embeddings'
 
 /** Model names in each server-ordered sort; unlisted models follow by name. */
-export type ModelOrder = Record<'recommended' | 'requests' | 'tokens', string[]>
+export type ModelOrder = {
+  most_used: string[]
+  pinned: string[]
+}
+
+export type ModelRecommendations = {
+  rankByName: ReadonlyMap<string, number>
+  pinned: ReadonlySet<string>
+}
 
 export type PricingData = {
   success: boolean

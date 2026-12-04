@@ -80,7 +80,7 @@ export function ModelsPrimaryButtons() {
           variant='outline'
           size='sm'
         >
-          {t('Recommended order')}
+          {t('Recommendation settings')}
         </Button>
       )}
       {/* Create Model */}

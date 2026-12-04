@@ -74,16 +74,11 @@ export function ModelComparison() {
     [data.models]
   )
   const tokenUnit = search.tokenUnit ?? DEFAULT_TOKEN_UNIT
-  const showRechargePrice = search.rechargePrice ?? false
   const options = {
     tokenUnit,
-    showRechargePrice,
-    priceRate: data.priceRate,
-    usdExchangeRate: data.usdExchangeRate,
   }
   const backSearch = {
     search: search.search,
-    sort: search.sort,
     vendor: search.vendor,
     quotaType: search.quotaType,
     endpointType: search.endpointType,
@@ -91,7 +86,6 @@ export function ModelComparison() {
     view: search.view,
     group: search.group,
     tokenUnit,
-    rechargePrice: showRechargePrice,
   }
 
   return (
@@ -260,30 +254,6 @@ export function ModelComparison() {
                 contentClassName='space-y-5'
                 action={
                   <div className='flex flex-wrap gap-2'>
-                    <ToggleGroup
-                      variant='outline'
-                      size='sm'
-                      aria-label={t('Price display mode')}
-                      value={[showRechargePrice ? 'recharge' : 'standard']}
-                      onValueChange={(values) => {
-                        if (values.length) {
-                          void navigate({
-                            search: (previous) => ({
-                              ...previous,
-                              rechargePrice: values[0] === 'recharge',
-                            }),
-                            replace: true,
-                          })
-                        }
-                      }}
-                    >
-                      <ToggleGroupItem value='standard'>
-                        {t('Standard')}
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value='recharge'>
-                        {t('Recharge')}
-                      </ToggleGroupItem>
-                    </ToggleGroup>
                     <ToggleGroup
                       variant='outline'
                       size='sm'

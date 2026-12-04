@@ -1,0 +1,220 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ThemeProvider } from '@/context/theme-provider'
+import { createAppQueryClient } from '@/lib/query-client'
+import { Route as PricingRoute } from '@/routes/pricing'
+
+import { Pricing } from '..'
+import { DEFAULT_PRICING_PAGE_SIZE, type ViewMode } from '../constants'
+import type { ModelOrder } from '../types'
+
+const names = ['alpha', 'beta', 'delta-pro', 'echo-pro', 'omega', 'zulu']
+const order = {
+  most_used: ['zulu', 'echo-pro', 'delta-pro'],
+  pinned: ['omega', 'echo-pro', 'beta'],
+}
+const clients: ReturnType<typeof createAppQueryClient>[] = []
+
+afterEach(() => {
+  cleanup()
+  clients.splice(0).forEach((client) => client.clear())
+  vi.restoreAllMocks()
+})
+
+async function renderCatalog(
+  options: {
+    view?: ViewMode
+    sort?: string
+    models?: string[]
+    order?: ModelOrder
+  } = {}
+) {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const client = createAppQueryClient(vi.fn())
+  clients.push(client)
+  client.setQueryData(['status'], {
+    HeaderNavModules: { rankings: { enabled: false } },
+  })
+  client.setQueryData(['notice'], { success: true, data: '' })
+  client.setQueryData(['pricing'], {
+    success: true,
+    data: (options.models ?? names).map((name, i) => ({
+      id: i + 1,
+      model_name: name,
+      quota_type: 0,
+      model_ratio: 1,
+      completion_ratio: 1,
+      enable_groups: ['default'],
+    })),
+    vendors: [],
+    group_ratio: {},
+    usable_group: {},
+    supported_endpoint: {},
+    auto_groups: [],
+    model_order: options.order ?? order,
+  })
+  const root = createRootRoute()
+  const catalog = createRoute({
+    getParentRoute: () => root,
+    path: '/pricing/',
+    validateSearch: PricingRoute.options.validateSearch,
+    component: Pricing,
+  })
+  const params = new URLSearchParams({ view: options.view ?? 'card' })
+  if (options.sort) params.set('sort', options.sort)
+  const router = createRouter({
+    routeTree: root.addChildren([catalog]),
+    history: createMemoryHistory({ initialEntries: [`/pricing/?${params}`] }),
+  })
+  await router.load()
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  await screen.findByRole('textbox')
+}
+
+function catalogNames(view: ViewMode) {
+  if (view === 'card') {
+    return screen
+      .getAllByRole('heading', { level: 3 })
+      .map((title) => title.textContent)
+  }
+  return within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => {
+      const cell = within(row).getAllByRole('cell')[0]
+      return within(cell).getByTitle(/.+/).textContent
+    })
+}
+
+describe('model recommendations in the catalog', () => {
+  it.each(['card', 'table'] as const)(
+    'keeps one ranked entry with both badges and sorts before paginating in %s view',
+    async (view) => {
+      const additional = Array.from(
+        { length: DEFAULT_PRICING_PAGE_SIZE - 1 },
+        (_, i) => `a-${String(i).padStart(2, '0')}`
+      )
+      const mostUsed = [...order.most_used, ...additional]
+      const user = userEvent.setup()
+      await renderCatalog({
+        view,
+        models: [...names, ...additional],
+        order: { ...order, most_used: mostUsed },
+      })
+      expect(catalogNames(view)).toEqual(
+        mostUsed.slice(0, DEFAULT_PRICING_PAGE_SIZE)
+      )
+      const rankedAndPinned =
+        view === 'card'
+          ? (screen
+              .getByRole('heading', { name: 'echo-pro' })
+              .closest('[data-slot=card]') as HTMLElement)
+          : screen.getByRole('row', { name: /echo-pro/ })
+      expect(within(rankedAndPinned).getByText('Most used #2')).toBeVisible()
+      expect(
+        within(rankedAndPinned).getByText('Pinned recommendation')
+      ).toBeVisible()
+      await user.click(
+        screen.getByRole('button', { name: /^(Go to )?Next page$/i })
+      )
+      expect(catalogNames(view)).toEqual([
+        ...mostUsed.slice(DEFAULT_PRICING_PAGE_SIZE),
+        'beta',
+        'omega',
+        'alpha',
+      ])
+      expect(
+        screen.getByText(`Most used #${DEFAULT_PRICING_PAGE_SIZE + 1}`)
+      ).toBeVisible()
+    }
+  )
+
+  it('preserves a model’s original usage rank after searching', async () => {
+    const user = userEvent.setup()
+    await renderCatalog()
+    await user.type(screen.getByRole('textbox'), 'delta-pro')
+    await waitFor(() => expect(catalogNames('card')).toEqual(['delta-pro']))
+    expect(screen.getByText('Most used #3')).toBeVisible()
+    expect(screen.queryByText('Most used #1')).not.toBeInTheDocument()
+  })
+
+  it('retains pins without usage data', async () => {
+    await renderCatalog({ order: { ...order, most_used: [] } })
+    expect(catalogNames('card')).toEqual([
+      'beta',
+      'echo-pro',
+      'omega',
+      'alpha',
+      'delta-pro',
+      'zulu',
+    ])
+    expect(screen.queryByText(/Most used #/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Pinned recommendation')).toHaveLength(3)
+  })
+
+  it('orders the table by name when there are no recommendations', async () => {
+    await renderCatalog({ view: 'table', order: { most_used: [], pinned: [] } })
+    expect(catalogNames('table')).toEqual(names)
+    expect(screen.queryByText(/Most used #/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Pinned recommendation')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    'weekly-leaders',
+    'input-price-low',
+    'requests',
+    'tokens',
+    'name',
+    'recommended',
+  ])('ignores the old %s sort in shared links', async (sort) => {
+    await renderCatalog({ sort })
+    expect(catalogNames('card')).toEqual([
+      'zulu',
+      'echo-pro',
+      'delta-pro',
+      'beta',
+      'omega',
+      'alpha',
+    ])
+  })
+})

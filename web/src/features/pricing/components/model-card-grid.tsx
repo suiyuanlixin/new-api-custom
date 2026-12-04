@@ -23,12 +23,12 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
-import type { CatalogPodium, PricingModel, TokenUnit } from '../types'
+import type { ModelRecommendations, PricingModel, TokenUnit } from '../types'
 import { ModelCard } from './model-card'
 
 export interface ModelCardGridProps {
   models: PricingModel[]
-  podium?: CatalogPodium
+  recommendations?: ModelRecommendations
   onModelClick: (modelName: string) => void
   onModelCompare?: (modelName: string) => void
   priceRate?: number
@@ -64,7 +64,8 @@ export const ModelCardGrid = memo(function ModelCardGrid(
           <ModelCard
             key={model.id ?? model.model_name}
             model={model}
-            rank={props.podium?.get(model.model_name)}
+            rank={props.recommendations?.rankByName.get(model.model_name)}
+            pinned={props.recommendations?.pinned.has(model.model_name)}
             tokenUnit={tokenUnit}
             priceRate={props.priceRate}
             usdExchangeRate={props.usdExchangeRate}
