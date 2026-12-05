@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
 import {
@@ -24,7 +26,6 @@ import {
   Pencil,
   PlugZap,
   Gauge,
-  DollarSign,
   Download,
   Copy,
   Power,
@@ -290,7 +291,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <DropdownMenuItem onClick={handleQueryBalance}>
               {t('Query Balance')}
               <DropdownMenuShortcut>
-                <DollarSign size={16} />
+                <HugeiconsIcon
+                  icon={Wallet01Icon}
+                  strokeWidth={2}
+                  aria-hidden='true'
+                />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}

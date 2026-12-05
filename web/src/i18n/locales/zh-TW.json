@@ -5284,6 +5284,8 @@
     "Points": "積分",
     "Points ({{symbol}})": "積分（{{symbol}}）",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "本站的價格與餘額以積分計量。切換顯示單位不會改變扣除的積分。",
+    "Points conversion rate must be finite": "積分換算率必須是有限數值",
+    "Points conversion rate must be greater than 0": "積分換算率必須大於 0",
     "Policy JSON": "政策 JSON",
     "Polling": "輪詢",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "輪詢模式需要 Redis 和記憶體緩存，否則效能將顯著下降",

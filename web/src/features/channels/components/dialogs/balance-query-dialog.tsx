@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, DollarSign } from 'lucide-react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -215,7 +217,11 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
             <div className='bg-muted/50 rounded-lg border p-4'>
               <div className='text-muted-foreground mb-2 flex items-center gap-2 text-sm'>
                 <IconBadge tone='success' size='xs'>
-                  <DollarSign />
+                  <HugeiconsIcon
+                    icon={Wallet01Icon}
+                    strokeWidth={2}
+                    aria-hidden='true'
+                  />
                 </IconBadge>
                 <span>{t('Current Balance')}</span>
               </div>

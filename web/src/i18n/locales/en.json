@@ -5284,6 +5284,8 @@
     "Points": "Points",
     "Points ({{symbol}})": "Points ({{symbol}})",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.",
+    "Points conversion rate must be finite": "Points conversion rate must be finite",
+    "Points conversion rate must be greater than 0": "Points conversion rate must be greater than 0",
     "Policy JSON": "Policy JSON",
     "Polling": "Polling",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded",

@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import {
@@ -25,7 +27,6 @@ import {
   Trash2,
   Tags,
   TestTube,
-  DollarSign,
   ListChecks,
   RefreshCw,
   ArrowUpFromLine,
@@ -230,7 +231,11 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Update All Balances')}
               <DropdownMenuShortcut>
-                <DollarSign className='h-4 w-4' />
+                <HugeiconsIcon
+                  icon={Wallet01Icon}
+                  strokeWidth={2}
+                  aria-hidden='true'
+                />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 

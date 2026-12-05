@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -24,7 +26,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleDollarSign,
   Code2,
   Info,
   ListTree,
@@ -720,7 +721,11 @@ export function AdvancedCustomEditorDialog({
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='balance'>
-              <CircleDollarSign className='size-4' aria-hidden='true' />
+              <HugeiconsIcon
+                icon={Wallet01Icon}
+                strokeWidth={2}
+                aria-hidden='true'
+              />
               {t('Balance Query')}
               <Badge variant='outline'>
                 {balanceRoute ? t('Configured') : t('Not configured')}

@@ -20,6 +20,7 @@ func TestGetDeepSeekBalanceUSD(t *testing.T) {
 		usdExchangeRate float64
 		want            float64
 		wantErrContains string
+		wantMessageKey  string
 	}{
 		{
 			name:            "prefers USD when USD precedes CNY",
@@ -97,19 +98,19 @@ func TestGetDeepSeekBalanceUSD(t *testing.T) {
 			name:            "returns error for non-positive CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: 0,
-			wantErrContains: "USD exchange rate must be greater than zero",
+			wantMessageKey:  "Points conversion rate must be greater than 0",
 		},
 		{
 			name:            "rejects NaN CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: math.NaN(),
-			wantErrContains: "USD exchange rate must be finite",
+			wantMessageKey:  "Points conversion rate must be finite",
 		},
 		{
 			name:            "rejects positive infinity CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: math.Inf(1),
-			wantErrContains: "USD exchange rate must be finite",
+			wantMessageKey:  "Points conversion rate must be finite",
 		},
 		{
 			name:            "rejects CNY conversion overflow",
@@ -125,6 +126,12 @@ func TestGetDeepSeekBalanceUSD(t *testing.T) {
 			require.NoError(t, common.Unmarshal([]byte(test.responseJSON), &response))
 
 			balance, err := getDeepSeekBalanceUSD(response, test.usdExchangeRate)
+			if test.wantMessageKey != "" {
+				var message *common.Message
+				require.ErrorAs(t, err, &message)
+				assert.Equal(t, test.wantMessageKey, message.Key)
+				return
+			}
 			if test.wantErrContains != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), test.wantErrContains)

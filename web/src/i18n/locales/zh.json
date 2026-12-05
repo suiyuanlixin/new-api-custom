@@ -5284,6 +5284,8 @@
     "Points": "积分",
     "Points ({{symbol}})": "积分（{{symbol}}）",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "本站的价格和余额以积分计量。切换显示单位不会改变扣除的积分。",
+    "Points conversion rate must be finite": "积分换算率必须是有限数值",
+    "Points conversion rate must be greater than 0": "积分换算率必须大于 0",
     "Policy JSON": "策略 JSON",
     "Polling": "轮询",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "轮询模式需要 Redis 和内存缓存，否则性能将显著下降",

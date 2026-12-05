@@ -321,10 +321,10 @@ func getDeepSeekBalanceUSD(response DeepSeekUsageResponse, usdExchangeRate float
 		return 0, errors.New("currency USD or CNY not found")
 	}
 	if math.IsNaN(usdExchangeRate) || math.IsInf(usdExchangeRate, 0) {
-		return 0, errors.New("USD exchange rate must be finite")
+		return 0, common.NewMessage("Points conversion rate must be finite")
 	}
 	if usdExchangeRate <= 0 {
-		return 0, errors.New("USD exchange rate must be greater than zero")
+		return 0, common.NewMessage("Points conversion rate must be greater than 0")
 	}
 
 	balanceCNY, err := strconv.ParseFloat(*cnyBalance, 64)

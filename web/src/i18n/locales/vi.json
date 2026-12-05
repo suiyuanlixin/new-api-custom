@@ -5284,6 +5284,8 @@
     "Points": "Điểm",
     "Points ({{symbol}})": "Điểm ({{symbol}})",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "Giá và số dư trên trang này được tính bằng điểm. Đổi đơn vị hiển thị không làm thay đổi số điểm bị trừ.",
+    "Points conversion rate must be finite": "Tỷ lệ quy đổi điểm phải là một số hữu hạn",
+    "Points conversion rate must be greater than 0": "Tỷ lệ quy đổi điểm phải lớn hơn 0",
     "Policy JSON": "JSON chính sách",
     "Polling": "Thăm dò",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Chế độ thăm dò yêu cầu Redis và bộ nhớ đệm, nếu không hiệu suất sẽ bị suy giảm đáng kể.",

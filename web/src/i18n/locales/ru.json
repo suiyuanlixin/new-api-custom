@@ -5284,6 +5284,8 @@
     "Points": "Баллы",
     "Points ({{symbol}})": "Баллы ({{symbol}})",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "Цены и баланс на сайте измеряются в баллах. Смена единицы отображения не меняет количество списываемых баллов.",
+    "Points conversion rate must be finite": "Курс конвертации баллов должен быть конечным числом",
+    "Points conversion rate must be greater than 0": "Курс конвертации баллов должен быть больше 0",
     "Policy JSON": "JSON политики",
     "Polling": "Опрос",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Режим опроса требует Redis и кэш памяти, в противном случае производительность будет значительно снижена",

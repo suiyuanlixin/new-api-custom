@@ -5284,6 +5284,8 @@
     "Points": "ポイント",
     "Points ({{symbol}})": "ポイント（{{symbol}}）",
     "Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.": "このサイトでは価格と残高をポイントで表します。表示単位を変更しても、消費するポイントは変わりません。",
+    "Points conversion rate must be finite": "ポイント換算レートは有限の数値である必要があります",
+    "Points conversion rate must be greater than 0": "ポイント換算レートは0より大きい値である必要があります",
     "Policy JSON": "ポリシーJSON",
     "Polling": "ポーリング",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "ポーリングモードにはRedisとメモリキャッシュが必要です。そうでない場合、パフォーマンスが大幅に低下します",
