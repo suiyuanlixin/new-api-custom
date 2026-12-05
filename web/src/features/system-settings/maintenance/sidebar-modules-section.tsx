@@ -128,6 +128,10 @@ export function SidebarModulesSection({
       },
     },
     personal: {
+      tickets: {
+        title: t('My tickets'),
+        description: t('Create and follow your support tickets.'),
+      },
       topup: {
         title: t('Wallet'),
         description: t('Top up balance and view billing history.'),
@@ -149,6 +153,10 @@ export function SidebarModulesSection({
       models: {
         title: t('Models'),
         description: t('Manage catalog visibility and pricing.'),
+      },
+      tickets: {
+        title: t('Ticket management'),
+        description: t("View, reply to, and close all users' support tickets."),
       },
       redemption: {
         title: t('Redeem codes'),

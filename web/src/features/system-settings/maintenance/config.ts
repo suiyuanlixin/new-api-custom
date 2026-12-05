@@ -71,6 +71,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   },
   personal: {
     enabled: true,
+    tickets: true,
     topup: true,
     personal: true,
     security: true,
@@ -79,6 +80,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     enabled: true,
     channel: true,
     models: true,
+    tickets: true,
     redemption: true,
     user: true,
     setting: true,

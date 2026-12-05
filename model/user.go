@@ -276,6 +276,7 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 	// 个人中心区域 - 所有用户都可以访问
 	defaultConfig["personal"] = map[string]any{
 		"enabled":  true,
+		"tickets":  true,
 		"topup":    true,
 		"personal": true,
 	}
@@ -287,6 +288,7 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 			"enabled":    true,
 			"channel":    true,
 			"models":     true,
+			"tickets":    true,
 			"redemption": true,
 			"user":       true,
 			"setting":    false, // 管理员不能访问系统设置
@@ -297,6 +299,7 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 			"enabled":    true,
 			"channel":    true,
 			"models":     true,
+			"tickets":    true,
 			"redemption": true,
 			"user":       true,
 			"setting":    true,

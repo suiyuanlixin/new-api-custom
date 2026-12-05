@@ -756,6 +756,22 @@ export const STATIC_I18N_KEYS = [
   'API token key access',
   'API token batch key access',
 
+  // Support ticket states, form validation, and server-provided permission and error messages.
+  'Support tickets',
+  'Manage tickets',
+  "View, reply to, and close all users' support tickets.",
+  'Awaiting support reply',
+  'Awaiting user reply',
+  'Closed',
+  'PNG or JPEG · up to 3 screenshots · 3 MiB each',
+  'Attach up to 3 screenshots per message.',
+  'Use a valid PNG or JPEG screenshot (up to 3 MiB and 12 megapixels).',
+  'Enter a valid ticket message (up to 5000 characters).',
+  'Enter a title of up to 120 characters and describe the issue.',
+  'Ticket or screenshot not found.',
+  'Invalid search parameters',
+  'Unable to access the ticket. Please try again.',
+
   // Channel status audit events
   "View other accounts' audit logs",
   'View audit records from user and admin roles. Root records are always excluded.',

@@ -104,7 +104,7 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual(['Wallet', 'Profile', 'Security & Access', 'My tickets'])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -391,3 +391,26 @@ describe('model pricing badge', () => {
     expect(badgedEntries()).toHaveLength(0)
   })
 })
+
+it.each([
+  [1, true, false],
+  [10, false, false],
+  [10, true, true],
+  [100, false, true],
+] as const)(
+  'shows ticket management only for a permitted administrator (role %s, grant %s)',
+  (role, grant, management) => {
+    useAuthStore.getState().auth.setUser({
+      id: 1,
+      username: 'actor',
+      role,
+      permissions: { admin_permissions: { ticket: { manage: grant } } },
+    })
+    const { result } = renderHook(() => useSidebarData())
+    const links = result.current.navGroups.flatMap((group) =>
+      group.items.map((item) => item.url)
+    )
+    expect(links).toContain('/tickets')
+    expect(links.includes('/manage-tickets')).toBe(management)
+  }
+)

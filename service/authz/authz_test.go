@@ -139,6 +139,7 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionSecretView:     false,
 			"unknown":            true,
 		},
+		ResourceTicket: {ActionManage: true},
 		"unknown": {
 			ActionRead: true,
 		},
@@ -157,26 +158,31 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 		ResourceTaskPlugin: {
 			ActionBind: false,
 		},
-		ResourceAudit: {ActionRead: false},
+		ResourceAudit:  {ActionRead: false},
+		ResourceTicket: {ActionManage: true},
 	}, ExplicitUserPermissions(42))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
 			ActionSensitiveWrite: true,
 			ActionWrite:          false,
 		},
+		ResourceTicket: {ActionManage: true},
 	}, ExplicitUserOverrides(42))
 
 	var userPolicyCount int64
 	require.NoError(t, db.Model(&model.CasbinRule{}).Where("v0 = ?", UserSubject(42)).Count(&userPolicyCount).Error)
-	assert.Equal(t, int64(2), userPolicyCount)
+	assert.Equal(t, int64(3), userPolicyCount)
 
-	require.NoError(t, SetUserPermissions(42, PermissionsMap{ResourceChannel: {
-		ActionRead:           true,
-		ActionOperate:        true,
-		ActionWrite:          true,
-		ActionSensitiveWrite: false,
-		ActionSecretView:     false,
-	}}))
+	require.NoError(t, SetUserPermissions(42, PermissionsMap{
+		ResourceChannel: {
+			ActionRead:           true,
+			ActionOperate:        true,
+			ActionWrite:          true,
+			ActionSensitiveWrite: false,
+			ActionSecretView:     false,
+		},
+		ResourceTicket: {ActionManage: false},
+	}))
 	assert.False(t, Can(42, common.RoleAdminUser, ChannelSensitiveWrite))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
@@ -189,7 +195,8 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 		ResourceTaskPlugin: {
 			ActionBind: false,
 		},
-		ResourceAudit: {ActionRead: false},
+		ResourceAudit:  {ActionRead: false},
+		ResourceTicket: {ActionManage: false},
 	}, ExplicitUserPermissions(42))
 	assert.Empty(t, ExplicitUserOverrides(42))
 }

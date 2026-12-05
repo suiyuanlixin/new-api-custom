@@ -24,12 +24,14 @@ export type AdminPermissionMatrix = Record<string, Record<string, boolean>>
 export type AdminCapabilities = AdminPermissionMatrix
 
 export const ADMIN_PERMISSION_RESOURCES = {
+  TICKET: 'ticket',
   AUDIT: 'audit',
   CHANNEL: 'channel',
   TASK_PLUGIN: 'task_plugin',
 } as const
 
 export const ADMIN_PERMISSION_ACTIONS = {
+  MANAGE: 'manage',
   READ: 'read',
   OPERATE: 'operate',
   WRITE: 'write',
@@ -83,6 +85,18 @@ export function hasPermission(
   if (!user) return false
   if (user.role === ROLE.SUPER_ADMIN) return true
   return user.permissions?.admin_permissions?.[resource]?.[action] === true
+}
+
+export function canManageTickets(user: AuthUser | null | undefined): boolean {
+  return (
+    !!user &&
+    user.role >= ROLE.ADMIN &&
+    hasPermission(
+      user,
+      ADMIN_PERMISSION_RESOURCES.TICKET,
+      ADMIN_PERMISSION_ACTIONS.MANAGE
+    )
+  )
 }
 
 // roleGrants returns the baseline grant matrix for the given role key.

@@ -27,6 +27,8 @@ import {
   LayoutDashboard,
   ListTodo,
   MessageSquare,
+  MessagesSquare,
+  Inbox,
   PlugZap,
   Radio,
   ServerCog,
@@ -42,7 +44,9 @@ import { useTranslation } from 'react-i18next'
 
 import { ChannelStatusIcon } from '@/assets/custom/icon-channel-status'
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
+import { canManageTickets } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * Root navigation groups for the application sidebar.
@@ -52,6 +56,7 @@ import { ROLE } from '@/lib/roles'
  */
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   const { t } = useTranslation()
+  const manageTickets = useAuthStore((s) => canManageTickets(s.auth.user))
 
   return {
     navGroups: [
@@ -133,6 +138,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/security',
             icon: ShieldCheck,
           },
+          {
+            title: t('My tickets'),
+            url: '/tickets',
+            icon: MessagesSquare,
+          },
         ],
       },
       {
@@ -154,6 +164,15 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/users',
             icon: Users,
           },
+          ...(manageTickets
+            ? [
+                {
+                  title: t('Ticket management'),
+                  url: '/manage-tickets' as const,
+                  icon: Inbox,
+                },
+              ]
+            : []),
           {
             title: t('Redemption Codes'),
             url: '/redemption-codes',

@@ -411,7 +411,18 @@ func RequirePermission(permission authz.Permission) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		role := c.GetInt("role")
 		userID := c.GetInt("id")
-		if authz.Can(userID, role, permission) {
+		var allowed bool
+		if permission == authz.TicketManage {
+			var err error
+			allowed, err = authz.CanManageTicketsNow(c.Request.Context(), userID)
+			if err != nil {
+				abortWithWebMessage(c, http.StatusInternalServerError, "", common.NewMessage("Database error, please contact the administrator"))
+				return
+			}
+		} else {
+			allowed = authz.Can(userID, role, permission)
+		}
+		if allowed {
 			c.Next()
 			return
 		}
