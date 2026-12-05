@@ -928,6 +928,29 @@ describe('visual time billing editor', () => {
   })
 })
 
+test('the expression prompt asks for token coefficients in points', async () => {
+  render(
+    <TieredPricingEditor
+      billingExpr={expression}
+      requestRuleExpr=''
+      onBillingExprChange={vi.fn()}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('combobox', { name: 'Editor mode' }))
+  await user.click(screen.getByRole('option', { name: 'Expression editor' }))
+  await user.click(screen.getByRole('button', { name: 'LLM prompt helper' }))
+  const prompt = screen.getByDisplayValue<HTMLTextAreaElement>(
+    /You are an AI API billing expression design assistant/
+  ).value
+  expect(prompt).toContain(
+    'Use points per million tokens for token price coefficients'
+  )
+  expect(prompt).toContain('Do not apply display exchange rates.')
+  expect(prompt).not.toMatch(/\$\/1M|\bUSD\b/)
+})
+
 test('keeps exact source and independent request rules through mode and currency changes', async () => {
   const onBillingExprChange = vi.fn()
   const onRequestRuleExprChange = vi.fn()

@@ -1040,7 +1040,7 @@ len <= 128000
 2. Use English tier names, e.g. "base", "standard", "long_context"
 3. Use len for tier conditions (not p), supports <, <=, >, >=
 4. Multi-tier uses nested ternary: cond1 ? tier(...) : (cond2 ? tier(...) : tier(...))
-5. Price coefficients are the provider's official $/1M tokens prices
+5. Use points per million tokens for token price coefficients. One point equals one base billing unit: keep prices quoted in that unit unchanged. Do not apply display exchange rates. For prices in another currency, use an explicitly supplied conversion or ask for it.
 6. If cache/image/audio don't need separate pricing, omit those variables; their tokens are included in p/c automatically
 
 Please generate a billing expression based on the model information and pricing requirements provided.`

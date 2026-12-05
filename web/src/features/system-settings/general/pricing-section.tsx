@@ -242,8 +242,8 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                   <FormItem>
                     <FormLabel>
                       {displayType === 'CNY'
-                        ? t('CNY per USD')
-                        : t('USD Exchange Rate')}
+                        ? t('CNY per point')
+                        : t('Points conversion rate')}
                     </FormLabel>
                     <FormControl>
                       <Input
@@ -253,9 +253,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                       />
                     </FormControl>
                     <FormDescription>
-                      {t(
-                        'Real exchange rate between USD and your payment gateway currency'
-                      )}
+                      {t('Amount in CNY equivalent to 1 point.')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
