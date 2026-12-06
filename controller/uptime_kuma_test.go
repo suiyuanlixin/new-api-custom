@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/console_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -280,6 +281,119 @@ func TestPublishedProbeBindings(t *testing.T) {
 	assert.Equal(t, 1, got[1].Status)
 	assert.Equal(t, -1, got[2].Status)
 	assert.Equal(t, -1, got[3].Status)
+}
+
+// The status board reports what Kuma last observed, not whether it is fresh enough
+// to guide selection of a routing group when creating an API key.
+func TestUptimeKumaLastReportAndBoundProbeFreshness(t *testing.T) {
+	const lastCheck = "2020-01-01T12:00:00Z"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/status-page/slow":
+			_, _ = io.WriteString(w, `{"publicGroupList":[{"name":"Pool","monitorList":[{"id":1,"name":"Hourly up"},{"id":2,"name":"Hourly down"},{"id":3,"name":"No report"}]}]}`)
+		case "/api/status-page/heartbeat/slow":
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"1":[{"status":1,"time":%[1]q}],"2":[{"status":0,"time":%[1]q},{"status":1,"time":"9999-01-01T12:00:00Z"}],"3":[{"status":1,"time":"invalid"}]},"uptimeList":{"3_24":1}}`, lastCheck)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	config := console_setting.GetConsoleSetting()
+	previous := config.UptimeKumaGroups
+	t.Cleanup(func() { config.UptimeKumaGroups = previous })
+	config.UptimeKumaGroups = fmt.Sprintf(`[{"categoryName":"OpenAI","public":true,"url":%q,"slug":"slow","bindings":[{"monitorId":1,"routingGroup":"default","model":"hourly"}]}]`, upstream.URL)
+	router := gin.New()
+	router.GET("/api/uptime/status", GetUptimeKumaStatus)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/uptime/status", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	var response struct{ Data []UptimeGroupResult }
+	require.NoError(t, common.Unmarshal(w.Body.Bytes(), &response))
+	require.Len(t, response.Data, 1)
+	page := response.Data[0]
+	require.Len(t, page.Groups, 1)
+	for _, monitors := range [][]Monitor{page.Monitors, page.Groups[0].Monitors} {
+		require.Len(t, monitors, 3)
+		assert.Equal(t, 1, monitors[0].Status)
+		assert.Equal(t, 0, monitors[1].Status)
+		assert.Equal(t, -1, monitors[2].Status, "a 24h uptime figure is not a heartbeat")
+		require.Len(t, monitors[0].Heartbeats, 1)
+		assert.Equal(t, lastCheck, monitors[0].Heartbeats[0].Time)
+	}
+	require.Len(t, page.Probes, 1)
+	assert.Equal(t, -1, page.Probes[0].Status)
+}
+
+func TestUptimeKumaNamedRoutingGroupMonitors(t *testing.T) {
+	config := console_setting.GetConsoleSetting()
+	oldSources, oldUsable, oldRatios := config.UptimeKumaGroups, setting.UserUsableGroups2JSONString(), ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() {
+		config.UptimeKumaGroups = oldSources
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(oldUsable))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(oldRatios))
+	})
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"Stale":"","NoParent":"","Separate":""}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"Nvidia":1,"TeamOnly":1,"Separate":1,"Stale":1,"NoParent":1}`))
+	now := time.Now().UTC().Truncate(time.Second)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/status-page/public":
+			_, _ = io.WriteString(w, `{"publicGroupList":[
+				{"name":"Nvidia","monitorList":[{"id":10,"name":" Nvidia "},{"id":11,"name":"Nvidia-model","type":"http"}]},
+				{"name":"NoParent","monitorList":[{"id":12,"name":"model-b"}]},
+				{"name":"Aggregates","monitorList":[{"id":13,"name":"Stale","type":"group"},{"id":14,"name":"TeamOnly","type":"group"},{"id":15,"name":"Separate"},{"id":16,"name":"Native group with no routing key","type":"group"}]}
+			]}`)
+		case "/api/status-page/heartbeat/public":
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"10":[{"status":0,"time":%[1]q}],"11":[{"status":1,"time":%[1]q}],"12":[{"status":1,"time":%[1]q}],"13":[{"status":1,"time":%[2]q}],"14":[{"status":3,"time":%[1]q}],"15":[]}}`, now.Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339))
+		case "/api/status-page/older":
+			_, _ = io.WriteString(w, `{"publicGroupList":[{"name":"Nvidia","monitorList":[{"id":11,"name":"Nvidia"}]}]}`)
+		case "/api/status-page/heartbeat/older":
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"11":[{"status":1,"time":%q}]}}`, now.Add(-time.Minute).Format(time.RFC3339))
+		case "/api/status-page/offline", "/api/status-page/heartbeat/offline":
+			http.Error(w, "offline", http.StatusServiceUnavailable)
+		default:
+			t.Errorf("unexpected request to hidden source: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	config.UptimeKumaGroups = fmt.Sprintf(`[
+		{"categoryName":"Board","url":%[1]q,"slug":"public","public":true,"bindings":[{"monitorId":14,"routingGroup":"TeamOnly","model":"not-a-model"},{"monitorId":11,"routingGroup":"Nvidia","model":"model-a"}]},
+		{"categoryName":"Older","url":%[1]q,"slug":"older","public":true},
+		{"categoryName":"Private","url":%[1]q,"slug":"hidden","public":false}
+	]`, upstream.URL)
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("id", 1); c.Set("group", "Nvidia") })
+	r.GET("/board", GetUptimeKumaStatus)
+	r.GET("/personal", GetTokenGroupProbeStatus)
+	r.GET("/team", func(c *gin.Context) { c.Set("team_group", "TeamOnly") }, GetTokenGroupProbeStatus)
+	get := func(path string) string {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		return w.Body.String()
+	}
+	// The unbound Nvidia parent is down even though its bound child is up. A section title alone is not a monitor.
+	const personal = `{"success":true,"message":"","data":{"groups":{"Nvidia":0,"Stale":-1,"Separate":-1},"complete":true}}`
+	assert.JSONEq(t, personal, get("/personal?view=groups"))
+	assert.JSONEq(t, `{"success":true,"message":"","data":{"groups":{"TeamOnly":3,"Stale":-1,"Separate":-1},"complete":true}}`, get("/team?view=groups"))
+	var board struct{ Data []UptimeGroupResult }
+	require.NoError(t, common.UnmarshalJsonStr(get("/board"), &board))
+	require.Len(t, board.Data, 2)
+	p := board.Data[0]
+	require.Len(t, p.Monitors, 2)
+	require.Len(t, p.Groups, 2)
+	assert.Equal(t, "Nvidia-model", p.Monitors[0].Name)
+	assert.Equal(t, "model-b", p.Monitors[1].Name)
+	assert.Equal(t, p.Monitors[:1], p.Groups[0].Monitors)
+	assert.Equal(t, p.Monitors[1:], p.Groups[1].Monitors)
+	require.Len(t, p.Probes, 1)
+	assert.Equal(t, "model-a", p.Probes[0].Model)
+	assert.Empty(t, board.Data[1].Monitors)
+	assert.Empty(t, board.Data[1].Groups)
+	assert.JSONEq(t, personal, get("/personal?view=groups"), "reading the public board must not remove group probes from the shared cache")
+	config.UptimeKumaGroups = fmt.Sprintf(`[{"categoryName":"Offline","url":%q,"slug":"offline","public":true}]`, upstream.URL)
+	assert.JSONEq(t, `{"success":true,"message":"","data":{"groups":{},"complete":false}}`, get("/personal?view=groups"))
 }
 
 func TestUptimeKumaSourceVisibility(t *testing.T) {

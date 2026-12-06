@@ -47,6 +47,7 @@ import {
 import { pluginUsageSchema } from '@/features/pricing/lib/plugin-pricing'
 import { taskUsageUnitLabel } from '@/features/pricing/lib/task-price-display'
 import type { BillingUsageSchema } from '@/features/pricing/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
@@ -558,6 +559,7 @@ export function useCommonLogsColumns(
           header: t('User'),
           accessorFn: (row) => row.username,
           cell: function UserCell({ row }) {
+            const team = useTeamWorkspace()
             const {
               sensitiveVisible,
               setSelectedUserId,
@@ -565,11 +567,19 @@ export function useCommonLogsColumns(
             } = useUsageLogsContext()
             const log = row.original
 
+            if (team && !log.user_id) {
+              return (
+                <span className='text-muted-foreground text-sm'>
+                  {t('Shared API key')}
+                </span>
+              )
+            }
             if (!log.username) return null
 
             return (
               <button
                 type='button'
+                disabled={!!team}
                 className='flex items-center gap-1.5 text-left'
                 onClick={(e) => {
                   e.stopPropagation()

@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/console_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/sync/errgroup"
@@ -27,6 +28,7 @@ const (
 	apiStatusPath    = "/api/status-page/"
 	apiHeartbeatPath = "/api/status-page/heartbeat/"
 	maxHeartbeats    = 60
+	kumaClockSkew    = time.Minute
 )
 
 type Monitor struct {
@@ -56,11 +58,14 @@ type BoundProbe struct {
 	Status int `json:"status"`
 }
 type UptimeGroupResult struct {
-	Probes       []BoundProbe        `json:"probes,omitempty"`
-	CategoryName string              `json:"categoryName"`
-	PageTitle    string              `json:"pageTitle,omitempty"`
-	Groups       []UptimePublicGroup `json:"groups"`
-	Monitors     []Monitor           `json:"monitors"`
+	// Internal to the cached source. The public board exposes model probes only.
+	groupMonitors map[int]Monitor
+	listed        bool
+	Probes        []BoundProbe        `json:"probes,omitempty"`
+	CategoryName  string              `json:"categoryName"`
+	PageTitle     string              `json:"pageTitle,omitempty"`
+	Groups        []UptimePublicGroup `json:"groups"`
+	Monitors      []Monitor           `json:"monitors"`
 }
 
 type UptimePublicGroup struct {
@@ -91,7 +96,7 @@ func getAndDecode(ctx context.Context, client *http.Client, url string, dest any
 // Public Kuma heartbeats are normally oldest first. Normalize timestamps before
 // selecting the newest samples so reversed upstream lists cannot report an old
 // outage as the current state. Unusable timestamps cannot establish recency.
-func normalizeUptimeHeartbeats(heartbeats []kumaHeartbeat) []UptimeHeartbeat {
+func normalizeUptimeHeartbeats(heartbeats []kumaHeartbeat, latestAllowed time.Time) []UptimeHeartbeat {
 	type timedHeartbeat struct {
 		heartbeat UptimeHeartbeat
 		timestamp time.Time
@@ -106,7 +111,7 @@ func normalizeUptimeHeartbeats(heartbeats []kumaHeartbeat) []UptimeHeartbeat {
 				break
 			}
 		}
-		if timestamp.IsZero() {
+		if timestamp.IsZero() || timestamp.After(latestAllowed) {
 			continue
 		}
 
@@ -163,6 +168,7 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 			ID          int    `json:"id"`
 			Name        string `json:"name"`
 			MonitorList []struct {
+				Type string `json:"type"`
 				ID   int    `json:"id"`
 				Name string `json:"name"`
 			} `json:"monitorList"`
@@ -186,6 +192,9 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 		return result
 	}
 
+	latestAllowed := time.Now().Add(kumaClockSkew)
+	routingGroups := ratio_setting.GetGroupRatioCopy()
+	result.listed = statusData.PublicGroupList != nil
 	result.PageTitle = statusData.Config.Title
 	for _, pg := range statusData.PublicGroupList {
 		publicGroup := UptimePublicGroup{
@@ -209,15 +218,28 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 				monitor.UptimeAvailable = true
 			}
 
-			monitor.Heartbeats = normalizeUptimeHeartbeats(heartbeatData.HeartbeatList[monitorID])
+			monitor.Heartbeats = normalizeUptimeHeartbeats(heartbeatData.HeartbeatList[monitorID], latestAllowed)
 			if len(monitor.Heartbeats) > 0 {
 				monitor.Status = monitor.Heartbeats[len(monitor.Heartbeats)-1].Status
 			}
 
+			// A Kuma status-page section is not a health check. Keep the published
+			// parent monitor's own ID/heartbeat, even on pages without type metadata.
+			name := strings.TrimSpace(m.Name)
+			_, routingName := routingGroups[name]
+			if m.Type == "group" || (name != "" && (name == strings.TrimSpace(pg.Name) || routingName)) {
+				if result.groupMonitors == nil {
+					result.groupMonitors = make(map[int]Monitor)
+				}
+				result.groupMonitors[m.ID] = monitor
+				continue
+			}
 			publicGroup.Monitors = append(publicGroup.Monitors, monitor)
 			result.Monitors = append(result.Monitors, monitor)
 		}
-		result.Groups = append(result.Groups, publicGroup)
+		if len(publicGroup.Monitors) > 0 || len(pg.MonitorList) == 0 {
+			result.Groups = append(result.Groups, publicGroup)
+		}
 	}
 
 	return result
@@ -296,29 +318,32 @@ func visibleKumaSources(signedIn bool) []map[string]any {
 	})
 }
 
-func currentProbeStatus(m Monitor, now time.Time) int {
+func currentProbeStatus(m Monitor, now time.Time) (int, time.Time) {
 	if len(m.Heartbeats) == 0 {
-		return -1
+		return -1, time.Time{}
 	}
 	latest, err := time.Parse(time.RFC3339Nano, m.Heartbeats[len(m.Heartbeats)-1].Time)
-	if err != nil || latest.After(now.Add(time.Minute)) || now.Sub(latest) > 15*time.Minute {
-		return -1
+	if err != nil || latest.After(now.Add(kumaClockSkew)) || now.Sub(latest) > 15*time.Minute {
+		return -1, time.Time{}
 	}
-	return m.Status
+	return m.Status, latest
 }
 
 // Resolve only explicit IDs within this source. An old or absent sample is unknown, not down.
 func boundProbeStates(source map[string]any, page UptimeGroupResult, now time.Time) []BoundProbe {
 	bindings, err := console_setting.UptimeProbeBindings(source)
-	if err != nil {
+	if err != nil || len(bindings) == 0 {
 		return nil
 	}
 	states := make(map[int]int, len(page.Monitors))
 	for _, m := range page.Monitors {
-		states[m.ID] = currentProbeStatus(m, now)
+		states[m.ID], _ = currentProbeStatus(m, now)
 	}
 	result := make([]BoundProbe, 0, len(bindings))
 	for _, b := range bindings {
+		if _, parent := page.groupMonitors[b.MonitorID]; parent {
+			continue
+		}
 		status, ok := states[b.MonitorID]
 		if !ok {
 			status = -1
@@ -334,31 +359,45 @@ func GetUptimeKumaStatus(c *gin.Context) {
 	now := time.Now()
 	for i := range results {
 		page := &results[i]
+		// The board shows the last reported check, even for infrequent monitors.
+		// Only routing-group hints require a recent heartbeat.
 		page.Probes = boundProbeStates(sources[i], *page, now)
-		page.Monitors = slices.Clone(page.Monitors)
-		page.Groups = slices.Clone(page.Groups)
-		for j := range page.Monitors {
-			m := &page.Monitors[j]
-			m.Status = currentProbeStatus(*m, now)
-		}
-		for j := range page.Groups {
-			g := &page.Groups[j]
-			g.Monitors = slices.Clone(g.Monitors)
-			for k := range g.Monitors {
-				m := &g.Monitors[k]
-				m.Status = currentProbeStatus(*m, now)
-			}
-		}
 	}
 	common.ApiSuccess(c, results)
 }
 
-func GetTokenGroupProbeStatus(c *gin.Context) {
-	userGroup := c.GetString("team_group")
-	var err error
-	if userGroup == "" {
-		userGroup, err = getTokenRequestUserGroup(c)
+// Routing group names are case-sensitive identifiers, not translated descriptions.
+func routingGroupHealth(pages []UptimeGroupResult, allowed map[string]string, now time.Time) (map[string]int, bool) {
+	states := make(map[string]int)
+	latest := make(map[string]time.Time)
+	configured := ratio_setting.GetGroupRatioCopy()
+	complete := true
+	for _, page := range pages {
+		complete = complete && page.listed
+		for _, monitor := range page.groupMonitors {
+			name := strings.TrimSpace(monitor.Name)
+			if _, ok := allowed[name]; !ok || name == common.AutoGroup {
+				continue
+			}
+			if _, ok := configured[name]; !ok {
+				continue
+			}
+			status, at := currentProbeStatus(monitor, now)
+			// A group may be published on multiple pages. Prefer its newest fresh
+			// report; simultaneous conflicting reports are unknown, not healthy.
+			previous, exists := latest[name]
+			if !exists || at.After(previous) {
+				latest[name], states[name] = at, status
+			} else if at.Equal(previous) && states[name] != status {
+				states[name] = -1
+			}
+		}
 	}
+	return states, complete
+}
+
+func GetTokenGroupProbeStatus(c *gin.Context) {
+	userGroup, err := getTokenRequestUserGroup(c)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -367,6 +406,12 @@ func GetTokenGroupProbeStatus(c *gin.Context) {
 	sources := visibleKumaSources(c.GetInt("id") > 0)
 	pages := readKumaPages(c.Request.Context(), sources)
 	now := time.Now()
+	if c.Query("view") == "groups" {
+		groups, complete := routingGroupHealth(pages, allowed, now)
+		common.ApiSuccess(c, gin.H{"groups": groups, "complete": complete})
+		return
+	}
+	// Preserve the existing model-binding response for callers of the original view.
 	result := make(map[string]map[string]int)
 	for i, src := range sources {
 		for _, b := range boundProbeStates(src, pages[i], now) {

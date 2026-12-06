@@ -61,6 +61,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
@@ -304,16 +305,17 @@ interface TaskArtifactsProps {
 
 function TaskArtifacts(props: TaskArtifactsProps) {
   const { t } = useTranslation()
+  const team = useTeamWorkspace()
   const artifactsQuery = useQuery({
     queryKey: ['usage-logs', 'task-artifacts', props.taskId],
     queryFn: async () =>
       requireServerSuccess(await getTaskArtifacts(props.taskId)),
-    enabled: props.enabled,
+    enabled: props.enabled && !team,
     retry: false,
     staleTime: 30_000,
   })
 
-  if (!props.enabled) return null
+  if (!props.enabled || team) return null
 
   if (artifactsQuery.isPending) {
     return (
@@ -398,10 +400,12 @@ function LegacyTaskArtifacts(props: { legacyContentUrl?: string }) {
 }
 
 export function TaskArtifactsCell(props: { log: TaskLog }) {
+  const team = useTeamWorkspace()
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const previewMode = resolveTaskPreviewMode(props.log)
 
+  if (team) return null
   if (previewMode === 'discarded') {
     return (
       <TooltipProvider>

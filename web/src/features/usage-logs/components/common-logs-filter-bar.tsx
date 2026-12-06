@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient, useIsFetching, useQuery } from '@tanstack/react-query'
-import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, useCallback, useMemo } from 'react'
@@ -44,11 +43,13 @@ import { useMediaQuery } from '@/hooks'
 import { getUserGroups } from '@/lib/api'
 import { AUTO_GROUP } from '@/lib/constants'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
 import { buildSearchParams } from '../lib/filter'
 import { getDefaultTimeRange } from '../lib/utils'
 import type { CommonLogFilters } from '../types'
+import { useLogsRoute } from '../workspace-route'
 import { CommonLogsStats } from './common-logs-stats'
 import { CompactDateTimeRangePicker } from './compact-date-time-range-picker'
 import { ExportLogsDialog } from './dialogs/export-logs-dialog'
@@ -58,8 +59,6 @@ import {
   LogsFilterToolbar,
 } from './logs-filter-toolbar'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
-
-const route = getRouteApi('/_authenticated/usage-logs/$section')
 
 type LogTypeValue = (typeof LOG_TYPE_FILTERS)[number]['value']
 const logTypeValueSet = new Set<string>(
@@ -122,30 +121,33 @@ export function CommonLogsFilterBar<TData>(
 ) {
   const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 640px)')
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const route = useLogsRoute()
+  const navigate = route.useNavigate()
   const searchParams = route.useSearch()
-  const { isAdminView: isAdmin } = useLogsViewScope()
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const { isAdminView: isAdmin, teamId } = useLogsViewScope()
   const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
   const { data: adminGroups } = useQuery({
-    queryKey: ['groups'],
+    queryKey: ['groups', uid],
     queryFn: async () => requireServerSuccess(await getGroups()),
-    enabled: isAdmin,
+    enabled: isAdmin && !teamId,
   })
   const { data: userGroups } = useQuery({
-    queryKey: ['user-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
-    enabled: !isAdmin,
+    queryKey: ['user-groups', uid, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getUserGroups(teamId)),
+    enabled: !isAdmin || !!teamId,
   })
   const groupOptions = useMemo(() => {
-    const groups = isAdmin
-      ? (adminGroups?.data ?? [])
-      : Object.keys(userGroups?.data ?? {})
+    const groups =
+      isAdmin && !teamId
+        ? (adminGroups?.data ?? [])
+        : Object.keys(userGroups?.data ?? {})
     return groups
       .filter((group) => group !== AUTO_GROUP)
       .map((group) => ({ label: group, value: group }))
-  }, [isAdmin, adminGroups, userGroups])
+  }, [isAdmin, adminGroups, userGroups, teamId])
 
   const searchState = useMemo<CommonLogDraft>(() => {
     const { start, end } = getDefaultTimeRange()
@@ -216,8 +218,6 @@ export function CommonLogsFilterBar<TData>(
     (nextFilters: CommonLogFilters = filters) => {
       const filterParams = buildSearchParams(nextFilters, 'common')
       navigate({
-        to: '/usage-logs/$section',
-        params: { section: 'common' },
         search: {
           ...filterParams,
           type: [logType],
@@ -245,8 +245,6 @@ export function CommonLogsFilterBar<TData>(
     })
 
     navigate({
-      to: '/usage-logs/$section',
-      params: { section: 'common' },
       search: {
         page: 1,
         ...resetSearch,
@@ -491,7 +489,7 @@ export function CommonLogsFilterBar<TData>(
       compactMobile
       stats={statsBar}
       actionStart={sensitiveToggle}
-      actionEnd={<ExportLogsDialog />}
+      actionEnd={teamId ? undefined : <ExportLogsDialog />}
       primaryFilters={
         <>
           {dateRangeFilter}

@@ -28,28 +28,28 @@ import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Dashboard } from '@/features/dashboard'
+import { ApiKeys } from '@/features/keys'
 import { Tickets } from '@/features/tickets'
-import { downloadCsv, toCsvLine } from '@/features/usage-logs/lib/export'
+import { UsageLogs } from '@/features/usage-logs'
+import { AuditLogs } from '@/features/usage-logs/audit'
 import { BillingHistoryDialog } from '@/features/wallet/components/dialogs/billing-history-dialog'
+import { WalletStatsCard } from '@/features/wallet/components/wallet-stats-card'
 import { RechargePanel } from '@/features/wallet/recharge-panel'
+import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
+import { useStatus } from '@/hooks/use-status'
 import { getCurrencyLabel } from '@/lib/currency'
 import {
-  formatNumber,
   formatQuota,
   formatTimestamp,
   parseQuotaFromDollars,
 } from '@/lib/format'
+import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  useTeamData,
-  type TeamOverview,
-  type Entry,
-  type Usage,
-  type Audit,
-} from './api'
-import { TeamKeys } from './keys'
+import { useTeamData, type TeamOverview, type Entry } from './api'
 import { TeamMembers, TeamOperation } from './members'
 import { TeamPlayground } from './playground'
+import { TeamWorkspace, teamPages } from './workspace'
 
 function TeamWallet({ info }: { info: TeamOverview }) {
   const { t } = useTranslation()
@@ -64,7 +64,14 @@ function TeamWallet({ info }: { info: TeamOverview }) {
     setReference(crypto.randomUUID())
   }
   return (
-    <div className='grid gap-4'>
+    <div className='flex w-full min-w-0 flex-col gap-4'>
+      <WalletStatsCard
+        user={{
+          quota: team.balance,
+          used_quota: info.used_quota,
+          request_count: info.request_count,
+        }}
+      />
       <Card>
         <CardHeader>
           <CardTitle>
@@ -78,7 +85,7 @@ function TeamWallet({ info }: { info: TeamOverview }) {
           </p>
           {role === 'owner' && (
             <>
-              <label>
+              <label className='grid gap-2'>
                 {t('Amount')} ({getCurrencyLabel(t)})
                 <Input
                   className='max-w-xs'
@@ -200,155 +207,6 @@ const eventLabels: Record<string, string> = {
   reserved: 'Reserved',
   refunded: 'Refunded',
 }
-function TeamRecords({ id, section }: { id: number; section: string }) {
-  const { t } = useTranslation()
-  const analytics = section === 'analytics'
-  const audit = section === 'audit'
-  const base = `/${id}/view/`
-  const stats = useTeamData<
-    (Pick<
-      Usage,
-      'model_name' | 'charge' | 'prompt_tokens' | 'completion_tokens'
-    > & { calls: number })[]
-  >(`${base}analytics`, analytics)
-  const events = useTeamData<Audit[]>(`${base}audit`, audit)
-  const usage = useTeamData<Usage[]>(
-    base + (section === 'tasks' ? 'tasks' : 'logs'),
-    !analytics && !audit
-  )
-  let query: {
-    isError: boolean
-    isPending: boolean
-    refetch: () => Promise<unknown>
-  } = usage
-  if (analytics) query = stats
-  else if (audit) query = events
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
-  if (query.isPending) return <LoadingState />
-  if (analytics) {
-    return (
-      <StaticDataTable
-        data={stats.data ?? []}
-        emptyContent={t('No data')}
-        getRowKey={(r) => r.model_name}
-        columns={[
-          { id: 'model', header: t('Model'), cell: (r) => r.model_name },
-          {
-            id: 'input',
-            header: t('Input tokens'),
-            cell: (r) =>
-              r.prompt_tokens == null ? '—' : formatNumber(r.prompt_tokens),
-          },
-          {
-            id: 'output',
-            header: t('Output tokens'),
-            cell: (r) =>
-              r.completion_tokens == null
-                ? '—'
-                : formatNumber(r.completion_tokens),
-          },
-          {
-            id: 'calls',
-            header: t('Requests'),
-            cell: (r) => formatNumber(r.calls),
-          },
-          {
-            id: 'charge',
-            header: t('Usage'),
-            cell: (r) => formatQuota(r.charge, t),
-          },
-        ]}
-      />
-    )
-  }
-  if (audit) {
-    return (
-      <StaticDataTable
-        data={events.data ?? []}
-        emptyContent={t('No data')}
-        getRowKey={(r) => r.id}
-        columns={[
-          {
-            id: 'time',
-            header: t('Time'),
-            cell: (r) => formatTimestamp(r.created_at),
-          },
-          { id: 'actor', header: t('User ID'), cell: (r) => r.actor_id },
-          {
-            id: 'action',
-            header: t('Action'),
-            cell: (r) => t(eventLabels[r.action] ?? r.action),
-          },
-          {
-            id: 'target',
-            header: t('Target'),
-            cell: (r) => r.target_id || '—',
-          },
-        ]}
-      />
-    )
-  }
-  return (
-    <div className='space-y-3'>
-      <Button
-        variant='outline'
-        onClick={() =>
-          downloadCsv(`team-${id}-${section}.csv`, [
-            toCsvLine([t('Request ID'), t('Model'), t('Status'), t('Usage')]),
-            ...(usage.data ?? []).map((r) =>
-              toCsvLine([
-                r.request_id,
-                r.model_name,
-                t(eventLabels[r.state] ?? r.state),
-                String(r.charge),
-              ])
-            ),
-          ])
-        }
-      >
-        {t('Export')}
-      </Button>
-      <StaticDataTable
-        data={usage.data ?? []}
-        emptyContent={t('No data')}
-        getRowKey={(r) => r.id}
-        columns={[
-          {
-            id: 'time',
-            header: t('Time'),
-            cell: (r) => formatTimestamp(r.created_at),
-          },
-          { id: 'req', header: t('Request ID'), cell: (r) => r.request_id },
-          { id: 'model', header: t('Model'), cell: (r) => r.model_name },
-          {
-            id: 'input',
-            header: t('Input tokens'),
-            cell: (r) =>
-              r.prompt_tokens == null ? '—' : formatNumber(r.prompt_tokens),
-          },
-          {
-            id: 'output',
-            header: t('Output tokens'),
-            cell: (r) =>
-              r.completion_tokens == null
-                ? '—'
-                : formatNumber(r.completion_tokens),
-          },
-          {
-            id: 'state',
-            header: t('Status'),
-            cell: (r) => t(eventLabels[r.state] ?? r.state),
-          },
-          {
-            id: 'charge',
-            header: t('Usage'),
-            cell: (r) => formatQuota(r.charge, t),
-          },
-        ]}
-      />
-    </div>
-  )
-}
 export function TeamConsole({
   id,
   section,
@@ -359,9 +217,25 @@ export function TeamConsole({
   ticket?: number
 }) {
   const { t } = useTranslation()
-  const valid = Number.isSafeInteger(id) && id > 0
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const { status, loading } = useStatus()
+  const visible = useIsSidebarModuleVisible(teamPages[section] ?? '')
+  const valid =
+    Number.isSafeInteger(id) &&
+    id > 0 &&
+    !!status?.team_workspaces_enabled &&
+    visible &&
+    Object.hasOwn(teamPages, section)
   const query = useTeamData<TeamOverview>(`/${id}/view/overview`, valid)
-  if (!valid || query.isError) {
+  const info = query.data
+  if (loading && !status) return <LoadingState />
+  if (
+    !valid ||
+    query.isError ||
+    (info &&
+      ((section === 'members' && !info.can_manage_members) ||
+        (section === 'users' && !info.can_read_all_logs)))
+  ) {
     return (
       <ErrorState
         title={t('Team access denied')}
@@ -371,80 +245,69 @@ export function TeamConsole({
       />
     )
   }
-  if (!query.data) return <LoadingState />
-  const info = query.data
-  const { team } = info
-  if (section === 'tickets') return <Tickets scope={id} id={ticket} />
-  const titles: Record<string, string> = {
-    overview: t('Overview'),
-    analytics: t('Dashboard'),
-    logs: t('Usage Logs'),
-    tasks: t('Task Logs'),
-    audit: t('Audit Logs'),
-    keys: t('API Keys'),
-    members: t('Team members'),
-    wallet: t('Wallet'),
-    settings: t('Team settings'),
-    playground: t('Playground'),
-  }
-  const sections: Record<string, React.ReactNode> = {
-    overview: (
-      <div className='grid gap-4'>
-        <p className='text-muted-foreground'>{team.description}</p>
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-          {[
-            [t('Team balance'), formatQuota(team.balance, t)],
-            [t('Usage today'), formatQuota(info.day_spent, t)],
-            [t('Usage this month'), formatQuota(info.month_spent, t)],
-            [t('Pricing group'), team.pricing_group],
-          ].map(([label, value]) => (
-            <Card key={label}>
-              <CardHeader>
-                <CardTitle>{label}</CardTitle>
-              </CardHeader>
-              <CardContent className='text-xl font-semibold'>
-                {value}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <p className='text-muted-foreground text-sm'>
-          {t('Daily limit')}:{' '}
-          {team.daily_limit === null
-            ? t('Unlimited')
-            : formatQuota(team.daily_limit, t)}{' '}
-          · {t('Monthly limit')}:{' '}
-          {team.monthly_limit === null
-            ? t('Unlimited')
-            : formatQuota(team.monthly_limit, t)}{' '}
-          ({team.timezone})
-        </p>
-        <TeamRecords id={id} section='analytics' />
-      </div>
-    ),
-    members: <TeamMembers info={info} />,
-    settings: <TeamMembers info={info} settings />,
-    keys: <TeamKeys key={id} info={info} />,
-    wallet: <TeamWallet info={info} />,
-    playground: <TeamPlayground info={info} />,
-    analytics: <TeamRecords id={id} section={section} />,
-    audit: <TeamRecords id={id} section={section} />,
-    logs: <TeamRecords id={id} section={section} />,
-    tasks: <TeamRecords id={id} section={section} />,
+  if (!info) return <LoadingState />
+  let page
+  switch (section) {
+    case 'overview':
+    case 'analytics':
+    case 'users':
+    case 'flow':
+      page = <Dashboard />
+      break
+    case 'keys':
+      page = <ApiKeys />
+      break
+    case 'logs':
+    case 'tasks':
+      page = <UsageLogs />
+      break
+    case 'audit':
+      page = <AuditLogs />
+      break
+    case 'members':
+      page = <TeamMembers info={info} />
+      break
+    case 'tickets':
+      page = <Tickets scope={id} id={ticket} />
+      break
+    case 'playground':
+      page = <TeamPlayground info={info} />
+      break
+    case 'wallet':
+    case 'settings': {
+      const settings = section === 'settings'
+      page = (
+        <SectionPageLayout>
+          <SectionPageLayout.Title>
+            {settings ? t('Team settings') : t('Wallet')}
+          </SectionPageLayout.Title>
+          <SectionPageLayout.Content>
+            {settings ? (
+              <TeamMembers info={info} settings />
+            ) : (
+              <TeamWallet info={info} />
+            )}
+          </SectionPageLayout.Content>
+        </SectionPageLayout>
+      )
+      break
+    }
+    default:
+      return <EmptyState title={t('Not found')} />
   }
   return (
-    <SectionPageLayout stackActionsOnMobile>
-      <SectionPageLayout.Title>
-        {team.name} · {titles[section] ?? t('Not found')}
-      </SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <Button variant='outline' render={<Link to='/workspaces' />}>
-          {t('Switch workspace')}
-        </Button>
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        {sections[section] ?? <EmptyState title={t('Not found')} />}
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+    <TeamWorkspace
+      key={[
+        uid,
+        id,
+        info.role,
+        info.can_manage_members,
+        info.can_read_all_logs,
+        info.team.member_keys,
+      ].join(':')}
+      value={info}
+    >
+      {page}
+    </TeamWorkspace>
   )
 }

@@ -50,6 +50,7 @@ import {
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
 import { sendToFluent } from '@/features/chat/lib/send-to-fluent'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { encodeChannelConnectionInfo } from '@/lib/channel-connection-info'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -89,10 +90,12 @@ export function DataTableRowActions<TData>({
     resolveRealKey,
     loadingKeys,
   } = useApiKeys()
+  const teamId = useTeamWorkspace()?.team.id
   const isEnabled = apiKey.status === API_KEY_STATUS.ENABLED
   const { chatPresets, serverAddress } = useChatPresets()
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
-  const isRealKeyLoading = Boolean(loadingKeys[apiKey.id])
+  const isRealKeyLoading =
+    apiKey.can_read === false || Boolean(loadingKeys[apiKey.id])
 
   const hasChatPresets = chatPresets.length > 0
   const toggleLabel = isEnabled ? t('Disable') : t('Enable')
@@ -148,7 +151,7 @@ export function DataTableRowActions<TData>({
 
     setIsTogglingStatus(true)
     try {
-      const result = await updateApiKeyStatus(apiKey.id, newStatus)
+      const result = await updateApiKeyStatus(apiKey.id, newStatus, teamId)
       if (result.success) {
         const message = isEnabled
           ? t(SUCCESS_MESSAGES.API_KEY_DISABLED)
@@ -181,7 +184,7 @@ export function DataTableRowActions<TData>({
               variant='ghost'
               size='icon-sm'
               onClick={handleToggleStatus}
-              disabled={isTogglingStatus}
+              disabled={isTogglingStatus || apiKey.can_manage === false}
               aria-label={toggleLabel}
               className={
                 isEnabled
@@ -206,6 +209,7 @@ export function DataTableRowActions<TData>({
                 setCurrentRow(apiKey)
                 setOpen('update')
               }}
+              disabled={apiKey.can_manage === false}
               aria-label={t('Edit')}
             />
           }
@@ -254,6 +258,7 @@ export function DataTableRowActions<TData>({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          disabled={isRealKeyLoading}
           onClick={async () => {
             const realKey = await resolveRealKey(apiKey.id)
             if (!realKey) return
@@ -267,7 +272,7 @@ export function DataTableRowActions<TData>({
             <ArrowRightLeft size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
-        {hasChatPresets && (
+        {hasChatPresets && apiKey.can_read !== false && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t('Chat')}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -293,6 +298,7 @@ export function DataTableRowActions<TData>({
             setCurrentRow(apiKey)
             setOpen('delete')
           }}
+          disabled={apiKey.can_manage === false}
           className='text-destructive focus:text-destructive'
         >
           {t('Delete')}

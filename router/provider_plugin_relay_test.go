@@ -2417,12 +2417,12 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 	require.NoError(t, err)
 	const initial = common.MaxQuota + 10000000
 	require.NoError(t, db.Model(team).Update("balance", initial).Error)
-	issue := func(id int, name string) (model.TeamKey, string) {
+	issue := func(id int, name, kind string) (model.TeamKey, string) {
 		t.Helper()
 		var key model.TeamKey
 		var raw string
 		require.NoError(t, model.TeamMutation(id, h.userID, nil, func(tx *gorm.DB, tm *model.Team, m model.TeamMember) error {
-			if err := tm.CreateKey(tx, m, name, "member", common.DefaultGroup, 0, model.TeamKeyPolicy{}); err != nil {
+			if err := tm.CreateKey(tx, m, name, kind, common.DefaultGroup, 0, model.TeamKeyPolicy{}); err != nil {
 				return err
 			}
 			if err := tx.Where("team_id=? AND name=?", id, name).First(&key).Error; err != nil {
@@ -2434,11 +2434,11 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 		}))
 		return key, raw
 	}
-	key, raw := issue(team.ID, "main")
-	_, second := issue(team.ID, "other")
+	key, raw := issue(team.ID, "main", model.TeamSharedKey)
+	_, second := issue(team.ID, "other", "member")
 	foreign, err := model.CreateTeam(h.userID, model.TeamSettings{Name: "foreign"}, "UTC")
 	require.NoError(t, err)
-	_, outsider := issue(foreign.ID, "foreign")
+	_, outsider := issue(foreign.ID, "foreign", model.TeamSharedKey)
 	send := func(method, path, body, credential string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequest(method, h.gateway.URL+path, strings.NewReader(body))
@@ -2474,6 +2474,8 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 	require.Positive(t, usage[0].Charge)
 	assert.Equal(t, usage[0].Charge, usage[1].Charge)
 	for _, u := range usage {
+		assert.Zero(t, u.MemberID, "a shared bearer does not identify an individual caller")
+		assert.Equal(t, key.ID, u.KeyID)
 		require.NotNil(t, u.PromptTokens)
 		assert.Equal(t, 1000, *u.PromptTokens)
 		require.NotNil(t, u.CompletionTokens)

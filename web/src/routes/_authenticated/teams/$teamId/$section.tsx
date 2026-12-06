@@ -18,11 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute } from '@tanstack/react-router'
 
+import { apiKeySearchSchema } from '@/features/keys/search'
 import { TeamConsole } from '@/features/teams/console'
 import { ticketSearch } from '@/features/tickets/api'
+import { usageLogsSearchSchema } from '@/features/usage-logs/search'
 
 export const Route = createFileRoute('/_authenticated/teams/$teamId/$section')({
-  validateSearch: ticketSearch,
+  validateSearch: ticketSearch.extend({
+    ...usageLogsSearchSchema.shape,
+    ...apiKeySearchSchema.shape,
+  }),
   component: Page,
 })
 function Page() {

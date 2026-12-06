@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Main } from '@/components/layout'
+
 import { PlaygroundChat } from './components/chat/playground-chat'
 import { PlaygroundInput } from './components/input/playground-input'
 import {
@@ -116,5 +118,13 @@ export function Playground() {
         />
       </div>
     </div>
+  )
+}
+
+export function PlaygroundPage() {
+  return (
+    <Main className='h-(--console-page-height) flex-none overflow-hidden p-0'>
+      <Playground />
+    </Main>
   )
 }

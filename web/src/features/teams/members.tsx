@@ -17,23 +17,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
+import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { CopyButton } from '@/components/copy-button'
-import { StaticDataTable } from '@/components/data-table'
+import {
+  useDataTable,
+  DataTablePage,
+  StaticDataTable,
+} from '@/components/data-table'
+import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
+import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
+import { LongText } from '@/components/long-text'
+import { StatusBadge } from '@/components/status-badge'
+import { TableId } from '@/components/table-id'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   SecureVerificationDialog,
   useSecureVerification,
 } from '@/features/auth/secure-verification'
+import { LanguagePreferencesCard } from '@/features/profile/components/language-preferences-card'
 import { formatTimestamp } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -132,25 +150,59 @@ export function TeamMembers({
   const { t } = useTranslation()
   const { team, role } = info
   const uid = useAuthStore((s) => s.auth.user?.id)
-  const manager = role !== 'member'
+  const manager = info.can_manage_members
   const owner = role === 'owner'
   const root = `/${team.id}`
   const query = useTeamData<{ members: Member[]; requests: Invitation[] }>(
-    `${root}/view/members`
+    `${root}/view/members`,
+    manager && (!settings || owner)
   )
   const action = useTeamAction()
   const nav = useNavigate()
+  const [inviting, setInviting] = useState(false)
+  const [permissions, setPermissions] = useState<Member | null>(null)
   const [username, setUsername] = useState('')
   const [link, setLink] = useState('')
   const [remove, setRemove] = useState<Member | null>(null)
   const [target, setTarget] = useState(0)
   const goBack = () => void nav({ to: '/workspaces', replace: true })
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
-  if (!query.data) return <LoadingState />
-  const { members, requests } = query.data
+  if (manager && (!settings || owner) && query.isError) {
+    return <ErrorState onRetry={() => void query.refetch()} />
+  }
+  if (manager && (!settings || owner) && !query.data) return <LoadingState />
+  const { members, requests } = query.data ?? { members: [], requests: [] }
+  const removeDialog = (
+    <ConfirmDialog
+      open={!!remove}
+      onOpenChange={(open) => {
+        if (!open) setRemove(null)
+      }}
+      title={t('Remove member')}
+      desc={t(
+        'After a member leaves, rotate any shared API keys they may have copied.'
+      )}
+      destructive
+      handleConfirm={() => {
+        if (!remove) return
+        action.mutate(
+          {
+            path: `${root}/members/${remove.user_id}`,
+            method: 'patch',
+            data: { role: 'remove' },
+          },
+          {
+            onSuccess: () => {
+              if (remove.user_id === uid) goBack()
+              setRemove(null)
+            },
+          }
+        )
+      }}
+    />
+  )
   if (settings) {
     return (
-      <div className='grid max-w-3xl gap-4'>
+      <div className='mx-auto grid w-full max-w-3xl gap-4'>
         <Card>
           <CardHeader>
             <CardTitle>{team.name}</CardTitle>
@@ -166,6 +218,24 @@ export function TeamMembers({
             )}
           </CardContent>
         </Card>
+        {!owner && uid && (
+          <Button
+            variant='outline'
+            className='justify-self-start'
+            onClick={() =>
+              setRemove({
+                user_id: uid,
+                username: '',
+                role,
+                admin_restrictions: 0,
+              })
+            }
+          >
+            {t('Leave team')}
+          </Button>
+        )}
+        {removeDialog}
+        <LanguagePreferencesCard profile={null} />
         {(owner || team.next_owner_id === uid) && (
           <Card>
             <CardHeader>
@@ -174,22 +244,33 @@ export function TeamMembers({
             <CardContent className='flex flex-wrap items-center gap-3'>
               {owner ? (
                 <>
-                  <NativeSelect
-                    aria-label={t('New owner')}
-                    value={target}
-                    onChange={(e) => setTarget(Number(e.target.value))}
+                  <Select
+                    value={String(target)}
+                    onValueChange={(value) => setTarget(Number(value))}
+                    items={[
+                      { value: '0', label: t('Select member') },
+                      ...members
+                        .filter((m) => m.user_id !== uid)
+                        .map((m) => ({
+                          value: String(m.user_id),
+                          label: m.username,
+                        })),
+                    ]}
                   >
-                    <NativeSelectOption value={0}>
-                      {t('Select member')}
-                    </NativeSelectOption>
-                    {members
-                      .filter((m) => m.user_id !== uid)
-                      .map((m) => (
-                        <NativeSelectOption key={m.user_id} value={m.user_id}>
-                          {m.username}
-                        </NativeSelectOption>
-                      ))}
-                  </NativeSelect>
+                    <SelectTrigger aria-label={t('New owner')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='0'>{t('Select member')}</SelectItem>
+                      {members
+                        .filter((m) => m.user_id !== uid)
+                        .map((m) => (
+                          <SelectItem key={m.user_id} value={String(m.user_id)}>
+                            {m.username}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
                   <TeamOperation
                     label={t('Transfer ownership')}
                     description={t(
@@ -236,14 +317,23 @@ export function TeamMembers({
       </div>
     )
   }
+  if (!manager) return <ErrorState title={t('Team access denied')} />
   return (
-    <div className='grid gap-4'>
-      {manager && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('Invite members')}</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-3'>
+    <SectionPageLayout fixedContent>
+      <SectionPageLayout.Title>{t('Team members')}</SectionPageLayout.Title>
+      <SectionPageLayout.Actions>
+        <Button size='sm' onClick={() => setInviting(true)}>
+          <Plus />
+          {t('Invite members')}
+        </Button>
+      </SectionPageLayout.Actions>
+      <SectionPageLayout.Content>
+        <Dialog
+          open={inviting}
+          onOpenChange={setInviting}
+          title={t('Invite members')}
+        >
+          <div className='grid gap-4'>
             <form
               className='flex flex-wrap gap-2'
               onSubmit={(e) => {
@@ -319,125 +409,203 @@ export function TeamMembers({
                 </CopyButton>
               )}
             </div>
-          </CardContent>
-        </Card>
-      )}
-      <StaticDataTable
-        data={members}
-        getRowKey={(m) => m.user_id}
-        columns={[
-          { id: 'name', header: t('Username'), cell: (m) => m.username },
-          {
-            id: 'role',
-            header: t('Role'),
-            cell: (m) =>
-              ({
-                owner: t('Owner'),
-                admin: t('Administrator'),
-                member: t('Member'),
-              })[m.role],
-          },
-          {
-            id: 'actions',
-            header: t('Actions'),
-            cell: (m) => (
-              <div className='flex flex-wrap gap-2'>
-                {owner && m.role !== 'owner' && (
-                  <TeamOperation
-                    label={m.role === 'admin' ? t('Demote') : t('Promote')}
-                    description={m.username}
-                    operation={{
-                      team_id: team.id,
-                      action: m.role === 'admin' ? 'demote' : 'promote',
-                      target_id: m.user_id,
-                    }}
-                    request={{
-                      path: `${root}/members/${m.user_id}`,
-                      method: 'patch',
-                      data: { role: m.role === 'admin' ? 'member' : 'admin' },
-                    }}
-                  />
-                )}{' '}
-                {m.role !== 'owner' &&
-                  (m.user_id === uid ||
-                    owner ||
-                    (manager && m.role === 'member')) && (
-                    <Button variant='outline' onClick={() => setRemove(m)}>
-                      {m.user_id === uid ? t('Leave team') : t('Remove')}
-                    </Button>
-                  )}
-              </div>
-            ),
-          },
-        ]}
-      />
-      {manager && requests.length > 0 && (
-        <StaticDataTable
-          data={requests}
-          getRowKey={(r) => r.id}
-          columns={[
-            { id: 'name', header: t('Username'), cell: (r) => r.username },
-            {
-              id: 'expires',
-              header: t('Expires at'),
-              cell: (r) => formatTimestamp(r.expires_at),
-            },
-            {
-              id: 'action',
-              header: t('Actions'),
-              cell: (r) =>
-                r.kind === 'invite' ? (
-                  t('Invitation pending')
-                ) : (
-                  <div className='flex gap-2'>
-                    {[true, false].map((accept) => (
-                      <Button
-                        variant='outline'
-                        key={String(accept)}
-                        disabled={action.isPending}
-                        onClick={() =>
-                          action.mutate({
-                            path: `${root}/requests/${r.id}`,
-                            data: { accept },
-                          })
-                        }
-                      >
-                        {accept ? t('Approve') : t('Decline')}
-                      </Button>
-                    ))}
-                  </div>
-                ),
-            },
-          ]}
+          </div>
+        </Dialog>
+        <MemberDirectory
+          members={members}
+          actions={(m) => (
+            <div className='flex flex-wrap gap-2'>
+              {owner && m.role === 'admin' && (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setPermissions(m)}
+                >
+                  {t('Permissions')}
+                </Button>
+              )}
+              {owner && m.role !== 'owner' && (
+                <TeamOperation
+                  label={m.role === 'admin' ? t('Demote') : t('Promote')}
+                  description={m.username}
+                  operation={{
+                    team_id: team.id,
+                    action: m.role === 'admin' ? 'demote' : 'promote',
+                    target_id: m.user_id,
+                  }}
+                  request={{
+                    path: `${root}/members/${m.user_id}`,
+                    method: 'patch',
+                    data: { role: m.role === 'admin' ? 'member' : 'admin' },
+                  }}
+                />
+              )}{' '}
+              {m.role !== 'owner' &&
+                (m.user_id === uid ||
+                  owner ||
+                  (manager && m.role === 'member')) && (
+                  <Button variant='outline' onClick={() => setRemove(m)}>
+                    {m.user_id === uid ? t('Leave team') : t('Remove')}
+                  </Button>
+                )}
+            </div>
+          )}
         />
-      )}
-      <ConfirmDialog
-        open={!!remove}
-        onOpenChange={(open) => {
-          if (!open) setRemove(null)
-        }}
-        title={t('Remove member')}
-        desc={t(
-          'When a member leaves, their member keys stop working. Project keys stay active.'
-        )}
-        destructive
-        handleConfirm={() => {
-          if (!remove) return
-          action.mutate(
-            {
-              path: `${root}/members/${remove.user_id}`,
-              method: 'patch',
-              data: { role: 'remove' },
-            },
-            {
-              onSuccess: () => {
-                if (remove.user_id === uid) goBack()
-                setRemove(null)
+        <Dialog
+          open={!!permissions}
+          onOpenChange={(open) => {
+            if (!open) setPermissions(null)
+          }}
+          title={t('Permissions')}
+        >
+          {permissions && (
+            <div className='grid gap-3'>
+              {(
+                [
+                  [1, 'members', t('Manage members')],
+                  [2, 'logs', t('View all usage logs')],
+                ] as const
+              ).map(([bit, perm, label]) => {
+                const granted = !(permissions.admin_restrictions & bit)
+                return (
+                  <div
+                    key={perm}
+                    className='flex items-center justify-between gap-4'
+                  >
+                    <span>{label}</span>
+                    <TeamOperation
+                      label={granted ? t('Disable') : t('Enable')}
+                      description={`${permissions.username}: ${label}`}
+                      operation={{
+                        team_id: team.id,
+                        target_id: permissions.user_id,
+                        action: (granted ? 'restrict_' : 'grant_') + perm,
+                      }}
+                      onDone={() => setPermissions(null)}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </Dialog>
+        {manager && requests.length > 0 && (
+          <StaticDataTable
+            data={requests}
+            getRowKey={(r) => r.id}
+            columns={[
+              { id: 'name', header: t('Username'), cell: (r) => r.username },
+              {
+                id: 'expires',
+                header: t('Expires at'),
+                cell: (r) => formatTimestamp(r.expires_at),
               },
-            }
-          )
-        }}
-      />
-    </div>
+              {
+                id: 'action',
+                header: t('Actions'),
+                cell: (r) =>
+                  r.kind === 'invite' ? (
+                    t('Invitation pending')
+                  ) : (
+                    <div className='flex gap-2'>
+                      {[true, false].map((accept) => (
+                        <Button
+                          variant='outline'
+                          key={String(accept)}
+                          disabled={action.isPending}
+                          onClick={() =>
+                            action.mutate({
+                              path: `${root}/requests/${r.id}`,
+                              data: { accept },
+                            })
+                          }
+                        >
+                          {accept ? t('Approve') : t('Decline')}
+                        </Button>
+                      ))}
+                    </div>
+                  ),
+              },
+            ]}
+          />
+        )}
+        {removeDialog}
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
+  )
+}
+
+function MemberDirectory({
+  members,
+  actions,
+}: {
+  members: Member[]
+  actions: (m: Member) => React.ReactNode
+}) {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+  const roleLabels = {
+    owner: t('Owner'),
+    admin: t('Administrator'),
+    member: t('Member'),
+  }
+  const columns: ColumnDef<Member>[] = [
+    {
+      accessorKey: 'user_id',
+      header: t('ID'),
+      cell: ({ row }) => (
+        <TableId value={row.original.user_id} className='w-[60px] text-sm' />
+      ),
+      size: 80,
+    },
+    {
+      accessorKey: 'username',
+      header: t('Username'),
+      cell: ({ row }) => (
+        <LongText className='max-w-[140px] text-sm font-normal'>
+          {row.original.username}
+        </LongText>
+      ),
+      meta: { mobileTitle: true },
+    },
+    {
+      accessorKey: 'role',
+      header: t('Role'),
+      cell: ({ row }) => (
+        <StatusBadge
+          label={roleLabels[row.original.role]}
+          variant={row.original.role === 'member' ? 'neutral' : 'info'}
+          copyable={false}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: t('Actions'),
+      cell: ({ row }) => actions(row.original),
+    },
+  ]
+  const { table } = useDataTable({
+    data: members,
+    columns,
+    getRowId: (m) => String(m.user_id),
+    columnFilters,
+    onColumnFiltersChange: setColumnFilters,
+    globalFilter: search,
+    onGlobalFilterChange: setSearch,
+    manualPagination: false,
+    manualFiltering: false,
+    withFilteredRowModel: true,
+    withPaginationRowModel: true,
+    enableRowSelection: false,
+  })
+  return (
+    <DataTablePage
+      table={table}
+      columns={columns}
+      emptyTitle={t('No Users Found')}
+      toolbarProps={{ searchPlaceholder: t('Filter by username') }}
+    />
   )
 }

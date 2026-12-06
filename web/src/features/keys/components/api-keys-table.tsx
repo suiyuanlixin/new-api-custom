@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
+import {
+  flexRender,
+  type ColumnFiltersState,
+  type Table as TanstackTable,
+} from '@tanstack/react-table'
 import { Database } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,9 +44,11 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getApiKeys, searchApiKeys } from '../api'
 import {
@@ -64,7 +70,8 @@ import { useApiKeys } from './api-keys-provider'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { DataTableRowActions } from './data-table-row-actions'
 
-const route = getRouteApi('/_authenticated/keys/')
+const personalRoute = getRouteApi('/_authenticated/keys/')
+const teamRoute = getRouteApi('/_authenticated/teams/$teamId/$section')
 const API_KEYS_COLUMN_VISIBILITY_STORAGE_KEY = 'api-keys:column-visibility'
 const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
   { length: 5 },
@@ -214,6 +221,14 @@ function ApiKeysMobileList({
 
 export function ApiKeysTable() {
   const { t } = useTranslation()
+  const workspace = useTeamWorkspace()
+  const teamId = workspace?.team.id
+  const [privateSearch, setPrivateSearch] = useState<{
+    filters: ColumnFiltersState
+    key: string
+  }>({ filters: [], key: '' })
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const route = teamId ? teamRoute : personalRoute
   const { refreshTrigger } = useApiKeys()
   const [now, setNow] = useState(() => Date.now())
   const columns = useApiKeysColumns(now)
@@ -250,35 +265,57 @@ export function ApiKeysTable() {
     inputValue: tokenFilterInput,
     setInputValue: setTokenFilterInput,
   } = useDebouncedColumnFilter({
-    columnFilters,
+    columnFilters: teamId ? privateSearch.filters : columnFilters,
     columnId: '_tokenSearch',
-    onColumnFiltersChange,
+    onColumnFiltersChange: teamId
+      ? (updater) => {
+          const filters =
+            typeof updater === 'function'
+              ? updater(privateSearch.filters)
+              : updater
+          setPrivateSearch({ filters, key: crypto.randomUUID() })
+          if (pagination.pageIndex !== 0) {
+            onPaginationChange({ ...pagination, pageIndex: 0 })
+          }
+        }
+      : onColumnFiltersChange,
   })
   const shouldSearch = Boolean(globalFilter?.trim() || tokenFilter.trim())
 
   // Fetch data with React Query
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError } = useQuery({
     queryKey: [
       'keys',
+      uid,
+      teamId,
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
-      tokenFilter,
+      teamId ? privateSearch.key : tokenFilter,
+      workspace?.role,
+      workspace?.team.member_keys,
       refreshTrigger,
     ],
+    gcTime: teamId ? 0 : undefined,
     queryFn: async () => {
       const result = shouldSearch
-        ? await searchApiKeys({
-            keyword: globalFilter,
-            token: tokenFilter,
-            p: pagination.pageIndex + 1,
-            size: pagination.pageSize,
-          })
-        : await getApiKeys({
-            p: pagination.pageIndex + 1,
-            size: pagination.pageSize,
-          })
+        ? await searchApiKeys(
+            {
+              keyword: globalFilter,
+              token: tokenFilter,
+              p: pagination.pageIndex + 1,
+              size: pagination.pageSize,
+            },
+            teamId
+          )
+        : await getApiKeys(
+            {
+              p: pagination.pageIndex + 1,
+              size: pagination.pageSize,
+            },
+            teamId
+          )
 
       if (!result.success) {
         throw createServerError(
@@ -296,10 +333,17 @@ export function ApiKeysTable() {
         total: result.data?.total || 0,
       }
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, prev) =>
+      prev &&
+      prev.queryKey[1] === uid &&
+      prev.queryKey[2] === teamId &&
+      prev.queryKey[7] === workspace?.role &&
+      prev.queryKey[8] === workspace?.team.member_keys
+        ? previousData
+        : undefined,
   })
 
-  const apiKeys = data?.items || []
+  const apiKeys = (teamId && isError ? undefined : data?.items) || []
 
   const { table } = useDataTable({
     data: apiKeys,

@@ -187,7 +187,7 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 			if len(fields) != 4 || context.Amount <= 0 || context.Amount > common.MaxWalletQuota || len(context.Reference) < 16 || len(context.Reference) > 64 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}
-		case "transfer", "accept", "promote", "demote":
+		case "transfer", "accept", "promote", "demote", "restrict_members", "grant_members", "restrict_logs", "grant_logs":
 			if len(fields) != 3 || context.TargetID <= 0 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}

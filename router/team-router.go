@@ -20,6 +20,8 @@ func registerTeamRoutes(api *gin.RouterGroup) {
 	one.PATCH("/pricing", middleware.RootAuth(), controller.ChangeTeamPricing)
 	t.GET("/transfers", controller.PersonalTeamTransfers)
 	one.GET("/view/:panel", controller.GetTeamPanel)
+	one.GET("/console/:resource", controller.TeamConsoleData)
+	one.POST("/console/keys/search", controller.SearchTeamConsoleKeys)
 	one.PATCH("/settings", controller.SaveTeamSettings)
 	one.POST("/invitations", middleware.UserCriticalRateLimit("team-invite"), controller.ManageTeamInvitation)
 	one.POST("/requests/:requestId", middleware.UserCriticalRateLimit("team-invite"), controller.ResolveTeamInvite)

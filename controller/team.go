@@ -111,9 +111,19 @@ func GetTeamPanel(c *gin.Context) {
 			for _, p := range periods {
 				spent[p.Period] = p.Spent
 			}
-			data = gin.H{"team": t, "role": m.Role, "groups": service.GetUserUsableGroups(t.PricingGroup), "auto_groups": service.GetUserAutoGroup(t.PricingGroup), "day_spent": spent[day], "month_spent": spent[month], "relay_enabled": common.TeamRelayEnabled}
+			var totals struct {
+				Used  int64
+				Calls int64
+			}
+			if err := tx.Model(&model.TeamUsage{}).Select("COALESCE(SUM(charge),0) AS used, COUNT(*) AS calls").Where("team_id = ? AND state = ?", id, "settled").Scan(&totals).Error; err != nil {
+				return err
+			}
+			data = gin.H{"can_manage_members": m.CanManageMembers(), "can_read_all_logs": m.CanReadAllLogs(), "used_quota": totals.Used, "request_count": totals.Calls, "team": t, "role": m.Role, "groups": service.GetUserUsableGroups(t.PricingGroup), "auto_groups": service.GetUserAutoGroup(t.PricingGroup), "day_spent": spent[day], "month_spent": spent[month], "relay_enabled": common.TeamRelayEnabled}
 			return nil
 		case "members":
+			if !m.CanManageMembers() {
+				return model.ErrTeamAccess
+			}
 			members := []model.TeamMember{}
 			if err := tx.Model(&model.TeamMember{}).Select("team_members.*, users.username AS username").Joins("JOIN users ON users.id = team_members.user_id").Where("team_id = ?", id).Order("team_members.user_id").Find(&members).Error; err != nil {
 				return err
@@ -126,11 +136,14 @@ func GetTeamPanel(c *gin.Context) {
 			}
 			data = gin.H{"members": members, "requests": requests}
 			return nil
-		case "keys":
+		case "keys", "playground":
+			if panel == "playground" && !teamModuleEnabled("chat", "playground") {
+				return model.ErrTeamAccess
+			}
 			rows := []model.TeamKey{}
 			q := tx.Where("team_id = ?", id)
 			if m.Role == model.TeamMemberRole {
-				q = q.Where("holder_id = ? AND kind = ?", actor, "member")
+				q = q.Where("kind = ? OR (holder_id = ? AND kind = ?)", model.TeamSharedKey, actor, "member")
 			}
 			data = &rows
 			return q.Omit("sealed", "digest").Order("id DESC").Limit(200).Find(&rows).Error
@@ -144,7 +157,7 @@ func GetTeamPanel(c *gin.Context) {
 			if panel == "tasks" {
 				q = q.Where("task_id <> ?", "")
 			}
-			if m.Role == model.TeamMemberRole {
+			if !m.CanReadAllLogs() {
 				q = q.Where("member_id = ?", actor)
 			}
 			data = &rows
@@ -160,9 +173,12 @@ func GetTeamPanel(c *gin.Context) {
 			data = &totals
 			return tx.Model(&model.TeamUsage{}).Select("model_name, COUNT(*) AS calls, SUM(charge) AS charge, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens").Where("team_id = ? AND state = ?", id, "settled").Group("model_name").Order("model_name").Scan(&totals).Error
 		case "audit":
+			if !teamModuleEnabled("console", "audit") {
+				return model.ErrTeamAccess
+			}
 			rows := []model.TeamEvent{}
 			q := tx.Where("team_id = ?", id)
-			if m.Role == model.TeamMemberRole {
+			if !m.CanReadAllLogs() {
 				q = q.Where("actor_id = ?", actor)
 			}
 			data = &rows
@@ -195,7 +211,10 @@ func ManageTeamInvitation(c *gin.Context) {
 		return
 	}
 	var data any
-	err := model.TeamMutation(id, actor, []string{model.TeamOwner, model.TeamAdmin}, func(tx *gorm.DB, t *model.Team, _ model.TeamMember) error {
+	err := model.TeamMutation(id, actor, []string{model.TeamOwner, model.TeamAdmin}, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
+		if !m.CanManageMembers() {
+			return model.ErrTeamAccess
+		}
 		switch input.Action {
 		case "invite":
 			if len(strings.TrimSpace(input.Username)) == 0 || len(input.Username) > 100 {
@@ -251,6 +270,7 @@ func TeamKeys(c *gin.Context) {
 		ExpiredTime     int64    `json:"expired_time"`
 		UnlimitedQuota  *bool    `json:"unlimited_quota"`
 		RemainQuota     int      `json:"remain_quota"`
+		Model           string   `json:"model"`
 		Models          string   `json:"model_limits"`
 		AllowIPs        string   `json:"allow_ips"`
 		AutoGroups      []string `json:"auto_groups"`
@@ -264,6 +284,33 @@ func TeamKeys(c *gin.Context) {
 	}
 	var data any
 	err := model.TeamMutation(id, c.GetInt("id"), nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
+		if input.Action == "playground" {
+			if !common.TeamRelayEnabled || !teamModuleEnabled("chat", "playground") {
+				return model.ErrTeamAccess
+			}
+			if !service.GroupInUserUsableGroups(t.PricingGroup, input.Group) {
+				return model.ErrTeamInput
+			}
+			q := tx.Model(&model.TeamKey{}).Select("id, models").Where("team_id = ? AND routing_group = ? AND enabled = ? AND (expires_at <= 0 OR expires_at > ?) AND (quota_limit IS NULL OR quota_limit > spent + reserved)", id, input.Group, true, time.Now().Unix())
+			if m.Role == model.TeamMemberRole {
+				q = q.Where("kind = ? OR (kind = ? AND holder_id = ?)", model.TeamSharedKey, "member", m.UserID)
+			} else {
+				q = q.Where("kind = ? OR holder_id = ?", model.TeamSharedKey, m.UserID)
+			}
+			var keys []model.TeamKey
+			if err := q.Order("id DESC").Find(&keys).Error; err != nil {
+				return err
+			}
+			for _, k := range keys {
+				if k.Models != "" && !(&model.Token{ModelLimits: k.Models}).GetModelLimitsMap()[input.Model] {
+					continue
+				}
+				raw, err := t.ReadKey(tx, m, k.ID)
+				data = gin.H{"key": raw}
+				return err
+			}
+			return model.ErrTeamAccess
+		}
 		if input.Action == "create" || input.Action == "update" {
 			if input.Group == "" {
 				input.Group = t.PricingGroup
@@ -293,7 +340,11 @@ func TeamKeys(c *gin.Context) {
 				policy.QuotaLimit = &input.RemainQuota
 			}
 			if input.Action == "create" {
-				return t.CreateKey(tx, m, input.Name, input.Kind, input.Group, input.Holder, policy)
+				// Do not silently publish a credential requested under an old private scope.
+				if input.Kind != "" && input.Kind != model.TeamSharedKey {
+					return model.ErrTeamInput
+				}
+				return t.CreateKey(tx, m, input.Name, model.TeamSharedKey, input.Group, input.Holder, policy)
 			}
 			if len(input.IDs) != 1 || strings.TrimSpace(input.Name) == "" || utf8.RuneCountInString(input.Name) > 80 {
 				return model.ErrTeamInput
@@ -391,6 +442,10 @@ func TeamOwnerAction(c *gin.Context) {
 	err := model.TeamMutation(id, actor, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
 		if err := model.ValidateAuthSessionWithTx(tx, identity); err != nil {
 			return model.ErrTeamAccess
+		}
+		switch op.Action {
+		case "restrict_members", "grant_members", "restrict_logs", "grant_logs":
+			return t.SetAdminPermission(tx, m, op.TargetID, op.Action)
 		}
 		return t.ChangeOwnership(tx, m, op.Action, op.TargetID)
 	})

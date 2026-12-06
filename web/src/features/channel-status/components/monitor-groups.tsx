@@ -21,19 +21,15 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
-import type { UptimeGroupResult } from '@/features/dashboard/types'
-import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
-import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
 
-import { getUptimeMonitorGroups } from '../grouping'
+import type { MonitorBoard } from '../grouping'
+import { monitorStatusFilter } from '../status'
 import { MonitorGroupCard } from './monitor-card'
 
 export function MonitorGroups(props: {
-  groups: UptimeGroupResult[]
-  catalogModels?: Pick<PricingModel, 'model_name' | 'icon' | 'vendor_icon'>[]
-  vendors?: PricingVendor[]
+  board: MonitorBoard
   search: string
   status: string
   onReset: () => void
@@ -43,65 +39,41 @@ export function MonitorGroups(props: {
     Record<string, string | null>
   >({})
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { sections, catalog, total } = props.board
   const search = props.search.trim().toLocaleLowerCase(locale)
-  const categoryOccurrences = new Map<string, number>()
-  const categories = props.groups.map((category) => {
-    const occurrence = categoryOccurrences.get(category.categoryName) ?? 0
-    categoryOccurrences.set(category.categoryName, occurrence + 1)
-    const groups = getUptimeMonitorGroups(category)
-    return {
-      ...category,
-      categoryKey: JSON.stringify([category.categoryName, occurrence]),
-      hasGroups: groups.length > 0,
-      groups,
-    }
-  })
-  const filteredCategories = categories
-    .map((category) => {
-      const categoryMatches = category.categoryName
-        .toLocaleLowerCase(locale)
-        .includes(search)
-      const groups = category.groups
-        .map((group) => {
-          const groupMatches =
-            categoryMatches ||
-            group.name.toLocaleLowerCase(locale).includes(search)
-          const monitors = group.monitors.filter((monitor) => {
-            const nameMatches =
-              groupMatches ||
-              monitor.name.toLocaleLowerCase(locale).includes(search)
-            const knownStatus = [0, 1, 2, 3].includes(monitor.status)
-            const statusMatches =
-              props.status === 'all' ||
-              (props.status === 'unknown' && !knownStatus) ||
-              String(monitor.status) === props.status
-            return nameMatches && statusMatches
-          })
-          if (
-            !monitors.length &&
-            (group.monitors.length > 0 ||
-              !groupMatches ||
-              props.status !== 'all')
-          ) {
-            return null
-          }
-          return { ...group, monitors }
-        })
-        .filter((group) => group !== null)
-      return { ...category, groups }
+  const matches = (name: string) =>
+    name.toLocaleLowerCase(locale).includes(search)
+  let visible = 0
+  const filtered = sections.flatMap(({ name, cards, icon, emptySources }) => {
+    const vendorMatches = matches(name)
+    const matchingCards = cards.flatMap((card) => {
+      const groupMatches =
+        vendorMatches || matches(card.source) || matches(card.group.name)
+      if (!card.group.monitors.length) {
+        return groupMatches && props.status === 'all' ? [card] : []
+      }
+      const monitors = card.group.monitors.filter((monitor) => {
+        const statusMatches =
+          props.status === 'all' ||
+          props.status === monitorStatusFilter(monitor.status)
+        return statusMatches && (groupMatches || matches(monitor.name))
+      })
+      visible += monitors.length
+      if (monitors.length === card.group.monitors.length) return [card]
+      return monitors.length
+        ? [{ ...card, group: { ...card.group, monitors } }]
+        : []
     })
-    .filter(
-      (category) =>
-        category.groups.length > 0 ||
-        (!category.hasGroups &&
-          props.status === 'all' &&
-          category.categoryName.toLocaleLowerCase(locale).includes(search))
-    )
-    .sort((left, right) =>
-      compareCatalogNames(left.categoryName, right.categoryName)
-    )
+    const missing =
+      props.status === 'all'
+        ? emptySources.filter((source) => vendorMatches || matches(source))
+        : []
+    return matchingCards.length || missing.length
+      ? [{ name, icon, cards: matchingCards, emptySources: missing }]
+      : []
+  })
 
-  if (filteredCategories.length === 0) {
+  if (!filtered.length) {
     return (
       <EmptyState
         title={t('No matching monitors')}
@@ -115,80 +87,57 @@ export function MonitorGroups(props: {
     )
   }
 
-  const visible = filteredCategories.reduce(
-    (sum, category) =>
-      sum +
-      category.groups.reduce(
-        (groupSum, group) => groupSum + group.monitors.length,
-        0
-      ),
-    0
-  )
-  const total = categories.reduce(
-    (sum, category) =>
-      sum +
-      category.groups.reduce(
-        (groupSum, group) => groupSum + group.monitors.length,
-        0
-      ),
-    0
-  )
-
   return (
     <div className='space-y-6'>
-      <ul className='grid grid-cols-1 items-start gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
-        {filteredCategories
-          .flatMap((category) =>
-            category.groups.map((group) => ({
-              group,
-              categoryName: category.categoryName,
-              selectionKey: JSON.stringify([
-                category.categoryKey,
-                group.id ?? group.name,
-              ]),
-            }))
-          )
-          .sort((left, right) =>
-            compareCatalogNames(left.group.name, right.group.name)
-          )
-          .map(({ group, categoryName, selectionKey }) => (
-            <li key={selectionKey} className='min-w-0'>
-              <MonitorGroupCard
-                group={group}
-                categoryName={categoryName}
-                catalogModels={props.catalogModels}
-                vendors={props.vendors}
-                selectedModel={selectedModels[selectionKey] ?? null}
-                onModelChange={(value) => {
-                  setSelectedModels((current) => ({
-                    ...current,
-                    [selectionKey]: value,
-                  }))
-                }}
-              />
-            </li>
-          ))}
-      </ul>
-      {filteredCategories
-        .filter((category) => !category.hasGroups)
-        .map((category) => (
-          <section
-            key={category.categoryKey}
-            aria-label={category.categoryName || t('Ungrouped')}
-          >
+      {filtered.map(({ name, icon, cards, emptySources }) => (
+        <section
+          key={name}
+          aria-label={name || t('Ungrouped')}
+          className='min-w-0 space-y-3'
+        >
+          <h2 className='border-rule border-b pb-2 text-xl font-semibold wrap-anywhere'>
+            {name || t('Ungrouped')}
+          </h2>
+          {cards.length > 0 && (
+            <ul className='grid grid-cols-1 items-start gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+              {cards.map(({ key, group, source }) => (
+                <li key={key} className='min-w-0'>
+                  <MonitorGroupCard
+                    group={group}
+                    categoryName={name}
+                    sourceLabel={source !== name ? source : undefined}
+                    catalog={catalog}
+                    vendorIcon={icon}
+                    selectedModel={selectedModels[key] ?? null}
+                    onModelChange={(value) =>
+                      setSelectedModels((current) => ({
+                        ...current,
+                        [key]: value,
+                      }))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {emptySources.map((source) => (
             <p
+              key={source}
               className='text-muted-foreground editorial-section py-5 text-sm'
               role='status'
             >
-              <span className='mb-1 block font-medium wrap-anywhere'>
-                {category.categoryName || t('Ungrouped')}
-              </span>
+              {cards.length > 0 && (
+                <span className='mb-1 block font-medium wrap-anywhere'>
+                  {source || t('Ungrouped')}
+                </span>
+              )}
               {t(
                 'No monitoring data returned for this category. It may be empty or temporarily unavailable.'
               )}
             </p>
-          </section>
-        ))}
+          ))}
+        </section>
+      ))}
       <p className='text-muted-foreground text-xs' aria-live='polite'>
         {t('Showing {{visible}} of {{total}} monitors', {
           visible: formatNumber(visible, locale),

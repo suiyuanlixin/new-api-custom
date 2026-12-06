@@ -23,6 +23,7 @@ import { expect, it } from 'vitest'
 import type { UptimeGroupResult } from '@/features/dashboard/types'
 
 import { MonitorGroups } from '../components/monitor-groups'
+import { buildMonitorBoard } from '../grouping'
 
 const categories: UptimeGroupResult[] = [
   {
@@ -58,7 +59,7 @@ const categories: UptimeGroupResult[] = [
 it('keeps each category selection when refresh reverses categories with matching Kuma IDs', async () => {
   const user = userEvent.setup()
   const props = {
-    groups: categories,
+    board: buildMonitorBoard(categories),
     search: '',
     status: 'all',
     onReset: () => {},
@@ -69,7 +70,10 @@ it('keeps each category selection when refresh reverses categories with matching
   await user.click(screen.getByRole('option', { name: 'OpenAI second' }))
 
   view.rerender(
-    <MonitorGroups {...props} groups={[categories[1], categories[0]]} />
+    <MonitorGroups
+      {...props}
+      board={buildMonitorBoard([categories[1], categories[0]])}
+    />
   )
 
   expect(
@@ -87,7 +91,7 @@ it('keeps each category selection when refresh reverses categories with matching
 it('restores the explicitly selected model after filtering out its entire group', async () => {
   const user = userEvent.setup()
   const props = {
-    groups: [categories[0]],
+    board: buildMonitorBoard([categories[0]]),
     search: '',
     status: 'all',
     onReset: () => {},
@@ -120,7 +124,7 @@ it('keeps a legacy model selected from filtered results after clearing the searc
     },
   ]
   const props = {
-    groups: legacy,
+    board: buildMonitorBoard(legacy),
     search: 'Candidate',
     status: 'all',
     onReset: () => {},
@@ -141,26 +145,28 @@ it('uses configured icons when switching models and preserves catalog sizing', a
   const user = userEvent.setup()
   render(
     <MonitorGroups
-      catalogModels={[
-        { model_name: 'gpt-4o', vendor_icon: 'OpenAI' },
-        { model_name: 'claude-sonnet-4', vendor_icon: 'Claude' },
-      ]}
-      groups={[
-        {
-          categoryName: 'Mixed routes',
-          monitors: [],
-          groups: [
-            {
-              id: 1,
-              name: 'Primary',
-              monitors: [
-                { id: 1, name: 'gpt-4o', status: 1, uptime: 1 },
-                { id: 2, name: 'claude-sonnet-4', status: 1, uptime: 1 },
-              ],
-            },
-          ],
-        },
-      ]}
+      board={buildMonitorBoard(
+        [
+          {
+            categoryName: 'Mixed routes',
+            monitors: [],
+            groups: [
+              {
+                id: 1,
+                name: 'Primary',
+                monitors: [
+                  { id: 1, name: 'gpt-4o', status: 1, uptime: 1 },
+                  { id: 2, name: 'claude-sonnet-4', status: 1, uptime: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+        [
+          { model_name: 'gpt-4o', vendor_icon: 'OpenAI' },
+          { model_name: 'claude-sonnet-4', vendor_icon: 'Claude' },
+        ]
+      )}
       search=''
       status='all'
       onReset={() => {}}
@@ -182,8 +188,11 @@ it('uses configured icons when switching models and preserves catalog sizing', a
 it('uses the configured vendor icon for categories whose monitor names are not catalog model IDs', async () => {
   render(
     <MonitorGroups
-      vendors={[{ id: 1, name: 'OpenAI', icon: 'DeepSeek' }]}
-      groups={[categories[0]]}
+      board={buildMonitorBoard(
+        [categories[0]],
+        [],
+        [{ id: 1, name: 'OpenAI', icon: 'DeepSeek' }]
+      )}
       search=''
       status='all'
       onReset={() => {}}
@@ -195,7 +204,7 @@ it('uses the configured vendor icon for categories whose monitor names are not c
 it('does not infer a built-in provider icon when no catalog icon is configured', () => {
   render(
     <MonitorGroups
-      groups={[categories[0]]}
+      board={buildMonitorBoard([categories[0]])}
       search=''
       status='all'
       onReset={() => {}}

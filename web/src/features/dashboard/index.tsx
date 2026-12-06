@@ -31,6 +31,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -58,7 +59,8 @@ import type {
   UserChartsFilters,
 } from './types'
 
-const route = getRouteApi('/_authenticated/dashboard/$section')
+const teamRoute = getRouteApi('/_authenticated/teams/$teamId/$section')
+const personalRoute = getRouteApi('/_authenticated/dashboard/$section')
 
 const LOG_STAT_CARD_FALLBACK_KEYS = [
   'count',
@@ -199,10 +201,12 @@ const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
 export function Dashboard() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const params = route.useParams()
+  const team = useTeamWorkspace()
+  const params = (team ? teamRoute : personalRoute).useParams()
   const userRole = useAuthStore((state) => state.auth.user?.role)
-  const activeSection = (params.section ??
-    DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
+  const activeSection = ((team && params.section === 'analytics'
+    ? 'models'
+    : params.section) ?? DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
 
   const [modelData, setModelData] = useState<QuotaDataItem[]>([])
   const [dataLoading, setDataLoading] = useState(false)
@@ -249,7 +253,9 @@ export function Dashboard() {
   )
 
   const meta = SECTION_META[activeSection] ?? SECTION_META.overview
-  const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
+  const isAdmin = team
+    ? team.can_read_all_logs
+    : Boolean(userRole && userRole >= ROLE.ADMIN)
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
@@ -259,12 +265,22 @@ export function Dashboard() {
   )
   const handleSectionChange = useCallback(
     (section: string) => {
+      if (team) {
+        void navigate({
+          to: '/teams/$teamId/$section',
+          params: {
+            teamId: String(team.team.id),
+            section: section === 'models' ? 'analytics' : section,
+          },
+        })
+        return
+      }
       void navigate({
         to: '/dashboard/$section',
         params: { section: section as DashboardSectionId },
       })
     },
-    [navigate]
+    [navigate, team]
   )
   const showSectionTabs =
     activeSection !== 'overview' && visibleSections.length > 1
@@ -369,7 +385,7 @@ export function Dashboard() {
                   />
                 </Suspense>
               </FadeIn>
-              {isAdmin && (
+              {isAdmin && !team && (
                 <FadeIn delay={0.05}>
                   <Suspense fallback={<PerformanceOverviewFallback />}>
                     <LazyPerformanceOverview />

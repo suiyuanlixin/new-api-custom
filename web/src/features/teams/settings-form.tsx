@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -33,9 +34,10 @@ export function TeamSettingsForm({
   onSaved,
 }: {
   team?: Team
-  onSaved?: () => void
+  onSaved?: (id?: number) => void
 }) {
   const { t } = useTranslation()
+  const prefix = useId()
   const action = useTeamAction()
   const [memberKeys, setMemberKeys] = useState(team?.member_keys ?? false)
   const currency = getCurrencyLabel(t)
@@ -54,52 +56,74 @@ export function TeamSettingsForm({
             data: {
               name: f.get('name'),
               description: f.get('description'),
-              daily_limit: limit('day'),
-              monthly_limit: limit('month'),
-              member_keys: memberKeys,
+              ...(team && {
+                daily_limit: limit('day'),
+                monthly_limit: limit('month'),
+                member_keys: memberKeys,
+              }),
             },
           },
-          { onSuccess: onSaved }
+          { onSuccess: (result) => onSaved?.((result as Team | null)?.id) }
         )
       }}
     >
-      <label>
-        {t('Team name')}
-        <Input name='name' required maxLength={80} defaultValue={team?.name} />
-      </label>
-      <label>
-        {t('Description')}
+      <Field>
+        <FieldLabel htmlFor={`${prefix}name`}>{t('Team name')}</FieldLabel>
+        <Input
+          id={`${prefix}name`}
+          name='name'
+          required
+          maxLength={80}
+          defaultValue={team?.name}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${prefix}description`}>
+          {t('Description')}
+        </FieldLabel>
         <Textarea
+          id={`${prefix}description`}
           name='description'
           maxLength={512}
           defaultValue={team?.description}
         />
-      </label>
-      <div className='grid gap-3 sm:grid-cols-2'>
-        {[
-          ['day', t('Daily limit'), team?.daily_limit],
-          ['month', t('Monthly limit'), team?.monthly_limit],
-        ].map(([key, title, value]) => (
-          <label key={String(key)}>
-            {title} ({currency})
-            <Input
-              name={String(key)}
-              type='number'
-              min='0'
-              step='any'
-              placeholder={t('Unlimited')}
-              defaultValue={
-                typeof value === 'number' ? quotaUnitsToDollars(value) : ''
-              }
-            />
+      </Field>
+      {team && (
+        <>
+          <div className='grid gap-3 sm:grid-cols-2'>
+            {[
+              ['day', t('Daily limit'), team?.daily_limit],
+              ['month', t('Monthly limit'), team?.monthly_limit],
+            ].map(([key, title, value]) => (
+              <Field key={String(key)}>
+                <FieldLabel htmlFor={prefix + key}>
+                  {title} ({currency})
+                </FieldLabel>
+                <Input
+                  id={prefix + key}
+                  name={String(key)}
+                  type='number'
+                  min='0'
+                  step='any'
+                  placeholder={t('Unlimited')}
+                  defaultValue={
+                    typeof value === 'number' ? quotaUnitsToDollars(value) : ''
+                  }
+                />
+              </Field>
+            ))}
+          </div>
+          <label className='flex items-center justify-between gap-3'>
+            {t('Allow members to create API keys')}
+            <Switch checked={memberKeys} onCheckedChange={setMemberKeys} />
           </label>
-        ))}
-      </div>
-      <label className='flex items-center justify-between gap-3'>
-        {t('Allow members to create API keys')}
-        <Switch checked={memberKeys} onCheckedChange={setMemberKeys} />
-      </label>
-      <Button type='submit' disabled={action.isPending}>
+        </>
+      )}
+      <Button
+        className='justify-self-start'
+        type='submit'
+        disabled={action.isPending}
+      >
         {team ? t('Save changes') : t('Create team')}
       </Button>
     </form>

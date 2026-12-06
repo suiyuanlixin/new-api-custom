@@ -62,8 +62,9 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { GroupProbes } from '@/features/channel-status/group-probes'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
+import { teamKeyAction } from '@/features/teams/keys'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
 import { AUTO_GROUP, DEFAULT_GROUP } from '@/lib/constants'
@@ -108,7 +109,26 @@ type ApiKeyMutateDrawerProps = {
 
 export function ApiKeysMutateDrawer(props: ApiKeyMutateDrawerProps) {
   const { triggerRefresh } = useApiKeys()
-  return <WorkspaceKeyDrawer {...props} triggerRefresh={triggerRefresh} />
+  const info = useTeamWorkspace()
+  const team = info
+    ? {
+        id: info.team.id,
+        save: (fields: ApiKeyFormData) =>
+          teamKeyAction(
+            info.team.id,
+            props.currentRow ? 'update' : 'create',
+            props.currentRow ? [props.currentRow.id] : [],
+            fields
+          ),
+      }
+    : undefined
+  return (
+    <WorkspaceKeyDrawer
+      {...props}
+      team={team}
+      triggerRefresh={triggerRefresh}
+    />
+  )
 }
 export function WorkspaceKeyDrawer({
   open,
@@ -120,7 +140,6 @@ export function WorkspaceKeyDrawer({
   triggerRefresh: () => void
   team?: {
     id: number
-    kindPicker: React.ReactNode
     save: (data: ApiKeyFormData) => Promise<{ success: boolean }>
   }
 }) {
@@ -142,7 +161,7 @@ export function WorkspaceKeyDrawer({
     parseHeaderNavModulesFromStatus(status as Record<string, unknown>)
       .channelStatus.enabled
   const probeQuery = useQuery({
-    queryKey: ['token-group-status', userId, teamId ?? 'personal'],
+    queryKey: ['token-group-status', userId, teamId ?? 'personal', 'groups'],
     enabled: open && showProbes,
     queryFn: async () =>
       requireServerSuccess(await getTokenGroupStatus(teamId)).data,
@@ -152,6 +171,7 @@ export function WorkspaceKeyDrawer({
     meta: { errorToast: false, errorRedirect: false },
   })
   const probeData = probeQuery.isError ? undefined : probeQuery.data
+  const showGroupHealth = showProbes && !probeQuery.isPending
   // Fetch models
   const { data: modelsData } = useQuery({
     queryKey: ['user-models', userId, teamId ?? 'personal'],
@@ -202,25 +222,21 @@ export function WorkspaceKeyDrawer({
         let description = key
         if (key === AUTO_GROUP) description = info.desc ?? ''
         else if (info.desc) description = translateServerText(t, info.desc)
-        let probeSummary: string | undefined
-        if (showProbes && key !== AUTO_GROUP && probeData) {
-          const states = Object.values(probeData[key] ?? {})
-          probeSummary = states.length
-            ? t('Monitored: {{total}} · Down: {{down}}', {
-                total: states.length,
-                down: states.filter((v) => v === 0).length,
-              })
-            : t('Not monitored')
+        let probeStatus: ApiKeyGroupOption['probeStatus']
+        if (showGroupHealth && key !== AUTO_GROUP) {
+          const state = probeData?.groups?.[key]
+          if (typeof state === 'number') probeStatus = state
+          else probeStatus = probeData?.complete ? 'unmonitored' : -1
         }
         return {
           value: key,
           label: key === AUTO_GROUP ? 'Auto' : key,
           desc: description,
-          probeSummary,
+          probeStatus,
           ratio: info.ratio,
         }
       }),
-    [groupsData, t, showProbes, probeData]
+    [groupsData, t, showGroupHealth, probeData]
   )
   const backendHasAuto = groups.some((g) => g.value === AUTO_GROUP)
   const availableAutoGroupNames = useMemo(
@@ -426,10 +442,6 @@ export function WorkspaceKeyDrawer({
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
-  const selectedAutoGroups = form.watch('auto_groups')
-  const autoProbes =
-    autoGroupsMode === 'inherit' ? globalAutoGroups : (selectedAutoGroups ?? [])
-  const displayedProbeGroups = selectedGroup ? [selectedGroup] : []
   const unlimitedQuota = form.watch('unlimited_quota')
 
   return (
@@ -476,7 +488,6 @@ export function WorkspaceKeyDrawer({
                 )}
               />
 
-              {team?.kindPicker}
               <FormField
                 control={form.control}
                 name='group'
@@ -507,17 +518,6 @@ export function WorkspaceKeyDrawer({
                 )}
               />
 
-              {showProbes && (
-                <GroupProbes
-                  groups={
-                    selectedGroup === AUTO_GROUP
-                      ? autoProbes
-                      : displayedProbeGroups
-                  }
-                  data={probeData}
-                  loading={probeQuery.isPending}
-                />
-              )}
               {selectedGroup === AUTO_GROUP && (
                 <FormField
                   control={form.control}

@@ -47,11 +47,57 @@ type Team struct {
 	CreatedAt     int64  `json:"created_at"`
 }
 type TeamMember struct {
-	TeamID   int    `json:"team_id" gorm:"primaryKey;autoIncrement:false"`
-	UserID   int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index"`
-	Role     string `json:"role" gorm:"size:12;not null"`
-	Username string `json:"username" gorm:"->;-:migration"`
+	AdminRestrictions int    `json:"admin_restrictions" gorm:"not null;default:0"`
+	TeamID            int    `json:"team_id" gorm:"primaryKey;autoIncrement:false"`
+	UserID            int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index"`
+	Role              string `json:"role" gorm:"size:12;not null"`
+	Username          string `json:"username" gorm:"->;-:migration"`
 }
+
+// Existing administrators keep the permissions of their role until the owner narrows them.
+const (
+	TeamRestrictMembers = 1 << iota
+	TeamRestrictLogs
+)
+
+func (m TeamMember) CanManageMembers() bool {
+	return m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictMembers == 0
+}
+func (m TeamMember) CanReadAllLogs() bool {
+	return m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictLogs == 0
+}
+func (t *Team) SetAdminPermission(tx *gorm.DB, owner TeamMember, target int, action string) error {
+	if owner.TeamID != t.ID || owner.Role != TeamOwner {
+		return ErrTeamAccess
+	}
+	m, err := t.member(tx, target)
+	if err != nil {
+		return err
+	}
+	if m.Role != TeamAdmin {
+		return ErrTeamAccess
+	}
+	switch action {
+	case "grant_members":
+		m.AdminRestrictions &^= TeamRestrictMembers
+	case "restrict_members":
+		m.AdminRestrictions |= TeamRestrictMembers
+		if err := tx.Where("team_id = ? AND inviter_id = ? AND kind = ?", t.ID, target, "invite").Delete(&TeamRequest{}).Error; err != nil {
+			return err
+		}
+	case "grant_logs":
+		m.AdminRestrictions &^= TeamRestrictLogs
+	case "restrict_logs":
+		m.AdminRestrictions |= TeamRestrictLogs
+	default:
+		return ErrTeamInput
+	}
+	if err := tx.Model(&m).Update("admin_restrictions", m.AdminRestrictions).Error; err != nil {
+		return err
+	}
+	return t.event(tx, owner.UserID, target, action)
+}
+
 type TeamRequest struct {
 	ID        int    `json:"id"`
 	TeamID    int    `json:"team_id" gorm:"uniqueIndex:ux_team_request,priority:1"`
@@ -250,7 +296,7 @@ func ResolveTeamRequest(teamID, actor, requestID int, accept bool) error {
 			if err != nil {
 				return err
 			}
-			if m.Role != TeamOwner && m.Role != TeamAdmin {
+			if !m.CanManageMembers() {
 				return ErrTeamAccess
 			}
 		}
@@ -278,7 +324,7 @@ func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role stri
 		return ErrTeamAccess
 	}
 	if role == "remove" {
-		if actor.UserID != target && actor.Role != TeamOwner && !(actor.Role == TeamAdmin && m.Role == TeamMemberRole) {
+		if actor.UserID != target && actor.Role != TeamOwner && !(actor.CanManageMembers() && m.Role == TeamMemberRole) {
 			return ErrTeamAccess
 		}
 		if err := tx.Delete(&m).Error; err != nil {
@@ -296,7 +342,7 @@ func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role stri
 		if actor.Role != TeamOwner || (role != TeamAdmin && role != TeamMemberRole) {
 			return ErrTeamAccess
 		}
-		if err := tx.Model(&m).Update("role", role).Error; err != nil {
+		if err := tx.Model(&m).Updates(map[string]any{"role": role, "admin_restrictions": 0}).Error; err != nil {
 			return err
 		}
 	}

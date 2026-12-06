@@ -84,6 +84,9 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
     copyTooltip = t('Copied!')
   }
 
+  if (apiKey.can_read === false) {
+    return <span className='truncate font-mono'>{maskedKey}</span>
+  }
   return (
     <div className='flex max-w-full min-w-0 items-center'>
       <Popover open={popoverOpen} onOpenChange={handlePopoverOpen}>

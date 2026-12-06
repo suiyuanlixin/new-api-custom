@@ -84,6 +84,7 @@ import type {
   FlowOverflowMode,
   FlowRole,
 } from '@/features/dashboard/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useChartPalette } from '@/lib/chart-palette'
 import { formatQuota } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
@@ -259,9 +260,12 @@ export function FlowCharts(props: FlowChartsProps) {
   const { themeKey, themeReady, chartTheme } = useChartTheme()
   const palette = useChartPalette()
   const chartInstanceRef = useRef<IVChart | null>(null)
+  const team = useTeamWorkspace()
   const user = useAuthStore((state) => state.auth.user)
-  const isRoot = Boolean(user?.role && user.role >= ROLE.SUPER_ADMIN)
-  const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
+  const isRoot = !team && Boolean(user?.role && user.role >= ROLE.SUPER_ADMIN)
+  const isAdmin = team
+    ? team.can_read_all_logs
+    : Boolean(user?.role && user.role >= ROLE.ADMIN)
   let flowRole: FlowRole = 'user'
   if (isRoot) {
     flowRole = 'root'
@@ -338,9 +342,18 @@ export function FlowCharts(props: FlowChartsProps) {
     isError,
     isLoading,
   } = useQuery({
-    queryKey: ['dashboard', 'flow', flowQueryParams, flowRole],
+    queryKey: [
+      'dashboard',
+      'flow',
+      flowQueryParams,
+      flowRole,
+      user?.id,
+      team?.team.id,
+    ],
     queryFn: async () =>
-      requireServerSuccess(await getFlowQuotaDates(flowQueryParams, isAdmin)),
+      requireServerSuccess(
+        await getFlowQuotaDates(flowQueryParams, isAdmin, team?.team.id)
+      ),
     select: (res) =>
       requireSuccessfulFlowRows(res, t('Please try again later.')),
     staleTime: 60_000,

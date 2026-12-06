@@ -23,6 +23,8 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { useTeamWorkspace } from './workspace'
+
 export type TeamRole = 'owner' | 'admin' | 'member'
 export type Team = {
   id: number
@@ -40,7 +42,12 @@ export type Team = {
   next_owner_id: number
   link_expiry: number
 }
-export type Member = { user_id: number; username: string; role: TeamRole }
+export type Member = {
+  admin_restrictions: number
+  user_id: number
+  username: string
+  role: TeamRole
+}
 export type Invitation = {
   id: number
   team_id: number
@@ -52,6 +59,10 @@ export type Invitation = {
 }
 export type TeamIndex = { teams: Team[]; invites: Invitation[] }
 export type TeamOverview = {
+  can_manage_members: boolean
+  can_read_all_logs: boolean
+  used_quota: number
+  request_count: number
   team: Team
   role: TeamRole
   groups: Record<string, string>
@@ -112,8 +123,18 @@ export type TeamAction = {
 }
 export function useTeamData<T>(path: string, enabled = true) {
   const uid = useAuthStore((s) => s.auth.user?.id)
+  const workspace = useTeamWorkspace()
   return useQuery({
-    queryKey: ['teams', uid, path],
+    queryKey: workspace
+      ? [
+          'teams',
+          uid,
+          path,
+          workspace.role,
+          workspace.can_manage_members,
+          workspace.can_read_all_logs,
+        ]
+      : ['teams', uid, path],
     enabled: enabled && !!uid,
     gcTime: 0,
     staleTime: 0,

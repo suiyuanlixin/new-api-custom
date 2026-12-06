@@ -31,6 +31,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useSearch } from '@/context/search-provider'
+import { WorkspaceSwitcher } from '@/features/teams/workspaces'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
@@ -84,6 +85,7 @@ export function AppSidebar() {
           finalFocus={searchOpen ? false : navigationTriggerRef}
         >
           <nav aria-label={t('Console')}>
+            <WorkspaceSwitcher onSwitch={() => setOpenMobile(false)} />
             {view && <SidebarViewHeader view={view} />}
             {navigation}
           </nav>
@@ -118,6 +120,7 @@ export function AppSidebar() {
         </CardHeader>
       </Card>
 
+      <WorkspaceSwitcher compact={compact} />
       <Card data-card-hover='false' className='min-h-0 gap-0 py-2'>
         {view && <SidebarViewHeader view={view} />}
         <SidebarContent className='hover-scrollbar gap-0 py-0'>

@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatTimestampToDate } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
@@ -124,17 +125,26 @@ export function useTaskLogsColumns(
           header: t('User'),
           accessorFn: (row) => row.username || row.user_id,
           cell: function UserCell({ row }) {
+            const team = useTeamWorkspace()
             const {
               sensitiveVisible,
               setSelectedUserId,
               setUserInfoDialogOpen,
             } = useUsageLogsContext()
             const log = row.original
+            if (team && !log.user_id) {
+              return (
+                <span className='text-muted-foreground text-sm'>
+                  {t('Shared API key')}
+                </span>
+              )
+            }
             const displayName = log.username || String(log.user_id || '?')
 
             return (
               <button
                 type='button'
+                disabled={!!team}
                 className='flex items-center gap-1.5 text-left'
                 onClick={(e) => {
                   e.stopPropagation()

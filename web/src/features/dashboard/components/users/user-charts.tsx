@@ -39,11 +39,13 @@ import type {
   ProcessedUserChartData,
   UserChartsFilters,
 } from '@/features/dashboard/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useChartPalette } from '@/lib/chart-palette'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
+import { useAuthStore } from '@/stores/auth-store'
 
 const USER_CHARTS: {
   value: string
@@ -70,6 +72,8 @@ interface UserChartsProps {
 }
 
 export function UserCharts(props: UserChartsProps) {
+  const team = useTeamWorkspace()
+  const uid = useAuthStore((s) => s.auth.user?.id)
   const { t } = useTranslation()
   const { themeKey, themeReady, chartTheme } = useChartTheme()
   const palette = useChartPalette()
@@ -116,9 +120,11 @@ export function UserCharts(props: UserChartsProps) {
   )
 
   const { data: userData, isLoading } = useQuery({
-    queryKey: ['dashboard', 'user-quota', timeRange],
+    queryKey: ['dashboard', 'user-quota', timeRange, uid, team?.team.id],
     queryFn: async () =>
-      requireServerSuccess(await getUserQuotaDataByUsers(timeRange)),
+      requireServerSuccess(
+        await getUserQuotaDataByUsers(timeRange, team?.team.id)
+      ),
     select: (res) => (res.success ? res.data : []),
     staleTime: 60_000,
   })

@@ -37,12 +37,12 @@ import type {
   UptimeMonitor,
   UptimeMonitorGroup,
 } from '@/features/dashboard/types'
-import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
+import type { MonitorCatalogModel } from '../grouping'
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
 
@@ -91,7 +91,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className='col-start-1 row-start-2 grid min-w-0 content-center gap-x-2 px-2.5 py-1.5 @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center'>
+        <div className='col-start-1 row-start-2 grid min-w-0 content-center gap-x-2 px-2.5 py-1.5 @min-[26rem]:grid-cols-[minmax(0,1fr)_auto] @min-[26rem]:items-center'>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
@@ -99,7 +99,10 @@ const MonitorDetails = memo(function MonitorDetails(props: {
           <dd className='numeric-value text-sm font-semibold'>
             {hasTime ? (
               <time dateTime={latest.time}>
-                {new Date(latest.time).toLocaleTimeString(locale)}
+                {new Date(latest.time).toLocaleString(locale, {
+                  dateStyle: 'short',
+                  timeStyle: 'medium',
+                })}
               </time>
             ) : (
               '—'
@@ -124,8 +127,9 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   group: UptimeMonitorGroup
   categoryName?: string
-  catalogModels?: Pick<PricingModel, 'model_name' | 'icon' | 'vendor_icon'>[]
-  vendors?: PricingVendor[]
+  sourceLabel?: string
+  catalog?: ReadonlyMap<string, MonitorCatalogModel>
+  vendorIcon?: string
   selectedModel?: string | null
   onModelChange?: (value: string | null) => void
 }) {
@@ -149,15 +153,11 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
   const status = selected && getMonitorStatus(selected.monitor.status)
 
-  const catalogModel = props.catalogModels?.find(
-    (model) => model.model_name === selected?.monitor.name
-  )
-  const vendor =
-    props.vendors?.find((item) => item.name === props.categoryName) ??
-    props.vendors?.find((item) => item.name === props.group.name)
-  // Preserve the exact configured variant and props used by the model catalog.
-  const iconKey =
-    catalogModel?.icon || catalogModel?.vendor_icon || vendor?.icon
+  const model = selected && props.catalog?.get(selected.monitor.name)
+  const iconKey = model?.icon || model?.vendor_icon || props.vendorIcon
+  const countLabel = t('{{count}} monitors', {
+    count: props.group.monitors.length,
+  })
   const initial =
     (props.categoryName || props.group.name).trim().charAt(0).toUpperCase() ||
     '?'
@@ -169,17 +169,18 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
       className='min-w-0 gap-2.5 py-3'
     >
       <CatalogCardHeader
-        heading='h4'
         title={props.group.name || t('Ungrouped')}
-        subtitle={t('{{count}} monitors', {
-          count: props.group.monitors.length,
-        })}
+        subtitle={
+          props.sourceLabel
+            ? `${props.sourceLabel} · ${countLabel}`
+            : countLabel
+        }
         icon={iconKey ? getLobeIcon(iconKey, 28) : null}
         initial={initial}
       >
         {selected && status && (
           <Actions className='max-w-1/2 min-w-0 gap-2'>
-            <h5
+            <h4
               aria-label={selected.label}
               className='max-w-full min-w-0 wrap-anywhere'
             >
@@ -218,7 +219,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </h5>
+            </h4>
             <span
               role='img'
               aria-label={t(status.labelKey)}

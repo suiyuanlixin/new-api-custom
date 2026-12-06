@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { teamKeyAction, teamKeyList } from '@/features/teams/keys'
 import { api } from '@/lib/api'
 
 import type {
@@ -34,8 +35,10 @@ import type {
 
 // Get paginated API keys list
 export async function getApiKeys(
-  params: GetApiKeysParams = {}
+  params: GetApiKeysParams = {},
+  teamId?: number
 ): Promise<GetApiKeysResponse> {
+  if (teamId) return teamKeyList(teamId, params)
   const { p = 1, size = 10 } = params
   const res = await api.get(`/api/token/?p=${p}&size=${size}`)
   return res.data
@@ -43,8 +46,10 @@ export async function getApiKeys(
 
 // Search API keys by keyword or token (with pagination)
 export async function searchApiKeys(
-  params: SearchApiKeysParams
+  params: SearchApiKeysParams,
+  teamId?: number
 ): Promise<GetApiKeysResponse> {
+  if (teamId) return teamKeyList(teamId, params)
   const { keyword = '', token = '', p, size } = params
   const queryParams = new URLSearchParams()
   if (keyword) queryParams.set('keyword', keyword)
@@ -88,15 +93,21 @@ export async function updateApiKey(
 }
 
 // Delete a single API key
-export async function deleteApiKey(id: number): Promise<ApiResponse> {
+export async function deleteApiKey(
+  id: number,
+  teamId?: number
+): Promise<ApiResponse> {
+  if (teamId) return teamKeyAction(teamId, 'delete', [id])
   const res = await api.delete(`/api/token/${id}/`)
   return res.data
 }
 
 // Batch delete multiple API keys
 export async function batchDeleteApiKeys(
-  ids: number[]
+  ids: number[],
+  teamId?: number
 ): Promise<ApiResponse<number>> {
+  if (teamId) return teamKeyAction<number>(teamId, 'delete', ids)
   const res = await api.post('/api/token/batch', { ids })
   return res.data
 }
@@ -104,33 +115,64 @@ export async function batchDeleteApiKeys(
 // Update API key status (enable/disable)
 export async function updateApiKeyStatus(
   id: number,
-  status: number
+  status: number,
+  teamId?: number
 ): Promise<ApiResponse<ApiKey>> {
+  if (teamId) {
+    return teamKeyAction<ApiKey>(teamId, status === 1 ? 'enable' : 'disable', [
+      id,
+    ])
+  }
   const res = await api.put('/api/token/?status_only=true', { id, status })
   return res.data
 }
 
 // Fetch the real (unmasked) key for a token by ID
 export async function fetchTokenKey(
-  id: number
+  id: number,
+  teamId?: number
 ): Promise<{ success: boolean; message?: string; data?: { key: string } }> {
+  if (teamId) {
+    const result = await fetchTokenKeysBatch([id], teamId)
+    return { ...result, data: result.data && { key: result.data.keys[id] } }
+  }
   const res = await api.post(`/api/token/${id}/key`)
   return res.data
 }
 
 // Batch fetch real (unmasked) keys for multiple tokens
-export async function fetchTokenKeysBatch(ids: number[]): Promise<{
+export async function fetchTokenKeysBatch(
+  ids: number[],
+  teamId?: number
+): Promise<{
   success: boolean
   message?: string
   data?: { keys: Record<number, string> }
 }> {
+  if (teamId) {
+    const { data, ...res } = await teamKeyAction<Record<number, string>>(
+      teamId,
+      'read',
+      ids
+    )
+    return {
+      ...res,
+      data: data && {
+        keys: Object.fromEntries(
+          Object.entries(data).map(([id, key]) => [id, key.replace(/^sk-/, '')])
+        ),
+      },
+    }
+  }
   const res = await api.post('/api/token/batch/keys', { ids })
   return res.data
 }
 
 export async function getTokenGroupStatus(teamId?: number) {
   const res = await api.get<
-    ApiResponse<Record<string, Record<string, number>>>
-  >(teamId ? `/api/teams/${teamId}/group-status` : '/api/token/group-status')
+    ApiResponse<{ groups: Record<string, number>; complete: boolean }>
+  >(teamId ? `/api/teams/${teamId}/group-status` : '/api/token/group-status', {
+    params: { view: 'groups' },
+  })
   return res.data
 }

@@ -21,6 +21,7 @@ import { SSE } from 'sse.js'
 
 import { getFreshAuthHeaders } from '@/lib/api'
 
+import { teamPlaygroundHeaders } from '../api'
 import { API_ENDPOINTS, ERROR_MESSAGES } from '../constants'
 import {
   getStreamReadyStateError,
@@ -48,7 +49,9 @@ interface StreamRequestCallbacks {
 }
 
 interface StreamRequestControllerRuntime {
-  getHeaders: () => Promise<Record<string, string>>
+  getHeaders: (
+    payload: ChatCompletionRequest
+  ) => Promise<Record<string, string>>
   createSource: (
     payload: ChatCompletionRequest,
     headers: Record<string, string>
@@ -83,7 +86,7 @@ export function createStreamRequestController(
 
     let headers: Record<string, string>
     try {
-      headers = await runtime.getHeaders()
+      headers = await runtime.getHeaders(payload)
     } catch (error: unknown) {
       if (generation !== requestGeneration) return
       callbacks.onError(
@@ -136,8 +139,6 @@ export function createStreamRequestController(
     nextSource.addEventListener('error', (event) => {
       if (!isCurrent() || completed) return
       if (!isStreamClosedReadyState(nextSource.readyState)) {
-        // eslint-disable-next-line no-console
-        console.error('SSE Error:', event)
         const { errorCode, errorMessage } = parseStreamErrorDetails(event.data)
         handleError(errorMessage, errorCode)
       }
@@ -183,20 +184,27 @@ export function createStreamRequestController(
 /**
  * Hook for handling streaming chat completion requests
  */
-export function useStreamRequest() {
+export function useStreamRequest(teamId?: number) {
   const [isStreaming, setIsStreaming] = useState(false)
   const controllerRef = useRef<ReturnType<
     typeof createStreamRequestController
   > | null>(null)
   if (!controllerRef.current) {
     controllerRef.current = createStreamRequestController({
-      getHeaders: getFreshAuthHeaders,
+      getHeaders: teamId
+        ? (payload) => teamPlaygroundHeaders(teamId, payload)
+        : () => getFreshAuthHeaders(),
       createSource: (payload, headers) =>
-        new SSE(API_ENDPOINTS.CHAT_COMPLETIONS, {
-          headers,
-          method: 'POST',
-          payload: JSON.stringify(payload),
-        }) as StreamEventSource,
+        new SSE(
+          teamId ? '/v1/chat/completions' : API_ENDPOINTS.CHAT_COMPLETIONS,
+          {
+            headers,
+            method: 'POST',
+            payload: JSON.stringify(
+              teamId ? { ...payload, group: undefined } : payload
+            ),
+          }
+        ) as StreamEventSource,
       setStreaming: setIsStreaming,
     })
   }

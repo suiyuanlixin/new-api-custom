@@ -26,7 +26,7 @@ import { formatQuota } from '@/lib/format'
 import type { UserWalletData } from '../types'
 
 interface WalletStatsCardProps {
-  user: UserWalletData | null
+  user: Pick<UserWalletData, 'quota' | 'used_quota' | 'request_count'> | null
   loading?: boolean
 }
 

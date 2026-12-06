@@ -27,6 +27,8 @@ import type {
   SidebarBadges,
 } from '@/components/layout/types'
 import { useModelPricingIssueBadge } from '@/features/system-settings/models/pricing-issues'
+import { useTeamData, type TeamOverview } from '@/features/teams/api'
+import { teamIdFromPath, teamPages } from '@/features/teams/workspace'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -53,7 +55,8 @@ export function useSidebarView(): ResolvedSidebarView {
   const { t } = useTranslation()
   const pathname = useLocation({ select: (l) => l.pathname })
   const userRole = useAuthStore((s) => s.auth.user?.role)
-  const modelPricingBadge = useModelPricingIssueBadge()
+  const teamId = teamIdFromPath(pathname)
+  const modelPricingBadge = useModelPricingIssueBadge(!teamId)
   const badges: SidebarBadges = { modelPricing: modelPricingBadge }
   const rootSidebarData = useSidebarData(badges)
   const configFilteredRoot = useSidebarConfig(rootSidebarData.navGroups)
@@ -71,6 +74,49 @@ export function useSidebarView(): ResolvedSidebarView {
       })
   }, [configFilteredRoot, userRole])
 
+  const { data: info, isError } = useTeamData<TeamOverview>(
+    `/${teamId}/view/overview`,
+    !!teamId
+  )
+  if (teamId) {
+    const groups = configFilteredRoot
+      .map((group) => ({
+        ...group,
+        title: group.id === 'personal' ? t('Team') : group.title,
+        items: group.items.flatMap((item) => {
+          const section = Object.keys(teamPages).find(
+            (key) => teamPages[key] === item.url
+          )
+          if (
+            !section ||
+            (section === 'members' && (isError || !info?.can_manage_members))
+          ) {
+            return []
+          }
+          const titles: Record<string, string> = {
+            members: t('Team members'),
+            settings: t('Team settings'),
+            tickets: t('Team tickets'),
+          }
+          const root = `/teams/${teamId}/`
+          return [
+            {
+              ...item,
+              url: root + section,
+              items: undefined,
+              type: undefined,
+              activeUrls:
+                section === 'analytics'
+                  ? [`${root}flow`, `${root}users`]
+                  : undefined,
+              title: titles[section] ?? item.title,
+            },
+          ]
+        }),
+      }))
+      .filter((group) => group.items.length)
+    return { key: `team-${teamId}`, view: null, navGroups: groups }
+  }
   const view = resolveSidebarView(pathname)
 
   if (view) {

@@ -43,6 +43,9 @@ func (p TeamKeyPolicy) validate() error {
 	return nil
 }
 
+// TeamSharedKey is explicitly shareable. Pre-existing holder-bound keys keep their original disclosure policy.
+const TeamSharedKey = "shared"
+
 type TeamKey struct {
 	TeamKeyPolicy `gorm:"embedded"`
 	Spent         int    `json:"used_quota" gorm:"type:bigint;not null;default:0"`
@@ -74,16 +77,16 @@ func (t *Team) CreateKey(tx *gorm.DB, m TeamMember, name, kind, group string, ho
 		return err
 	}
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 80 || (kind != "member" && kind != "project") {
+	if name == "" || utf8.RuneCountInString(name) > 80 || (kind != "member" && kind != "project" && kind != TeamSharedKey) {
 		return ErrTeamInput
 	}
 	if holder == 0 {
 		holder = m.UserID
 	}
-	if m.Role == TeamMemberRole && (!t.MemberKeys || kind != "member" || holder != m.UserID) {
+	if m.Role == TeamMemberRole && (!t.MemberKeys || kind == "project" || holder != m.UserID) {
 		return ErrTeamAccess
 	}
-	if kind == "project" && holder != m.UserID {
+	if kind != "member" && holder != m.UserID {
 		return ErrTeamInput
 	}
 	if _, err := t.member(tx, holder); err != nil {
@@ -123,7 +126,7 @@ func (t *Team) CanManageKey(m TeamMember, k *TeamKey) bool {
 	case TeamOwner, TeamAdmin:
 		return true
 	case TeamMemberRole:
-		return t.MemberKeys && k.Kind == "member" && k.CreatorID == m.UserID && k.HolderID == m.UserID
+		return t.MemberKeys && (k.Kind == "member" || k.Kind == TeamSharedKey) && k.CreatorID == m.UserID && k.HolderID == m.UserID
 	}
 	return false
 }
@@ -152,9 +155,14 @@ func (t *Team) EditKey(tx *gorm.DB, m TeamMember, k *TeamKey, name, group string
 }
 func (t *Team) ReadKey(tx *gorm.DB, m TeamMember, id int) (string, error) {
 	var k TeamKey
-	q := tx.Where("team_id = ? AND holder_id = ? AND id = ?", t.ID, m.UserID, id)
+	if m.TeamID != t.ID {
+		return "", ErrTeamAccess
+	}
+	q := tx.Where("team_id = ? AND id = ?", t.ID, id)
 	if m.Role == TeamMemberRole {
-		q = q.Where("kind = ?", "member")
+		q = q.Where("kind = ? OR (kind = ? AND holder_id = ?)", TeamSharedKey, "member", m.UserID)
+	} else {
+		q = q.Where("kind = ? OR holder_id = ?", TeamSharedKey, m.UserID)
 	}
 	if err := q.First(&k).Error; err != nil {
 		return "", err
@@ -229,7 +237,7 @@ type TeamPeriod struct {
 
 // transferToTeam is called under the team lock; the caller compensates a live-cache reservation if the database transaction rolls back.
 func (t *Team) transfer(tx *gorm.DB, m TeamMember, amount int, direction, reference string, cacheDelta *int) error {
-	if m.Role != TeamOwner || m.UserID != t.OwnerID {
+	if m.TeamID != t.ID || m.Role != TeamOwner || m.UserID != t.OwnerID {
 		return ErrTeamAccess
 	}
 	if amount <= 0 || common.ValidateWalletQuota(amount) != nil || (direction != "deposit" && direction != "withdraw") || reference == "" || len(reference) > 64 {
@@ -499,7 +507,7 @@ func AuthenticateTeamKey(raw string) (TeamKey, Team, error) {
 		if k.ExpiresAt > 0 && k.ExpiresAt <= time.Now().Unix() {
 			return ErrTeamAccess
 		}
-		if k.Kind == "project" {
+		if k.Kind == "project" || k.Kind == TeamSharedKey {
 			return nil
 		}
 		if k.Kind != "member" {

@@ -43,7 +43,6 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
-import { useStatus } from '@/hooks/use-status'
 import { canManageTickets } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
@@ -55,7 +54,6 @@ import { useAuthStore } from '@/stores/auth-store'
  * registered in `layout/lib/sidebar-view-registry.ts`.
  */
 export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
-  const { status: workspaceStatus } = useStatus()
   const { t } = useTranslation()
   const manageTickets = useAuthStore((s) => canManageTickets(s.auth.user))
 
@@ -81,15 +79,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         id: 'general',
         title: t('General'),
         items: [
-          ...(workspaceStatus?.team_workspaces_enabled
-            ? [
-                {
-                  title: t('Workspaces'),
-                  url: '/workspaces' as const,
-                  icon: Users,
-                },
-              ]
-            : []),
           {
             title: t('Overview'),
             url: '/dashboard/overview',

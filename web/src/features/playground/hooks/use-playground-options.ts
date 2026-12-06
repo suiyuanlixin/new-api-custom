@@ -38,8 +38,10 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getUserGroups, getUserModels } from '../api'
 import {
@@ -69,6 +71,8 @@ export function usePlaygroundOptions({
   updateConfig,
 }: UsePlaygroundOptionsParams) {
   const { t } = useTranslation()
+  const teamId = useTeamWorkspace()?.team.id
+  const uid = useAuthStore((s) => s.auth.user?.id)
 
   const {
     data: modelsData,
@@ -76,9 +80,9 @@ export function usePlaygroundOptions({
     isError: isModelsError,
     isLoading: isLoadingModels,
   } = useQuery({
-    queryKey: ['playground-models', currentGroup],
+    queryKey: ['playground-models', uid, teamId, currentGroup],
     queryFn: async () =>
-      requireServerSuccess(await getUserModels(currentGroup)),
+      requireServerSuccess(await getUserModels(currentGroup, teamId)),
     enabled: currentGroup !== '',
   })
 
@@ -87,8 +91,8 @@ export function usePlaygroundOptions({
     error: groupsError,
     isError: isGroupsError,
   } = useQuery({
-    queryKey: ['playground-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
+    queryKey: ['playground-groups', uid, teamId],
+    queryFn: async () => requireServerSuccess(await getUserGroups(teamId)),
   })
 
   useEffect(() => {

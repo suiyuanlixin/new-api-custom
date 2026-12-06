@@ -219,7 +219,7 @@ it('resets a removed status after refresh and does not restore it when the statu
   await user.click(screen.getByRole('button', { name: 'Refresh' }))
   await waitFor(() => expect(filter).toHaveTextContent('All statuses'))
   expect(
-    screen.getByRole('heading', { name: 'Region Alpha', level: 5 })
+    screen.getByRole('heading', { name: 'Region Alpha', level: 4 })
   ).toBeVisible()
   await user.click(filter)
   expect(
@@ -229,7 +229,7 @@ it('resets a removed status after refresh and does not restore it when the statu
 
   get.mockResolvedValue({ data: { success: true, data: [categoryWithGroups] } })
   await user.click(screen.getByRole('button', { name: 'Refresh' }))
-  await screen.findByRole('heading', { name: 'Region Gamma', level: 5 })
+  await screen.findByRole('heading', { name: 'Region Gamma', level: 4 })
   expect(filter).toHaveTextContent('All statuses')
 })
 
@@ -261,7 +261,7 @@ it.each([
   ).toEqual(expected)
 })
 
-it('mixes provider cards in one grid ordered by the shared model catalog name rule', async () => {
+it('starts a new grid for each vendor and sorts cards only within that vendor', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -287,16 +287,26 @@ it('mixes provider cards in one grid ordered by the shared model catalog name ru
   await screen.findByRole('heading', { name: 'ChatGPT Plus' })
 
   expect(
-    screen
-      .queryAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent)
-  ).toEqual([])
-  expect(screen.getAllByRole('list')).toHaveLength(1)
+    screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+  ).toEqual(['OpenAI', 'Google', 'Anthropic'])
+  const openAI = within(screen.getByRole('region', { name: 'OpenAI' }))
+  const google = within(screen.getByRole('region', { name: 'Google' }))
   expect(
-    screen
-      .getAllByRole('heading', { level: 4 })
-      .map((heading) => heading.textContent)
-  ).toEqual(['ChatGPT Plus', 'ChatGPT Premium', 'ChatGPT Pro'])
+    within(openAI.getByRole('list'))
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent)
+  ).toEqual(['ChatGPT Plus', 'ChatGPT Pro'])
+  expect(
+    within(google.getByRole('list')).getByRole('heading', {
+      level: 3,
+      name: 'ChatGPT Premium',
+    })
+  ).toBeVisible()
+  expect(
+    within(screen.getByRole('region', { name: 'Anthropic' })).getByRole(
+      'status'
+    )
+  ).toBeVisible()
 })
 
 it('shows the first configured model while sorting switchable model IDs by catalog name', async () => {
@@ -314,7 +324,7 @@ it('shows the first configured model while sorting switchable model IDs by catal
 
   const selector = screen.getByRole('combobox', { name: 'Select Model' })
   expect(selector).toHaveTextContent('Region Beta')
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(1)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1)
   expect(
     screen.queryByRole('region', { name: 'Region Alpha' })
   ).not.toBeInTheDocument()
@@ -392,7 +402,7 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
 
   await screen.findByRole('heading', { name: 'OpenAI primary' })
   expect(get).toHaveBeenCalledWith('/api/uptime/status')
-  const monitors = screen.getAllByRole('heading', { level: 5 })
+  const monitors = screen.getAllByRole('heading', { level: 4 })
   const expected = [
     ['OpenAI primary', 'Operational', '99.87%'],
     ['Anthropic backup', 'Down', '0.00%'],
@@ -406,7 +416,7 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
     if (!screen.queryByRole('region', { name })) {
       const groupName = name === 'Gemini pending' ? 'Asia' : 'Ungrouped'
       const card = screen
-        .getByRole('heading', { name: groupName, level: 4 })
+        .getByRole('heading', { name: groupName, level: 3 })
         .closest('li')
       if (!card) throw new Error('Missing monitor group card')
       await user.click(
@@ -416,7 +426,7 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
     }
     const monitor = screen.getByRole('region', { name })
     expect(
-      within(monitor).getByRole('heading', { name, level: 5 })
+      within(monitor).getByRole('heading', { name, level: 4 })
     ).toBeVisible()
     expect(within(monitor).getByRole('img', { name: status })).toBeVisible()
     expect(
@@ -424,12 +434,12 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
     ).toBeVisible()
   }
   expect(screen.getAllByRole('listitem')).toHaveLength(3)
-  expect(screen.getByRole('heading', { name: 'Asia', level: 4 })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Asia', level: 3 })).toBeVisible()
   expect(
-    screen.getByRole('heading', { name: 'Europe', level: 4 })
+    screen.getByRole('heading', { name: 'Europe', level: 3 })
   ).toBeVisible()
   expect(
-    screen.getByRole('heading', { name: 'Ungrouped', level: 4 })
+    screen.getByRole('heading', { name: 'Ungrouped', level: 3 })
   ).toBeVisible()
   expect(screen.getByText('Showing 5 of 5 monitors')).toBeVisible()
 })
@@ -449,11 +459,11 @@ it('searches monitor names and both group labels, then resets combined status fi
   expect(screen.getByRole('heading', { name: 'OpenAI primary' })).toBeVisible()
   await user.clear(search)
   await user.type(search, 'Asia')
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(1)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1)
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
   await user.clear(search)
   await user.type(search, 'production')
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(2)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2)
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
 
   const filter = screen.getByRole('combobox', { name: 'Filter by status' })
@@ -479,7 +489,7 @@ it('searches monitor names and both group labels, then resets combined status fi
   await user.keyboard('{Enter}')
   expect(search).toHaveValue('')
   expect(filter).toHaveTextContent('All statuses')
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(3)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3)
   expect(screen.getAllByRole('listitem')).toHaveLength(3)
 })
 
@@ -506,7 +516,7 @@ it('filters unknown statuses and offers reset when the current search has no mat
   expect(screen.getByText('No matching monitors')).toBeVisible()
   expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   await user.click(screen.getAllByRole('button', { name: 'Reset filters' })[1])
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(3)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3)
   expect(screen.queryByText('No matching monitors')).not.toBeInTheDocument()
 })
 
@@ -577,7 +587,7 @@ it('keeps the last successful monitor data visible instead of redirecting after 
     'Refresh failed. Showing the last successfully fetched data.'
   )
   expect(screen.getByRole('heading', { name: 'OpenAI primary' })).toBeVisible()
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(3)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3)
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
   expect(redirect).not.toHaveBeenCalled()
 })
@@ -703,22 +713,27 @@ it('loads the configured Kuma data directly on the full status page', async () =
   expect(get).toHaveBeenCalledWith('/api/uptime/status')
 })
 
-it('keeps the refresh action beside the title on mobile', async () => {
+it('puts the page title, search, and refresh controls in the catalog-style header', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: groups },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
-
-  const title = await screen.findByRole('heading', {
-    level: 2,
+  await screen.findByRole('heading', { name: 'OpenAI primary' })
+  const title = screen.getByRole('heading', {
+    level: 1,
     name: 'Channel status',
   })
-  const refresh = screen.getByRole('button', { name: 'Refresh' })
-  const titleColumn = title.parentElement
-
-  expect(titleColumn).toHaveClass('min-w-0', 'flex-1')
-  expect(titleColumn).not.toHaveClass('max-sm:basis-full')
-  expect(titleColumn?.parentElement).toBe(refresh.parentElement?.parentElement)
+  const header = title.closest('header')
+  if (!header) throw new Error('Missing channel status header')
+  expect(within(header).getByRole('button', { name: 'Refresh' })).toBeEnabled()
+  expect(within(header).getByText('Refreshes every 60 seconds')).toBeVisible()
+  const search = within(header).getByRole('textbox', {
+    name: 'Search monitors or groups',
+  })
+  const user = userEvent.setup()
+  await user.type(search, 'OpenAI')
+  await user.click(within(header).getByRole('button', { name: 'Clear search' }))
+  expect(search).toHaveValue('')
 })
 
 it('keeps long category, monitor, and subgroup names readable by wrapping them', async () => {
@@ -742,9 +757,9 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   render(<ChannelStatus />, { wrapper: Wrapper })
 
   await screen.findByRole('heading', { name })
-  expect(
-    screen.queryByRole('heading', { name: category })
-  ).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: category })).toHaveClass(
+    'wrap-anywhere'
+  )
   expect(screen.getByRole('heading', { name })).toHaveClass('wrap-anywhere')
   const selector = screen.getByRole('combobox', { name: 'Select Model' })
   expect(selector).toHaveClass('min-w-0', 'w-full')
@@ -753,11 +768,11 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   expect(screen.getByRole('list')).toHaveClass(
     'grid-cols-1',
     'md:grid-cols-2',
-    'xl:grid-cols-3',
+    'lg:grid-cols-3',
+    'xl:grid-cols-4',
     'gap-3',
     'sm:gap-4'
   )
-  expect(screen.getByRole('list')).not.toHaveClass('2xl:grid-cols-4')
 })
 
 it('shows the monitor count even when a card contains only one monitor', () => {
@@ -968,6 +983,14 @@ it('exposes real chronological check statuses and UTC timestamps through keyboar
   const history = await screen.findByRole('group', {
     name: 'Heartbeat history for Mixed history',
   })
+  const lastTime = new Date(heartbeats[4].time).toLocaleString('en', {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  })
+  expect(screen.getByText(lastTime)).toHaveAttribute(
+    'datetime',
+    heartbeats[4].time
+  )
   const checks = within(history).getAllByRole('button')
   expect(checks).toHaveLength(5)
   const statuses = ['Down', 'Operational', 'Pending', 'Maintenance', 'Unknown']
@@ -1093,16 +1116,16 @@ it('preserves focus on a retained check when the rolling history advances and al
   ).toHaveFocus()
 })
 
-it('preserves same-name group cards and individual measurements in the combined grid', async () => {
+it('preserves same-name group cards and individual measurements within a vendor', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: [categoryWithGroups] },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
 
-  const category = await screen.findByRole('list')
+  const category = await screen.findByRole('region', { name: 'Gateway routes' })
   expect(
-    screen.queryByRole('heading', { name: 'Gateway routes', level: 3 })
-  ).not.toBeInTheDocument()
+    within(category).getByRole('heading', { name: 'Gateway routes', level: 2 })
+  ).toBeVisible()
   expect(
     screen.queryByRole('heading', { name: 'Kuma display title' })
   ).not.toBeInTheDocument()
@@ -1111,12 +1134,12 @@ it('preserves same-name group cards and individual measurements in the combined 
   expect(
     within(category).getAllByRole('heading', {
       name: 'Priority pool',
-      level: 4,
+      level: 3,
     })
   ).toHaveLength(2)
-  expect(within(cards[0]).getAllByRole('heading', { level: 5 })).toHaveLength(1)
+  expect(within(cards[0]).getAllByRole('heading', { level: 4 })).toHaveLength(1)
   expect(
-    within(cards[1]).getByRole('heading', { name: 'Region Gamma', level: 5 })
+    within(cards[1]).getByRole('heading', { name: 'Region Gamma', level: 4 })
   ).toBeVisible()
 
   const alpha = within(cards[0]).getByRole('region', { name: 'Region Alpha' })
@@ -1157,15 +1180,15 @@ it('finds child monitors by their Kuma group name and filters their statuses wit
 
   await user.type(search, '  PRIORITY POOL  ')
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(2)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2)
   await user.click(screen.getByRole('combobox', { name: 'Filter by status' }))
   await user.click(screen.getByRole('option', { name: 'Down' }))
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
   expect(
-    screen.getByRole('heading', { name: 'Priority pool', level: 4 })
+    screen.getByRole('heading', { name: 'Priority pool', level: 3 })
   ).toBeVisible()
   expect(
-    screen.getByRole('heading', { name: 'Region Beta', level: 5 })
+    screen.getByRole('heading', { name: 'Region Beta', level: 4 })
   ).toBeVisible()
   expect(
     screen.queryByRole('heading', { name: 'Region Alpha' })
@@ -1177,7 +1200,7 @@ it('finds child monitors by their Kuma group name and filters their statuses wit
 
   await user.click(screen.getByRole('button', { name: 'Reset filters' }))
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
-  expect(screen.getAllByRole('heading', { level: 5 })).toHaveLength(2)
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2)
   expect(screen.getByText('Showing 3 of 3 monitors')).toBeVisible()
 })
 
@@ -1201,7 +1224,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
   expect(
     within(category).getByRole('heading', {
       name: 'Waiting for monitors',
-      level: 4,
+      level: 3,
     })
   ).toBeVisible()
   expect(within(category).getAllByRole('listitem')).toHaveLength(1)
@@ -1209,7 +1232,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
     'No monitors in this group'
   )
   expect(
-    within(category).queryByRole('heading', { level: 5 })
+    within(category).queryByRole('heading', { level: 4 })
   ).not.toBeInTheDocument()
   expect(
     screen.queryByText('No monitoring groups to display')
@@ -1217,7 +1240,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })
 
-it('uses configured catalog vendor icons and model overrides from the pricing API', async () => {
+it('uses the catalog vendor for grouping and search while preserving the source and model icon overrides', async () => {
   client.removeQueries({ queryKey: ['pricing'] })
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/pricing') {
@@ -1237,7 +1260,7 @@ it('uses configured catalog vendor icons and model overrides from the pricing AP
         success: true,
         data: [
           {
-            categoryName: 'Custom vendor',
+            categoryName: 'East routes',
             monitors: [],
             groups: [
               {
@@ -1256,6 +1279,24 @@ it('uses configured catalog vendor icons and model overrides from the pricing AP
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
   const vendorIcon = (await screen.findByTitle('Claude')).closest('svg')
+  const section = screen.getByRole('region', { name: 'Custom vendor' })
+  expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(
+    'Custom vendor'
+  )
+  expect(within(section).getByText(/East routes/)).toBeVisible()
+  const search = screen.getByRole('textbox', {
+    name: 'Search monitors or groups',
+  })
+  const user = userEvent.setup()
+  await user.type(search, 'custom vendor')
+  expect(
+    within(section).getByRole('combobox', { name: 'Select Model' })
+  ).toBeVisible()
+  await user.clear(search)
+  await user.type(search, 'east routes')
+  expect(
+    within(section).getByRole('combobox', { name: 'Select Model' })
+  ).toBeVisible()
   expect(vendorIcon).toHaveAttribute('fill', 'currentColor')
   expect(vendorIcon?.parentElement).toHaveClass('text-foreground')
   expect(screen.queryByTitle('OpenAI')).not.toBeInTheDocument()

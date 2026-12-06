@@ -17,20 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatLogQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
-import { getLogStats, getUserLogStats } from '../api'
+import { getTeamLogStats, getLogStats, getUserLogStats } from '../api'
 import { DEFAULT_LOG_STATS } from '../constants'
 import { buildApiParams } from '../lib/utils'
+import { useLogsRoute } from '../workspace-route'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
-
-const route = getRouteApi('/_authenticated/usage-logs/$section')
 
 function StatBadge(props: {
   label: string
@@ -50,12 +49,14 @@ function StatBadge(props: {
 
 export function CommonLogsStats() {
   const { t } = useTranslation()
-  const { isAdminView: isAdmin } = useLogsViewScope()
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const { isAdminView: isAdmin, teamId } = useLogsViewScope()
+  const route = useLogsRoute()
   const searchParams = route.useSearch()
   const { sensitiveVisible } = useUsageLogsContext()
 
   const { data: stats, isLoading } = useQuery({
-    queryKey: ['usage-logs-stats', isAdmin, searchParams],
+    queryKey: ['usage-logs-stats', isAdmin, uid, teamId, searchParams],
     queryFn: async () => {
       const params = buildApiParams({
         page: 1,
@@ -65,15 +66,23 @@ export function CommonLogsStats() {
         isAdmin,
       })
 
-      const result = isAdmin
-        ? requireServerSuccess(await getLogStats(params))
-        : requireServerSuccess(await getUserLogStats(params))
+      const personalStats = isAdmin ? getLogStats : getUserLogStats
+      const result = requireServerSuccess(
+        teamId
+          ? await getTeamLogStats(teamId, params, isAdmin)
+          : await personalStats(params)
+      )
 
       return result.success
         ? result.data || DEFAULT_LOG_STATS
         : DEFAULT_LOG_STATS
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, prev) =>
+      prev?.queryKey[1] === isAdmin &&
+      prev.queryKey[2] === uid &&
+      prev.queryKey[3] === teamId
+        ? previousData
+        : undefined,
   })
 
   if (isLoading) {

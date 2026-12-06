@@ -18,45 +18,32 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
+import { StatusBadge } from '@/components/status-badge'
+
 import { getMonitorStatus } from './status'
 
-export function GroupProbes({
-  groups,
-  data,
-  loading,
+// No hint while loading or disabled; a missing monitor is distinct from a monitor
+// that exists but has no current heartbeat.
+export type GroupProbeValue = number | 'unmonitored'
+
+export function GroupProbeStatus({
+  value,
+  id,
 }: {
-  groups: string[]
-  data?: Record<string, Record<string, number>>
-  loading: boolean
+  value?: GroupProbeValue
+  id?: string
 }) {
   const { t } = useTranslation()
-  if (!groups.length) return null
+  if (value === undefined) return null
+  const status = value === 'unmonitored' ? undefined : getMonitorStatus(value)
   return (
-    <details className='text-muted-foreground text-sm'>
-      <summary className='cursor-pointer'>{t('Model status by group')}</summary>
-      {loading && <p>{t('Loading...')}</p>}
-      {!loading && !data && <p>{t('Unknown')}</p>}
-      {!loading &&
-        data &&
-        groups.map((group) => {
-          const models = Object.entries(data[group] ?? {})
-          return (
-            <div key={group} className='mt-2'>
-              <strong>{group}</strong>
-              {models.length ? (
-                <ul>
-                  {models.map(([model, state]) => (
-                    <li key={model}>
-                      {model} · {t(getMonitorStatus(state).labelKey)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{t('Not monitored')}</p>
-              )}
-            </div>
-          )
-        })}
-    </details>
+    <StatusBadge
+      id={id}
+      type='text'
+      className='text-xs'
+      copyable={false}
+      label={status ? t(status.labelKey) : t('Not monitored')}
+      variant={status?.variant ?? 'neutral'}
+    />
   )
 }

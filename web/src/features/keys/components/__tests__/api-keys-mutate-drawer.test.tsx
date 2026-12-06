@@ -49,8 +49,14 @@ const originalGet = apiClient.get
 const originalPost = apiClient.post
 let renderedDrawer: RenderedDrawer | null = null
 
-function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
-  apiClient.get = async (url) => {
+function installApiFixtures(
+  createdPayloads: Array<Record<string, unknown>>,
+  groupHealth: { groups: Record<string, number>; complete: boolean } = {
+    groups: {},
+    complete: true,
+  }
+) {
+  apiClient.get = async (url, config) => {
     switch (url) {
       case '/api/status':
         return { data: { data: { default_use_auto_group: true } } }
@@ -67,6 +73,9 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
             },
           },
         }
+      case '/api/token/group-status':
+        expect(config).toEqual({ params: { view: 'groups' } })
+        return { data: { success: true, data: groupHealth } }
       case '/api/token/auto-groups':
         return {
           data: {
@@ -276,6 +285,59 @@ describe('API keys mutate drawer Auto group integration', () => {
   })
 })
 
+describe('API key group monitor status', () => {
+  test.each<[string, Record<string, number>, boolean, string, string]>([
+    [
+      'a down parent and a parent without a fresh heartbeat',
+      { default: 0, vip: -1 },
+      true,
+      'Down',
+      'Unknown',
+    ],
+    [
+      'a missing parent on a fully read status page',
+      { vip: 1 },
+      true,
+      'Not monitored',
+      'Operational',
+    ],
+    [
+      'a missing result when a source is unavailable',
+      { default: 3 },
+      false,
+      'Maintenance',
+      'Unknown',
+    ],
+  ])(
+    'shows %s in the selector',
+    async (_, groups, complete, defaultLabel, vipLabel) => {
+      installApiFixtures([], { groups, complete })
+      await renderCreateDrawer()
+      const trigger = getControlByLabel('Group')
+      expect(
+        screen.queryByText('Model status by group')
+      ).not.toBeInTheDocument()
+      fireEvent.click(trigger)
+      const standard = await screen.findByRole('option', { name: 'default' })
+      await waitFor(() => expect(standard).toHaveTextContent(defaultLabel))
+      expect(standard).toHaveAccessibleDescription(defaultLabel)
+      expect(screen.getByRole('option', { name: 'vip' })).toHaveTextContent(
+        vipLabel
+      )
+      expect(
+        screen.getByRole('option', { name: 'Auto' })
+      ).not.toHaveTextContent(
+        /Operational|Down|Maintenance|Unknown|Not monitored/
+      )
+      fireEvent.click(standard)
+      expect(trigger).toHaveTextContent(defaultLabel)
+      expect(
+        screen.queryByText('Model status by group')
+      ).not.toBeInTheDocument()
+    }
+  )
+})
+
 describe('API key expiry across editing sessions', () => {
   test.each(['close', 'save'] as const)(
     'keeps an uncached key non-expiring after %s of a key with an expiry',
@@ -306,13 +368,15 @@ describe('API key expiry across editing sessions', () => {
         resolveDetail = resolve
       })
       const getFixture = apiClient.get
-      const get = vi.spyOn(apiClient, 'get').mockImplementation((url) => {
-        if (url === '/api/token/1') {
-          return Promise.resolve({ data: { success: true, data: first } })
-        }
-        if (url === '/api/token/2') return detail
-        return getFixture(url)
-      })
+      const get = vi
+        .spyOn(apiClient, 'get')
+        .mockImplementation((url, config) => {
+          if (url === '/api/token/1') {
+            return Promise.resolve({ data: { success: true, data: first } })
+          }
+          if (url === '/api/token/2') return detail
+          return getFixture(url, config)
+        })
       const put = vi
         .spyOn(api, 'put')
         .mockResolvedValue({ data: { success: true } })

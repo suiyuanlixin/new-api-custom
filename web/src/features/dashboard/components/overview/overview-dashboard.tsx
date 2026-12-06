@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   BookOpen,
@@ -50,7 +49,10 @@ import { Button } from '@/components/ui/button'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
+import { WorkspaceLink as Link } from '@/features/teams/workspace-link'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { getUserModels } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { MOTION_TRANSITION } from '@/lib/motion'
@@ -223,6 +225,7 @@ function RequestPreview(props: {
   signals: HeroSignal[]
 }) {
   const { t } = useTranslation()
+  const teamId = useTeamWorkspace()?.team.id
   const shouldReduceMotion = useReducedMotion()
   const [isCopying, setIsCopying] = useState(false)
   const { copyToClipboard } = useCopyToClipboard({ notify: false })
@@ -237,7 +240,7 @@ function RequestPreview(props: {
 
     setIsCopying(true)
     try {
-      const result = await fetchTokenKey(props.example.keyId)
+      const result = await fetchTokenKey(props.example.keyId, teamId)
       const key = result.success && result.data?.key ? result.data.key : ''
       if (!key) {
         handleServerError(result, t('Failed to copy to clipboard'))
@@ -391,6 +394,7 @@ export function OverviewDashboard() {
   const { t } = useTranslation()
   const setupGuideId = useId()
   const setupGuideToggleRef = useRef<HTMLButtonElement>(null)
+  const team = useTeamWorkspace()
   const user = useAuthStore((state) => state.auth.user)
   const { items: apiInfoItems } = useApiInfo()
   const {
@@ -402,35 +406,51 @@ export function OverviewDashboard() {
     boolean | null
   >(() => getSavedSetupGuideExpanded())
 
-  const requestCount = Number(user?.request_count ?? 0)
-  const remainQuota = Number(user?.quota ?? 0)
-  const usedQuota = Number(user?.used_quota ?? 0)
-  const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
+  const requestCount = Number(
+    team ? team.request_count : (user?.request_count ?? 0)
+  )
+  const remainQuota = Number(team ? team.team.balance : (user?.quota ?? 0))
+  const usedQuota = Number(team ? team.used_quota : (user?.used_quota ?? 0))
+  const teamId = team?.team.id
+  const playgroundVisible = useIsSidebarModuleVisible('/playground')
+  const isAdmin = !team && Boolean(user?.role && user.role >= ROLE.ADMIN)
 
   const apiKeysQuery = useQuery({
-    queryKey: ['dashboard', 'overview', 'api-keys'],
+    queryKey: [
+      'dashboard',
+      'overview',
+      'api-keys',
+      user?.id,
+      teamId,
+      team?.role,
+    ],
     queryFn: async () => {
-      const result = requireServerSuccess(await getApiKeys({ p: 1, size: 10 }))
+      const result = requireServerSuccess(
+        await getApiKeys({ p: 1, size: 10 }, teamId)
+      )
       return result.success ? (result.data?.items ?? []) : []
     },
     staleTime: 60 * 1000,
   })
 
   const modelsQuery = useQuery({
-    queryKey: ['dashboard', 'overview', 'user-models'],
+    queryKey: ['dashboard', 'overview', 'user-models', user?.id, teamId],
     queryFn: async () => {
-      const result = requireServerSuccess(await getUserModels())
+      const result = requireServerSuccess(await getUserModels(teamId))
       return result.success ? (result.data ?? []) : []
     },
     staleTime: 5 * 60 * 1000,
   })
 
   const preferredKey = useMemo(
-    () => getPreferredKey(apiKeysQuery.data ?? []),
+    () =>
+      getPreferredKey(
+        (apiKeysQuery.data ?? []).filter((row) => row.can_read !== false)
+      ),
     [apiKeysQuery.data]
   )
 
-  const startSteps = useMemo<StartStep[]>(
+  const allStartSteps = useMemo<StartStep[]>(
     () => [
       {
         title: t('Create API Key'),
@@ -457,6 +477,9 @@ export function OverviewDashboard() {
     [preferredKey, remainQuota, requestCount, t, usedQuota]
   )
 
+  const startSteps = playgroundVisible
+    ? allStartSteps
+    : allStartSteps.filter((step) => step.to !== '/playground')
   const quickActions = useMemo<QuickAction[]>(
     () => [
       {

@@ -37,7 +37,7 @@ import type { UserProfile } from '../types'
 
 type LanguagePreferencesCardProps = {
   profile: UserProfile | null
-  onProfileUpdate: () => void
+  onProfileUpdate?: () => void
 }
 
 export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
@@ -86,7 +86,7 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
         })
       }
 
-      props.onProfileUpdate()
+      props.onProfileUpdate?.()
       toast.success(t('Language preference saved'))
     } catch (error) {
       setCurrentLanguage(previousLanguage)

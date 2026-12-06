@@ -20,16 +20,15 @@ import type {
   UptimeGroupResult,
   UptimeMonitorGroup,
 } from '@/features/dashboard/types'
+import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 
-export function getUptimeMonitorGroups(
+import { monitorStatusFilter } from './status'
+
+function configuredMonitorGroups(
   category: UptimeGroupResult
 ): UptimeMonitorGroup[] {
-  if (category.groups) {
-    return [...category.groups].sort((left, right) =>
-      compareCatalogNames(left.name, right.name)
-    )
-  }
+  if (category.groups) return category.groups
 
   // Compatibility with older servers. Only the nested API can preserve
   // distinct groups with identical names and configured groups with no monitors.
@@ -43,7 +42,117 @@ export function getUptimeMonitorGroups(
     }
     group.monitors.push(monitor)
   }
-  return [...groups.values()].sort((left, right) =>
-    compareCatalogNames(left.name, right.name)
-  )
+  return [...groups.values()]
 }
+
+export type MonitorCatalogModel = Pick<
+  PricingModel,
+  'model_name' | 'icon' | 'vendor_name' | 'vendor_icon'
+>
+
+type VendorSection = {
+  name: string
+  icon?: string
+  emptySources: string[]
+  cards: { key: string; source: string; group: UptimeMonitorGroup }[]
+}
+
+// Kuma IDs are local to a status page; the same vendor may span multiple pages.
+export function buildMonitorBoard(
+  sources: readonly UptimeGroupResult[],
+  models: readonly MonitorCatalogModel[] = [],
+  vendors: readonly PricingVendor[] = []
+) {
+  const catalog = new Map(models.map((model) => [model.model_name, model]))
+  const vendorsByName = new Map(
+    vendors.map((v) => [v.name.trim().toLowerCase(), v])
+  )
+  const statusCounts = new Map<string, number>()
+  const sections = new Map<string, VendorSection>()
+  const occurrences = new Map<string, number>()
+  let total = 0
+
+  function sectionFor(vendor: string) {
+    const key = vendor.trim().toLowerCase()
+    let section = sections.get(key)
+    if (!section) {
+      const configured = vendorsByName.get(key)
+      section = {
+        name: configured?.name ?? vendor.trim(),
+        icon: configured?.icon,
+        cards: [],
+        emptySources: [],
+      }
+      sections.set(key, section)
+    }
+    return section
+  }
+
+  for (const source of sources) {
+    const name = source.categoryName
+    const occurrence = occurrences.get(name) ?? 0
+    occurrences.set(name, occurrence + 1)
+    const sourceVendor = vendorsByName.get(name.trim().toLowerCase())?.name
+    const groups = configuredMonitorGroups(source)
+    if (!groups.length) {
+      const { emptySources } = sectionFor(name)
+      if (!emptySources.includes(name)) emptySources.push(name)
+      continue
+    }
+
+    // Explicit bindings can identify a custom monitor label, but a shared probe
+    // whose bindings do not agree on a known vendor cannot identify one.
+    const boundVendors = new Map<number, string | null>()
+    for (const { monitorId, model } of source.probes ?? []) {
+      const vendor = catalog.get(model)?.vendor_name?.trim() || null
+      const previous = boundVendors.get(monitorId)
+      if (previous === undefined) boundVendors.set(monitorId, vendor)
+      else if (previous !== vendor) boundVendors.set(monitorId, null)
+    }
+
+    for (const group of groups) {
+      // A monitor label is not necessarily a model ID. Keep the configured
+      // source/group as a fallback; never guess a vendor from a name prefix.
+      const fallback =
+        vendorsByName.get(group.name.trim().toLowerCase())?.name ??
+        sourceVendor ??
+        (name.trim() || group.name)
+      const byVendor = new Map<VendorSection, UptimeMonitorGroup['monitors']>()
+      if (!group.monitors.length) byVendor.set(sectionFor(fallback), [])
+      for (const monitor of group.monitors) {
+        const status = monitorStatusFilter(monitor.status)
+        statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1)
+        const section = sectionFor(
+          catalog.get(monitor.name)?.vendor_name?.trim() ||
+            (monitor.id !== undefined && boundVendors.get(monitor.id)) ||
+            fallback
+        )
+        const monitors = byVendor.get(section)
+        if (monitors) monitors.push(monitor)
+        else byVendor.set(section, [monitor])
+      }
+      total += group.monitors.length
+      for (const [section, monitors] of byVendor) {
+        section.cards.push({
+          key: JSON.stringify([
+            name,
+            occurrence,
+            group.id ?? group.name,
+            section.name,
+          ]),
+          source: name,
+          group: { ...group, monitors },
+        })
+      }
+    }
+  }
+  // Preserve provider order and the first configured monitor in each card.
+  for (const section of sections.values()) {
+    section.cards.sort((a, b) =>
+      compareCatalogNames(a.group.name, b.group.name)
+    )
+  }
+  return { total, sections: [...sections.values()], catalog, statusCounts }
+}
+
+export type MonitorBoard = ReturnType<typeof buildMonitorBoard>

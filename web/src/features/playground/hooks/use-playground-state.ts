@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useTeamWorkspace } from '@/features/teams/workspace'
+
 import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../constants'
 import {
   saveConfig,
@@ -43,13 +45,15 @@ const MESSAGE_SAVE_DEBOUNCE_MS = 500
  * Main state management hook for playground
  */
 export function usePlaygroundState() {
-  // Load initial state from localStorage
-  const [config, setConfig] = useState<PlaygroundConfig>(
-    getInitialPlaygroundConfig
+  const personal = !useTeamWorkspace()
+  // Personal history is never hydrated or written by a team workspace.
+  const [config, setConfig] = useState<PlaygroundConfig>(() =>
+    personal ? getInitialPlaygroundConfig() : { ...DEFAULT_CONFIG }
   )
 
   const [parameterEnabled, setParameterEnabled] = useState<ParameterEnabled>(
-    getInitialParameterEnabled
+    () =>
+      personal ? getInitialParameterEnabled() : { ...DEFAULT_PARAMETER_ENABLED }
   )
 
   const [messages, setMessages] = useState<Message[]>([])
@@ -61,28 +65,31 @@ export function usePlaygroundState() {
   const [models, setModels] = useState<ModelOption[]>([])
   const [groups, setGroups] = useState<GroupOption[]>([])
 
-  const persistMessages = useCallback((messagesToSave: Message[]) => {
-    latestMessagesRef.current = messagesToSave
+  const persistMessages = useCallback(
+    (messagesToSave: Message[]) => {
+      latestMessagesRef.current = messagesToSave
 
-    if (!hasLoadedMessagesRef.current) {
-      return
-    }
+      if (!personal || !hasLoadedMessagesRef.current) {
+        return
+      }
 
-    if (messagesSaveTimerRef.current !== null) {
-      window.clearTimeout(messagesSaveTimerRef.current)
-    }
+      if (messagesSaveTimerRef.current !== null) {
+        window.clearTimeout(messagesSaveTimerRef.current)
+      }
 
-    messagesSaveTimerRef.current = window.setTimeout(() => {
-      messagesSaveTimerRef.current = null
-      saveMessages(latestMessagesRef.current)
-    }, MESSAGE_SAVE_DEBOUNCE_MS)
-  }, [])
+      messagesSaveTimerRef.current = window.setTimeout(() => {
+        messagesSaveTimerRef.current = null
+        saveMessages(latestMessagesRef.current)
+      }, MESSAGE_SAVE_DEBOUNCE_MS)
+    },
+    [personal]
+  )
 
   useEffect(() => {
     let cancelled = false
 
     window.setTimeout(() => {
-      const loadedMessages = loadMessages() ?? []
+      const loadedMessages = personal ? (loadMessages() ?? []) : []
       if (cancelled) {
         return
       }
@@ -96,7 +103,7 @@ export function usePlaygroundState() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [personal])
 
   useEffect(
     () => () => {
@@ -105,7 +112,7 @@ export function usePlaygroundState() {
         saveMessages(latestMessagesRef.current)
       }
     },
-    []
+    [personal]
   )
 
   // Update config with automatic save
@@ -113,11 +120,11 @@ export function usePlaygroundState() {
     <K extends keyof PlaygroundConfig>(key: K, value: PlaygroundConfig[K]) => {
       setConfig((prev) => {
         const updated = { ...prev, [key]: value }
-        saveConfig(updated)
+        if (personal) saveConfig(updated)
         return updated
       })
     },
-    []
+    [personal]
   )
 
   // Update parameter enabled with automatic save
@@ -125,11 +132,11 @@ export function usePlaygroundState() {
     (key: keyof ParameterEnabled, value: boolean) => {
       setParameterEnabled((prev) => {
         const updated = { ...prev, [key]: value }
-        saveParameterEnabled(updated)
+        if (personal) saveParameterEnabled(updated)
         return updated
       })
     },
-    []
+    [personal]
   )
 
   // Update messages with automatic save
@@ -153,9 +160,9 @@ export function usePlaygroundState() {
   const resetConfig = useCallback(() => {
     setConfig(DEFAULT_CONFIG)
     setParameterEnabled(DEFAULT_PARAMETER_ENABLED)
-    saveConfig(DEFAULT_CONFIG)
-    saveParameterEnabled(DEFAULT_PARAMETER_ENABLED)
-  }, [])
+    if (personal) saveConfig(DEFAULT_CONFIG)
+    if (personal) saveParameterEnabled(DEFAULT_PARAMETER_ENABLED)
+  }, [personal])
 
   return {
     // State

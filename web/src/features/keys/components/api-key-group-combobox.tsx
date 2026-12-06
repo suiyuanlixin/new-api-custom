@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, ChevronsUpDown } from 'lucide-react'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import {
+  GroupProbeStatus,
+  type GroupProbeValue,
+} from '@/features/channel-status/group-probes'
 import { useMediaQuery } from '@/hooks'
 import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -48,7 +52,7 @@ import {
 export type ApiKeyGroupOption = {
   value: string
   label: string
-  probeSummary?: string
+  probeStatus?: GroupProbeValue
   desc?: string
   ratio?: number | string
   section?: number
@@ -76,6 +80,7 @@ export function ApiKeyGroupCombobox({
   popupClassName,
 }: ApiKeyGroupComboboxProps) {
   const { t } = useTranslation()
+  const idPrefix = useId()
   const [open, setOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -139,11 +144,7 @@ export function ApiKeyGroupCombobox({
                 ? t('Auto', { context: 'routing' })
                 : selectedOption?.label || placeholder || t('Select a group')}
             </span>
-            {selectedOption?.probeSummary && (
-              <span className='text-muted-foreground block text-xs'>
-                {selectedOption.probeSummary}
-              </span>
-            )}
+            <GroupProbeStatus value={selectedOption?.probeStatus} />
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
                 {selectedOption.desc}
@@ -183,6 +184,10 @@ export function ApiKeyGroupCombobox({
             <CommandGroup>
               {filteredOptions.map((option, index) => {
                 const isAutoOption = option.value === AUTO_GROUP
+                const statusId =
+                  option.probeStatus === undefined
+                    ? undefined
+                    : `${idPrefix}-status-${index}`
 
                 return (
                   <Fragment key={option.value}>
@@ -197,6 +202,7 @@ export function ApiKeyGroupCombobox({
                     <CommandItem
                       value={option.value}
                       aria-label={option.label}
+                      aria-describedby={statusId}
                       onSelect={() => handleSelect(option.value)}
                       className='items-start gap-3 px-3 py-3 transition-colors'
                     >
@@ -213,11 +219,10 @@ export function ApiKeyGroupCombobox({
                             ? t('Auto', { context: 'routing' })
                             : option.label}
                         </span>
-                        {option.probeSummary && (
-                          <span className='text-muted-foreground block text-xs'>
-                            {option.probeSummary}
-                          </span>
-                        )}
+                        <GroupProbeStatus
+                          id={statusId}
+                          value={option.probeStatus}
+                        />
                         {option.desc && (
                           <span className='text-muted-foreground block truncate text-xs'>
                             {option.desc}
