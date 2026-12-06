@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,8 +12,12 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/console_setting"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -260,7 +265,7 @@ func TestPublishedProbeBindings(t *testing.T) {
 	previous := config.UptimeKumaGroups
 	t.Cleanup(func() { config.UptimeKumaGroups = previous })
 	config.UptimeKumaGroups = `[{"categoryName":"private"},{"public":false},{"public":true,"bindings":[{"monitorId":3,"routingGroup":"east","model":"same"},{"monitorId":4,"routingGroup":"west","model":"same"},{"monitorId":5,"routingGroup":"west","model":"old"},{"monitorId":99,"routingGroup":"east","model":"missing"}]}]`
-	sources := publishedKumaSources()
+	sources := visibleKumaSources(false)
 	require.Len(t, sources, 1)
 	now := time.Date(2026, 12, 5, 7, 0, 0, 0, time.UTC)
 	monitor := func(id, status int, delta time.Duration) Monitor {
@@ -275,4 +280,93 @@ func TestPublishedProbeBindings(t *testing.T) {
 	assert.Equal(t, 1, got[1].Status)
 	assert.Equal(t, -1, got[2].Status)
 	assert.Equal(t, -1, got[3].Status)
+}
+
+func TestUptimeKumaSourceVisibility(t *testing.T) {
+	_, identity := setupSecurityEnrollmentTest(t)
+	token, _, err := service.IssueAccessToken(identity)
+	require.NoError(t, err)
+	config := console_setting.GetConsoleSetting()
+	previousGroups, previousEnabled := config.UptimeKumaGroups, config.UptimeKumaEnabled
+	previousUsable := setting.UserUsableGroups2JSONString()
+	common.OptionMapRWMutex.Lock()
+	previousOptions := common.OptionMap
+	common.OptionMap = map[string]string{"HeaderNavModules": `{"channelStatus":{"enabled":true,"requireAuth":false}}`}
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		config.UptimeKumaGroups, config.UptimeKumaEnabled = previousGroups, previousEnabled
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(previousUsable))
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = previousOptions
+		common.OptionMapRWMutex.Unlock()
+	})
+	config.UptimeKumaEnabled = true
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString("{}"))
+
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/status-page/legacy", "/api/status-page/public":
+			_, _ = io.WriteString(w, `{"publicGroupList":[{"name":"Core","monitorList":[{"id":1,"name":"Gateway"}]}]}`)
+		case "/api/status-page/heartbeat/legacy", "/api/status-page/heartbeat/public":
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"1":[{"status":1,"time":%q}]}}`, now)
+		default:
+			t.Errorf("unexpected request for a hidden source: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	config.UptimeKumaGroups = fmt.Sprintf(`[
+		{"categoryName":"Legacy","url":%[1]q,"slug":"legacy","bindings":[{"monitorId":1,"routingGroup":"default","model":"legacy"},{"monitorId":1,"routingGroup":"unavailable","model":"excluded"}]},
+		{"categoryName":"Hidden","url":%[1]q,"slug":"hidden","public":false,"bindings":[{"monitorId":1,"routingGroup":"default","model":"hidden"}]},
+		{"categoryName":"Invalid","url":%[1]q,"slug":"invalid","public":null},
+		{"categoryName":"Published","url":%[1]q,"slug":"public","public":true,"bindings":[{"monitorId":1,"routingGroup":"default","model":"public"}]}
+	]`, upstream.URL)
+	const statusPath = "/api/uptime/status"
+	const keysPath = "/api/token/group-status"
+	router := gin.New()
+	gate := middleware.HeaderNavModuleAuth("channelStatus")
+	router.GET(statusPath, gate, GetUptimeKumaStatus)
+	router.GET(keysPath, middleware.UserAuth(), gate, GetTokenGroupProbeStatus)
+	get := func(path, credential string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if credential != "" {
+			r.Header.Set("Authorization", "Bearer "+credential)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w
+	}
+	for _, tc := range []struct {
+		credential string
+		categories []string
+	}{
+		{token, []string{"Legacy", "Published"}},
+		{"", []string{"Published"}}, // same warmed cache, no private data
+	} {
+		w := get(statusPath, tc.credential)
+		require.Equal(t, http.StatusOK, w.Code)
+		var response struct {
+			Success bool
+			Data    []UptimeGroupResult
+		}
+		require.NoError(t, common.Unmarshal(w.Body.Bytes(), &response))
+		require.True(t, response.Success)
+		require.Len(t, response.Data, len(tc.categories))
+		for i, page := range response.Data {
+			assert.Equal(t, tc.categories[i], page.CategoryName)
+			require.Len(t, page.Monitors, 1)
+			assert.Equal(t, "Gateway", page.Monitors[0].Name)
+		}
+	}
+	keys := get(keysPath, token)
+	require.Equal(t, http.StatusOK, keys.Code)
+	assert.JSONEq(t, `{"success":true,"message":"","data":{"default":{"legacy":1,"public":1}}}`, keys.Body.String())
+
+	// Withdrawing a published source takes effect before its cached page expires.
+	config.UptimeKumaGroups = fmt.Sprintf(`[{"categoryName":"Published","url":%q,"slug":"public","public":false}]`, upstream.URL)
+	assert.JSONEq(t, `{"success":true,"message":"","data":[]}`, get(statusPath, token).Body.String())
+	assert.JSONEq(t, `{"success":true,"message":"","data":[]}`, get(statusPath, "").Body.String())
+	config.UptimeKumaEnabled = false
+	assert.Equal(t, http.StatusForbidden, get(statusPath, token).Code)
 }

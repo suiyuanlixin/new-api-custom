@@ -39,6 +39,7 @@ import type {
 } from '@/features/dashboard/types'
 import { api } from '@/lib/api'
 import { createAppQueryClient } from '@/lib/query-client'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ChannelStatus } from '..'
 import { HeartbeatHistory } from '../components/heartbeat-history'
@@ -135,6 +136,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().auth.reset()
   client.clear()
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -531,7 +533,7 @@ it.each(['network', 'business'] as const)(
     ).toBeVisible()
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('No uptime monitoring configured')
+      screen.queryByText('No monitoring groups to display')
     ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(
@@ -613,7 +615,7 @@ it('disables refresh while the initial request is pending and enables it after l
   expect(screen.getByText('Loading channel status...')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled()
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   await act(async () => {
     resolveRequest({ data: { success: true, data: groups } })
@@ -625,17 +627,45 @@ it('disables refresh while the initial request is pending and enables it after l
   ).not.toBeInTheDocument()
 })
 
-it('shows a configuration empty state when there are no monitoring groups', async () => {
+it('suggests signing in rather than configuring monitors when a visitor has no visible groups', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data: [] } })
   render(<ChannelStatus />, { wrapper: Wrapper })
 
   expect(
-    await screen.findByText('No uptime monitoring configured')
+    await screen.findByText('No monitoring groups to display')
+  ).toBeVisible()
+  expect(
+    screen.getByText(
+      'Sign in to check for monitoring groups available to your account.'
+    )
   ).toBeVisible()
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(
     screen.queryByText('Unable to load channel status')
   ).not.toBeInTheDocument()
+})
+
+it('does not reuse signed-in monitors for a visitor after sign-out', async () => {
+  const viewer = { id: 12, username: 'viewer', group: 'default', role: 1 }
+  useAuthStore.getState().auth.setUser(viewer)
+  client.setQueryData(['pricing', viewer.id, viewer.group], {
+    success: true,
+    data: [],
+    vendors: [],
+  })
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce({ data: { success: true, data: groups } })
+    .mockResolvedValueOnce({ data: { success: true, data: [] } })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  await screen.findByRole('heading', { name: 'OpenAI primary' })
+
+  act(() => useAuthStore.getState().auth.reset())
+  expect(
+    screen.queryByRole('heading', { name: 'OpenAI primary' })
+  ).not.toBeInTheDocument()
+  expect(
+    await screen.findByText('No monitoring groups to display')
+  ).toBeVisible()
 })
 
 it('keeps a configured empty category visible without claiming monitoring is unconfigured', async () => {
@@ -654,7 +684,7 @@ it('keeps a configured empty category visible without claiming monitoring is unc
     'No monitoring data returned for this category. It may be empty or temporarily unavailable.'
   )
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })
@@ -1182,7 +1212,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
     within(category).queryByRole('heading', { level: 5 })
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })

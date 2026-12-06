@@ -48,6 +48,7 @@ import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { MonitorGroups } from './components/monitor-groups'
 import { getUptimeMonitorGroups } from './grouping'
@@ -56,6 +57,7 @@ import { getMonitorStatus } from './status'
 export function ChannelStatus() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const signedIn = useAuthStore((state) => !!state.auth.user)
   const query = useUptimeStatus(true)
   const catalog = usePricingData(true, { errorRedirect: false })
   const [search, setSearch] = useState('')
@@ -193,10 +195,14 @@ export function ChannelStatus() {
               {groups.length === 0 ? (
                 <EmptyState
                   icon={ChannelStatusIcon}
-                  title={t('No uptime monitoring configured')}
-                  description={t(
-                    'Add Uptime Kuma groups in System Settings to display channel status here.'
-                  )}
+                  title={t('No monitoring groups to display')}
+                  description={
+                    signedIn
+                      ? undefined
+                      : t(
+                          'Sign in to check for monitoring groups available to your account.'
+                        )
+                  }
                 />
               ) : (
                 <>

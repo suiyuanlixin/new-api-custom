@@ -20,10 +20,12 @@ import { Megaphone } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { AnnouncementBody } from '@/components/announcement-body'
+import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
-import { getPreviewText } from '@/features/dashboard/lib'
+import { getPreviewText } from '@/features/dashboard/lib/text'
 import type { AnnouncementItem } from '@/features/dashboard/types'
 import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatDateTimeObject } from '@/lib/time'
@@ -37,6 +39,7 @@ const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
 }) {
   return (
     <span
+      aria-hidden='true'
       className={cn(
         'mt-1.5 inline-block size-2 shrink-0 rounded-full',
         getAnnouncementColorClass(props.type)
@@ -75,41 +78,43 @@ export function AnnouncementsPanel() {
       contentClassName='p-0'
     >
       <ScrollArea className='h-72'>
-        <div>
-          {list.map((item: AnnouncementItem, idx: number) => {
-            const key = item.id ?? `announcement-${idx}`
-            return (
-              <button
-                key={key}
-                type='button'
-                onClick={() => handleAnnouncementClick(item)}
-                className={cn(
-                  'group hover:bg-muted/40 w-full px-3 py-3 text-left transition-colors sm:px-5 sm:py-3.5',
-                  idx < list.length - 1 && 'border-border/60 border-b'
-                )}
-              >
-                <div className='flex items-start gap-2.5'>
-                  <AnnouncementStatusDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                    <p className='line-clamp-1 text-sm font-medium'>
-                      {getPreviewText(item.content)}
-                    </p>
-                    <div className='flex items-center justify-between'>
-                      {item.publishDate && (
-                        <time className='text-muted-foreground/60 text-xs'>
-                          {formatDateTimeObject(new Date(item.publishDate))}
-                        </time>
-                      )}
-                      <span className='text-muted-foreground/40 text-xs opacity-0 transition-opacity group-hover:opacity-100'>
-                        {t('Click for details')}
-                      </span>
-                    </div>
-                  </div>
+        <ol
+          aria-label={t('Announcements')}
+          className='divide-border/60 divide-y'
+        >
+          {list.map((item, idx) => (
+            <li
+              key={item.id ?? `announcement-${idx}`}
+              className='flex items-start gap-2.5 px-3 py-3 sm:px-5 sm:py-3.5'
+            >
+              <AnnouncementStatusDot type={item.type} />
+              <div className='min-w-0 flex-1'>
+                <AnnouncementBody content={item.content} extra={item.extra} />
+                <div className='mt-1 flex flex-wrap items-center gap-2'>
+                  {item.publishDate && (
+                    <time
+                      dateTime={item.publishDate}
+                      className='text-muted-foreground/60 text-xs'
+                    >
+                      {formatDateTimeObject(new Date(item.publishDate))}
+                    </time>
+                  )}
+                  <Button
+                    type='button'
+                    size='xs'
+                    variant='link'
+                    className='ms-auto'
+                    aria-haspopup='dialog'
+                    aria-description={getPreviewText(item.content)}
+                    onClick={() => handleAnnouncementClick(item)}
+                  >
+                    {t('Click for details')}
+                  </Button>
                 </div>
-              </button>
-            )
-          })}
-        </div>
+              </div>
+            </li>
+          ))}
+        </ol>
       </ScrollArea>
 
       <AnnouncementDetailModal

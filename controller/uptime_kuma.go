@@ -237,7 +237,7 @@ var kumaCache = struct {
 	until  time.Time
 })}
 
-func readPublishedKumaPages(ctx context.Context, groups []map[string]any) []UptimeGroupResult {
+func readKumaPages(ctx context.Context, groups []map[string]any) []UptimeGroupResult {
 	results := make([]UptimeGroupResult, len(groups))
 	var wait sync.WaitGroup
 	for i, group := range groups {
@@ -283,9 +283,17 @@ func readPublishedKumaPages(ctx context.Context, groups []map[string]any) []Upti
 	return results
 }
 
-func publishedKumaSources() []map[string]any {
-	groups := console_setting.GetUptimeKumaGroups()
-	return slices.DeleteFunc(slices.Clone(groups), func(g map[string]any) bool { published, _ := g["public"].(bool); return !published })
+func visibleKumaSources(signedIn bool) []map[string]any {
+	return slices.DeleteFunc(console_setting.GetUptimeKumaGroups(), func(group map[string]any) bool {
+		visibility, set := group["public"]
+		if !set {
+			// Older console sources have no publication flag. Keep their signed-in
+			// audience without publishing them to visitors after an upgrade.
+			return group == nil || !signedIn
+		}
+		published, _ := visibility.(bool)
+		return !published
+	})
 }
 
 func currentProbeStatus(m Monitor, now time.Time) int {
@@ -319,9 +327,10 @@ func boundProbeStates(source map[string]any, page UptimeGroupResult, now time.Ti
 	}
 	return result
 }
+
 func GetUptimeKumaStatus(c *gin.Context) {
-	sources := publishedKumaSources()
-	results := readPublishedKumaPages(c.Request.Context(), sources)
+	sources := visibleKumaSources(c.GetInt("id") > 0)
+	results := readKumaPages(c.Request.Context(), sources)
 	now := time.Now()
 	for i := range results {
 		page := &results[i]
@@ -355,8 +364,8 @@ func GetTokenGroupProbeStatus(c *gin.Context) {
 		return
 	}
 	allowed := service.GetUserUsableGroups(userGroup)
-	sources := publishedKumaSources()
-	pages := readPublishedKumaPages(c.Request.Context(), sources)
+	sources := visibleKumaSources(c.GetInt("id") > 0)
+	pages := readKumaPages(c.Request.Context(), sources)
 	now := time.Now()
 	result := make(map[string]map[string]int)
 	for i, src := range sources {

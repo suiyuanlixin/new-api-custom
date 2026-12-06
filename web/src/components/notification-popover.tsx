@@ -20,6 +20,7 @@ import type { TFunction } from 'i18next'
 import { Bell, Megaphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { AnnouncementBody } from '@/components/announcement-body'
 import { RichContent } from '@/components/rich-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -246,20 +247,7 @@ function AnnouncementsContent({
                   </time>
                 </div>
               ) : null}
-              <RichContent
-                breaks
-                content={item.content || ''}
-                className='text-[13px] leading-6 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
-              />
-              {item.extra ? (
-                <div className='border-rule text-muted-foreground mt-2 border-s-2 ps-3 text-xs leading-5'>
-                  <RichContent
-                    breaks
-                    content={item.extra}
-                    className='[&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
-                  />
-                </div>
-              ) : null}
+              <AnnouncementBody content={item.content} extra={item.extra} />
             </li>
           )
         })}

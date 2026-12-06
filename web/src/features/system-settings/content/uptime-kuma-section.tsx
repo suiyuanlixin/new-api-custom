@@ -49,7 +49,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
@@ -70,7 +70,7 @@ type UptimeKumaSectionProps = {
 
 const createUptimeKumaSchema = (t: (key: string) => string) =>
   z.object({
-    public: z.boolean(),
+    visibility: z.enum(['hidden', 'signed-in', 'public']),
     bindings: z
       .array(
         z.object({
@@ -118,7 +118,7 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       categoryName: '',
       url: '',
       slug: '',
-      public: false,
+      visibility: 'hidden',
       bindings: [],
     },
   })
@@ -146,19 +146,22 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       categoryName: '',
       url: '',
       slug: '',
-      public: false,
+      visibility: 'hidden',
       bindings: [],
     })
     setShowDialog(true)
   }
 
   const handleEdit = (group: UptimeKumaGroup) => {
+    let visibility: UptimeKumaFormValues['visibility'] = 'hidden'
+    if (group.public === undefined) visibility = 'signed-in'
+    if (group.public === true) visibility = 'public'
     setEditingGroup(group)
     form.reset({
       categoryName: group.categoryName,
       url: group.url,
       slug: group.slug,
-      public: group.public === true,
+      visibility,
       bindings: group.bindings ?? [],
     })
     setShowDialog(true)
@@ -198,7 +201,14 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
     setEditingGroup(null)
   }
 
-  const handleSubmitForm = (values: UptimeKumaFormValues) => {
+  const handleSubmitForm = ({
+    visibility,
+    ...fields
+  }: UptimeKumaFormValues) => {
+    const values = {
+      ...fields,
+      public: visibility === 'signed-in' ? undefined : visibility === 'public',
+    }
     if (editingGroup) {
       setGroups((prev) =>
         prev.map((item) =>
@@ -425,19 +435,26 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
             />
             <FormField
               control={form.control}
-              name='public'
+              name='visibility'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Publish this status page')}</FormLabel>
+                  <FormLabel>{t('Status page visibility')}</FormLabel>
                   <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
+                    <NativeSelect className='w-full' {...field}>
+                      <NativeSelectOption value='hidden'>
+                        {t('Not shown')}
+                      </NativeSelectOption>
+                      <NativeSelectOption value='signed-in'>
+                        {t('Signed-in users only')}
+                      </NativeSelectOption>
+                      <NativeSelectOption value='public'>
+                        {t('Include visitors')}
+                      </NativeSelectOption>
+                    </NativeSelect>
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Only published sources appear on the status page and in key forms.'
+                      'Visitors can only see this group if the channel status page allows public access.'
                     )}
                   </FormDescription>
                 </FormItem>
