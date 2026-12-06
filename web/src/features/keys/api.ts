@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { UptimeHeartbeat } from '@/features/dashboard/types'
 import { teamKeyAction, teamKeyList } from '@/features/teams/keys'
 import { api } from '@/lib/api'
 
@@ -170,7 +171,10 @@ export async function fetchTokenKeysBatch(
 
 export async function getTokenGroupStatus(teamId?: number) {
   const res = await api.get<
-    ApiResponse<{ groups: Record<string, number>; complete: boolean }>
+    ApiResponse<{
+      histories: Record<string, UptimeHeartbeat[]>
+      complete: boolean
+    }>
   >(teamId ? `/api/teams/${teamId}/group-status` : '/api/token/group-status', {
     params: { view: 'groups' },
   })

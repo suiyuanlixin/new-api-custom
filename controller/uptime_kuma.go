@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -323,8 +324,11 @@ func currentProbeStatus(m Monitor, now time.Time) (int, time.Time) {
 		return -1, time.Time{}
 	}
 	latest, err := time.Parse(time.RFC3339Nano, m.Heartbeats[len(m.Heartbeats)-1].Time)
-	if err != nil || latest.After(now.Add(kumaClockSkew)) || now.Sub(latest) > 15*time.Minute {
+	if err != nil || latest.After(now.Add(kumaClockSkew)) {
 		return -1, time.Time{}
+	}
+	if now.Sub(latest) > 15*time.Minute {
+		return -1, latest
 	}
 	return m.Status, latest
 }
@@ -360,21 +364,33 @@ func GetUptimeKumaStatus(c *gin.Context) {
 	for i := range results {
 		page := &results[i]
 		// The board shows the last reported check, even for infrequent monitors.
-		// Only routing-group hints require a recent heartbeat.
+		// Freshness applies to the binding summary, not the history.
 		page.Probes = boundProbeStates(sources[i], *page, now)
 	}
 	common.ApiSuccess(c, results)
 }
 
+type routingGroupReport struct {
+	Groups    map[string]int               `json:"groups"` // Legacy freshness-based summary.
+	Histories map[string][]UptimeHeartbeat `json:"histories"`
+	Complete  bool                         `json:"complete"`
+}
+
 // Routing group names are case-sensitive identifiers, not translated descriptions.
-func routingGroupHealth(pages []UptimeGroupResult, allowed map[string]string, now time.Time) (map[string]int, bool) {
-	states := make(map[string]int)
+func routingGroupHealth(pages []UptimeGroupResult, allowed map[string]string, now time.Time) routingGroupReport {
+	report := routingGroupReport{
+		Groups:    make(map[string]int),
+		Histories: make(map[string][]UptimeHeartbeat),
+		Complete:  true,
+	}
 	latest := make(map[string]time.Time)
 	configured := ratio_setting.GetGroupRatioCopy()
-	complete := true
 	for _, page := range pages {
-		complete = complete && page.listed
-		for _, monitor := range page.groupMonitors {
+		report.Complete = report.Complete && page.listed
+		// On equal timestamps, retain one real series in configured page order,
+		// then monitor ID order. Never splice heartbeats from different probes.
+		for _, id := range slices.Sorted(maps.Keys(page.groupMonitors)) {
+			monitor := page.groupMonitors[id]
 			name := strings.TrimSpace(monitor.Name)
 			if _, ok := allowed[name]; !ok || name == common.AutoGroup {
 				continue
@@ -383,17 +399,18 @@ func routingGroupHealth(pages []UptimeGroupResult, allowed map[string]string, no
 				continue
 			}
 			status, at := currentProbeStatus(monitor, now)
-			// A group may be published on multiple pages. Prefer its newest fresh
-			// report; simultaneous conflicting reports are unknown, not healthy.
+			// An infrequent monitor still has history even if its summary is stale.
 			previous, exists := latest[name]
 			if !exists || at.After(previous) {
-				latest[name], states[name] = at, status
-			} else if at.Equal(previous) && states[name] != status {
-				states[name] = -1
+				latest[name] = at
+				report.Histories[name] = monitor.Heartbeats
+				report.Groups[name] = status
+			} else if at.Equal(previous) && report.Groups[name] != status {
+				report.Groups[name] = -1
 			}
 		}
 	}
-	return states, complete
+	return report
 }
 
 func GetTokenGroupProbeStatus(c *gin.Context) {
@@ -407,8 +424,7 @@ func GetTokenGroupProbeStatus(c *gin.Context) {
 	pages := readKumaPages(c.Request.Context(), sources)
 	now := time.Now()
 	if c.Query("view") == "groups" {
-		groups, complete := routingGroupHealth(pages, allowed, now)
-		common.ApiSuccess(c, gin.H{"groups": groups, "complete": complete})
+		common.ApiSuccess(c, routingGroupHealth(pages, allowed, now))
 		return
 	}
 	// Preserve the existing model-binding response for callers of the original view.

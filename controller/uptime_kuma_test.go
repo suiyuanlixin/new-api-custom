@@ -332,23 +332,24 @@ func TestUptimeKumaNamedRoutingGroupMonitors(t *testing.T) {
 		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(oldUsable))
 		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(oldRatios))
 	})
-	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"Stale":"","NoParent":"","Separate":""}`))
-	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"Nvidia":1,"TeamOnly":1,"Separate":1,"Stale":1,"NoParent":1}`))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"ChatGPT Azure":"","NoParent":"","Separate":""}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"Nvidia":1,"TeamOnly":1,"Separate":1,"ChatGPT Azure":1,"NoParent":1}`))
 	now := time.Now().UTC().Truncate(time.Second)
+	newest, old, oldest := now.Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339), now.Add(-2*time.Hour).Format(time.RFC3339)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/status-page/public":
 			_, _ = io.WriteString(w, `{"publicGroupList":[
 				{"name":"Nvidia","monitorList":[{"id":10,"name":" Nvidia "},{"id":11,"name":"Nvidia-model","type":"http"}]},
 				{"name":"NoParent","monitorList":[{"id":12,"name":"model-b"}]},
-				{"name":"Aggregates","monitorList":[{"id":13,"name":"Stale","type":"group"},{"id":14,"name":"TeamOnly","type":"group"},{"id":15,"name":"Separate"},{"id":16,"name":"Native group with no routing key","type":"group"}]}
+				{"name":"Aggregates","monitorList":[{"id":13,"name":"ChatGPT Azure","type":"group"},{"id":14,"name":"TeamOnly","type":"group"},{"id":15,"name":"Separate"},{"id":16,"name":"Native group with no routing key","type":"group"}]}
 			]}`)
 		case "/api/status-page/heartbeat/public":
-			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"10":[{"status":0,"time":%[1]q}],"11":[{"status":1,"time":%[1]q}],"12":[{"status":1,"time":%[1]q}],"13":[{"status":1,"time":%[2]q}],"14":[{"status":3,"time":%[1]q}],"15":[]}}`, now.Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339))
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"10":[{"status":0,"time":%[1]q}],"11":[{"status":1,"time":%[1]q}],"12":[{"status":1,"time":%[1]q}],"13":[{"status":1,"time":%[2]q},{"status":0,"time":%[3]q,"ping":27}],"14":[{"status":3,"time":%[1]q}],"15":[]}}`, newest, old, oldest)
 		case "/api/status-page/older":
-			_, _ = io.WriteString(w, `{"publicGroupList":[{"name":"Nvidia","monitorList":[{"id":11,"name":"Nvidia"}]}]}`)
+			_, _ = io.WriteString(w, `{"publicGroupList":[{"name":"Nvidia","monitorList":[{"id":11,"name":"Nvidia"},{"id":13,"name":"ChatGPT Azure","type":"group"}]}]}`)
 		case "/api/status-page/heartbeat/older":
-			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"11":[{"status":1,"time":%q}]}}`, now.Add(-time.Minute).Format(time.RFC3339))
+			_, _ = fmt.Fprintf(w, `{"heartbeatList":{"11":[{"status":1,"time":%q}],"13":[{"status":3,"time":%q}]}}`, now.Add(-time.Minute).Format(time.RFC3339), oldest)
 		case "/api/status-page/offline", "/api/status-page/heartbeat/offline":
 			http.Error(w, "offline", http.StatusServiceUnavailable)
 		default:
@@ -358,8 +359,8 @@ func TestUptimeKumaNamedRoutingGroupMonitors(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	config.UptimeKumaGroups = fmt.Sprintf(`[
-		{"categoryName":"Board","url":%[1]q,"slug":"public","public":true,"bindings":[{"monitorId":14,"routingGroup":"TeamOnly","model":"not-a-model"},{"monitorId":11,"routingGroup":"Nvidia","model":"model-a"}]},
 		{"categoryName":"Older","url":%[1]q,"slug":"older","public":true},
+		{"categoryName":"Board","url":%[1]q,"slug":"public","public":true,"bindings":[{"monitorId":14,"routingGroup":"TeamOnly","model":"not-a-model"},{"monitorId":11,"routingGroup":"Nvidia","model":"model-a"}]},
 		{"categoryName":"Private","url":%[1]q,"slug":"hidden","public":false}
 	]`, upstream.URL)
 	r := gin.New()
@@ -374,13 +375,16 @@ func TestUptimeKumaNamedRoutingGroupMonitors(t *testing.T) {
 		return w.Body.String()
 	}
 	// The unbound Nvidia parent is down even though its bound child is up. A section title alone is not a monitor.
-	const personal = `{"success":true,"message":"","data":{"groups":{"Nvidia":0,"Stale":-1,"Separate":-1},"complete":true}}`
+	// Both pages have old Azure checks. Keep the newest parent's whole series even though its summary is unknown.
+	shared := fmt.Sprintf(`"ChatGPT Azure":[{"status":0,"time":%q,"ping":27},{"status":1,"time":%q}],"Separate":[]`, oldest, old)
+	personal := fmt.Sprintf(`{"success":true,"message":"","data":{"groups":{"Nvidia":0,"ChatGPT Azure":-1,"Separate":-1},"histories":{"Nvidia":[{"status":0,"time":%q}],%s},"complete":true}}`, newest, shared)
 	assert.JSONEq(t, personal, get("/personal?view=groups"))
-	assert.JSONEq(t, `{"success":true,"message":"","data":{"groups":{"TeamOnly":3,"Stale":-1,"Separate":-1},"complete":true}}`, get("/team?view=groups"))
+	team := fmt.Sprintf(`{"success":true,"message":"","data":{"groups":{"TeamOnly":3,"ChatGPT Azure":-1,"Separate":-1},"histories":{"TeamOnly":[{"status":3,"time":%q}],%s},"complete":true}}`, newest, shared)
+	assert.JSONEq(t, team, get("/team?view=groups"))
 	var board struct{ Data []UptimeGroupResult }
 	require.NoError(t, common.UnmarshalJsonStr(get("/board"), &board))
 	require.Len(t, board.Data, 2)
-	p := board.Data[0]
+	p := board.Data[1]
 	require.Len(t, p.Monitors, 2)
 	require.Len(t, p.Groups, 2)
 	assert.Equal(t, "Nvidia-model", p.Monitors[0].Name)
@@ -389,11 +393,11 @@ func TestUptimeKumaNamedRoutingGroupMonitors(t *testing.T) {
 	assert.Equal(t, p.Monitors[1:], p.Groups[1].Monitors)
 	require.Len(t, p.Probes, 1)
 	assert.Equal(t, "model-a", p.Probes[0].Model)
-	assert.Empty(t, board.Data[1].Monitors)
-	assert.Empty(t, board.Data[1].Groups)
+	assert.Empty(t, board.Data[0].Monitors)
+	assert.Empty(t, board.Data[0].Groups)
 	assert.JSONEq(t, personal, get("/personal?view=groups"), "reading the public board must not remove group probes from the shared cache")
 	config.UptimeKumaGroups = fmt.Sprintf(`[{"categoryName":"Offline","url":%q,"slug":"offline","public":true}]`, upstream.URL)
-	assert.JSONEq(t, `{"success":true,"message":"","data":{"groups":{},"complete":false}}`, get("/personal?view=groups"))
+	assert.JSONEq(t, `{"success":true,"message":"","data":{"groups":{},"histories":{},"complete":false}}`, get("/personal?view=groups"))
 }
 
 func TestUptimeKumaSourceVisibility(t *testing.T) {

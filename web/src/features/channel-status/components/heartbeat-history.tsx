@@ -37,6 +37,8 @@ const HISTORY_SLOTS = 60
 export function HeartbeatHistory(props: {
   name: string
   heartbeats?: UptimeHeartbeat[]
+  compact?: boolean
+  emptyLabel?: string
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -58,22 +60,34 @@ export function HeartbeatHistory(props: {
   )
   const activeIndex = focusedIndex >= 0 ? focusedIndex : heartbeats.length - 1
 
+  const emptyMessage = props.emptyLabel ?? t('No heartbeat history available')
+
   return (
-    <div className='space-y-2'>
-      <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
-        <span>
-          {t('Recent {{count}} checks', { count: heartbeats.length })}
-        </span>
-        {heartbeats.length === 0 && <span>{t('No record')}</span>}
-      </div>
-      <p id={helpId} className='sr-only'>
-        {t('Use the arrow keys to inspect each check.')}
-      </p>
+    <div className={props.compact ? 'min-w-0 flex-1' : 'space-y-2'}>
+      {!props.compact && (
+        <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
+          <span>
+            {t('Recent {{count}} checks', { count: heartbeats.length })}
+          </span>
+          {heartbeats.length === 0 && <span>{t('No record')}</span>}
+        </div>
+      )}
+      {heartbeats.length > 0 && (
+        <p id={helpId} className='sr-only'>
+          {t('Use the arrow keys to inspect each check.')}
+        </p>
+      )}
       <div
         role='group'
         aria-label={t('Heartbeat history for {{name}}', { name: props.name })}
-        aria-describedby={heartbeats.length > 0 ? helpId : undefined}
-        className='grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]'
+        aria-describedby={helpId}
+        title={
+          props.compact && heartbeats.length === 0 ? emptyMessage : undefined
+        }
+        className={cn(
+          'grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]',
+          props.compact && 'gap-px sm:gap-[2px]'
+        )}
       >
         {Array.from(
           { length: HISTORY_SLOTS - heartbeats.length },
@@ -102,6 +116,7 @@ export function HeartbeatHistory(props: {
               <TooltipTrigger
                 render={
                   <Button
+                    type='button'
                     shape='row'
                     variant={null}
                     className='h-full w-full min-w-0 items-end border-0 bg-transparent p-0 focus-visible:ring-2'
@@ -166,14 +181,21 @@ export function HeartbeatHistory(props: {
         })}
       </div>
       {heartbeats.length === 0 ? (
-        <p className='text-muted-foreground text-xs'>
-          {t('No heartbeat history available')}
+        <p
+          id={helpId}
+          className={
+            props.compact ? 'sr-only' : 'text-muted-foreground text-xs'
+          }
+        >
+          {emptyMessage}
         </p>
       ) : (
-        <div className='text-muted-foreground flex justify-between text-[10px]'>
-          <span>{t('Past')}</span>
-          <span>{t('Latest check')}</span>
-        </div>
+        !props.compact && (
+          <div className='text-muted-foreground flex justify-between text-[10px]'>
+            <span>{t('Past')}</span>
+            <span>{t('Latest check')}</span>
+          </div>
+        )
       )}
     </div>
   )

@@ -83,7 +83,6 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
-  getTokenGroupStatus,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -98,6 +97,7 @@ import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
 } from './api-key-group-combobox'
+import { ApiKeyGroupHistory } from './api-key-group-history'
 import { useApiKeys } from './api-keys-provider'
 import { AutoGroupOrderEditor } from './auto-group-order-editor'
 
@@ -160,18 +160,6 @@ export function WorkspaceKeyDrawer({
     !!status &&
     parseHeaderNavModulesFromStatus(status as Record<string, unknown>)
       .channelStatus.enabled
-  const probeQuery = useQuery({
-    queryKey: ['token-group-status', userId, teamId ?? 'personal', 'groups'],
-    enabled: open && showProbes,
-    queryFn: async () =>
-      requireServerSuccess(await getTokenGroupStatus(teamId)).data,
-    staleTime: 60_000,
-    refetchInterval: open ? 60_000 : false,
-    retry: false,
-    meta: { errorToast: false, errorRedirect: false },
-  })
-  const probeData = probeQuery.isError ? undefined : probeQuery.data
-  const showGroupHealth = showProbes && !probeQuery.isPending
   // Fetch models
   const { data: modelsData } = useQuery({
     queryKey: ['user-models', userId, teamId ?? 'personal'],
@@ -222,21 +210,14 @@ export function WorkspaceKeyDrawer({
         let description = key
         if (key === AUTO_GROUP) description = info.desc ?? ''
         else if (info.desc) description = translateServerText(t, info.desc)
-        let probeStatus: ApiKeyGroupOption['probeStatus']
-        if (showGroupHealth && key !== AUTO_GROUP) {
-          const state = probeData?.groups?.[key]
-          if (typeof state === 'number') probeStatus = state
-          else probeStatus = probeData?.complete ? 'unmonitored' : -1
-        }
         return {
           value: key,
           label: key === AUTO_GROUP ? 'Auto' : key,
           desc: description,
-          probeStatus,
           ratio: info.ratio,
         }
       }),
-    [groupsData, t, showGroupHealth, probeData]
+    [groupsData, t]
   )
   const backendHasAuto = groups.some((g) => g.value === AUTO_GROUP)
   const availableAutoGroupNames = useMemo(
@@ -848,6 +829,17 @@ export function WorkspaceKeyDrawer({
                 </CollapsibleContent>
               </SideDrawerSection>
             </Collapsible>
+            {open &&
+              isFormInitialized &&
+              showProbes &&
+              selectedGroup &&
+              selectedGroup !== AUTO_GROUP && (
+                <ApiKeyGroupHistory
+                  group={selectedGroup}
+                  userId={userId}
+                  teamId={teamId}
+                />
+              )}
           </form>
         </Form>
         <SheetFooter className={sideDrawerFooterClassName()}>

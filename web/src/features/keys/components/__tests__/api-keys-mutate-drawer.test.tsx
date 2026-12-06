@@ -16,8 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import type { UptimeHeartbeat } from '@/features/dashboard/types'
 
 import type { ApiKey } from '../../types'
 
@@ -51,8 +60,11 @@ let renderedDrawer: RenderedDrawer | null = null
 
 function installApiFixtures(
   createdPayloads: Array<Record<string, unknown>>,
-  groupHealth: { groups: Record<string, number>; complete: boolean } = {
-    groups: {},
+  groupHealth: {
+    histories: Record<string, UptimeHeartbeat[]>
+    complete: boolean
+  } = {
+    histories: {},
     complete: true,
   }
 ) {
@@ -285,55 +297,73 @@ describe('API keys mutate drawer Auto group integration', () => {
   })
 })
 
-describe('API key group monitor status', () => {
-  test.each<[string, Record<string, number>, boolean, string, string]>([
-    [
-      'a down parent and a parent without a fresh heartbeat',
-      { default: 0, vip: -1 },
-      true,
-      'Down',
-      'Unknown',
-    ],
-    [
-      'a missing parent on a fully read status page',
-      { vip: 1 },
-      true,
-      'Not monitored',
-      'Operational',
-    ],
-    [
-      'a missing result when a source is unavailable',
-      { default: 3 },
-      false,
-      'Maintenance',
-      'Unknown',
-    ],
+describe('API key group heartbeat history', () => {
+  test('shows only the selected parent history below the last form controls, never in the selector', async () => {
+    const created: Array<Record<string, unknown>> = []
+    installApiFixtures(created, {
+      complete: true,
+      histories: {
+        default: [{ status: 3, time: '2020-01-01T09:00:00Z' }],
+        vip: [
+          { status: 0, time: '2020-01-01T08:00:00Z' },
+          { status: 1, time: '2020-01-01T09:00:00Z', ping: 42 },
+        ],
+      },
+    })
+    await renderCreateDrawer()
+    expect(screen.queryByText('Channel status')).not.toBeInTheDocument()
+    const trigger = getControlByLabel('Group')
+    fireEvent.click(trigger)
+    const vip = await screen.findByRole('option', { name: 'vip' })
+    expect(vip).toHaveTextContent('Priority access')
+    expect(vip).not.toHaveTextContent(/Operational|Down|Unknown|Not monitored/)
+    fireEvent.click(vip)
+    expect(trigger).not.toHaveTextContent(
+      /Operational|Down|Unknown|Not monitored/
+    )
+    const history = await screen.findByRole('group', {
+      name: 'Heartbeat history for vip',
+    })
+    expect(document.querySelector('form')?.lastElementChild).toContainElement(
+      history
+    )
+    expect(screen.getByText('Channel status')).toBeVisible()
+    const checks = await within(history).findAllByRole('button')
+    expect(checks).toHaveLength(2)
+    expect(checks[0]).toHaveAccessibleName(/Down$/)
+    expect(checks[1]).toHaveAccessibleName(/Operational$/)
+    changeInput(getControlByLabel('Name'), 'not-submitted')
+    fireEvent.click(checks[1])
+    expect(created).toEqual([])
+
+    selectComboboxOption(trigger, 'Standard access')
+    const next = screen.getByRole('group', {
+      name: 'Heartbeat history for default',
+    })
+    expect(within(next).getAllByRole('button')).toHaveLength(1)
+    expect(within(next).getByRole('button')).toHaveAccessibleName(
+      /Maintenance$/
+    )
+    expect(history).not.toBeInTheDocument()
+    selectComboboxOption(trigger, 'Automatic routing')
+    expect(screen.queryByText('Channel status')).not.toBeInTheDocument()
+  })
+
+  test.each<[Record<string, UptimeHeartbeat[]>, boolean, string]>([
+    [{ default: [] }, true, 'No heartbeat history available'],
+    [{}, true, 'Not monitored'],
+    [{}, false, 'Unable to load channel status'],
   ])(
-    'shows %s in the selector',
-    async (_, groups, complete, defaultLabel, vipLabel) => {
-      installApiFixtures([], { groups, complete })
+    'leaves unobserved slots empty (%s, complete=%s)',
+    async (histories, complete, message) => {
+      installApiFixtures([], { histories, complete })
       await renderCreateDrawer()
-      const trigger = getControlByLabel('Group')
-      expect(
-        screen.queryByText('Model status by group')
-      ).not.toBeInTheDocument()
-      fireEvent.click(trigger)
-      const standard = await screen.findByRole('option', { name: 'default' })
-      await waitFor(() => expect(standard).toHaveTextContent(defaultLabel))
-      expect(standard).toHaveAccessibleDescription(defaultLabel)
-      expect(screen.getByRole('option', { name: 'vip' })).toHaveTextContent(
-        vipLabel
-      )
-      expect(
-        screen.getByRole('option', { name: 'Auto' })
-      ).not.toHaveTextContent(
-        /Operational|Down|Maintenance|Unknown|Not monitored/
-      )
-      fireEvent.click(standard)
-      expect(trigger).toHaveTextContent(defaultLabel)
-      expect(
-        screen.queryByText('Model status by group')
-      ).not.toBeInTheDocument()
+      selectComboboxOption(getControlByLabel('Group'), 'Standard access')
+      const bar = await screen.findByRole('group', {
+        name: 'Heartbeat history for default',
+      })
+      await waitFor(() => expect(bar).toHaveAccessibleDescription(message))
+      expect(within(bar).queryByRole('button')).not.toBeInTheDocument()
     }
   )
 })
