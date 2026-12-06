@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/console_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,6 +16,9 @@ type headerNavAccess struct {
 }
 
 func getHeaderNavAccess(module string) headerNavAccess {
+	if module == "channelStatus" && !console_setting.GetConsoleSetting().UptimeKumaEnabled {
+		return headerNavAccess{}
+	}
 	fallback := headerNavAccess{
 		Enabled:     true,
 		RequireAuth: false,

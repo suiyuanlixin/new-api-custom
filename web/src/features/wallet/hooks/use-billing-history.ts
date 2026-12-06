@@ -37,6 +37,7 @@ import type { TopupRecord } from '../types'
 // ============================================================================
 
 interface UseBillingHistoryOptions {
+  teamId?: number
   /** Initial page number */
   initialPage?: number
   /** Initial page size */
@@ -44,8 +45,8 @@ interface UseBillingHistoryOptions {
 }
 
 export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
-  const { initialPage = 1, initialPageSize = 10 } = options
-  const isAdmin = useIsAdmin()
+  const { initialPage = 1, initialPageSize = 10, teamId } = options
+  const isAdmin = useIsAdmin() && teamId === undefined
 
   const [records, setRecords] = useState<TopupRecord[]>([])
   const [total, setTotal] = useState(0)
@@ -66,7 +67,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     try {
       const response = isAdmin
         ? await getAllBillingHistory(page, pageSize, debouncedKeyword)
-        : await getUserBillingHistory(page, pageSize, debouncedKeyword)
+        : await getUserBillingHistory(page, pageSize, debouncedKeyword, teamId)
 
       if (requestId !== requestIdRef.current) return
 
@@ -88,7 +89,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
         setLoading(false)
       }
     }
-  }, [debouncedKeyword, isAdmin, page, pageSize])
+  }, [debouncedKeyword, isAdmin, page, pageSize, teamId])
 
   /**
    * Complete a pending order (admin only)

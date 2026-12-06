@@ -40,7 +40,7 @@ export const ticketQueryOptions = {
 export const ticketSearch = z.object({
   ticket: z.coerce.number().int().positive().optional().catch(undefined),
 })
-export type TicketScope = 'self' | 'admin'
+export type TicketScope = 'self' | 'admin' | number
 export type TicketStatus = 'awaiting_staff' | 'awaiting_user' | 'closed'
 export type Ticket = {
   id: number
@@ -77,7 +77,10 @@ export function useTicketClient(scope: TicketScope) {
       try {
         const response = await api.request<Response<T>>({
           ...config,
-          url: `/api/tickets/${scope}${path}`,
+          url:
+            typeof scope === 'number'
+              ? `/api/teams/${scope}/tickets${path}`
+              : `/api/tickets/${scope}${path}`,
         })
         if (config.responseType === 'blob') return response.data as T
         return requireServerSuccess(response.data).data
@@ -137,6 +140,18 @@ export function useTicketClient(scope: TicketScope) {
   )
   return {
     request,
+    route:
+      typeof scope === 'number'
+        ? {
+            to: '/teams/$teamId/$section' as const,
+            params: { teamId: String(scope), section: 'tickets' },
+          }
+        : {
+            to:
+              scope === 'admin'
+                ? ('/manage-tickets' as const)
+                : ('/tickets' as const),
+          },
     scope,
     userId,
     key: ['tickets', userId, scope] as const,

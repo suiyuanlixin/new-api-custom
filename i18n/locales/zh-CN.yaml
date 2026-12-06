@@ -99,3 +99,8 @@ channel.upstream_update_failed_channels: "失败渠道 ID（展示 {{.Shown}}/{{
 channel.upstream_update_more_omitted: "（其余 {{.Count}} 个已省略）"
 
 channel.notify_scheduled_subject: "渠道“{{.Name}}” (#{{.Id}}) 插件通知"
+
+team.unsupported_transport: "该接口不支持团队密钥，未扣除个人余额。"
+team.invalid_price: "无法计算团队本次请求的最高费用。"
+team.insufficient_budget: "团队余额或预算不足以覆盖本次请求的最高费用（{{.Maximum}}），请求未发送。"
+team.reserve_failed: "团队密钥或预留额度已不可用。"

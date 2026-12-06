@@ -80,6 +80,9 @@ func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
 }
 
 func getTokenRequestUserGroup(c *gin.Context) (string, error) {
+	if group := c.GetString("team_group"); group != "" {
+		return group, nil
+	}
 	if userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup); userGroup != "" {
 		return userGroup, nil
 	}

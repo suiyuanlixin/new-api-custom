@@ -64,6 +64,15 @@ export function ChannelStatus() {
   const monitors = groups.flatMap((category) =>
     getUptimeMonitorGroups(category).flatMap((group) => group.monitors)
   )
+  const affected = new Map<string, string[]>()
+  for (const source of groups) {
+    for (const probe of source.probes ?? []) {
+      if (probe.status !== 0) continue
+      const models = affected.get(probe.routingGroup) ?? []
+      models.push(probe.model)
+      affected.set(probe.routingGroup, models)
+    }
+  }
   const up = monitors.filter((monitor) => monitor.status === 1).length
   const down = monitors.filter((monitor) => monitor.status === 0).length
   const availableStatuses = new Set(
@@ -147,7 +156,7 @@ export function ChannelStatus() {
             </p>
             <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
               <span>{t('Refreshes every 60 seconds')}</span>
-              {query.dataUpdatedAt > 0 && (
+              {query.data != null && query.dataUpdatedAt > 0 && (
                 <span>
                   {t('Data fetched at {{time}}', {
                     time: new Date(query.dataUpdatedAt).toLocaleTimeString(
@@ -162,14 +171,15 @@ export function ChannelStatus() {
           {query.isPending && (
             <LoadingState message={t('Loading channel status...')} />
           )}
-          {query.isError && query.data === undefined && (
+          {(query.data === null ||
+            (query.isError && query.data === undefined)) && (
             <ErrorState
               title={t('Unable to load channel status')}
               description={t('Please try again in a moment.')}
               onRetry={() => void query.refetch()}
             />
           )}
-          {query.data !== undefined && (
+          {query.data != null && (
             <>
               {query.isError && (
                 <Alert variant='destructive'>
@@ -204,6 +214,20 @@ export function ChannelStatus() {
                       </Card>
                     ))}
                   </div>
+                  {affected.size > 0 && (
+                    <Alert variant='destructive'>
+                      <AlertDescription>
+                        <strong>{t('Affected groups')}</strong>
+                        <ul>
+                          {Array.from(affected, ([group, models]) => (
+                            <li key={group}>
+                              {group}: {models.join(', ')}
+                            </li>
+                          ))}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   <div className='flex flex-wrap items-center gap-2'>
                     <InputGroup className='w-full sm:max-w-sm'>
                       <InputGroupAddon>

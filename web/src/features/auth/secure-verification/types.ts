@@ -38,6 +38,7 @@ export type SecurityProofScope =
   | 'account.binding.unbind'
   | 'account.password.set'
   | 'account.password.change'
+  | 'team.operation'
   | 'account.delete'
   | 'admin.user.create'
   | 'admin.user.update'
@@ -51,6 +52,17 @@ export type SecurityProofScope =
 export type AdminUserManageAction = 'disable' | 'enable' | 'promote' | 'demote'
 
 export type VerificationOperation =
+  | {
+      scope: 'team.operation'
+      context: {
+        team_id: number
+        action: string
+        target_id?: number
+        amount?: number
+        reference?: string
+        group?: string
+      }
+    }
   | { scope: 'channel.key.read'; context: { channel_id: number } }
   | {
       scope: 'account.binding.bind'

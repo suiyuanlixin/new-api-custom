@@ -253,6 +253,7 @@ export type TopupStatus = 'success' | 'pending' | 'expired'
  * Topup billing record
  */
 export interface TopupRecord {
+  team_id?: number
   /** Record ID */
   id: number
   /** User ID */

@@ -32,7 +32,10 @@ func GetUserGroups(c *gin.Context) {
 	userGroup := ""
 	// /api/user/groups is public, so anonymous requests have no user id and use the public groups
 	userID := c.GetInt("id")
-	if userID > 0 {
+	if group := c.GetString("team_group"); group != "" {
+		userID = 0
+		userGroup = group
+	} else if userID > 0 {
 		userGroup, _ = model.GetUserGroup(userID, false)
 	}
 	userUsableGroups := service.GetUserUsableGroups(userGroup)

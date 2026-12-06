@@ -278,6 +278,9 @@ func RecordTopupLog(userId int, content *common.Message, callerIp string, paymen
 
 func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
 	isStream bool, group string, other *LogOther) {
+	if c.GetInt("team_id") != 0 {
+		return
+	}
 	logger.LogInfo(c, common.LogText("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
@@ -341,6 +344,14 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 	// Request plugin report hooks read what the request settled, whether or
 	// not consume logs are kept.
 	common.SetContextKey(c, constant.ContextKeyConsumeLog, &params)
+	if team := c.GetInt("team_id"); team != 0 {
+		// The team ledger owns the charge. Attach only metered quantities, never raw prompts, credentials or personal log rows.
+		err := DB.Model(&TeamUsage{}).Where("team_id = ? AND key_id = ? AND request_id = ? AND state = ?", team, c.GetInt("team_key_id"), c.GetString("team_request"), "settled").Updates(map[string]any{"prompt_tokens": max(0, params.PromptTokens), "completion_tokens": max(0, params.CompletionTokens)}).Error
+		if err != nil {
+			logger.LogError(c, common.LogText("failed to record team usage quantities: %s", err))
+		}
+		return
+	}
 	if !common.LogConsumeEnabled {
 		return
 	}

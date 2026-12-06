@@ -51,7 +51,7 @@ function getErrorMessage(message: string | undefined, data: unknown): string {
 /**
  * Hook for handling Waffo payment processing
  */
-export function useWaffoPayment() {
+export function useWaffoPayment(teamId?: number) {
   const [processing, setProcessing] = useState(false)
 
   const processWaffoPayment = useCallback(
@@ -59,10 +59,13 @@ export function useWaffoPayment() {
       setProcessing(true)
 
       try {
-        const response = await requestWaffoPayment({
-          amount: Math.floor(topupAmount),
-          pay_method_index: payMethodIndex,
-        })
+        const response = await requestWaffoPayment(
+          {
+            amount: Math.floor(topupAmount),
+            pay_method_index: payMethodIndex,
+          },
+          teamId
+        )
 
         if (isApiSuccess(response)) {
           const paymentUrl = getPaymentUrl(response.data)
@@ -87,7 +90,7 @@ export function useWaffoPayment() {
         setProcessing(false)
       }
     },
-    []
+    [teamId]
   )
 
   return { processing, processWaffoPayment }

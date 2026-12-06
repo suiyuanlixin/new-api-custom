@@ -1,0 +1,422 @@
+package model
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/QuantumNous/new-api/common"
+
+	"gorm.io/gorm"
+)
+
+const (
+	TeamOwner      = "owner"
+	TeamAdmin      = "admin"
+	TeamMemberRole = "member"
+)
+
+var ErrTeamAccess = errors.New("Team access denied")
+var ErrTeamInput = errors.New("Invalid team operation")
+var ErrTeamFunds = errors.New("Insufficient available balance or budget")
+
+// A team is a payer, never a login identity or an alias for the owner's user ID.
+type Team struct {
+	ID            int    `json:"id"`
+	Name          string `json:"name" gorm:"size:80;not null"`
+	Description   string `json:"description" gorm:"size:512"`
+	OwnerID       int    `json:"owner_id" gorm:"index;not null"`
+	PricingGroup  string `json:"pricing_group" gorm:"size:64;not null"`
+	Timezone      string `json:"timezone" gorm:"size:80;not null"`
+	DailyLimit    *int   `json:"daily_limit" gorm:"type:bigint"`
+	MonthlyLimit  *int   `json:"monthly_limit" gorm:"type:bigint"`
+	MemberKeys    bool   `json:"member_keys"`
+	Balance       int    `json:"balance" gorm:"type:bigint;not null"`
+	Reserved      int    `json:"reserved" gorm:"type:bigint;not null"`
+	DissolvedAt   int64  `json:"-"`
+	LinkHash      string `json:"-" gorm:"size:64;index"`
+	LinkExpiry    int64  `json:"link_expiry"`
+	NextOwnerID   int    `json:"next_owner_id"`
+	TransferUntil int64  `json:"transfer_until"`
+	CreatedAt     int64  `json:"created_at"`
+}
+type TeamMember struct {
+	TeamID   int    `json:"team_id" gorm:"primaryKey;autoIncrement:false"`
+	UserID   int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index"`
+	Role     string `json:"role" gorm:"size:12;not null"`
+	Username string `json:"username" gorm:"->;-:migration"`
+}
+type TeamRequest struct {
+	ID        int    `json:"id"`
+	TeamID    int    `json:"team_id" gorm:"uniqueIndex:ux_team_request,priority:1"`
+	UserID    int    `json:"user_id" gorm:"uniqueIndex:ux_team_request,priority:2;index"`
+	Kind      string `json:"kind" gorm:"size:12"`
+	InviterID int    `json:"inviter_id"`
+	ExpiresAt int64  `json:"expires_at"`
+	TeamName  string `json:"team_name" gorm:"->;-:migration"`
+	Username  string `json:"username" gorm:"->;-:migration"`
+}
+type TeamEvent struct {
+	ID        int    `json:"id"`
+	TeamID    int    `json:"team_id" gorm:"index"`
+	ActorID   int    `json:"actor_id"`
+	TargetID  int    `json:"target_id"`
+	Action    string `json:"action" gorm:"size:32"`
+	CreatedAt int64  `json:"created_at"`
+}
+type TeamCard struct {
+	Team
+	Role string `json:"role"`
+}
+type TeamSettings struct {
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	DailyLimit   *int   `json:"daily_limit"`
+	MonthlyLimit *int   `json:"monthly_limit"`
+	MemberKeys   bool   `json:"member_keys"`
+}
+
+func (s *TeamSettings) validate() error {
+	s.Name = strings.TrimSpace(s.Name)
+	s.Description = strings.TrimSpace(s.Description)
+	if s.Name == "" || utf8.RuneCountInString(s.Name) > 80 || utf8.RuneCountInString(s.Description) > 512 {
+		return ErrTeamInput
+	}
+	for _, n := range []*int{s.DailyLimit, s.MonthlyLimit} {
+		if n != nil && (*n < 0 || *n > common.MaxWalletQuota) {
+			return ErrTeamInput
+		}
+	}
+	return nil
+}
+func (t *Team) event(tx *gorm.DB, actor, target int, action string) error {
+	return tx.Create(&TeamEvent{TeamID: t.ID, ActorID: actor, TargetID: target, Action: action}).Error
+}
+func (t *Team) member(tx *gorm.DB, user int) (TeamMember, error) {
+	var m TeamMember
+	err := tx.First(&m, "team_id = ? AND user_id = ?", t.ID, user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return m, ErrTeamAccess
+	}
+	return m, err
+}
+
+// Lock the team before checking membership, even for writes to subordinate rows.
+func TeamMutation(id, actor int, roles []string, fn func(*gorm.DB, *Team, TeamMember) error) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var team Team
+		if err := lockForUpdate(tx).Where("id = ? AND dissolved_at = 0", id).First(&team).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrTeamAccess
+			}
+			return err
+		}
+		m, err := team.member(tx, actor)
+		if err != nil {
+			return err
+		}
+		if len(roles) > 0 && !slices.Contains(roles, m.Role) {
+			return ErrTeamAccess
+		}
+		return fn(tx, &team, m)
+	})
+}
+func CreateTeam(actor int, s TeamSettings, timezone string) (*Team, error) {
+	if err := s.validate(); err != nil {
+		return nil, err
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return nil, ErrTeamInput
+	}
+	team := Team{Name: s.Name, Description: s.Description, OwnerID: actor, PricingGroup: common.DefaultGroup, Timezone: timezone, DailyLimit: s.DailyLimit, MonthlyLimit: s.MonthlyLimit, MemberKeys: s.MemberKeys}
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := lockForUpdate(tx).Select("id").First(&user, "id = ? AND status = ?", actor, common.UserStatusEnabled).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&team).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&TeamMember{TeamID: team.ID, UserID: actor, Role: TeamOwner}).Error; err != nil {
+			return err
+		}
+		return team.event(tx, actor, actor, "created")
+	})
+	return &team, err
+}
+func ListTeams(user int) ([]TeamCard, error) {
+	rows := []TeamCard{}
+	err := DB.Table("teams").Select("teams.*, team_members.role").Joins("JOIN team_members ON team_members.team_id = teams.id").Where("team_members.user_id = ? AND teams.dissolved_at = 0", user).Order("teams.id").Scan(&rows).Error
+	return rows, err
+}
+func PendingTeamInvites(user int) ([]TeamRequest, error) {
+	rows := []TeamRequest{}
+	err := DB.Table("team_requests").Select("team_requests.*, teams.name AS team_name").Joins("JOIN teams ON teams.id = team_requests.team_id").Where("team_requests.user_id = ? AND team_requests.kind = ? AND team_requests.expires_at > ? AND teams.dissolved_at = 0", user, "invite", time.Now().Unix()).Scan(&rows).Error
+	return rows, err
+}
+func (t *Team) MembershipRequest(tx *gorm.DB, user, inviter int, kind string) error {
+	if _, err := t.member(tx, user); err == nil {
+		return nil
+	} else if !errors.Is(err, ErrTeamAccess) {
+		return err
+	}
+	var old TeamRequest
+	err := tx.Where("team_id = ? AND user_id = ?", t.ID, user).First(&old).Error
+	if err == nil {
+		if old.ExpiresAt > time.Now().Unix() {
+			return nil
+		}
+		if err := tx.Delete(&old).Error; err != nil {
+			return err
+		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	if err := tx.Create(&TeamRequest{TeamID: t.ID, UserID: user, Kind: kind, InviterID: inviter, ExpiresAt: time.Now().Add(7 * 24 * time.Hour).Unix()}).Error; err != nil {
+		return err
+	}
+	return t.event(tx, inviter, user, kind)
+}
+func (t *Team) Invite(tx *gorm.DB, actor int, username string) error {
+	var u User
+	err := tx.Select("id").Where("username = ? AND status = ?", username, common.UserStatusEnabled).First(&u).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return t.MembershipRequest(tx, u.Id, actor, "invite")
+}
+func (t *Team) NewInviteLink(tx *gorm.DB, actor int) (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	secret := base64.RawURLEncoding.EncodeToString(raw)
+	digest := sha256.Sum256([]byte(secret))
+	if err := tx.Model(t).Updates(map[string]any{"link_hash": hex.EncodeToString(digest[:]), "link_expiry": time.Now().Add(7 * 24 * time.Hour).Unix()}).Error; err != nil {
+		return "", err
+	}
+	return secret, t.event(tx, actor, 0, "link_created")
+}
+func ApplyTeamLink(actor int, secret string) error {
+	if len(secret) != 43 {
+		return ErrTeamAccess
+	}
+	digest := sha256.Sum256([]byte(secret))
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var team Team
+		err := lockForUpdate(tx).Where("link_hash = ? AND link_expiry > ? AND dissolved_at = 0", hex.EncodeToString(digest[:]), time.Now().Unix()).First(&team).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrTeamAccess
+		}
+		if err != nil {
+			return err
+		}
+		return team.MembershipRequest(tx, actor, actor, "apply")
+	})
+}
+func ResolveTeamRequest(teamID, actor, requestID int, accept bool) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var team Team
+		err := lockForUpdate(tx).First(&team, "id = ? AND dissolved_at = 0", teamID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrTeamAccess
+		}
+		if err != nil {
+			return err
+		}
+		var req TeamRequest
+		err = tx.First(&req, "id = ? AND team_id = ? AND expires_at > ?", requestID, teamID, time.Now().Unix()).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrTeamAccess
+		}
+		if err != nil {
+			return err
+		}
+		if req.Kind == "invite" {
+			if req.UserID != actor {
+				return ErrTeamAccess
+			}
+		} else {
+			m, err := team.member(tx, actor)
+			if err != nil {
+				return err
+			}
+			if m.Role != TeamOwner && m.Role != TeamAdmin {
+				return ErrTeamAccess
+			}
+		}
+		if accept {
+			if err := tx.Create(&TeamMember{TeamID: teamID, UserID: req.UserID, Role: TeamMemberRole}).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Delete(&req).Error; err != nil {
+			return err
+		}
+		action := "declined"
+		if accept {
+			action = "accepted"
+		}
+		return team.event(tx, actor, req.UserID, action)
+	})
+}
+func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role string) error {
+	m, err := t.member(tx, target)
+	if err != nil {
+		return err
+	}
+	if m.Role == TeamOwner {
+		return ErrTeamAccess
+	}
+	if role == "remove" {
+		if actor.UserID != target && actor.Role != TeamOwner && !(actor.Role == TeamAdmin && m.Role == TeamMemberRole) {
+			return ErrTeamAccess
+		}
+		if err := tx.Delete(&m).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&TeamKey{}).Where("team_id = ? AND holder_id = ? AND kind = ?", t.ID, target, "member").Update("enabled", false).Error; err != nil {
+			return err
+		}
+		if t.NextOwnerID == target {
+			if err := tx.Model(t).Updates(map[string]any{"next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+				return err
+			}
+		}
+	} else {
+		if actor.Role != TeamOwner || (role != TeamAdmin && role != TeamMemberRole) {
+			return ErrTeamAccess
+		}
+		if err := tx.Model(&m).Update("role", role).Error; err != nil {
+			return err
+		}
+	}
+	if role == "remove" || role == TeamMemberRole {
+		if err := tx.Where("team_id = ? AND inviter_id = ? AND kind = ?", t.ID, target, "invite").Delete(&TeamRequest{}).Error; err != nil {
+			return err
+		}
+	}
+	return t.event(tx, actor.UserID, target, role)
+}
+
+func protectTeamOwnerOnDelete(tx *gorm.DB, user int) error {
+	// Older databases and isolated user-only fixtures may not have the additive team tables yet.
+	if !tx.Migrator().HasTable(&Team{}) {
+		return nil
+	}
+	var count int64
+	if err := tx.Model(&Team{}).Where("owner_id = ? AND dissolved_at = 0", user).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return common.NewMessage("Transfer or dissolve your teams before deleting your account.")
+	}
+	return nil
+}
+func (s TeamSettings) Save(tx *gorm.DB, t *Team, actor int) error {
+	if err := s.validate(); err != nil {
+		return err
+	}
+	zone, err := time.LoadLocation(t.Timezone)
+	if err != nil {
+		return err
+	}
+	now := time.Now().In(zone)
+	for i, p := range []string{now.Format("2006-01-02"), now.Format("2006-01")} {
+		limit := s.DailyLimit
+		if i == 1 {
+			limit = s.MonthlyLimit
+		}
+		if limit == nil {
+			continue
+		}
+		var row TeamPeriod
+		err := tx.Where("team_id = ? AND period = ?", t.ID, p).First(&row).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if row.Spent+row.Reserved > *limit {
+			return ErrTeamFunds
+		}
+	}
+	if err := tx.Model(t).Updates(map[string]any{"name": s.Name, "description": s.Description, "daily_limit": s.DailyLimit, "monthly_limit": s.MonthlyLimit, "member_keys": s.MemberKeys}).Error; err != nil {
+		return err
+	}
+	return t.event(tx, actor, 0, "settings")
+}
+func (t *Team) ChangeOwnership(tx *gorm.DB, actor TeamMember, action string, target int) error {
+	now := time.Now()
+	if action == "accept" {
+		if t.NextOwnerID != actor.UserID || target != actor.UserID || t.TransferUntil <= now.Unix() {
+			return ErrTeamAccess
+		}
+		if err := tx.Model(&TeamMember{}).Where("team_id = ? AND user_id = ?", t.ID, t.OwnerID).Update("role", TeamAdmin).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&actor).Update("role", TeamOwner).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(t).Updates(map[string]any{"owner_id": actor.UserID, "next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+			return err
+		}
+	} else {
+		if actor.Role != TeamOwner {
+			return ErrTeamAccess
+		}
+		switch action {
+		case "transfer":
+			if target == actor.UserID {
+				return ErrTeamInput
+			}
+			if _, err := t.member(tx, target); err != nil {
+				return err
+			}
+			if err := tx.Model(t).Updates(map[string]any{"next_owner_id": target, "transfer_until": now.Add(24 * time.Hour).Unix()}).Error; err != nil {
+				return err
+			}
+		case "cancel":
+			if err := tx.Model(t).Updates(map[string]any{"next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+				return err
+			}
+		case "dissolve":
+			var orders int64
+			if err := tx.Model(&TopUp{}).Where("team_id = ? AND status = ?", t.ID, common.TopUpStatusPending).Count(&orders).Error; err != nil {
+				return err
+			}
+			if orders != 0 {
+				return ErrTeamInput
+			}
+			if t.Balance != 0 || t.Reserved != 0 {
+				return ErrTeamFunds
+			}
+			var count int64
+			if err := tx.Model(&TeamUsage{}).Where("team_id = ? AND state = ?", t.ID, "reserved").Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 0 {
+				return ErrTeamInput
+			}
+			if err := tx.Where("team_id = ?", t.ID).Delete(&TeamRequest{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(&TeamKey{}).Where("team_id = ?", t.ID).Update("enabled", false).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(t).Updates(map[string]any{"dissolved_at": now.Unix(), "link_hash": "", "link_expiry": 0, "next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+				return err
+			}
+		default:
+			return ErrTeamInput
+		}
+	}
+	return t.event(tx, actor.UserID, target, action)
+}

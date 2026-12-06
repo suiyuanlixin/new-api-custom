@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,12 +10,17 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/stripe/stripe-go/v81"
+	"github.com/stripe/stripe-go/v81/webhook"
+	waffoconfig "github.com/waffo-com/waffo-go/config"
+	"github.com/waffo-com/waffo-go/core"
 	"gorm.io/gorm"
 )
 
@@ -200,4 +206,123 @@ func TestStripeCreditedQuotaIncludesGroupRatio(t *testing.T) {
 
 	require.NoError(t, common.UpdateTopupGroupRatioByJSONString(`{"free":0}`))
 	assert.True(t, decimal.NewFromInt(500000).Equal(getStripeCreditedQuota(1, "free")))
+}
+
+// Definite rejection permits dissolution. Losing the checkout response must instead
+// preserve the order and let a signed payment notification credit exactly one team.
+func TestTeamCheckoutOutcomes(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	previousDB, stripeSecret, display, minTopUp := model.DB, setting.StripeApiSecret, operation_setting.GetGeneralSetting().QuotaDisplayType, setting.StripeMinTopUp
+	model.DB, setting.StripeApiSecret, operation_setting.GetGeneralSetting().QuotaDisplayType, setting.StripeMinTopUp = db, "", operation_setting.QuotaDisplayTypeUSD, 1
+	t.Cleanup(func() {
+		model.DB, setting.StripeApiSecret, operation_setting.GetGeneralSetting().QuotaDisplayType, setting.StripeMinTopUp = previousDB, stripeSecret, display, minTopUp
+		require.NoError(t, sqlDB.Close())
+	})
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Team{}, &model.TeamMember{}, &model.TeamUsage{}, &model.TeamKey{}, &model.TeamRequest{}, &model.TeamEntry{}, &model.TeamEvent{}, &model.TopUp{}, &model.SubscriptionOrder{}))
+	owner := model.User{Username: "failed-checkout", Status: common.UserStatusEnabled, Quota: 37, Group: common.DefaultGroup}
+	require.NoError(t, db.Create(&owner).Error)
+	team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Checkout"}, "UTC")
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/teams/1/billing/stripe/pay", nil)
+	c.Set("id", owner.Id)
+	c.Set("team_id", team.ID)
+	c.Set("team_group", common.DefaultGroup)
+	stripeAdaptor.RequestPay(c, &StripePayRequest{Amount: 1, PaymentMethod: model.PaymentMethodStripe})
+	require.Contains(t, w.Body.String(), "Failed to start payment")
+	var order model.TopUp
+	require.NoError(t, db.Where("team_id = ? AND user_id = ?", team.ID, owner.Id).Take(&order).Error)
+	assert.Equal(t, common.TopUpStatusFailed, order.Status)
+	require.NoError(t, model.TeamMutation(team.ID, owner.Id, []string{model.TeamOwner}, func(tx *gorm.DB, team *model.Team, m model.TeamMember) error {
+		return team.ChangeOwnership(tx, m, "dissolve", 0)
+	}))
+	var balance int
+	require.NoError(t, db.Model(&owner).Select("quota").Scan(&balance).Error)
+	assert.Equal(t, 37, balance)
+
+	confirmPaymentComplianceForTest(t)
+	oldHook, oldPrice := setting.StripeWebhookSecret, setting.StripePriceId
+	setting.StripeApiSecret, setting.StripeWebhookSecret, setting.StripePriceId = "sk_loopback", "local-test-webhook", "price_fixture"
+	oldBackend := stripe.GetBackend(stripe.APIBackend)
+	t.Cleanup(func() {
+		setting.StripeWebhookSecret, setting.StripePriceId = oldHook, oldPrice
+		stripe.SetBackend(stripe.APIBackend, oldBackend)
+	})
+	hooks := gin.New()
+	hooks.POST("/api/stripe/webhook", StripeWebhook)
+	notify := func(ref string) int {
+		payload := []byte(fmt.Sprintf(`{"type":"checkout.session.completed","data":{"object":{"client_reference_id":%q,"status":"complete","payment_status":"paid"}}}`, ref))
+		signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: setting.StripeWebhookSecret})
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", bytes.NewReader(payload))
+		req.Header.Set("Stripe-Signature", signed.Header)
+		hooks.ServeHTTP(w, req)
+		return w.Code
+	}
+	for _, before := range []bool{false, true} {
+		t.Run(fmt.Sprintf("webhook_before_disconnect=%t", before), func(t *testing.T) {
+			team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Indeterminate checkout"}, "UTC")
+			require.NoError(t, err)
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if before {
+					assert.Equal(t, http.StatusOK, notify(r.FormValue("client_reference_id")))
+				}
+				panic(http.ErrAbortHandler) // Accepted request, no response bytes.
+			}))
+			t.Cleanup(upstream.Close)
+			stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{URL: stripe.String(upstream.URL), MaxNetworkRetries: stripe.Int64(0)}))
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/billing/stripe/pay", nil)
+			c.Set("id", owner.Id)
+			c.Set("team_id", team.ID)
+			c.Set("team_group", common.DefaultGroup)
+			stripeAdaptor.RequestPay(c, &StripePayRequest{Amount: 1, PaymentMethod: model.PaymentMethodStripe})
+			require.Contains(t, w.Body.String(), "Failed to start payment")
+			var order model.TopUp
+			require.NoError(t, db.Where("team_id = ?", team.ID).Take(&order).Error)
+			if !before {
+				require.Equal(t, common.TopUpStatusPending, order.Status)
+				require.ErrorIs(t, model.TeamMutation(team.ID, owner.Id, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
+					return t.ChangeOwnership(tx, m, "dissolve", 0)
+				}), model.ErrTeamInput)
+				require.NoError(t, db.Model(team).Update("balance", common.MaxWalletQuota).Error)
+				require.Equal(t, http.StatusServiceUnavailable, notify(order.TradeNo), "a failed credit must not acknowledge a paid webhook")
+				require.NoError(t, db.Model(team).Update("balance", 0).Error)
+			}
+			require.Equal(t, http.StatusOK, notify(order.TradeNo))
+			require.Equal(t, http.StatusOK, notify(order.TradeNo))
+			require.NoError(t, db.First(&order, order.Id).Error)
+			assert.Equal(t, common.TopUpStatusSuccess, order.Status)
+			var entries []model.TeamEntry
+			require.NoError(t, db.Where("team_id = ?", team.ID).Find(&entries).Error)
+			require.Len(t, entries, 1)
+			require.NoError(t, db.First(team, team.ID).Error)
+			assert.Positive(t, team.Balance)
+			assert.Equal(t, entries[0].Amount, team.Balance)
+			require.NoError(t, db.Model(&owner).Select("quota").Scan(&balance).Error)
+			assert.Equal(t, 37, balance)
+		})
+	}
+	t.Run("Waffo non-terminal notifications do not close the order", func(t *testing.T) {
+		team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Waffo"}, "UTC")
+		require.NoError(t, err)
+		order := model.TopUp{TeamID: team.ID, UserId: owner.Id, TradeNo: "waffo-test", Amount: 1, PaymentProvider: model.PaymentProviderWaffo, Status: common.TopUpStatusPending}
+		require.NoError(t, order.Insert())
+		wh := core.NewWebhookHandler(&waffoconfig.WaffoConfig{})
+		for _, status := range []string{core.OrderStatusAuthorizationRequired, core.OrderStatusPayInProgress, core.OrderStatusPaySuccess, core.OrderStatusOrderClose} {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/waffo/webhook", nil)
+			handleWaffoPayment(c, wh, &core.PaymentNotificationResult{MerchantOrderID: order.TradeNo, OrderStatus: status})
+		}
+		require.NoError(t, db.First(&order, order.Id).Error)
+		assert.Equal(t, common.TopUpStatusSuccess, order.Status)
+		require.NoError(t, db.First(team, team.ID).Error)
+		assert.Equal(t, int(common.QuotaPerUnit), team.Balance)
+	})
 }

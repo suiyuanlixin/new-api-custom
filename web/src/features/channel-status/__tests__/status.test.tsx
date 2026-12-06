@@ -580,6 +580,25 @@ it('keeps the last successful monitor data visible instead of redirecting after 
   expect(redirect).not.toHaveBeenCalled()
 })
 
+it.each([401, 403])(
+  'discards previously visible monitors after a %i refresh',
+  async (status) => {
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({ data: { success: true, data: groups } })
+      .mockRejectedValueOnce({ response: { status } })
+      .mockRejectedValueOnce(new Error('offline'))
+    render(<ChannelStatus />, { wrapper: Wrapper })
+    await screen.findByRole('heading', { name: 'OpenAI primary' })
+    for (let i = 0; i < 2; i++) {
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+      await screen.findByText('Unable to load channel status')
+      expect(
+        screen.queryByRole('heading', { name: 'OpenAI primary' })
+      ).not.toBeInTheDocument()
+    }
+  }
+)
+
 it('disables refresh while the initial request is pending and enables it after loading', async () => {
   let resolveRequest!: (value: {
     data: { success: boolean; data: UptimeGroupResult[] }
@@ -1247,4 +1266,44 @@ it('keeps monitoring available when the optional catalog request fails', async (
     await screen.findByRole('heading', { name: 'OpenAI primary' })
   ).toBeVisible()
   expect(redirect).not.toHaveBeenCalled()
+})
+
+it('lists only explicitly affected routing groups when the same model has different probes', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        {
+          ...categoryWithGroups,
+          probes: [
+            {
+              monitorId: 1,
+              routingGroup: 'east',
+              model: 'shared-model',
+              status: 1,
+            },
+            {
+              monitorId: 2,
+              routingGroup: 'west',
+              model: 'shared-model',
+              status: 0,
+            },
+            {
+              monitorId: 3,
+              routingGroup: 'unknown-route',
+              model: 'other-model',
+              status: -1,
+            },
+          ],
+        },
+      ],
+    },
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Affected groups')).toBeVisible()
+  expect(within(alert).getAllByRole('listitem')).toHaveLength(1)
+  expect(within(alert).getByRole('listitem')).toHaveTextContent(
+    'west: shared-model'
+  )
 })

@@ -62,23 +62,27 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { GroupProbes } from '@/features/channel-status/group-probes'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
 import { AUTO_GROUP, DEFAULT_GROUP } from '@/lib/constants'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
+import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import {
   requireServerSuccess,
   translateServerText,
 } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   createApiKey,
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getTokenGroupStatus,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -88,7 +92,7 @@ import {
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from '../lib'
-import type { ApiKey } from '../types'
+import type { ApiKey, ApiKeyFormData } from '../types'
 import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
@@ -102,15 +106,28 @@ type ApiKeyMutateDrawerProps = {
   currentRow?: ApiKey
 }
 
-export function ApiKeysMutateDrawer({
+export function ApiKeysMutateDrawer(props: ApiKeyMutateDrawerProps) {
+  const { triggerRefresh } = useApiKeys()
+  return <WorkspaceKeyDrawer {...props} triggerRefresh={triggerRefresh} />
+}
+export function WorkspaceKeyDrawer({
   open,
   onOpenChange,
   currentRow,
-}: ApiKeyMutateDrawerProps) {
+  triggerRefresh,
+  team,
+}: ApiKeyMutateDrawerProps & {
+  triggerRefresh: () => void
+  team?: {
+    id: number
+    kindPicker: React.ReactNode
+    save: (data: ApiKeyFormData) => Promise<{ success: boolean }>
+  }
+}) {
+  const teamId = team?.id
   const { t } = useTranslation()
   const isUpdate = !!currentRow
   const currentRowId = currentRow?.id
-  const { triggerRefresh } = useApiKeys()
   const { status, loading: statusLoading } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -119,10 +136,26 @@ export function ApiKeysMutateDrawer({
   )
   const defaultUseAutoGroup = status?.default_use_auto_group === true
 
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const showProbes =
+    !!status &&
+    parseHeaderNavModulesFromStatus(status as Record<string, unknown>)
+      .channelStatus.enabled
+  const probeQuery = useQuery({
+    queryKey: ['token-group-status', userId, teamId ?? 'personal'],
+    enabled: open && showProbes,
+    queryFn: async () =>
+      requireServerSuccess(await getTokenGroupStatus(teamId)).data,
+    staleTime: 60_000,
+    refetchInterval: open ? 60_000 : false,
+    retry: false,
+    meta: { errorToast: false, errorRedirect: false },
+  })
+  const probeData = probeQuery.isError ? undefined : probeQuery.data
   // Fetch models
   const { data: modelsData } = useQuery({
-    queryKey: ['user-models'],
-    queryFn: async () => requireServerSuccess(await getUserModels()),
+    queryKey: ['user-models', userId, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getUserModels(teamId)),
     enabled: open,
     staleTime: 0,
   })
@@ -133,8 +166,8 @@ export function ApiKeysMutateDrawer({
     isFetched: groupsFetched,
     isFetching: groupsFetching,
   } = useQuery({
-    queryKey: ['user-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
+    queryKey: ['user-groups', userId, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getUserGroups(teamId)),
     enabled: open,
     staleTime: 0,
   })
@@ -144,10 +177,10 @@ export function ApiKeysMutateDrawer({
     isFetched: apiKeyFetched,
     isFetching: apiKeyFetching,
   } = useQuery({
-    queryKey: ['api-key', currentRowId],
+    queryKey: ['api-key', userId, teamId ?? 'personal', currentRowId],
     queryFn: async () =>
       requireServerSuccess(await getApiKey(currentRowId ?? 0)),
-    enabled: open && isUpdate && currentRowId !== undefined,
+    enabled: !teamId && open && isUpdate && currentRowId !== undefined,
     staleTime: 0,
   })
 
@@ -156,8 +189,8 @@ export function ApiKeysMutateDrawer({
     isFetched: autoGroupsFetched,
     isFetching: autoGroupsFetching,
   } = useQuery({
-    queryKey: ['token-auto-groups'],
-    queryFn: async () => requireServerSuccess(await getTokenAutoGroups()),
+    queryKey: ['token-auto-groups', userId, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getTokenAutoGroups(teamId)),
     enabled: open,
     staleTime: 0,
   })
@@ -169,14 +202,25 @@ export function ApiKeysMutateDrawer({
         let description = key
         if (key === AUTO_GROUP) description = info.desc ?? ''
         else if (info.desc) description = translateServerText(t, info.desc)
+        let probeSummary: string | undefined
+        if (showProbes && key !== AUTO_GROUP && probeData) {
+          const states = Object.values(probeData[key] ?? {})
+          probeSummary = states.length
+            ? t('Monitored: {{total}} · Down: {{down}}', {
+                total: states.length,
+                down: states.filter((v) => v === 0).length,
+              })
+            : t('Not monitored')
+        }
         return {
           value: key,
           label: key === AUTO_GROUP ? 'Auto' : key,
           desc: description,
+          probeSummary,
           ratio: info.ratio,
         }
       }),
-    [groupsData, t]
+    [groupsData, t, showProbes, probeData]
   )
   const backendHasAuto = groups.some((g) => g.value === AUTO_GROUP)
   const availableAutoGroupNames = useMemo(
@@ -229,16 +273,17 @@ export function ApiKeysMutateDrawer({
     ) {
       return
     }
-    if (isUpdate && (!apiKeyFetched || apiKeyFetching)) return
+    if (!teamId && isUpdate && (!apiKeyFetched || apiKeyFetching)) return
     if (!isUpdate && statusLoading) return
 
     const target = isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
     if (initializedTarget === target) return
     if (isUpdate && currentRow) {
-      if (apiKeyData?.success && apiKeyData.data) {
+      const details = teamId ? currentRow : apiKeyData?.data
+      if (details) {
         form.reset(
           transformApiKeyToFormDefaults(
-            apiKeyData.data,
+            details,
             availableAutoGroupNames,
             maxAutoGroups
           )
@@ -259,6 +304,7 @@ export function ApiKeysMutateDrawer({
     defaultUseAutoGroup,
     statusLoading,
     backendHasAuto,
+    teamId,
     groupsFetched,
     groupsFetching,
     autoGroupsFetched,
@@ -300,10 +346,12 @@ export function ApiKeysMutateDrawer({
       const basePayload = transformFormDataToPayload(data)
 
       if (isUpdate && currentRow) {
-        const result = await updateApiKey({
-          ...basePayload,
-          id: currentRow.id,
-        })
+        const result = team
+          ? await team.save(basePayload)
+          : await updateApiKey({
+              ...basePayload,
+              id: currentRow.id,
+            })
         if (result.success) {
           toast.success(t(SUCCESS_MESSAGES.API_KEY_UPDATED))
           onOpenChange(false)
@@ -317,13 +365,16 @@ export function ApiKeysMutateDrawer({
         let successCount = 0
 
         for (let i = 0; i < count; i++) {
-          const result = await createApiKey({
+          const payload = {
             ...basePayload,
             name:
               i === 0 && data.name
                 ? data.name
                 : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`,
-          })
+          }
+          const result = team
+            ? await team.save(payload)
+            : await createApiKey(payload)
           if (result.success) {
             successCount++
           } else {
@@ -375,6 +426,10 @@ export function ApiKeysMutateDrawer({
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
+  const selectedAutoGroups = form.watch('auto_groups')
+  const autoProbes =
+    autoGroupsMode === 'inherit' ? globalAutoGroups : (selectedAutoGroups ?? [])
+  const displayedProbeGroups = selectedGroup ? [selectedGroup] : []
   const unlimitedQuota = form.watch('unlimited_quota')
 
   return (
@@ -421,6 +476,7 @@ export function ApiKeysMutateDrawer({
                 )}
               />
 
+              {team?.kindPicker}
               <FormField
                 control={form.control}
                 name='group'
@@ -451,6 +507,17 @@ export function ApiKeysMutateDrawer({
                 )}
               />
 
+              {showProbes && (
+                <GroupProbes
+                  groups={
+                    selectedGroup === AUTO_GROUP
+                      ? autoProbes
+                      : displayedProbeGroups
+                  }
+                  data={probeData}
+                  loading={probeQuery.isPending}
+                />
+              )}
               {selectedGroup === AUTO_GROUP && (
                 <FormField
                   control={form.control}
@@ -751,30 +818,32 @@ export function ApiKeysMutateDrawer({
                       )}
                     />
 
-                    <FormField
-                      control={form.control}
-                      name='allow_user_quota_query'
-                      render={({ field }) => (
-                        <FormItem className={sideDrawerSwitchItemClassName()}>
-                          <div className='flex flex-col gap-0.5'>
-                            <FormLabel className='text-sm'>
-                              {t('Allow querying user quota')}
-                            </FormLabel>
-                            <FormDescription className='text-xs'>
-                              {t(
-                                "When enabled, this API key can be used to check your account's remaining and used quota."
-                              )}
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
+                    {!team && (
+                      <FormField
+                        control={form.control}
+                        name='allow_user_quota_query'
+                        render={({ field }) => (
+                          <FormItem className={sideDrawerSwitchItemClassName()}>
+                            <div className='flex flex-col gap-0.5'>
+                              <FormLabel className='text-sm'>
+                                {t('Allow querying user quota')}
+                              </FormLabel>
+                              <FormDescription className='text-xs'>
+                                {t(
+                                  "When enabled, this API key can be used to check your account's remaining and used quota."
+                                )}
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
                 </CollapsibleContent>
               </SideDrawerSection>

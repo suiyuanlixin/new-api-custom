@@ -23,6 +23,7 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 - `tokenkit/` is an independent Go module for text and image token counting and estimation; request parsing, file loading, and billing stay in the host.
 - `pluginkit/` is an independent Go module for the plugin API v1 contract, its documents, the plugin utilities and the moejs execution layer; `pkg/jsplugin/` keeps the registry, routing and CLI and re-exports pluginkit's names.
 - JavaScript task plugins live in `plugins/tasks/`, run through `pluginkit/` and `pkg/jsplugin/`, and integrate with host task polling and settlement.
+- A team workspace is a separate payer, not its owner's account. Team management requires a browser session; do not route team keys, orders, refunds, logs, or async task settlement through personal accounts. Check the team and actor server-side. Reserve a proven maximum before forwarding: estimates and available balances are not hard bounds. Test with `TestTeamWorkspaceAccounting` and `TestTeamRelayPayerIsolation` when changing these paths.
 - `web/` is the React frontend (see `web/AGENTS.md`); `electron/` is the desktop wrapper.
 
 ## Internationalization (i18n)

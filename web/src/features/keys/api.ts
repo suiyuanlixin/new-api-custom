@@ -62,10 +62,12 @@ export async function getApiKey(id: number): Promise<ApiResponse<ApiKey>> {
 }
 
 // Get the current user's global Auto order and the per-token selection limit.
-export async function getTokenAutoGroups(): Promise<
-  ApiResponse<TokenAutoGroupsConfig>
-> {
-  const res = await api.get('/api/token/auto-groups')
+export async function getTokenAutoGroups(
+  teamId?: number
+): Promise<ApiResponse<TokenAutoGroupsConfig>> {
+  const res = await api.get(
+    teamId ? `/api/teams/${teamId}/auto-groups` : '/api/token/auto-groups'
+  )
   return res.data
 }
 
@@ -123,5 +125,12 @@ export async function fetchTokenKeysBatch(ids: number[]): Promise<{
   data?: { keys: Record<number, string> }
 }> {
   const res = await api.post('/api/token/batch/keys', { ids })
+  return res.data
+}
+
+export async function getTokenGroupStatus(teamId?: number) {
+  const res = await api.get<
+    ApiResponse<Record<string, Record<string, number>>>
+  >(teamId ? `/api/teams/${teamId}/group-status` : '/api/token/group-status')
   return res.data
 }

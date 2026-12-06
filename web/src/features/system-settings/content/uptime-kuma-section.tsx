@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -49,6 +49,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
@@ -59,6 +60,8 @@ type UptimeKumaGroup = {
   categoryName: string
   url: string
   slug: string
+  public?: boolean
+  bindings?: { monitorId: number; routingGroup: string; model: string }[]
 }
 
 type UptimeKumaSectionProps = {
@@ -67,6 +70,16 @@ type UptimeKumaSectionProps = {
 
 const createUptimeKumaSchema = (t: (key: string) => string) =>
   z.object({
+    public: z.boolean(),
+    bindings: z
+      .array(
+        z.object({
+          monitorId: z.number().int().positive(),
+          routingGroup: z.string().trim().min(1).max(64),
+          model: z.string().trim().min(1).max(255),
+        })
+      )
+      .max(512),
     categoryName: z
       .string()
       .min(1, { error: t('Category name is required') })
@@ -105,9 +118,12 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       categoryName: '',
       url: '',
       slug: '',
+      public: false,
+      bindings: [],
     },
   })
 
+  const bindings = useFieldArray({ control: form.control, name: 'bindings' })
   useEffect(() => {
     try {
       const parsed = JSON.parse(data || '[]')
@@ -130,6 +146,8 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       categoryName: '',
       url: '',
       slug: '',
+      public: false,
+      bindings: [],
     })
     setShowDialog(true)
   }
@@ -140,6 +158,8 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       categoryName: group.categoryName,
       url: group.url,
       slug: group.slug,
+      public: group.public === true,
+      bindings: group.bindings ?? [],
     })
     setShowDialog(true)
   }
@@ -403,6 +423,99 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name='public'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Publish this status page')}</FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Only published sources appear on the status page and in key forms.'
+                    )}
+                  </FormDescription>
+                </FormItem>
+              )}
+            />
+            <fieldset className='space-y-3'>
+              <legend className='text-sm font-medium'>
+                {t('Probe bindings')}
+              </legend>
+              {bindings.fields.map((entry, i) => (
+                <div key={entry.id} className='grid gap-2 sm:grid-cols-2'>
+                  <FormField
+                    control={form.control}
+                    name={`bindings.${i}.monitorId`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Kuma monitor ID')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type='number'
+                            min='1'
+                            {...field}
+                            value={field.value || ''}
+                            onChange={(e) =>
+                              field.onChange(Number(e.target.value))
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`bindings.${i}.routingGroup`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Routing group')}</FormLabel>
+                        <FormControl>
+                          <Input {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`bindings.${i}.model`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Model')}</FormLabel>
+                        <FormControl>
+                          <Input {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button
+                    variant='outline'
+                    type='button'
+                    className='self-end'
+                    onClick={() => bindings.remove(i)}
+                  >
+                    {t('Remove')}
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() =>
+                  bindings.append({ monitorId: 0, routingGroup: '', model: '' })
+                }
+              >
+                {t('Add probe binding')}
+              </Button>
+            </fieldset>
           </form>
         </Form>
       </Dialog>

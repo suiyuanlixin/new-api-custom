@@ -114,7 +114,7 @@ export function TicketList({
         cell: ({ row }) => (
           <Link
             className='text-foreground hover:text-primary block max-w-[32rem] truncate font-medium underline-offset-4 hover:underline'
-            to={admin ? '/manage-tickets' : '/tickets'}
+            {...client.route}
             search={{ ticket: row.original.id }}
           >
             {row.original.title}
@@ -136,7 +136,7 @@ export function TicketList({
         cell: ({ row }) => formatTimestamp(row.original.updated_at),
       },
     ],
-    [admin, t]
+    [admin, client.route, t]
   )
   const { table } = useDataTable({
     columns,

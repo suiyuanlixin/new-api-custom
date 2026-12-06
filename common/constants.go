@@ -286,3 +286,7 @@ const (
 	TopUpStatusFailed  = "failed"
 	TopUpStatusExpired = "expired"
 )
+
+// Team collaboration can be enabled independently of relay and payments.
+var TeamRelayEnabled bool
+var TeamWorkspacesEnabled bool

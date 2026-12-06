@@ -37,5 +37,33 @@ const SIDEBAR_VIEWS: readonly SidebarView[] = [SYSTEM_SETTINGS_VIEW]
  *          navigation should be displayed.
  */
 export function resolveSidebarView(pathname: string): SidebarView | null {
+  const team = /^\/teams\/([1-9]\d*)\//.exec(pathname)
+  if (team) {
+    const root = `/teams/${team[1]}/`
+    return {
+      id: `team-${team[1]}`,
+      pathPattern: /^\/teams\//,
+      parent: { to: '/workspaces', label: 'Workspaces' },
+      getNavGroups: (t) => [
+        {
+          id: 'team',
+          title: t('Team'),
+          items: [
+            { title: t('Overview'), url: `${root}overview` },
+            { title: t('Dashboard'), url: `${root}analytics` },
+            { title: t('API Keys'), url: `${root}keys` },
+            { title: t('Playground'), url: `${root}playground` },
+            { title: t('Usage Logs'), url: `${root}logs` },
+            { title: t('Task Logs'), url: `${root}tasks` },
+            { title: t('Audit Logs'), url: `${root}audit` },
+            { title: t('Team members'), url: `${root}members` },
+            { title: t('Wallet'), url: `${root}wallet` },
+            { title: t('Team tickets'), url: `${root}tickets` },
+            { title: t('Team settings'), url: `${root}settings` },
+          ],
+        },
+      ],
+    }
+  }
   return SIDEBAR_VIEWS.find((view) => view.pathPattern.test(pathname)) ?? null
 }

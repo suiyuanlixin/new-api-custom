@@ -111,6 +111,8 @@ func (m Properties) Value() (driver.Value, error) {
 }
 
 type TaskPrivateData struct {
+	TeamID         int    `json:"team_id,omitempty"`
+	TeamRequest    string `json:"team_request,omitempty"`
 	Key            string `json:"key,omitempty"`
 	UpstreamTaskID string `json:"upstream_task_id,omitempty"` // 上游真实 task ID
 	ResultURL      string `json:"result_url,omitempty"`       // 任务成功后的结果 URL（视频地址等）
@@ -242,7 +244,7 @@ func (p TaskPrivateData) Value() (driver.Value, error) {
 		// The submit presenter and report still have the in-memory result.
 		p.ResultURL = ""
 	}
-	if p.Key == "" && p.UpstreamTaskID == "" && p.ResultURL == "" &&
+	if p.TeamID == 0 && p.TeamRequest == "" && p.Key == "" && p.UpstreamTaskID == "" && p.ResultURL == "" &&
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.NodeName == "" && p.BillingContext == nil &&
 		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
@@ -534,6 +536,28 @@ func (Task *Task) Insert() error {
 // while the in-memory task keeps its values for presentation.
 func (Task *Task) InsertWithContext(ctx context.Context, omitColumns ...string) error {
 	tx := DB.WithContext(ctx)
+	if Task.PrivateData.TeamID != 0 {
+		return tx.Transaction(func(db *gorm.DB) error {
+			if Task.UserId >= 0 || Task.TaskID == "" {
+				return ErrTeamInput
+			}
+			var team Team
+			if err := lockForUpdate(db).Select("id").First(&team, "id = ? AND dissolved_at = 0", Task.PrivateData.TeamID).Error; err != nil {
+				return err
+			}
+			r := db.Model(&TeamUsage{}).Where("team_id = ? AND request_id = ? AND key_id = ? AND state = ? AND task_id = ?", Task.PrivateData.TeamID, Task.PrivateData.TeamRequest, -Task.UserId, "reserved", "").Update("task_id", Task.TaskID)
+			if r.Error != nil {
+				return r.Error
+			}
+			if r.RowsAffected != 1 {
+				return ErrTeamInput
+			}
+			if err := db.Omit(omitColumns...).Create(Task).Error; err != nil {
+				return err
+			}
+			return Task.settleTerminalTeamUsage(db)
+		})
+	}
 	if len(omitColumns) > 0 {
 		tx = tx.Omit(omitColumns...)
 	}
@@ -598,6 +622,21 @@ func (t *Task) UpdateQuota() error {
 // falls back to INSERT ON CONFLICT when the WHERE-guarded UPDATE matches
 // zero rows, which silently bypasses the CAS guard.
 func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
+	if t.PrivateData.TeamID != 0 && (t.Status == TaskStatusSuccess || t.Status == TaskStatusFailure) {
+		var won bool
+		err := DB.Transaction(func(tx *gorm.DB) error {
+			r := tx.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
+			if r.Error != nil {
+				return r.Error
+			}
+			won = r.RowsAffected == 1
+			if !won {
+				return nil
+			}
+			return t.settleTerminalTeamUsage(tx)
+		})
+		return won && err == nil, err
+	}
 	result := DB.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
 	if result.Error != nil {
 		return false, result.Error
@@ -613,6 +652,26 @@ func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
 func TaskBulkUpdateByID(ids []int64, params map[string]any) error {
 	if len(ids) == 0 {
 		return nil
+	}
+	if params["status"] == "FAILURE" {
+		return DB.Transaction(func(tx *gorm.DB) error {
+			var tasks []Task
+			if err := lockForUpdate(tx).Where("id IN ? AND user_id < 0 AND status NOT IN ?", ids, []TaskStatus{TaskStatusSuccess, TaskStatusFailure}).Find(&tasks).Error; err != nil {
+				return err
+			}
+			for _, task := range tasks {
+				if task.PrivateData.TeamID == 0 {
+					return ErrTeamInput
+				}
+				if err := tx.Model(&task).Updates(params).Error; err != nil {
+					return err
+				}
+				if err := settleTeamCall(tx, task.PrivateData.TeamID, task.PrivateData.TeamRequest, 0, true); err != nil {
+					return err
+				}
+			}
+			return tx.Model(&Task{}).Where("id IN ? AND user_id >= 0", ids).Updates(params).Error
+		})
 	}
 	return DB.Model(&Task{}).
 		Where("id in (?)", ids).
@@ -699,4 +758,14 @@ func (t *Task) ToOpenAIVideo() *dto.OpenAIVideo {
 		}
 	}
 	return openAIVideo
+}
+
+func (t *Task) settleTerminalTeamUsage(tx *gorm.DB) error {
+	switch t.Status {
+	case TaskStatusFailure:
+		return settleTeamCall(tx, t.PrivateData.TeamID, t.PrivateData.TeamRequest, 0, true)
+	case TaskStatusSuccess:
+		return settleTeamCall(tx, t.PrivateData.TeamID, t.PrivateData.TeamRequest, t.Quota, false)
+	}
+	return nil
 }

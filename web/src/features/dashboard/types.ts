@@ -187,6 +187,12 @@ export interface UptimeHeartbeat {
 }
 
 export interface UptimeGroupResult {
+  probes?: {
+    monitorId: number
+    routingGroup: string
+    model: string
+    status: number
+  }[]
   categoryName: string
   pageTitle?: string
   groups?: UptimeMonitorGroup[]

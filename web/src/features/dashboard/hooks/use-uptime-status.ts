@@ -18,17 +18,29 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorStatus,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getUptimeStatus } from '../api'
 
 // The full channel-status page uses this cached query while it is open.
-// The backend fetches Kuma on demand and does not provide a cached snapshot.
+// A denied refresh must discard the last snapshot, even if the next refresh is offline.
 export function useUptimeStatus(autoRefresh = false) {
+  const viewer = useAuthStore((s) => s.auth.user?.id)
   return useQuery({
-    queryKey: ['uptime-status'],
-    queryFn: async () =>
-      requireServerSuccess(await getUptimeStatus()).data ?? [],
+    queryKey: ['uptime-status', viewer ?? 'public'],
+    queryFn: async () => {
+      try {
+        return requireServerSuccess(await getUptimeStatus()).data ?? []
+      } catch (error) {
+        const status = getServerErrorStatus(error)
+        if (status === 401 || status === 403) return null
+        throw error
+      }
+    },
     staleTime: 60_000,
     refetchInterval: autoRefresh ? 60_000 : false,
     refetchIntervalInBackground: false,

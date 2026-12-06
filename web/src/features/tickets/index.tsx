@@ -40,7 +40,7 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
   const cache = useQueryClient()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
-  const allowed = props.scope === 'self' || canManageTickets(user)
+  const allowed = props.scope !== 'admin' || canManageTickets(user)
   useEffect(() => {
     if (!allowed) {
       cache.removeQueries({ queryKey: ['tickets', user?.id, 'admin'] })
@@ -60,9 +60,11 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
   return (
     <SectionPageLayout fixedContent>
       <SectionPageLayout.Title>
-        {props.scope === 'self' ? t('My tickets') : t('Ticket management')}
+        {typeof props.scope === 'number'
+          ? t('Team tickets')
+          : t({ self: 'My tickets', admin: 'Ticket management' }[props.scope])}
       </SectionPageLayout.Title>
-      {props.scope === 'self' && (
+      {props.scope !== 'admin' && (
         <SectionPageLayout.Actions>
           <Button onClick={openCreate}>
             <Plus />
@@ -76,7 +78,7 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
           client={client}
           onCreate={openCreate}
         />
-        {creating && props.scope === 'self' && (
+        {creating && props.scope !== 'admin' && (
           <Dialog
             open
             onOpenChange={setCreating}
@@ -95,7 +97,7 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
                 setCreating(false)
                 void client.refresh()
                 await navigate({
-                  to: '/tickets',
+                  ...client.route,
                   search: { ticket: result.id },
                 })
               }}

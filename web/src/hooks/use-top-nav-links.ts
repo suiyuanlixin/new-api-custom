@@ -76,6 +76,14 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Model Square'), href: '/pricing', requiresAuth })
   }
 
+  if (modules.channelStatus.enabled) {
+    links.push({
+      title: t('Channel status'),
+      href: '/channel-status',
+      requiresAuth: modules.channelStatus.requireAuth && !isAuthed,
+    })
+  }
+
   // Rankings
   const rankings = modules?.rankings
   if (rankings && typeof rankings === 'object' && rankings.enabled) {

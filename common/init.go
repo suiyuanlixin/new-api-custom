@@ -202,6 +202,15 @@ func initConstantEnv() {
 	constant.AzureDefaultAPIVersion = GetEnvOrDefaultString("AZURE_DEFAULT_API_VERSION", "2025-04-01-preview")
 	constant.NotifyLimitCount = GetEnvOrDefault("NOTIFY_LIMIT_COUNT", 2)
 	constant.NotificationLimitDurationMinute = positiveUserSessionEnv("NOTIFICATION_LIMIT_DURATION_MINUTE", 10)
+	TeamWorkspacesEnabled = GetEnvOrDefaultBool("TEAM_WORKSPACES_ENABLED", false)
+	if TeamWorkspacesEnabled {
+		// Never encrypt stored team credentials with the per-process random fallback.
+		secret := GetEnvOrDefaultString("CRYPTO_SECRET", os.Getenv("SESSION_SECRET"))
+		if len(strings.TrimSpace(secret)) < 32 {
+			log.Fatal(LogText("Team workspaces require a persistent CRYPTO_SECRET or SESSION_SECRET of at least 32 bytes to encrypt API keys."))
+		}
+	}
+	TeamRelayEnabled = TeamWorkspacesEnabled && GetEnvOrDefaultBool("TEAM_RELAY_ENABLED", false)
 	// GenerateDefaultToken 是否生成初始令牌，默认关闭。
 	constant.GenerateDefaultToken = GetEnvOrDefaultBool("GENERATE_DEFAULT_TOKEN", false)
 	// 是否启用错误日志

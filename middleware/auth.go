@@ -586,6 +586,51 @@ func TokenAuth() func(c *gin.Context) {
 			parts = strings.Split(key, "-")
 			key = parts[0]
 		}
+		if strings.HasPrefix(key, "tm_") {
+			// Only transports with a verified team settlement path are admitted. Never fall through to a personal token.
+			if !common.TeamWorkspacesEnabled || !common.TeamRelayEnabled || len(parts) != 1 {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
+			isTask := c.FullPath() == "/v1/tasks/:key" && (c.Request.Method == "POST" || c.Request.Method == "GET")
+			if !isTask && (c.Request.Method != "POST" || (c.Request.URL.Path != "/v1/chat/completions" && c.Request.URL.Path != "/v1/embeddings")) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, "team.unsupported_transport"))
+				return
+			}
+			k, t, err := model.AuthenticateTeamKey(key)
+			if err != nil {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
+			if !service.GroupInUserUsableGroups(t.PricingGroup, k.RoutingGroup) || (k.RoutingGroup != common.AutoGroup && !ratio_setting.ContainsGroupRatio(k.RoutingGroup)) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": k.RoutingGroup}))
+				return
+			}
+			if k.AllowIPs != "" && !common.IsIpInCIDRList(net.ParseIP(c.ClientIP()), strings.Fields(k.AllowIPs)) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenIPNotAllowed), types.ErrorCodeAccessDenied)
+				return
+			}
+			if k.Models != "" {
+				limit := (&model.Token{ModelLimits: k.Models}).GetModelLimitsMap()
+				c.Set("token_model_limit_enabled", true)
+				c.Set("token_model_limit", limit)
+			}
+			if len(k.AutoGroups) > 0 {
+				common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, k.AutoGroups)
+			}
+			common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, k.CrossGroupRetry)
+			// Negative IDs namespace internal request/rate-limit identities; never load a personal user or token row with them.
+			c.Set("id", -k.ID)
+			c.Set("token_id", -k.ID)
+			c.Set("token_name", k.Name)
+			c.Set("team_id", t.ID)
+			c.Set("team_key_id", k.ID)
+			common.SetContextKey(c, constant.ContextKeyUserGroup, t.PricingGroup)
+			common.SetContextKey(c, constant.ContextKeyTokenGroup, k.RoutingGroup)
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, k.RoutingGroup)
+			c.Next()
+			return
+		}
 		token, err := model.ValidateUserToken(key)
 		if token != nil {
 			id := c.GetInt("id")

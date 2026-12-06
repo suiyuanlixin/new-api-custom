@@ -48,21 +48,25 @@ export async function getSelf() {
   return res.data
 }
 
-export async function getUserModels(): Promise<{
+export async function getUserModels(teamId?: number): Promise<{
   success: boolean
   message?: string
   data?: string[]
 }> {
-  const res = await api.get('/api/user/models')
+  const res = await api.get(
+    teamId ? `/api/teams/${teamId}/models` : '/api/user/models'
+  )
   return res.data
 }
 
-export async function getUserGroups(): Promise<{
+export async function getUserGroups(teamId?: number): Promise<{
   success: boolean
   message?: string
   data?: Record<string, { desc: string; ratio: number | string }>
 }> {
-  const res = await api.get('/api/user/self/groups')
+  const res = await api.get(
+    teamId ? `/api/teams/${teamId}/groups` : '/api/user/self/groups'
+  )
   return res.data
 }
 

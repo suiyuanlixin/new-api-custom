@@ -2,6 +2,7 @@ package router
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +29,7 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -41,6 +44,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
+	"gorm.io/gorm"
 )
 
 const (
@@ -148,6 +152,7 @@ func newRelayHarness(t *testing.T) *relayHarness {
 	require.NoError(t, model.DB.Create(&token).Error)
 	engine := gin.New()
 	SetRelayRouter(engine)
+	SetTaskRouter(engine)
 	SetTaskPluginProtocolRouter(engine)
 	harness := &relayHarness{upstream: newFakeUpstream(t), userID: user.Id, tokenID: token.Id}
 	harness.gateway = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2302,4 +2307,207 @@ export function ingress(ctx, req) {
 	var task model.Midjourney
 	require.NoError(t, model.DB.Order("id DESC").First(&task).Error)
 	assert.Equal(t, "mail [email] a cat", task.Prompt)
+}
+
+// Drive the real token middleware, distributor, relay, poller and ledger against a loopback provider.
+func TestTeamRelayPayerIsolation(t *testing.T) {
+	h := newRelayHarness(t)
+	oldTeams, oldRelay, oldRetry := common.TeamWorkspacesEnabled, common.TeamRelayEnabled, common.RetryTimes
+	common.TeamWorkspacesEnabled, common.TeamRelayEnabled, common.RetryTimes = true, true, 0
+	t.Cleanup(func() {
+		common.TeamWorkspacesEnabled, common.TeamRelayEnabled, common.RetryTimes = oldTeams, oldRelay, oldRetry
+	})
+	db := model.DB
+	if dsn := os.Getenv("TEAM_TEST_LOG_DSN"); dsn != "" {
+		t.Setenv("LOG_SQL_DSN", dsn)
+		previousMaster := common.IsMasterNode
+		common.IsMasterNode = true
+		t.Cleanup(func() { common.IsMasterNode = previousMaster })
+		require.NoError(t, model.InitLogDB())
+		common.IsMasterNode = previousMaster
+		var v string
+		require.NoError(t, model.LOG_DB.Raw("SELECT version()").Scan(&v).Error)
+		t.Log("separate log database:", v)
+		t.Cleanup(func() {
+			sqlDB, err := model.LOG_DB.DB()
+			require.NoError(t, err)
+			require.NoError(t, sqlDB.Close())
+			model.LOG_DB = db
+		})
+	}
+	require.NoError(t, db.AutoMigrate(&model.Team{}, &model.TeamMember{}, &model.TeamKey{}, &model.TeamUsage{}, &model.TeamPeriod{}, &model.TeamEntry{}, &model.TeamEvent{}))
+	team, err := model.CreateTeam(h.userID, model.TeamSettings{Name: "relay"}, "UTC")
+	require.NoError(t, err)
+	const initial = common.MaxQuota + 10000000
+	require.NoError(t, db.Model(team).Update("balance", initial).Error)
+	issue := func(id int, name string) (model.TeamKey, string) {
+		t.Helper()
+		var key model.TeamKey
+		var raw string
+		require.NoError(t, model.TeamMutation(id, h.userID, nil, func(tx *gorm.DB, tm *model.Team, m model.TeamMember) error {
+			if err := tm.CreateKey(tx, m, name, "member", common.DefaultGroup, 0, model.TeamKeyPolicy{}); err != nil {
+				return err
+			}
+			if err := tx.Where("team_id=? AND name=?", id, name).First(&key).Error; err != nil {
+				return err
+			}
+			var err error
+			raw, err = tm.ReadKey(tx, m, key.ID)
+			return err
+		}))
+		return key, raw
+	}
+	key, raw := issue(team.ID, "main")
+	_, second := issue(team.ID, "other")
+	foreign, err := model.CreateTeam(h.userID, model.TeamSettings{Name: "foreign"}, "UTC")
+	require.NoError(t, err)
+	_, outsider := issue(foreign.ID, "foreign")
+	send := func(method, path, body, credential string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, h.gateway.URL+path, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+credential)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer res.Body.Close()
+		b, err := io.ReadAll(res.Body)
+		require.NoError(t, err)
+		h.waitIdle(t)
+		return res.StatusCode, string(b)
+	}
+	var logs int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Count(&logs).Error)
+	h.install(t, h.newChannel(constant.ChannelTypeOpenAI, "fixture"))
+	const route = "/v1/chat/completions"
+	code, _ := send("POST", "/v1/responses", relayTestBody, raw)
+	require.Equal(t, 403, code)
+	code, _ = send("POST", route, relayTestBody, outsider)
+	require.Equal(t, 403, code)
+	require.Empty(t, h.upstream.captured())
+	code, body := send("POST", route, relayTestBody, raw)
+	require.Equal(t, 200, code, body)
+	require.Contains(t, body, "chat.completion")
+	code, body = send("POST", route, strings.Replace(relayTestBody, `"max_tokens"`, `"stream":true,"max_tokens"`, 1), raw)
+	require.Equal(t, 200, code, body)
+	require.Contains(t, body, "[DONE]")
+	var usage []model.TeamUsage
+	require.NoError(t, db.Where("team_id = ?", team.ID).Order("id").Find(&usage).Error)
+	require.Len(t, usage, 2)
+	require.Positive(t, usage[0].Charge)
+	assert.Equal(t, usage[0].Charge, usage[1].Charge)
+	for _, u := range usage {
+		require.NotNil(t, u.PromptTokens)
+		assert.Equal(t, 1000, *u.PromptTokens)
+		require.NotNil(t, u.CompletionTokens)
+		assert.Equal(t, 2000, *u.CompletionTokens)
+	}
+	h.upstream.reset()
+	h.upstream.respond = respondWith(503, "application/json", `{"error":{"message":"busy"}}`)
+	code, _ = send("POST", route, relayTestBody, raw)
+	require.GreaterOrEqual(t, code, 400)
+	common.RetryTimes = 1
+	backup := h.newChannel(constant.ChannelTypeOpenAI, "backup")
+	require.NoError(t, backup.Insert())
+	model.InitChannelCache()
+	h.upstream.reset()
+	h.upstream.respond = func(w http.ResponseWriter, n int, r capturedRequest) {
+		if n == 1 {
+			w.WriteHeader(503)
+			_, _ = io.WriteString(w, `{"error":{"message":"busy"}}`)
+			return
+		}
+		writeChat(w, r)
+	}
+	code, body = send("POST", route, relayTestBody, raw)
+	require.Equal(t, 200, code, body)
+	require.Len(t, h.upstream.captured(), 2)
+	common.RetryTimes = 0
+	oldLimit := constant.TaskQueryLimit
+	constant.TaskQueryLimit = 10
+	t.Cleanup(func() { constant.TaskQueryLimit = oldLimit })
+	oldAdaptor := service.GetTaskAdaptorFunc
+	service.GetTaskAdaptorFunc = func(p constant.TaskPlatform) service.TaskPollingAdaptor { return relay.GetTaskAdaptor(p) }
+	t.Cleanup(func() { service.GetTaskAdaptorFunc = oldAdaptor })
+	registerRelayPlugin(t, `export const meta={apiVersion:1,key:"team-task",name:"Team fixture",version:"1.0.0",author:{name:"Test"},models:["`+relayTestModel+`"],fetchMode:"per_task"};export function buildSubmitRequest(ctx){return {url:ctx.baseUrl+"/submit",method:"POST",body:{model:ctx.model}}}export function parseSubmitResponse(ctx,resp){return {taskId:"vendor-task"}}export function buildQueryRequest(ctx){return {url:ctx.baseUrl+"/query",method:"GET"}}export function parseTaskResult(ctx,body){return {status:body.status,progress:"100%"}}`)
+	oldConfig := config.GlobalConfig.ExportAllConfigs()
+	restore := map[string]string{}
+	for _, k := range []string{"billing_setting.billing_mode", "billing_setting.billing_expr", "billing_setting.plugin_billing_expr"} {
+		restore[k] = oldConfig[k]
+	}
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(restore)) })
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"billing_setting.plugin_billing_expr": `{"team-task::gpt-4o-mini":"tier(\"single\", 0.005)"}`}))
+	h.install(t, h.pluginChannel("team-task", "upstream"))
+	h.upstream.respond = respondWith(200, "application/json", `{"status":"SUCCESS"}`)
+	for _, status := range []model.TaskStatus{model.TaskStatusSuccess, model.TaskStatusFailure} {
+		h.upstream.respond = respondWith(200, "application/json", `{"status":"`+string(status)+`"}`)
+		code, body = send("POST", "/v1/tasks/team-task", `{"model":"`+relayTestModel+`","prompt":"test"}`, raw)
+		require.True(t, code >= 200 && code < 300, body)
+		var row model.Task
+		require.NoError(t, db.Where("user_id = ?", -key.ID).Order("id DESC").First(&row).Error)
+		require.Equal(t, team.ID, row.PrivateData.TeamID)
+		require.NotEmpty(t, row.PrivateData.TeamRequest)
+		var u model.TeamUsage
+		require.NoError(t, db.First(&u, "team_id=? AND task_id=?", team.ID, row.TaskID).Error)
+		require.Equal(t, "reserved", u.State)
+		assert.Equal(t, common.QuotaRound(0.005*common.QuotaPerUnit), u.Ceiling)
+		for _, k := range []string{second, outsider} {
+			code, _ = send("GET", "/v1/tasks/"+row.TaskID, "", k)
+			assert.Equal(t, 404, code)
+		}
+		code, _ = send("GET", "/v1/tasks/"+row.TaskID, "", raw)
+		require.Equal(t, 200, code)
+		service.RunTaskPollingOnce(context.Background(), nil)
+		service.RunTaskPollingOnce(context.Background(), nil)
+		require.NoError(t, db.First(&row, row.ID).Error)
+		require.Equal(t, status, row.Status)
+		require.NoError(t, db.First(&u, u.ID).Error)
+		if status == model.TaskStatusSuccess {
+			assert.Equal(t, "settled", u.State)
+			assert.Positive(t, u.Charge)
+		} else {
+			assert.Equal(t, "refunded", u.State)
+			assert.Zero(t, u.Charge)
+		}
+	}
+	var total int
+	require.NoError(t, db.Model(&model.TeamUsage{}).Where("team_id=?", team.ID).Select("SUM(charge)").Scan(&total).Error)
+	require.NoError(t, db.First(team, team.ID).Error)
+	assert.Equal(t, initial-total, team.Balance)
+	assert.Zero(t, team.Reserved)
+	require.NoError(t, db.First(&key, key.ID).Error)
+	assert.Equal(t, total, key.Spent)
+	assert.Zero(t, key.Reserved)
+	var entries int64
+	require.NoError(t, db.Model(&model.TeamEntry{}).Where("team_id=?", team.ID).Count(&entries).Error)
+	assert.EqualValues(t, 6, entries)
+	var user model.User
+	require.NoError(t, db.First(&user, h.userID).Error)
+	assert.Equal(t, 100000000, user.Quota)
+	assert.Zero(t, user.UsedQuota)
+	assert.Zero(t, user.RequestCount)
+	var tok model.Token
+	require.NoError(t, db.First(&tok, h.tokenID).Error)
+	assert.Equal(t, 100000000, tok.RemainQuota)
+	// A small budget suffices when the embedding tariff has an actual usage-independent upper bound.
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"billing_setting.billing_mode": `{"team-embed":"tiered_expr"}`, "billing_setting.billing_expr": `{"team-embed":"tier(\"single\",fixed(0.001))"}`}))
+	emb := h.newChannel(constant.ChannelTypeOpenAI, "embed")
+	emb.Models = "team-embed"
+	h.install(t, emb)
+	fee := common.QuotaRound(0.001 * common.QuotaPerUnit)
+	require.NoError(t, db.Model(foreign).Updates(map[string]any{"balance": fee, "daily_limit": fee, "monthly_limit": fee}).Error)
+	h.upstream.reset()
+	h.upstream.respond = respondWith(200, "application/json", `{"object":"list","model":"team-embed","data":[{"object":"embedding","index":0,"embedding":[0.25]}],"usage":{"prompt_tokens":4,"total_tokens":4}}`)
+	code, body = send("POST", "/v1/embeddings", `{"model":"team-embed","input":"example"}`, outsider)
+	require.Equal(t, 200, code, body)
+	var embedCharge model.TeamUsage
+	require.NoError(t, db.First(&embedCharge, "team_id=?", foreign.ID).Error)
+	assert.Equal(t, fee, embedCharge.Ceiling)
+	assert.Equal(t, fee, embedCharge.Charge)
+	code, _ = send("POST", "/v1/embeddings", `{"model":"team-embed","input":"another"}`, outsider)
+	assert.Equal(t, 403, code)
+	assert.Len(t, h.upstream.captured(), 1)
+	var after int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Count(&after).Error)
+	assert.Equal(t, logs, after)
 }

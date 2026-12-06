@@ -38,7 +38,7 @@ var (
 type TicketAPI struct{ Staff bool }
 
 func (h TicketAPI) viewer(c *gin.Context) model.TicketViewer {
-	return model.TicketViewer{UserID: c.GetInt("id"), Staff: h.Staff}
+	return model.TicketViewer{UserID: c.GetInt("id"), Staff: h.Staff, TeamID: c.GetInt("team_id")}
 }
 
 func ticketError(c *gin.Context, err error) {
@@ -246,7 +246,8 @@ func CreateSupportTicket(c *gin.Context) {
 		ticketError(c, err)
 		return
 	}
-	ticket, err := model.CreateSupportTicket(c.GetInt("id"), c.GetString("username"), title, first)
+	viewer := model.TicketViewer{UserID: c.GetInt("id"), TeamID: c.GetInt("team_id")}
+	ticket, err := viewer.Create(c.GetString("username"), title, first)
 	if err != nil {
 		ticketError(c, err)
 		return

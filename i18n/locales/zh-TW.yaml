@@ -99,3 +99,8 @@ channel.upstream_update_failed_channels: "失敗管道 ID（顯示 {{.Shown}}/{{
 channel.upstream_update_more_omitted: "（其餘 {{.Count}} 個已省略）"
 
 channel.notify_scheduled_subject: "渠道「{{.Name}}」(#{{.Id}}) 外掛通知"
+
+team.unsupported_transport: "此介面不支援團隊金鑰，未扣除個人餘額。"
+team.invalid_price: "無法計算團隊這次請求的最高費用。"
+team.insufficient_budget: "團隊餘額或預算不足以涵蓋這次請求的最高費用（{{.Maximum}}），請求未送出。"
+team.reserve_failed: "團隊金鑰或預留額度已不可用。"

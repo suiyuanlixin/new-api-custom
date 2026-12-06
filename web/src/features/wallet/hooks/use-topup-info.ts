@@ -165,7 +165,7 @@ function parseDiscountMap(data: unknown): Record<number, number> {
   )
 }
 
-export function useTopupInfo() {
+export function useTopupInfo(teamId?: number) {
   const [topupInfo, setTopupInfo] = useState<TopupInfo | null>(null)
   const [presetAmounts, setPresetAmounts] = useState<PresetAmount[]>([])
   const [loading, setLoading] = useState(true)
@@ -174,7 +174,7 @@ export function useTopupInfo() {
     try {
       setLoading(true)
 
-      const response = await getTopupInfo()
+      const response = await getTopupInfo(teamId)
 
       if (!response.success || !response.data) {
         handleServerError(response)
@@ -213,7 +213,7 @@ export function useTopupInfo() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [teamId])
 
   useEffect(() => {
     let cancelled = false

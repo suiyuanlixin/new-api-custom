@@ -128,6 +128,7 @@
 ### 3.6 API 请求
 
 - **React Query**：数据获取用 `useQuery`，变更用 `useMutation`；为每个查询配置唯一 `queryKey`（建议数组形式、层级一致）；在 `onSuccess` 中对相关 query 做 `invalidateQueries`，可配合乐观更新。服务端错误统一通过 `handleServerError` 处理（详见 [3.9 错误处理](#39-错误处理)）。
+- **工作区隔离**：团队页面复用钱包、密钥等组件时，显式传入团队 ID，并在数据请求和缓存键中区分个人与团队。不得因为当前用户也是站点管理员就改用个人或全站接口。渠道探针按已发布来源的监控 ID 绑定到路由分组和模型，不能按显示名称推断状态。
 - **Axios**：使用项目统一的 `api` 实例（含 `baseURL`、`headers`、`withCredentials: true`）；GET 默认请求去重，特殊请求可通过配置关闭；认证刷新与请求重试在拦截器中处理；普通错误提示由 Query/Mutation 的最终失败回调或直接调用方负责。
 
 ### 3.7 表单

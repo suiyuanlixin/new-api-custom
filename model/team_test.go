@@ -1,0 +1,357 @@
+package model
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+// TEAM_TEST_* is opt-in: these databases must be disposable; no production tables are dropped.
+func TestTeamWorkspaceAccounting(t *testing.T) {
+	for _, engine := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			dsn := os.Getenv("TEAM_TEST_" + engine)
+			if engine != "sqlite" && dsn == "" {
+				t.Skip("dedicated test database not configured")
+			}
+			oldDB, oldPath, oldType := DB, common.SQLitePath, common.MainDatabaseType()
+			t.Cleanup(func() { DB = oldDB; common.SQLitePath = oldPath; common.SetMainDatabaseType(oldType); initCol() })
+			if engine == "sqlite" {
+				dsn = "local"
+				common.SQLitePath = filepath.Join(t.TempDir(), "team.db") + "?_pragma=busy_timeout(30000)&_txlock=immediate"
+			}
+			t.Setenv("TEAM_WORKSPACE_TEST_DSN", dsn)
+			db, dbType, err := chooseDB("TEAM_WORKSPACE_TEST_DSN", false)
+			require.NoError(t, err)
+			DB = db
+			common.SetMainDatabaseType(dbType)
+			initCol()
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = sqlDB.Close() })
+			for range 2 {
+				require.NoError(t, db.AutoMigrate(&User{}, &Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamUsage{}, &TeamPeriod{}, &TeamKey{}, &TeamEntry{}, &TopUp{}, &Redemption{}, &Task{}, &UserSession{}))
+			}
+			var version string
+			versionSQL := "SELECT version()"
+			if engine == "sqlite" {
+				versionSQL = "SELECT sqlite_version()"
+			}
+			require.NoError(t, db.Raw(versionSQL).Scan(&version).Error)
+			t.Log("database version:", version)
+			prefix := fmt.Sprintf("tw%x", time.Now().UnixNano())
+			owner := User{Username: prefix + "o", Status: common.UserStatusEnabled, Quota: 1000}
+			holder := User{Username: prefix + "h", Status: common.UserStatusEnabled, Quota: 23}
+			other := User{Username: prefix + "x", Status: common.UserStatusEnabled}
+			for _, u := range []*User{&owner, &holder, &other} {
+				u.AffCode = u.Username
+				require.NoError(t, db.Create(u).Error)
+			}
+			day, month := 100, 150
+			team, err := CreateTeam(owner.Id, TeamSettings{Name: "accounting", DailyLimit: &day, MonthlyLimit: &month, MemberKeys: true}, "America/Los_Angeles")
+			require.NoError(t, err)
+			require.Zero(t, team.Balance)
+			id := team.ID
+			as := func(actor int, f func(*gorm.DB, *Team, TeamMember) error) error {
+				return TeamMutation(id, actor, nil, f)
+			}
+			var link string
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				if err := t.Invite(tx, m.UserID, holder.Username); err != nil {
+					return err
+				}
+				var err error
+				link, err = t.NewInviteLink(tx, m.UserID)
+				return err
+			}))
+			invites, err := PendingTeamInvites(holder.Id)
+			require.NoError(t, err)
+			require.Len(t, invites, 1)
+			req := invites[0].ID
+			assert.ErrorIs(t, ResolveTeamRequest(id, owner.Id, req, true), ErrTeamAccess)
+			require.NoError(t, ResolveTeamRequest(id, holder.Id, req, true))
+			assert.ErrorIs(t, ResolveTeamRequest(id, holder.Id, req, true), ErrTeamAccess)
+			require.NoError(t, ApplyTeamLink(other.Id, link))
+			var join TeamRequest
+			require.NoError(t, db.First(&join, "team_id=? AND user_id=?", id, other.Id).Error)
+			assert.ErrorIs(t, ResolveTeamRequest(id, other.Id, join.ID, true), ErrTeamAccess)
+			require.NoError(t, ResolveTeamRequest(id, owner.Id, join.ID, false))
+			assert.ErrorIs(t, as(other.Id, func(*gorm.DB, *Team, TeamMember) error { return nil }), ErrTeamAccess)
+			deposit := func(tx *gorm.DB, t *Team, m TeamMember) error {
+				return t.transfer(tx, m, 240, "deposit", "unique-operation-1", new(int))
+			}
+			assert.ErrorIs(t, as(holder.Id, deposit), ErrTeamAccess)
+			require.NoError(t, as(owner.Id, deposit))
+			require.NoError(t, as(owner.Id, deposit))
+			var balance int
+			require.NoError(t, db.Model(&User{}).Select("quota").Where("id=?", owner.Id).Scan(&balance).Error)
+			assert.Equal(t, 760, balance)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.UpdateMember(tx, m, holder.Id, TeamAdmin) }))
+			require.NoError(t, as(holder.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				if err := t.CreateKey(tx, m, "member", "member", "default", 0, TeamKeyPolicy{}); err != nil {
+					return err
+				}
+				return t.CreateKey(tx, m, "project", "project", "default", 0, TeamKeyPolicy{})
+			}))
+			assert.ErrorIs(t, as(holder.Id, deposit), ErrTeamAccess)
+			var personal, project TeamKey
+			require.NoError(t, db.Where("team_id=? AND kind=?", id, "member").First(&personal).Error)
+			require.NoError(t, db.Where("team_id=? AND kind=?", id, "project").First(&project).Error)
+			assert.Error(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				_, err := t.ReadKey(tx, m, personal.ID)
+				return err
+			}))
+			var secret string
+			require.NoError(t, as(holder.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				var err error
+				secret, err = t.ReadKey(tx, m, personal.ID)
+				return err
+			}))
+			assert.NotContains(t, personal.Masked, secret)
+			assert.NotContains(t, personal.Sealed, secret)
+			require.NoError(t, db.Model(&personal).Update("expires_at", time.Now().Add(-time.Hour).Unix()).Error)
+			_, _, err = AuthenticateTeamKey(strings.TrimPrefix(secret, "sk-"))
+			assert.ErrorIs(t, err, ErrTeamAccess)
+			require.NoError(t, db.Model(&personal).Update("expires_at", 0).Error)
+			require.NoError(t, db.Model(team).Update("link_expiry", time.Now().Add(-time.Hour).Unix()).Error)
+			assert.ErrorIs(t, ApplyTeamLink(other.Id, link), ErrTeamAccess)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { _, err := t.NewInviteLink(tx, m.UserID); return err }))
+			assert.ErrorIs(t, ApplyTeamLink(other.Id, link), ErrTeamAccess)
+			when := time.Date(2026, 12, 1, 7, 55, 0, 0, time.UTC)
+			require.NoError(t, ReserveTeamCall(id, personal.ID, "first", "m", 60, when))
+			require.NoError(t, SettleTeamCall(id, "first", 45, false))
+			require.NoError(t, SettleTeamCall(id, "first", 45, false))
+			var entries []TeamEntry
+			readWallet := func(tx *gorm.DB, _ *Team, m TeamMember) error {
+				var err error
+				entries, err = m.WalletEntries(tx)
+				return err
+			}
+			require.NoError(t, as(holder.Id, readWallet))
+			require.Len(t, entries, 2, "team administrators see the deposit and the member's usage")
+			require.NoError(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error { return team.Invite(tx, m.UserID, other.Username) }))
+			outstanding, err := PendingTeamInvites(other.Id)
+			require.NoError(t, err)
+			require.Len(t, outstanding, 1)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+				return team.UpdateMember(tx, m, holder.Id, TeamMemberRole)
+			}))
+			require.NoError(t, as(holder.Id, readWallet))
+			require.Len(t, entries, 1, "demotion immediately hides the owner's personal transfer")
+			assert.Equal(t, holder.Id, entries[0].ActorID)
+			assert.Equal(t, -45, entries[0].Amount)
+			require.ErrorIs(t, ResolveTeamRequest(id, other.Id, outstanding[0].ID, true), ErrTeamAccess)
+			t.Run("holder cannot expand an assigned key policy", func(t *testing.T) {
+				limit := 4
+				require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.CreateKey(tx, m, "assigned", "member", "default", holder.Id, TeamKeyPolicy{QuotaLimit: &limit})
+				}))
+				var assigned TeamKey
+				require.NoError(t, db.First(&assigned, "team_id = ? AND name = ?", id, "assigned").Error)
+				require.NoError(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					_, err := team.ReadKey(tx, m, assigned.ID)
+					return err
+				}))
+				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.EditKey(tx, m, &assigned, "assigned", "default", TeamKeyPolicy{})
+				}), ErrTeamAccess)
+				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					_, err := team.ReadKey(tx, m, project.ID)
+					return err
+				}), gorm.ErrRecordNotFound)
+				require.NoError(t, db.First(&assigned, assigned.ID).Error)
+				require.NotNil(t, assigned.QuotaLimit)
+				assert.Equal(t, limit, *assigned.QuotaLimit)
+				require.NoError(t, db.Model(team).Update("member_keys", false).Error)
+				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.EditKey(tx, m, &personal, "replace", "default", TeamKeyPolicy{})
+				}), ErrTeamAccess)
+				require.NoError(t, db.Model(team).Update("member_keys", true).Error)
+			})
+			barrier := make(chan struct{})
+			results := make(chan error, 2)
+			var wg sync.WaitGroup
+			for _, r := range []string{"parallel-1", "parallel-2"} {
+				wg.Go(func() { <-barrier; results <- ReserveTeamCall(id, project.ID, r, "m", 50, when) })
+			}
+			close(barrier)
+			wg.Wait()
+			close(results)
+			ok, denied := 0, 0
+			for err := range results {
+				if err == nil {
+					ok++
+				} else if errors.Is(err, ErrTeamFunds) {
+					denied++
+				} else {
+					require.NoError(t, err)
+				}
+			}
+			assert.Equal(t, 1, ok)
+			assert.Equal(t, 1, denied)
+			require.NoError(t, ReserveTeamCall(id, project.ID, "next", "m", 100, when.Add(time.Hour)))
+			var pending TeamUsage
+			require.NoError(t, db.Where("team_id=? AND day=? AND state=?", id, "2026-11-30", "reserved").First(&pending).Error)
+			require.NoError(t, SettleTeamCall(id, pending.RequestID, 0, true))
+			require.NoError(t, SettleTeamCall(id, pending.RequestID, 0, true))
+			require.NoError(t, SettleTeamCall(id, "next", 70, false))
+			var period TeamPeriod
+			require.NoError(t, db.First(&period, "team_id=? AND period=?", id, "2026-11").Error)
+			assert.Equal(t, 45, period.Spent)
+			assert.Zero(t, period.Reserved)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.UpdateMember(tx, m, holder.Id, "remove") }))
+			assert.Error(t, ReserveTeamCall(id, personal.ID, "after", "m", 1, when))
+			require.NoError(t, ReserveTeamCall(id, project.ID, "survives", "m", 1, when))
+			require.NoError(t, SettleTeamCall(id, "survives", 0, true))
+			order := TopUp{UserId: owner.Id, TeamID: id, TradeNo: prefix, Amount: 1, Money: 1, Status: common.TopUpStatusPending, PaymentMethod: PaymentMethodStripe, PaymentProvider: PaymentProviderStripe}
+			require.NoError(t, order.Insert())
+			require.NoError(t, ManualCompleteTopUp(prefix, "127.0.0.1"))
+			require.NoError(t, ManualCompleteTopUp(prefix, "127.0.0.1"))
+			var credits int64
+			require.NoError(t, db.Model(&TeamEntry{}).Where("team_id=? AND kind=?", id, "topup").Count(&credits).Error)
+			assert.EqualValues(t, 1, credits)
+			require.NoError(t, db.Model(&User{}).Select("quota").Where("id=?", owner.Id).Scan(&balance).Error)
+			assert.Equal(t, 760, balance)
+			require.NoError(t, db.Model(&User{}).Select("quota").Where("id=?", holder.Id).Scan(&balance).Error)
+			assert.Equal(t, 23, balance)
+			t.Run("payment destination", func(t *testing.T) {
+				order := TopUp{UserId: owner.Id, TeamID: id, TradeNo: prefix + "pay", Amount: 2, Money: 2, CreateTime: time.Now().Unix(), Status: common.TopUpStatusPending, PaymentProvider: PaymentProviderEpay, PaymentMethod: "epay"}
+				require.NoError(t, order.Insert())
+				var before Team
+				require.NoError(t, db.First(&before, id).Error)
+				repeat, err := RechargeEpay(order.TradeNo, "epay", "127.0.0.1")
+				require.NoError(t, err)
+				assert.False(t, repeat)
+				// A checkout failure arriving after the signed callback cannot reopen or undo the order.
+				require.ErrorIs(t, UpdatePendingTopUpStatus(order.TradeNo, PaymentProviderEpay, common.TopUpStatusFailed), ErrTopUpStatusInvalid)
+				repeat, err = RechargeEpay(order.TradeNo, "epay", "127.0.0.1")
+				require.NoError(t, err)
+				assert.True(t, repeat)
+				var after Team
+				require.NoError(t, db.First(&after, id).Error)
+				assert.Equal(t, before.Balance+2*int(common.QuotaPerUnit), after.Balance)
+				require.NoError(t, db.Model(&User{}).Where("id=?", owner.Id).Select("quota").Scan(&balance).Error)
+				assert.Equal(t, 760, balance)
+				personal := TopUp{UserId: owner.Id, TradeNo: prefix + "own", CreateTime: time.Now().Unix(), Amount: 1, Money: 1, Status: common.TopUpStatusSuccess}
+				require.NoError(t, personal.Insert())
+				rows, count, err := GetUserTopUps(owner.Id, &common.PageInfo{Page: 1, PageSize: 10})
+				require.NoError(t, err)
+				require.EqualValues(t, 1, count)
+				require.Len(t, rows, 1)
+				assert.Equal(t, personal.TradeNo, rows[0].TradeNo)
+				page := &common.PageInfo{Page: 1, PageSize: 10}
+				rows, count, err = GetTeamTopUps(id, owner.Id, "", page)
+				require.NoError(t, err)
+				assert.EqualValues(t, 2, count)
+				require.Len(t, rows, 2)
+				for _, row := range rows {
+					assert.Equal(t, id, row.TeamID)
+				}
+				rows, count, err = GetTeamTopUps(id, owner.Id, order.TradeNo, page)
+				require.NoError(t, err)
+				assert.EqualValues(t, 1, count)
+				require.Len(t, rows, 1)
+				assert.Equal(t, order.TradeNo, rows[0].TradeNo)
+				_, _, err = GetTeamTopUps(id, other.Id, "", page)
+				assert.ErrorIs(t, err, ErrTeamAccess)
+			})
+			t.Run("paid order survives checkout owner deletion", func(t *testing.T) {
+				fresh, err := CreateTeam(other.Id, TeamSettings{Name: "handover"}, "UTC")
+				require.NoError(t, err)
+				order := TopUp{TeamID: fresh.ID, UserId: other.Id, TradeNo: prefix + "creem", Amount: 9, Status: common.TopUpStatusPending, PaymentProvider: PaymentProviderCreem}
+				require.NoError(t, order.Insert())
+				require.NoError(t, db.Create(&TeamMember{TeamID: fresh.ID, UserID: owner.Id, Role: TeamAdmin}).Error)
+				require.NoError(t, TeamMutation(fresh.ID, other.Id, nil, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.ChangeOwnership(tx, m, "transfer", owner.Id) }))
+				require.NoError(t, TeamMutation(fresh.ID, owner.Id, nil, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.ChangeOwnership(tx, m, "accept", owner.Id) }))
+				require.NoError(t, db.Delete(&other).Error)
+				for range 2 {
+					require.NoError(t, RechargeCreem(order.TradeNo, "buyer@example.invalid", "", ""))
+				}
+				require.NoError(t, db.First(fresh, fresh.ID).Error)
+				assert.Equal(t, 9, fresh.Balance)
+				var n int64
+				require.NoError(t, db.Model(&TeamEntry{}).Where("team_id = ? AND kind = ?", fresh.ID, "topup").Count(&n).Error)
+				assert.EqualValues(t, 1, n)
+			})
+			t.Run("atomic task settlement", func(t *testing.T) {
+				instant := when.Add(3 * 24 * time.Hour)
+				limit := 13
+				require.NoError(t, db.First(&project, project.ID).Error)
+				require.NoError(t, db.Model(&project).Update("quota_limit", project.Spent+limit).Error)
+				assert.ErrorIs(t, ReserveTeamCall(id, project.ID, "over-key", "m", limit+1, instant), ErrTeamFunds)
+				require.NoError(t, ReserveTeamCall(id, project.ID, "async", "m", limit, instant))
+				row := Task{TaskID: prefix + "async", UserId: -personal.ID, Status: TaskStatusSubmitted, Quota: 8, PrivateData: TaskPrivateData{TeamID: id, TeamRequest: "async"}}
+				require.ErrorIs(t, row.InsertWithContext(context.Background()), ErrTeamInput)
+				row.UserId = -project.ID
+				require.NoError(t, row.InsertWithContext(context.Background()))
+				row.Status = TaskStatusSuccess
+				row.PrivateData.TeamRequest = "missing"
+				won, err := row.UpdateWithStatus(TaskStatusSubmitted)
+				require.Error(t, err)
+				assert.False(t, won)
+				var persisted Task
+				require.NoError(t, db.First(&persisted, row.ID).Error)
+				assert.Equal(t, TaskStatus(TaskStatusSubmitted), persisted.Status)
+				persisted.Status = TaskStatusSuccess
+				won, err = persisted.UpdateWithStatus(TaskStatusSubmitted)
+				require.NoError(t, err)
+				require.True(t, won)
+				won, err = persisted.UpdateWithStatus(TaskStatusSubmitted)
+				require.NoError(t, err)
+				assert.False(t, won)
+				var usage TeamUsage
+				require.NoError(t, db.First(&usage, "team_id=? AND request_id=?", id, "async").Error)
+				assert.Equal(t, 8, usage.Charge)
+				assert.Equal(t, "settled", usage.State)
+			})
+			t.Run("live personal balance", func(t *testing.T) {
+				useUserCacheMiniRedis(t)
+				batch := common.BatchUpdateEnabled
+				common.BatchUpdateEnabled = true
+				t.Cleanup(func() { common.BatchUpdateEnabled = batch })
+				var u User
+				require.NoError(t, db.First(&u, owner.Id).Error)
+				require.NoError(t, populateUserCache(u))
+				session := UserSession{SID: prefix, UserID: u.Id, Status: UserSessionStatusActive, UserAuthVersion: u.AuthVersion, Version: 1, RefreshHash: prefix, ExpiresAt: time.Now().Add(time.Hour).Unix()}
+				require.NoError(t, db.Create(&session).Error)
+				identity := AuthSessionIdentity{SessionID: session.SID, UserID: u.Id, UserAuthVersion: u.AuthVersion, SessionVersion: 1}
+				reserved, err := TryReserveUserQuota(u.Id, 700)
+				require.NoError(t, err)
+				require.True(t, reserved)
+				assert.ErrorIs(t, TransferTeamFunds(id, identity, 61, "deposit", "live-denied"), ErrTeamFunds)
+				require.NoError(t, TransferTeamFunds(id, identity, 40, "deposit", "live-deposit"))
+				require.NoError(t, TransferTeamFunds(id, identity, 40, "deposit", "live-deposit"))
+				batchUpdate()
+				live, err := getUserQuotaCache(u.Id)
+				require.NoError(t, err)
+				assert.Equal(t, 20, live)
+				require.NoError(t, db.Model(&u).Select("quota").Scan(&balance).Error)
+				assert.Equal(t, 20, balance)
+				require.NoError(t, db.Model(&u).UpdateColumn("quota", 5).Error)
+				assert.ErrorIs(t, TransferTeamFunds(id, identity, 10, "deposit", "db-declined"), ErrTeamFunds)
+				live, err = getUserQuotaCache(u.Id)
+				require.NoError(t, err)
+				assert.Equal(t, 20, live, "the rolled back DB debit restores the cache reservation")
+				require.NoError(t, db.Model(&u).UpdateColumn("quota", 20).Error)
+				require.NoError(t, TransferTeamFunds(id, identity, 7, "withdraw", "live-withdraw"))
+				live, err = getUserQuotaCache(u.Id)
+				require.NoError(t, err)
+				assert.Equal(t, 27, live)
+				require.NoError(t, db.Model(&u).Select("quota").Scan(&balance).Error)
+				assert.Equal(t, live, balance)
+			})
+		})
+	}
+}

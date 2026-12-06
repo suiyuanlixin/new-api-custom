@@ -20,6 +20,7 @@ const (
 var ErrTicketClosed = errors.New("ticket is closed")
 
 type SupportTicket struct {
+	TeamID       int    `json:"team_id,omitempty" gorm:"index;default:0"`
 	ID           int    `json:"id"`
 	UserID       int    `json:"user_id" gorm:"not null;index:idx_ticket_owner_updated,priority:1"`
 	Username     string `json:"username" gorm:"size:128;not null"`
@@ -56,16 +57,20 @@ type TicketThread struct {
 // Staff is set by the permission-guarded management route, never by the client.
 // An administrator in the personal view has exactly the same scope as any user.
 type TicketViewer struct {
+	TeamID int
 	UserID int
 	Staff  bool
 }
 
 func (v TicketViewer) tickets(db *gorm.DB) *gorm.DB {
 	q := db.Model(&SupportTicket{})
-	if !v.Staff {
-		return q.Where("user_id = ?", v.UserID)
+	if v.Staff {
+		return q
 	}
-	return q
+	if v.TeamID == 0 {
+		return q.Where("team_id = 0 AND user_id = ?", v.UserID)
+	}
+	return q.Where("team_id = ? AND EXISTS (SELECT 1 FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.team_id = ? AND t.dissolved_at = 0 AND m.user_id = ? AND (m.role IN ? OR support_tickets.user_id = ?))", v.TeamID, v.TeamID, v.UserID, []string{TeamOwner, TeamAdmin}, v.UserID)
 }
 
 func (v TicketViewer) List(status, search string, page *common.PageInfo) error {
@@ -155,8 +160,21 @@ func (m *SupportTicketMessage) insert(tx *gorm.DB) error {
 }
 
 func CreateSupportTicket(userID int, username, title string, first *SupportTicketMessage) (*SupportTicket, error) {
-	ticket := SupportTicket{UserID: userID, Username: username, Title: title, Status: TicketAwaitingStaff, MessageCount: 1}
+	return (TicketViewer{UserID: userID}).Create(username, title, first)
+}
+func (v TicketViewer) Create(username, title string, first *SupportTicketMessage) (*SupportTicket, error) {
+	userID := v.UserID
+	ticket := SupportTicket{TeamID: v.TeamID, UserID: userID, Username: username, Title: title, Status: TicketAwaitingStaff, MessageCount: 1}
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		if v.TeamID != 0 {
+			var t Team
+			if err := lockForUpdate(tx).First(&t, "id = ? AND dissolved_at = 0", v.TeamID).Error; err != nil {
+				return err
+			}
+			if _, err := t.member(tx, userID); err != nil {
+				return err
+			}
+		}
 		if err := tx.Create(&ticket).Error; err != nil {
 			return err
 		}

@@ -8,13 +8,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/console_setting"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -48,7 +51,12 @@ type kumaHeartbeat struct {
 	Ping   *float64 `json:"ping"`
 }
 
+type BoundProbe struct {
+	console_setting.ProbeBinding
+	Status int `json:"status"`
+}
 type UptimeGroupResult struct {
+	Probes       []BoundProbe        `json:"probes,omitempty"`
 	CategoryName string              `json:"categoryName"`
 	PageTitle    string              `json:"pageTitle,omitempty"`
 	Groups       []UptimePublicGroup `json:"groups"`
@@ -215,27 +223,152 @@ func fetchGroupData(ctx context.Context, client *http.Client, groupConfig map[st
 	return result
 }
 
-func GetUptimeKumaStatus(c *gin.Context) {
-	groups := console_setting.GetUptimeKumaGroups()
-	if len(groups) == 0 {
-		c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": []UptimeGroupResult{}})
-		return
+// Share upstream reads between the public page and key drawers. Only current configured
+// sources are requested. Authorization and publication are checked before every cache read.
+var kumaCache = struct {
+	sync.Mutex
+	pages map[string]struct {
+		result UptimeGroupResult
+		until  time.Time
 	}
+	flight singleflight.Group
+}{pages: make(map[string]struct {
+	result UptimeGroupResult
+	until  time.Time
+})}
 
-	ctx, cancel := context.WithTimeout(c.Request.Context(), requestTimeout)
-	defer cancel()
-
-	client := &http.Client{Timeout: httpTimeout}
+func readPublishedKumaPages(ctx context.Context, groups []map[string]any) []UptimeGroupResult {
 	results := make([]UptimeGroupResult, len(groups))
-
-	g, gCtx := errgroup.WithContext(ctx)
+	var wait sync.WaitGroup
 	for i, group := range groups {
-		g.Go(func() error {
-			results[i] = fetchGroupData(gCtx, client, group)
-			return nil
+		wait.Go(func() {
+			category, _ := group["categoryName"].(string)
+			url, _ := group["url"].(string)
+			slug, _ := group["slug"].(string)
+			key := url + "\x00" + slug + "\x00" + category
+			ch := kumaCache.flight.DoChan(key, func() (any, error) {
+				now := time.Now()
+				kumaCache.Lock()
+				cached, ok := kumaCache.pages[key]
+				if ok && now.Before(cached.until) {
+					kumaCache.Unlock()
+					return cached.result, nil
+				}
+				for k, v := range kumaCache.pages {
+					if !now.Before(v.until) {
+						delete(kumaCache.pages, k)
+					}
+				}
+				kumaCache.Unlock()
+				fetchCtx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+				defer cancel()
+				result := fetchGroupData(fetchCtx, &http.Client{Timeout: httpTimeout}, group)
+				kumaCache.Lock()
+				kumaCache.pages[key] = struct {
+					result UptimeGroupResult
+					until  time.Time
+				}{result, time.Now().Add(time.Minute)}
+				kumaCache.Unlock()
+				return result, nil
+			})
+			select {
+			case <-ctx.Done():
+				return
+			case value := <-ch:
+				results[i] = value.Val.(UptimeGroupResult)
+			}
 		})
 	}
+	wait.Wait()
+	return results
+}
 
-	g.Wait()
-	c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": results})
+func publishedKumaSources() []map[string]any {
+	groups := console_setting.GetUptimeKumaGroups()
+	return slices.DeleteFunc(slices.Clone(groups), func(g map[string]any) bool { published, _ := g["public"].(bool); return !published })
+}
+
+func currentProbeStatus(m Monitor, now time.Time) int {
+	if len(m.Heartbeats) == 0 {
+		return -1
+	}
+	latest, err := time.Parse(time.RFC3339Nano, m.Heartbeats[len(m.Heartbeats)-1].Time)
+	if err != nil || latest.After(now.Add(time.Minute)) || now.Sub(latest) > 15*time.Minute {
+		return -1
+	}
+	return m.Status
+}
+
+// Resolve only explicit IDs within this source. An old or absent sample is unknown, not down.
+func boundProbeStates(source map[string]any, page UptimeGroupResult, now time.Time) []BoundProbe {
+	bindings, err := console_setting.UptimeProbeBindings(source)
+	if err != nil {
+		return nil
+	}
+	states := make(map[int]int, len(page.Monitors))
+	for _, m := range page.Monitors {
+		states[m.ID] = currentProbeStatus(m, now)
+	}
+	result := make([]BoundProbe, 0, len(bindings))
+	for _, b := range bindings {
+		status, ok := states[b.MonitorID]
+		if !ok {
+			status = -1
+		}
+		result = append(result, BoundProbe{b, status})
+	}
+	return result
+}
+func GetUptimeKumaStatus(c *gin.Context) {
+	sources := publishedKumaSources()
+	results := readPublishedKumaPages(c.Request.Context(), sources)
+	now := time.Now()
+	for i := range results {
+		page := &results[i]
+		page.Probes = boundProbeStates(sources[i], *page, now)
+		page.Monitors = slices.Clone(page.Monitors)
+		page.Groups = slices.Clone(page.Groups)
+		for j := range page.Monitors {
+			m := &page.Monitors[j]
+			m.Status = currentProbeStatus(*m, now)
+		}
+		for j := range page.Groups {
+			g := &page.Groups[j]
+			g.Monitors = slices.Clone(g.Monitors)
+			for k := range g.Monitors {
+				m := &g.Monitors[k]
+				m.Status = currentProbeStatus(*m, now)
+			}
+		}
+	}
+	common.ApiSuccess(c, results)
+}
+
+func GetTokenGroupProbeStatus(c *gin.Context) {
+	userGroup := c.GetString("team_group")
+	var err error
+	if userGroup == "" {
+		userGroup, err = getTokenRequestUserGroup(c)
+	}
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	allowed := service.GetUserUsableGroups(userGroup)
+	sources := publishedKumaSources()
+	pages := readPublishedKumaPages(c.Request.Context(), sources)
+	now := time.Now()
+	result := make(map[string]map[string]int)
+	for i, src := range sources {
+		for _, b := range boundProbeStates(src, pages[i], now) {
+			if _, ok := allowed[b.RoutingGroup]; !ok {
+				continue
+			}
+			if result[b.RoutingGroup] == nil {
+				result[b.RoutingGroup] = make(map[string]int)
+			}
+			result[b.RoutingGroup][b.Model] = b.Status
+		}
+	}
+	common.ApiSuccess(c, result)
 }

@@ -53,6 +53,8 @@ const headerNavSchema = z.object({
   console: z.boolean(),
   pricingEnabled: z.boolean(),
   pricingRequireAuth: z.boolean(),
+  channelStatusEnabled: z.boolean(),
+  channelStatusRequireAuth: z.boolean(),
   rankingsEnabled: z.boolean(),
   rankingsRequireAuth: z.boolean(),
   docs: z.boolean(),
@@ -81,6 +83,9 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
     config.pricing?.requireAuth === undefined
       ? HEADER_NAV_DEFAULT.pricing.requireAuth
       : Boolean(config.pricing.requireAuth),
+  channelStatusEnabled:
+    config.channelStatus?.enabled ?? HEADER_NAV_DEFAULT.channelStatus.enabled,
+  channelStatusRequireAuth: config.channelStatus?.requireAuth ?? false,
   rankingsEnabled:
     config.rankings?.enabled === undefined
       ? HEADER_NAV_DEFAULT.rankings.enabled
@@ -125,6 +130,10 @@ export function HeaderNavigationSection({
         ...(config.pricing ?? HEADER_NAV_DEFAULT.pricing),
         enabled: values.pricingEnabled,
         requireAuth: values.pricingRequireAuth,
+      },
+      channelStatus: {
+        enabled: values.channelStatusEnabled,
+        requireAuth: values.channelStatusRequireAuth,
       },
       rankings: {
         ...(config.rankings ?? HEADER_NAV_DEFAULT.rankings),
@@ -178,7 +187,10 @@ export function HeaderNavigationSection({
   const accessModules: Array<{
     enabledKey: keyof HeaderNavFormValues
     requireAuthKey: keyof HeaderNavFormValues
-    requireAuthDependsOn: 'pricingEnabled' | 'rankingsEnabled'
+    requireAuthDependsOn:
+      | 'pricingEnabled'
+      | 'rankingsEnabled'
+      | 'channelStatusEnabled'
     title: string
     description: string
     requireAuthTitle: string
@@ -194,6 +206,15 @@ export function HeaderNavigationSection({
       requireAuthDescription: t(
         'Visitors must authenticate before accessing the pricing directory.'
       ),
+    },
+    {
+      enabledKey: 'channelStatusEnabled',
+      requireAuthKey: 'channelStatusRequireAuth',
+      requireAuthDependsOn: 'channelStatusEnabled',
+      title: t('Channel status'),
+      description: t('View service availability and uptime'),
+      requireAuthTitle: t('Require login to view channel status'),
+      requireAuthDescription: t('Applies to the status page and its API.'),
     },
     {
       enabledKey: 'rankingsEnabled',

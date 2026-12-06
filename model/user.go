@@ -1013,6 +1013,9 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		if err != nil {
 			return err
 		}
+		if err := protectTeamOwnerOnDelete(tx, user.Id); err != nil {
+			return err
+		}
 		revokedAccessTokens, err = DeleteUserAccessTokensWithTx(tx, user.Id)
 		if err != nil {
 			return err
@@ -1041,6 +1044,9 @@ func (user *User) HardDelete() (int64, error) {
 		var err error
 		deletedAuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
 		if err != nil {
+			return err
+		}
+		if err := protectTeamOwnerOnDelete(tx, user.Id); err != nil {
 			return err
 		}
 		revokedAccessTokens, err = DeleteUserAccessTokensWithTx(tx, user.Id)
@@ -1485,6 +1491,9 @@ func UpdateUserLastLoginAt(id int) {
 }
 
 func UpdateUserUsedQuotaAndRequestCount(id int, quota int) {
+	if id <= 0 {
+		return
+	}
 	if common.BatchUpdateEnabled {
 		addNewRecord(BatchUpdateTypeUsedQuota, id, quota)
 		addNewRecord(BatchUpdateTypeRequestCount, id, 1)

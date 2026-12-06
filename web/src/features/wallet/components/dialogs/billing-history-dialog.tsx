@@ -56,11 +56,13 @@ import {
 } from '../../lib/billing'
 
 interface BillingHistoryDialogProps {
+  teamId?: number
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 export function BillingHistoryDialog({
+  teamId,
   open,
   onOpenChange,
 }: BillingHistoryDialogProps) {
@@ -78,7 +80,7 @@ export function BillingHistoryDialog({
     handlePageSizeChange,
     handleSearch,
     handleCompleteOrder,
-  } = useBillingHistory()
+  } = useBillingHistory({ teamId })
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
@@ -227,6 +229,13 @@ export function BillingHistoryDialog({
                                 <Copy className='h-3 w-3' />
                               )}
                             </Button>
+                            {isAdmin && !!record.team_id && (
+                              <StatusBadge
+                                label={`${t('Team')}: #${record.team_id}`}
+                                variant='neutral'
+                                size='sm'
+                              />
+                            )}
                             {isAdmin && record.user_id != null && (
                               <StatusBadge
                                 label={`${t('User ID')}: ${record.user_id}`}

@@ -22,12 +22,13 @@ import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 export type ModuleAccess = { enabled: boolean; requireAuth: boolean }
 
-export type HeaderNavModule = 'rankings' | 'pricing'
+export type HeaderNavModule = 'rankings' | 'pricing' | 'channelStatus'
 
 export type HeaderNavModules = {
   home: boolean
   console: boolean
   pricing: ModuleAccess
+  channelStatus: ModuleAccess
   rankings: ModuleAccess
   docs: boolean
   about: boolean
@@ -38,6 +39,7 @@ const DEFAULT_HEADER_NAV_MODULES: HeaderNavModules = {
   home: true,
   console: true,
   pricing: { enabled: true, requireAuth: false },
+  channelStatus: { enabled: true, requireAuth: false },
   rankings: { enabled: true, requireAuth: false },
   docs: true,
   about: true,
@@ -45,6 +47,7 @@ const DEFAULT_HEADER_NAV_MODULES: HeaderNavModules = {
 
 const DEFAULTS: Record<HeaderNavModule, ModuleAccess> = {
   pricing: DEFAULT_HEADER_NAV_MODULES.pricing,
+  channelStatus: DEFAULT_HEADER_NAV_MODULES.channelStatus,
   rankings: DEFAULT_HEADER_NAV_MODULES.rankings,
 }
 
@@ -52,6 +55,7 @@ function cloneHeaderNavDefaults(): HeaderNavModules {
   return {
     ...DEFAULT_HEADER_NAV_MODULES,
     pricing: { ...DEFAULT_HEADER_NAV_MODULES.pricing },
+    channelStatus: { ...DEFAULT_HEADER_NAV_MODULES.channelStatus },
     rankings: { ...DEFAULT_HEADER_NAV_MODULES.rankings },
   }
 }
@@ -112,12 +116,8 @@ export function parseHeaderNavModules(raw: unknown): HeaderNavModules {
   if (!parsed) return result
 
   Object.entries(parsed).forEach(([key, value]) => {
-    if (key === 'pricing') {
-      result.pricing = parseAccess(value, result.pricing)
-      return
-    }
-    if (key === 'rankings') {
-      result.rankings = parseAccess(value, result.rankings)
+    if (key === 'pricing' || key === 'rankings' || key === 'channelStatus') {
+      result[key] = parseAccess(value, result[key])
       return
     }
 
@@ -141,7 +141,11 @@ export function parseHeaderNavModules(raw: unknown): HeaderNavModules {
 export function parseHeaderNavModulesFromStatus(
   status: Record<string, unknown> | null
 ): HeaderNavModules {
-  return parseHeaderNavModules(status?.HeaderNavModules)
+  const modules = parseHeaderNavModules(status?.HeaderNavModules)
+  if (status?.uptime_kuma_enabled === false) {
+    modules.channelStatus.enabled = false
+  }
+  return modules
 }
 
 /**

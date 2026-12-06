@@ -28,7 +28,6 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/setup",
 	"POST /api/setup",
 	"GET /api/status",
-	"GET /api/uptime/status",
 	"GET /api/notice",
 	"GET /api/user-agreement",
 	"GET /api/privacy-policy",
@@ -188,6 +187,24 @@ func TestDashboardPerfMetricsRequiresAdminReadAccess(t *testing.T) {
 			assert.Contains(t, recorder.Header().Get("Cache-Control"), "no-store")
 		})
 	}
+}
+
+func TestPersonalAccessTokenCannotEnterTeamWorkspaceOrAuthorizeTeamOperation(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.TwoFA{}, &model.PasskeyCredential{}))
+	old := common.TeamWorkspacesEnabled
+	t.Cleanup(func() { common.TeamWorkspacesEnabled = old })
+	common.TeamWorkspacesEnabled = true
+	engine := gin.New()
+	SetApiRouter(engine)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodGet, "/api/teams", common.RoleRootUser, "wallet:write"))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodGet, "/api/verify/methods?scope=team.operation", common.RoleRootUser, "account_security:write"))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Contains(t, rec.Body.String(), "SECURITY_ACTION_FORBIDDEN")
 }
 
 func TestModelSquareOrderRequiresRootWriteAccess(t *testing.T) {

@@ -48,6 +48,12 @@ import type {
 /**
  * Check if API response is successful
  */
+function billingPath(teamId: number | undefined, path: string) {
+  return (
+    (teamId === undefined ? '/api/user' : `/api/teams/${teamId}/billing`) + path
+  )
+}
+
 export function isApiSuccess(response: ApiResponse): boolean {
   return response.success === true || response.message === 'success'
 }
@@ -55,8 +61,14 @@ export function isApiSuccess(response: ApiResponse): boolean {
 /**
  * Get topup configuration info
  */
-export async function getTopupInfo(): Promise<TopupInfoResponse> {
-  const res = await api.get('/api/user/topup/info')
+export async function getTopupInfo(
+  teamId?: number
+): Promise<TopupInfoResponse> {
+  const res = await api.get(
+    teamId === undefined
+      ? '/api/user/topup/info'
+      : `/api/teams/${teamId}/billing/info`
+  )
   return res.data
 }
 
@@ -64,9 +76,13 @@ export async function getTopupInfo(): Promise<TopupInfoResponse> {
  * Redeem a topup code
  */
 export async function redeemTopupCode(
-  request: RedemptionRequest
+  request: RedemptionRequest,
+  teamId?: number
 ): Promise<RedemptionResponse> {
-  const res = await api.post('/api/user/topup', request)
+  const res = await api.post(
+    teamId === undefined ? '/api/user/topup' : `/api/teams/${teamId}/redeem`,
+    teamId === undefined ? request : { code: request.key }
+  )
   return res.data
 }
 
@@ -74,9 +90,10 @@ export async function redeemTopupCode(
  * Calculate payment amount for regular payment
  */
 export async function calculateAmount(
-  request: AmountRequest
+  request: AmountRequest,
+  teamId?: number
 ): Promise<AmountResponse> {
-  const res = await api.post('/api/user/amount', request, {
+  const res = await api.post(billingPath(teamId, '/amount'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -86,9 +103,10 @@ export async function calculateAmount(
  * Calculate payment amount for Stripe payment
  */
 export async function calculateStripeAmount(
-  request: AmountRequest
+  request: AmountRequest,
+  teamId?: number
 ): Promise<AmountResponse> {
-  const res = await api.post('/api/user/stripe/amount', request, {
+  const res = await api.post(billingPath(teamId, '/stripe/amount'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -98,9 +116,10 @@ export async function calculateStripeAmount(
  * Calculate payment amount for Waffo payment
  */
 export async function calculateWaffoAmount(
-  request: AmountRequest
+  request: AmountRequest,
+  teamId?: number
 ): Promise<AmountResponse> {
-  const res = await api.post('/api/user/waffo/amount', request, {
+  const res = await api.post(billingPath(teamId, '/waffo/amount'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -110,9 +129,10 @@ export async function calculateWaffoAmount(
  * Request regular payment
  */
 export async function requestPayment(
-  request: PaymentRequest
+  request: PaymentRequest,
+  teamId?: number
 ): Promise<PaymentResponse> {
-  const res = await api.post('/api/user/pay', request, {
+  const res = await api.post(billingPath(teamId, '/pay'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return {
@@ -125,9 +145,10 @@ export async function requestPayment(
  * Request Stripe payment
  */
 export async function requestStripePayment(
-  request: PaymentRequest
+  request: PaymentRequest,
+  teamId?: number
 ): Promise<StripePaymentResponse> {
-  const res = await api.post('/api/user/stripe/pay', request, {
+  const res = await api.post(billingPath(teamId, '/stripe/pay'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -137,9 +158,10 @@ export async function requestStripePayment(
  * Request Creem payment
  */
 export async function requestCreemPayment(
-  request: CreemPaymentRequest
+  request: CreemPaymentRequest,
+  teamId?: number
 ): Promise<CreemPaymentResponse> {
-  const res = await api.post('/api/user/creem/pay', request, {
+  const res = await api.post(billingPath(teamId, '/creem/pay'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -149,9 +171,10 @@ export async function requestCreemPayment(
  * Request Waffo payment
  */
 export async function requestWaffoPayment(
-  request: WaffoPaymentRequest
+  request: WaffoPaymentRequest,
+  teamId?: number
 ): Promise<WaffoPaymentResponse> {
-  const res = await api.post('/api/user/waffo/pay', request, {
+  const res = await api.post(billingPath(teamId, '/waffo/pay'), request, {
     skipBusinessError: true,
   } as Record<string, unknown>)
   return res.data
@@ -161,11 +184,16 @@ export async function requestWaffoPayment(
  * Calculate payment amount for Waffo Pancake payment
  */
 export async function calculateWaffoPancakeAmount(
-  request: AmountRequest
+  request: AmountRequest,
+  teamId?: number
 ): Promise<AmountResponse> {
-  const res = await api.post('/api/user/waffo-pancake/amount', request, {
-    skipBusinessError: true,
-  } as Record<string, unknown>)
+  const res = await api.post(
+    billingPath(teamId, '/waffo-pancake/amount'),
+    request,
+    {
+      skipBusinessError: true,
+    } as Record<string, unknown>
+  )
   return res.data
 }
 
@@ -173,11 +201,16 @@ export async function calculateWaffoPancakeAmount(
  * Request Waffo Pancake payment
  */
 export async function requestWaffoPancakePayment(
-  request: WaffoPancakePaymentRequest
+  request: WaffoPancakePaymentRequest,
+  teamId?: number
 ): Promise<WaffoPancakePaymentResponse> {
-  const res = await api.post('/api/user/waffo-pancake/pay', request, {
-    skipBusinessError: true,
-  } as Record<string, unknown>)
+  const res = await api.post(
+    billingPath(teamId, '/waffo-pancake/pay'),
+    request,
+    {
+      skipBusinessError: true,
+    } as Record<string, unknown>
+  )
   return res.data
 }
 
@@ -205,7 +238,8 @@ export async function transferAffiliateQuota(
 export async function getUserBillingHistory(
   page: number,
   pageSize: number,
-  keyword?: string
+  keyword?: string,
+  teamId?: number
 ): Promise<ApiResponse<BillingHistoryResponse>> {
   const params = new URLSearchParams({
     p: page.toString(),
@@ -214,7 +248,11 @@ export async function getUserBillingHistory(
   if (keyword) {
     params.append('keyword', keyword)
   }
-  const res = await api.get(`/api/user/topup/self?${params.toString()}`)
+  const path =
+    teamId === undefined
+      ? '/api/user/topup/self'
+      : billingPath(teamId, '/history')
+  const res = await api.get(`${path}?${params.toString()}`)
   return res.data
 }
 

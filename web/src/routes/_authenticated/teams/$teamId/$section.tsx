@@ -18,8 +18,22 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ChannelStatus } from '@/features/channel-status'
+import { TeamConsole } from '@/features/teams/console'
+import { ticketSearch } from '@/features/tickets/api'
 
-export const Route = createFileRoute('/_authenticated/channel-status/')({
-  component: ChannelStatus,
+export const Route = createFileRoute('/_authenticated/teams/$teamId/$section')({
+  validateSearch: ticketSearch,
+  component: Page,
 })
+function Page() {
+  const { teamId, section } = Route.useParams()
+  const { ticket } = Route.useSearch()
+  return (
+    <TeamConsole
+      key={`${teamId}:${section}`}
+      id={Number(teamId)}
+      section={section}
+      ticket={ticket}
+    />
+  )
+}

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/console_setting"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -251,4 +253,26 @@ func TestUptimeKumaUpstreamFailuresReturnEmptyGroup(t *testing.T) {
 			assert.JSONEq(t, `{"categoryName":"Unavailable group","groups":[],"monitors":[]}`, string(body))
 		})
 	}
+}
+
+func TestPublishedProbeBindings(t *testing.T) {
+	config := console_setting.GetConsoleSetting()
+	previous := config.UptimeKumaGroups
+	t.Cleanup(func() { config.UptimeKumaGroups = previous })
+	config.UptimeKumaGroups = `[{"categoryName":"private"},{"public":false},{"public":true,"bindings":[{"monitorId":3,"routingGroup":"east","model":"same"},{"monitorId":4,"routingGroup":"west","model":"same"},{"monitorId":5,"routingGroup":"west","model":"old"},{"monitorId":99,"routingGroup":"east","model":"missing"}]}]`
+	sources := publishedKumaSources()
+	require.Len(t, sources, 1)
+	now := time.Date(2026, 12, 5, 7, 0, 0, 0, time.UTC)
+	monitor := func(id, status int, delta time.Duration) Monitor {
+		return Monitor{ID: id, Name: "same", Status: status, Heartbeats: []UptimeHeartbeat{{Time: now.Add(delta).Format(time.RFC3339Nano)}}}
+	}
+	page := UptimeGroupResult{Monitors: []Monitor{monitor(3, 0, 0), monitor(4, 1, -time.Minute), monitor(5, 1, -time.Hour), monitor(6, 0, 0)}}
+	got := boundProbeStates(sources[0], page, now)
+	require.Len(t, got, 4)
+	assert.Equal(t, "east", got[0].RoutingGroup)
+	assert.Equal(t, 0, got[0].Status)
+	assert.Equal(t, "west", got[1].RoutingGroup)
+	assert.Equal(t, 1, got[1].Status)
+	assert.Equal(t, -1, got[2].Status)
+	assert.Equal(t, -1, got[3].Status)
 }

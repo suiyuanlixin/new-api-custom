@@ -130,12 +130,11 @@ export function TicketDetail({
       : undefined
   const ticket = pages?.[0]?.ticket
   const customerLabel = admin ? ticket?.username : t('Me')
-  const back = admin ? '/manage-tickets' : '/tickets'
   return (
     <SectionPageLayout>
       <SectionPageLayout.Breadcrumb>
         <Link
-          to={back}
+          {...client.route}
           className='text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm'
         >
           <ArrowLeft className='size-4' />

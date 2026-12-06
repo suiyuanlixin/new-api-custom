@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { AuthenticatedLayout } from '@/components/layout'
+import { teamSignInDestination } from '@/features/teams/join-link'
 import { resolveAuthentication } from '@/lib/auth-session'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -33,9 +34,14 @@ export const Route = createFileRoute('/_authenticated')({
     const { auth } = useAuthStore.getState()
 
     if (!auth.user || !auth.accessToken) {
+      const destination = teamSignInDestination(
+        location.pathname,
+        location.href,
+        location.hash
+      )
       throw redirect({
         to: '/sign-in',
-        search: { redirect: location.href },
+        search: { redirect: destination },
       })
     }
   },

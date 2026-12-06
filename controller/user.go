@@ -623,12 +623,16 @@ func GetUserModels(c *gin.Context) {
 	if err != nil {
 		id = c.GetInt("id")
 	}
-	user, err := model.GetUserCache(id)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	userGroup := c.GetString("team_group")
+	if userGroup == "" {
+		user, err := model.GetUserCache(id)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		userGroup = user.Group
 	}
-	groups := service.GetUserUsableGroups(user.Group)
+	groups := service.GetUserUsableGroups(userGroup)
 	group := c.Query("group")
 	var groupsToQuery []string
 	switch {
@@ -638,7 +642,7 @@ func GetUserModels(c *gin.Context) {
 		}
 	case group == common.AutoGroup:
 		if _, ok := groups[group]; ok {
-			groupsToQuery = service.GetUserAutoGroup(user.Group)
+			groupsToQuery = service.GetUserAutoGroup(userGroup)
 		}
 	default:
 		if _, ok := groups[group]; ok {

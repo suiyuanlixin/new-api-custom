@@ -13,6 +13,7 @@ import (
 )
 
 type TopUp struct {
+	TeamID          int     `json:"team_id,omitempty" gorm:"index;default:0"`
 	Id              int     `json:"id"`
 	UserId          int     `json:"user_id" gorm:"index"`
 	Amount          int64   `json:"amount"`
@@ -53,9 +54,10 @@ var (
 )
 
 func (topUp *TopUp) Insert() error {
-	var err error
-	err = DB.Create(topUp).Error
-	return err
+	if topUp.TeamID == 0 {
+		return DB.Create(topUp).Error
+	}
+	return TeamMutation(topUp.TeamID, topUp.UserId, []string{TeamOwner}, func(tx *gorm.DB, _ *Team, _ TeamMember) error { return tx.Create(topUp).Error })
 }
 
 func topUpQuotaMaxCurrent(creditedQuota int) (int, error) {
@@ -215,7 +217,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 		if err := tx.Save(topUp).Error; err != nil {
 			return err
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		return topUp.credit(tx, quotaToAdd, nil)
 	})
 	if err != nil {
 		if !errors.Is(err, ErrTopUpNotFound) && !errors.Is(err, ErrPaymentMethodMismatch) && !errors.Is(err, ErrTopUpStatusInvalid) {
@@ -225,6 +227,9 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 	}
 	if alreadyDone {
 		return true, nil
+	}
+	if topUp.TeamID != 0 {
+		return false, nil
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("epay topup"))
 
@@ -256,6 +261,9 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 			return ErrPaymentMethodMismatch
 		}
 
+		if topUp.Status == common.TopUpStatusSuccess {
+			return nil
+		}
 		if topUp.Status != common.TopUpStatusPending {
 			return errors.New("invalid top-up order status")
 		}
@@ -273,7 +281,7 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quota, map[string]any{
+		return topUp.credit(tx, quota, map[string]any{
 			"stripe_customer": customerId,
 		})
 	})
@@ -281,6 +289,9 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 	if err != nil {
 		common.SysError(common.LogText("topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
+	}
+	if topUp.TeamID != 0 || quota == 0 {
+		return nil
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quota, common.LogText("stripe topup"))
 
@@ -297,40 +308,8 @@ func topUpQueryCutoff() int64 {
 	return common.GetTimestamp() - topUpQueryWindowSeconds
 }
 
-func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	// Start transaction
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	cutoff := topUpQueryCutoff()
-
-	// Get total count within transaction
-	err = tx.Model(&TopUp{}).Where("user_id = ? AND create_time >= ?", userId, cutoff).Count(&total).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Get paginated topups within same transaction
-	err = tx.Where("user_id = ? AND create_time >= ?", userId, cutoff).Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error
-	if err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	// Commit transaction
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	return topups, total, nil
+func GetUserTopUps(userId int, pageInfo *common.PageInfo) ([]*TopUp, int64, error) {
+	return SearchUserTopUps(userId, "", pageInfo)
 }
 
 // GetAllTopUps 获取全平台的充值记录（管理员使用，不限制时间窗口）
@@ -367,43 +346,46 @@ func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err 
 const searchTopUpCountHardLimit = 10000
 
 // SearchUserTopUps 按订单号搜索某用户的充值记录
-func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
+func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (rows []*TopUp, total int64, err error) {
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		q := tx.Model(&TopUp{}).Where("team_id = 0 AND user_id = ? AND create_time >= ?", userId, topUpQueryCutoff())
+		rows, total, err = walletOrderHistory(q, keyword, pageInfo)
+		return err
+	})
+	return
+}
 
-	query := tx.Model(&TopUp{}).Where("user_id = ? AND create_time >= ?", userId, topUpQueryCutoff())
+func GetTeamTopUps(teamID, actor int, keyword string, pageInfo *common.PageInfo) (rows []*TopUp, total int64, err error) {
+	err = TeamMutation(teamID, actor, []string{TeamOwner}, func(tx *gorm.DB, team *Team, _ TeamMember) error {
+		// An older pending order still blocks dissolution; its owner must be able to find it.
+		q := tx.Model(&TopUp{}).Where("team_id = ?", team.ID)
+		rows, total, err = walletOrderHistory(q, keyword, pageInfo)
+		return err
+	})
+	return
+}
+
+func walletOrderHistory(q *gorm.DB, keyword string, pageInfo *common.PageInfo) (rows []*TopUp, total int64, err error) {
 	if keyword != "" {
-		pattern, perr := sanitizeLikePattern(keyword)
-		if perr != nil {
-			tx.Rollback()
-			return nil, 0, perr
+		pattern, err := sanitizeLikePattern(keyword)
+		if err != nil {
+			return nil, 0, err
 		}
-		query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
+		q = q.Where("trade_no LIKE ? ESCAPE '!'", pattern)
 	}
-
-	if err = query.Limit(searchTopUpCountHardLimit).Count(&total).Error; err != nil {
-		tx.Rollback()
+	count := q.Session(&gorm.Session{})
+	if keyword != "" {
+		count = count.Limit(searchTopUpCountHardLimit)
+	}
+	if err := count.Count(&total).Error; err != nil {
 		common.SysError(common.LogText("failed to count search topups: %s", err.Error()))
 		return nil, 0, common.NewMessage("Failed to search top-up records")
 	}
-
-	if err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
+	if err := q.Order("id DESC").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&rows).Error; err != nil {
 		common.SysError(common.LogText("failed to search topups: %s", err.Error()))
 		return nil, 0, common.NewMessage("Failed to search top-up records")
 	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-	return topups, total, nil
+	return rows, total, nil
 }
 
 // SearchAllTopUps 按订单号搜索全平台充值记录（管理员使用，不限制时间窗口）
@@ -457,7 +439,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 		refCol = `"trade_no"`
 	}
 
-	var userId int
+	var userId, teamID int
 	var quotaToAdd int
 	var payMoney float64
 	var paymentMethod string
@@ -503,11 +485,11 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 		}
 
 		// 增加用户额度（立即写库，保持一致性）
-		if err := creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil); err != nil {
+		if err := topUp.credit(tx, quotaToAdd, nil); err != nil {
 			return err
 		}
 
-		userId = topUp.UserId
+		userId, teamID = topUp.UserId, topUp.TeamID
 		payMoney = topUp.Money
 		paymentMethod = topUp.PaymentMethod
 		return nil
@@ -518,6 +500,9 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 	}
 
 	// 事务外记录日志，避免阻塞
+	if teamID != 0 || quotaToAdd == 0 {
+		return nil
+	}
 	syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("manual topup"))
 	RecordTopupLog(userId, common.NewMessage("Administrator completed the order, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", payMoney)}), callerIp, paymentMethod, "admin")
 	return nil
@@ -545,6 +530,9 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 			return ErrPaymentMethodMismatch
 		}
 
+		if topUp.Status == common.TopUpStatusSuccess {
+			return nil
+		}
 		if topUp.Status != common.TopUpStatusPending {
 			return errors.New("invalid top-up order status")
 		}
@@ -566,7 +554,7 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 		updateFields := map[string]any{}
 
 		// 如果有客户邮箱，尝试更新用户邮箱（仅当用户邮箱为空时）
-		if customerEmail != "" {
+		if topUp.TeamID == 0 && customerEmail != "" {
 			// 先检查用户当前邮箱是否为空
 			var user User
 			err = tx.Where("id = ?", topUp.UserId).First(&user).Error
@@ -580,12 +568,15 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 			}
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quota, updateFields)
+		return topUp.credit(tx, quota, updateFields)
 	})
 
 	if err != nil {
 		common.SysError(common.LogText("creem topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
+	}
+	if topUp.TeamID != 0 || quota == 0 {
+		return nil
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quota, common.LogText("creem topup"))
 
@@ -638,12 +629,15 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		return topUp.credit(tx, quotaToAdd, nil)
 	})
 
 	if err != nil {
 		common.SysError(common.LogText("waffo topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
+	}
+	if topUp.TeamID != 0 {
+		return nil
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("waffo topup"))
 
@@ -698,12 +692,15 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		return topUp.credit(tx, quotaToAdd, nil)
 	})
 
 	if err != nil {
 		common.SysError(common.LogText("waffo pancake topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
+	}
+	if topUp.TeamID != 0 {
+		return nil
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("waffo pancake topup"))
 
@@ -712,4 +709,22 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 	}
 
 	return nil
+}
+
+func (order *TopUp) credit(tx *gorm.DB, amount int, updates map[string]any) error {
+	if order.TeamID == 0 {
+		return creditTopUpQuota(tx, order.UserId, amount, updates)
+	}
+	maxBalance, err := topUpQuotaMaxCurrent(amount)
+	if err != nil {
+		return err
+	}
+	res := tx.Model(&Team{}).Where("id = ? AND dissolved_at = 0 AND balance <= ?", order.TeamID, maxBalance).UpdateColumn("balance", gorm.Expr("balance + ?", amount))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return ErrWalletQuotaLimitExceeded
+	}
+	return tx.Create(&TeamEntry{TeamID: order.TeamID, ActorID: order.UserId, Kind: "topup", Reference: "order:" + order.TradeNo, Amount: amount}).Error
 }

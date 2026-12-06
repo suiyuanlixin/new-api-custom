@@ -48,6 +48,7 @@ import {
 export type ApiKeyGroupOption = {
   value: string
   label: string
+  probeSummary?: string
   desc?: string
   ratio?: number | string
   section?: number
@@ -138,6 +139,11 @@ export function ApiKeyGroupCombobox({
                 ? t('Auto', { context: 'routing' })
                 : selectedOption?.label || placeholder || t('Select a group')}
             </span>
+            {selectedOption?.probeSummary && (
+              <span className='text-muted-foreground block text-xs'>
+                {selectedOption.probeSummary}
+              </span>
+            )}
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
                 {selectedOption.desc}
@@ -207,6 +213,11 @@ export function ApiKeyGroupCombobox({
                             ? t('Auto', { context: 'routing' })
                             : option.label}
                         </span>
+                        {option.probeSummary && (
+                          <span className='text-muted-foreground block text-xs'>
+                            {option.probeSummary}
+                          </span>
+                        )}
                         {option.desc && (
                           <span className='text-muted-foreground block truncate text-xs'>
                             {option.desc}
