@@ -16,14 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useId, useState } from 'react'
+import { useId, useRef } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  SettingsFormGrid,
+  SettingsFormGridItem,
+  SettingsSwitchField,
+} from '@/features/system-settings/components/settings-form-layout'
+import { SettingsPageFormActions } from '@/features/system-settings/components/settings-page-context'
 import { getCurrencyLabel } from '@/lib/currency'
 import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
 
@@ -38,94 +44,146 @@ export function TeamSettingsForm({
 }) {
   const { t } = useTranslation()
   const prefix = useId()
+  const form = useRef<HTMLFormElement>(null)
   const action = useTeamAction()
-  const [memberKeys, setMemberKeys] = useState(team?.member_keys ?? false)
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm({
+    defaultValues: {
+      name: team?.name ?? '',
+      description: team?.description ?? '',
+      day:
+        team?.daily_limit == null
+          ? ''
+          : String(quotaUnitsToDollars(team.daily_limit)),
+      month:
+        team?.monthly_limit == null
+          ? ''
+          : String(quotaUnitsToDollars(team.monthly_limit)),
+      memberKeys: team?.member_keys ?? false,
+    },
+  })
   const currency = getCurrencyLabel(t)
   return (
     <form
-      className='grid gap-4'
-      onSubmit={(e) => {
-        e.preventDefault()
-        const f = new FormData(e.currentTarget)
-        const limit = (key: string) =>
-          f.get(key) === '' ? null : parseQuotaFromDollars(Number(f.get(key)))
+      ref={form}
+      className='w-full space-y-5'
+      onSubmit={handleSubmit((values) => {
+        if (action.isPending) return
         action.mutate(
           {
             path: team ? `/${team.id}/settings` : '',
             method: team ? 'patch' : 'post',
             data: {
-              name: f.get('name'),
-              description: f.get('description'),
+              name: values.name.trim(),
+              description: values.description.trim(),
               ...(team && {
-                daily_limit: limit('day'),
-                monthly_limit: limit('month'),
-                member_keys: memberKeys,
+                daily_limit:
+                  values.day === ''
+                    ? null
+                    : parseQuotaFromDollars(Number(values.day)),
+                monthly_limit:
+                  values.month === ''
+                    ? null
+                    : parseQuotaFromDollars(Number(values.month)),
+                member_keys: values.memberKeys,
               }),
             },
           },
-          { onSuccess: (result) => onSaved?.((result as Team | null)?.id) }
+          {
+            onSuccess: (result) => {
+              reset({
+                ...values,
+                name: values.name.trim(),
+                description: values.description.trim(),
+              })
+              onSaved?.((result as Team | null)?.id)
+            },
+          }
         )
-      }}
+      })}
     >
-      <Field>
-        <FieldLabel htmlFor={`${prefix}name`}>{t('Team name')}</FieldLabel>
-        <Input
-          id={`${prefix}name`}
-          name='name'
-          required
-          maxLength={80}
-          defaultValue={team?.name}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${prefix}description`}>
-          {t('Description')}
-        </FieldLabel>
-        <Textarea
-          id={`${prefix}description`}
-          name='description'
-          maxLength={512}
-          defaultValue={team?.description}
-        />
-      </Field>
       {team && (
-        <>
-          <div className='grid gap-3 sm:grid-cols-2'>
-            {[
-              ['day', t('Daily limit'), team?.daily_limit],
-              ['month', t('Monthly limit'), team?.monthly_limit],
-            ].map(([key, title, value]) => (
-              <Field key={String(key)}>
+        <SettingsPageFormActions
+          onSave={() => form.current?.requestSubmit()}
+          isSaving={action.isPending}
+          isSaveDisabled={!isDirty}
+        />
+      )}
+      <SettingsFormGrid>
+        <SettingsFormGridItem span='full'>
+          <Field>
+            <FieldLabel htmlFor={`${prefix}name`}>{t('Team name')}</FieldLabel>
+            <Input
+              id={`${prefix}name`}
+              required
+              maxLength={80}
+              {...register('name')}
+            />
+          </Field>
+        </SettingsFormGridItem>
+        <SettingsFormGridItem span='full'>
+          <Field>
+            <FieldLabel htmlFor={`${prefix}description`}>
+              {t('Description')}
+            </FieldLabel>
+            <Textarea
+              id={`${prefix}description`}
+              maxLength={512}
+              {...register('description')}
+            />
+          </Field>
+        </SettingsFormGridItem>
+        {team && (
+          <>
+            {(
+              [
+                ['day', t('Daily limit')],
+                ['month', t('Monthly limit')],
+              ] as const
+            ).map(([key, title]) => (
+              <Field key={key}>
                 <FieldLabel htmlFor={prefix + key}>
                   {title} ({currency})
                 </FieldLabel>
                 <Input
                   id={prefix + key}
-                  name={String(key)}
                   type='number'
                   min='0'
                   step='any'
                   placeholder={t('Unlimited')}
-                  defaultValue={
-                    typeof value === 'number' ? quotaUnitsToDollars(value) : ''
-                  }
+                  {...register(key)}
                 />
               </Field>
             ))}
-          </div>
-          <label className='flex items-center justify-between gap-3'>
-            {t('Allow members to create API keys')}
-            <Switch checked={memberKeys} onCheckedChange={setMemberKeys} />
-          </label>
-        </>
+            <SettingsFormGridItem span='full'>
+              <Controller
+                control={control}
+                name='memberKeys'
+                render={({ field }) => (
+                  <SettingsSwitchField
+                    controlId={`${prefix}keys`}
+                    label={t('Allow members to create API keys')}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                )}
+              />
+            </SettingsFormGridItem>
+          </>
+        )}
+      </SettingsFormGrid>
+      {!team && (
+        <div className='flex justify-end'>
+          <Button type='submit' disabled={action.isPending}>
+            {t('Create team')}
+          </Button>
+        </div>
       )}
-      <Button
-        className='justify-self-start'
-        type='submit'
-        disabled={action.isPending}
-      >
-        {team ? t('Save changes') : t('Create team')}
-      </Button>
     </form>
   )
 }

@@ -18,9 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 // Never put a usable invitation in a sign-in redirect query or send it to an identity provider.
 const pendingKey = 'team-invite-after-login'
+const invitationPattern =
+  /^(?:[A-Za-z0-9_-]{43}|v2\.[a-f0-9]{64}\.[a-f0-9]{64})$/
 export function invitationInFragment(hash: string) {
   const value = new URLSearchParams(hash.replace(/^#/, '')).get('join')
-  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null
+  return value && invitationPattern.test(value) ? value : null
 }
 function rememberTeamInvitation(token: string) {
   try {
@@ -39,7 +41,7 @@ export function takeTeamInvitation() {
     if (!raw) return null
     const { token, until } = JSON.parse(raw)
     return typeof token === 'string' &&
-      /^[A-Za-z0-9_-]{43}$/.test(token) &&
+      invitationPattern.test(token) &&
       until > Date.now()
       ? token
       : null

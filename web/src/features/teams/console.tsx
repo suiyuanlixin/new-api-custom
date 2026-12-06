@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -27,9 +27,11 @@ import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Dashboard } from '@/features/dashboard'
 import { ApiKeys } from '@/features/keys'
+import { SettingsPageFrame } from '@/features/system-settings/components/settings-page'
 import { Tickets } from '@/features/tickets'
 import { UsageLogs } from '@/features/usage-logs'
 import { AuditLogs } from '@/features/usage-logs/audit'
@@ -58,6 +60,7 @@ function TeamWallet({ info }: { info: TeamOverview }) {
   const [showHistory, setShowHistory] = useState(false)
   const [amount, setAmount] = useState('')
   const [reference, setReference] = useState(() => crypto.randomUUID())
+  const amountId = useId()
   const units = parseQuotaFromDollars(Number(amount))
   const done = () => {
     setAmount('')
@@ -66,29 +69,33 @@ function TeamWallet({ info }: { info: TeamOverview }) {
   return (
     <div className='flex w-full min-w-0 flex-col gap-4'>
       <WalletStatsCard
+        balanceDetail={
+          team.reserved > 0
+            ? `${t('Available balance')}: ${formatQuota(
+                team.balance - team.reserved,
+                t
+              )}`
+            : undefined
+        }
         user={{
           quota: team.balance,
           used_quota: info.used_quota,
           request_count: info.request_count,
         }}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {t('Team balance')} · {formatQuota(team.balance, t)}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className='grid gap-3'>
-          <p>
-            {t('Available balance')}:{' '}
-            {formatQuota(team.balance - team.reserved, t)}
-          </p>
-          {role === 'owner' && (
-            <>
-              <label className='grid gap-2'>
-                {t('Amount')} ({getCurrencyLabel(t)})
+      {role === 'owner' && (
+        <Card data-card-hover='false' className='@container'>
+          <CardHeader>
+            <CardTitle>{t('Wallet transfers')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className='grid min-w-0 gap-3 @2xl:grid-cols-[minmax(0,1fr)_auto_auto] @2xl:items-end'>
+              <Field>
+                <FieldLabel htmlFor={amountId}>
+                  {t('Amount')} ({getCurrencyLabel(t)})
+                </FieldLabel>
                 <Input
-                  className='max-w-xs'
+                  id={amountId}
                   type='number'
                   step='any'
                   min='0'
@@ -98,39 +105,37 @@ function TeamWallet({ info }: { info: TeamOverview }) {
                     setReference(crypto.randomUUID())
                   }}
                 />
-              </label>
-              <div className='flex flex-wrap gap-2'>
-                {(['deposit', 'withdraw'] as const).map((action) => {
-                  const label =
-                    action === 'deposit'
-                      ? t('From personal wallet')
-                      : t('To personal wallet')
-                  return (
-                    <TeamOperation
-                      key={action}
-                      label={label}
-                      description={`${label} · ${team.name} · ${formatQuota(units, t)}`}
-                      operation={{
-                        team_id: team.id,
-                        action,
-                        amount: units,
-                        reference,
-                      }}
-                      disabled={
-                        !Number.isSafeInteger(units) ||
-                        units <= 0 ||
-                        (action === 'withdraw' &&
-                          units > team.balance - team.reserved)
-                      }
-                      onDone={done}
-                    />
-                  )
-                })}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+              </Field>
+              {(['deposit', 'withdraw'] as const).map((action) => {
+                const label =
+                  action === 'deposit'
+                    ? t('From personal wallet')
+                    : t('To personal wallet')
+                return (
+                  <TeamOperation
+                    key={action}
+                    label={label}
+                    description={`${label} · ${team.name} · ${formatQuota(units, t)}`}
+                    operation={{
+                      team_id: team.id,
+                      action,
+                      amount: units,
+                      reference,
+                    }}
+                    disabled={
+                      !Number.isSafeInteger(units) ||
+                      units <= 0 ||
+                      (action === 'withdraw' &&
+                        units > team.balance - team.reserved)
+                    }
+                    onDone={done}
+                  />
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
       {role === 'owner' && (
         <>
           <RechargePanel
@@ -273,25 +278,23 @@ export function TeamConsole({
     case 'playground':
       page = <TeamPlayground info={info} />
       break
+    case 'settings':
+      page = (
+        <SettingsPageFrame title={t('Team settings')}>
+          <TeamMembers info={info} settings />
+        </SettingsPageFrame>
+      )
+      break
     case 'wallet':
-    case 'settings': {
-      const settings = section === 'settings'
       page = (
         <SectionPageLayout>
-          <SectionPageLayout.Title>
-            {settings ? t('Team settings') : t('Wallet')}
-          </SectionPageLayout.Title>
+          <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
           <SectionPageLayout.Content>
-            {settings ? (
-              <TeamMembers info={info} settings />
-            ) : (
-              <TeamWallet info={info} />
-            )}
+            <TeamWallet info={info} />
           </SectionPageLayout.Content>
         </SectionPageLayout>
       )
       break
-    }
     default:
       return <EmptyState title={t('Not found')} />
   }

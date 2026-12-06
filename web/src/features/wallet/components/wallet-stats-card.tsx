@@ -27,6 +27,7 @@ import type { UserWalletData } from '../types'
 
 interface WalletStatsCardProps {
   user: Pick<UserWalletData, 'quota' | 'used_quota' | 'request_count'> | null
+  balanceDetail?: string
   loading?: boolean
 }
 
@@ -50,13 +51,15 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
     label: string
     value: string
     description: string
+    showDescriptionOnMobile?: boolean
     icon: typeof WalletCards
     tone: IconBadgeTone
   }[] = [
     {
       label: t('Current Balance'),
       value: formatQuota(props.user?.quota ?? 0),
-      description: t('Remaining quota'),
+      description: props.balanceDetail ?? t('Remaining quota'),
+      showDescriptionOnMobile: !!props.balanceDetail,
       icon: WalletCards,
       tone: 'success',
     },
@@ -92,7 +95,13 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
           <div className='text-foreground numeric-value mt-1.5 text-sm font-bold break-all sm:mt-2.5 sm:text-2xl'>
             {item.value}
           </div>
-          <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+          <div
+            className={
+              item.showDescriptionOnMobile
+                ? 'text-muted-foreground mt-1 text-xs'
+                : 'text-muted-foreground/60 mt-1 hidden text-xs md:block'
+            }
+          >
             {item.description}
           </div>
         </div>

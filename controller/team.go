@@ -222,7 +222,7 @@ func ManageTeamInvitation(c *gin.Context) {
 			}
 			return t.Invite(tx, actor, input.Username)
 		case "link":
-			raw, err := t.NewInviteLink(tx, actor)
+			raw, err := t.EnsureInviteLink(tx, actor)
 			data = gin.H{"token": raw}
 			return err
 		case "revoke":

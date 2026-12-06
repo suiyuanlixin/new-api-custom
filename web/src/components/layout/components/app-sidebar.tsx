@@ -120,8 +120,8 @@ export function AppSidebar() {
         </CardHeader>
       </Card>
 
-      <WorkspaceSwitcher compact={compact} />
       <Card data-card-hover='false' className='min-h-0 gap-0 py-2'>
+        <WorkspaceSwitcher compact={compact} />
         {view && <SidebarViewHeader view={view} />}
         <SidebarContent className='hover-scrollbar gap-0 py-0'>
           <AnimatePresence mode='wait' initial={false}>

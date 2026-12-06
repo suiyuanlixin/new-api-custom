@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -70,13 +71,17 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			as := func(actor int, f func(*gorm.DB, *Team, TeamMember) error) error {
 				return TeamMutation(id, actor, nil, f)
 			}
+			// Simulate an active invitation from the previous release (only its digest was stored).
+			legacy := strings.Repeat("A", 43)
+			expires := time.Now().Add(2 * time.Hour).Unix()
+			require.NoError(t, db.Model(team).Updates(map[string]any{"link_hash": hex.EncodeToString(common.Sha256Raw([]byte(legacy))), "link_expiry": expires}).Error)
 			var link string
 			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
 				if err := t.Invite(tx, m.UserID, holder.Username); err != nil {
 					return err
 				}
 				var err error
-				link, err = t.NewInviteLink(tx, m.UserID)
+				link, err = t.EnsureInviteLink(tx, m.UserID)
 				return err
 			}))
 			invites, err := PendingTeamInvites(holder.Id)
@@ -86,6 +91,17 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			assert.ErrorIs(t, ResolveTeamRequest(id, owner.Id, req, true), ErrTeamAccess)
 			require.NoError(t, ResolveTeamRequest(id, holder.Id, req, true))
 			assert.ErrorIs(t, ResolveTeamRequest(id, holder.Id, req, true), ErrTeamAccess)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+				copy, err := team.EnsureInviteLink(tx, m.UserID)
+				assert.True(t, link == copy, "copy must reuse the active link")
+				assert.Equal(t, expires, team.LinkExpiry, "copy must not extend the invitation")
+				return err
+			}))
+			assert.ErrorIs(t, ApplyTeamLink(other.Id, link[:len(link)-1]+"!"), ErrTeamAccess)
+			require.NoError(t, ApplyTeamLink(other.Id, legacy))
+			var oldRequest TeamRequest
+			require.NoError(t, db.First(&oldRequest, "team_id=? AND user_id=?", id, other.Id).Error)
+			require.NoError(t, ResolveTeamRequest(id, owner.Id, oldRequest.ID, false))
 			require.NoError(t, ApplyTeamLink(other.Id, link))
 			var join TeamRequest
 			require.NoError(t, db.First(&join, "team_id=? AND user_id=?", id, other.Id).Error)
@@ -130,8 +146,20 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, db.Model(&personal).Update("expires_at", 0).Error)
 			require.NoError(t, db.Model(team).Update("link_expiry", time.Now().Add(-time.Hour).Unix()).Error)
 			assert.ErrorIs(t, ApplyTeamLink(other.Id, link), ErrTeamAccess)
-			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { _, err := t.NewInviteLink(tx, m.UserID); return err }))
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { _, err := t.EnsureInviteLink(tx, m.UserID); return err }))
 			assert.ErrorIs(t, ApplyTeamLink(other.Id, link), ErrTeamAccess)
+			assert.ErrorIs(t, ApplyTeamLink(other.Id, legacy), ErrTeamAccess)
+			var renewed string
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+				var err error
+				renewed, err = team.EnsureInviteLink(tx, m.UserID)
+				return err
+			}))
+			require.True(t, link != renewed, "renewed invitation must differ from the expired link")
+			require.NoError(t, ApplyTeamLink(other.Id, renewed))
+			var renewedRequest TeamRequest
+			require.NoError(t, db.First(&renewedRequest, "team_id=? AND user_id=?", id, other.Id).Error)
+			require.NoError(t, ResolveTeamRequest(id, owner.Id, renewedRequest.ID, false))
 			when := time.Date(2026, 12, 1, 7, 55, 0, 0, time.UTC)
 			require.NoError(t, ReserveTeamCall(id, personal.ID, "first", "m", 60, when))
 			require.NoError(t, SettleTeamCall(id, "first", 45, false))

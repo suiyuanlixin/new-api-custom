@@ -79,6 +79,8 @@ func TestTeamConsoleIsolation(t *testing.T) {
 				name, _, _ := strings.Cut(resource, "?")
 				c.Params = gin.Params{{Key: "teamId", Value: strconv.Itoa(teamID)}, {Key: "resource", Value: name}, {Key: "panel", Value: strings.TrimPrefix(name, "view/")}}
 				switch {
+				case name == "invitations":
+					ManageTeamInvitation(c)
 				case name == "action":
 					TeamKeys(c)
 				case strings.HasPrefix(name, "view/"):
@@ -153,6 +155,13 @@ func TestTeamConsoleIsolation(t *testing.T) {
 			assert.Contains(t, call(member.Id, team.ID, "stats", "", 200), `"quota":3`)
 			call(owner.Id, team.ID, "tasks", "", 200)
 			call(owner.Id, team.ID, "audit", "", 200)
+			link := `{"action":"link"}`
+			revoke := `{"action":"revoke"}`
+			call(member.Id, team.ID, "invitations", link, 403)
+			call(admin.Id, other.ID, "invitations", link, 403)
+			var invitation struct{ Data struct{ Token string } }
+			require.NoError(t, common.UnmarshalJsonStr(call(admin.Id, team.ID, "invitations", link, 200), &invitation))
+			require.NotEmpty(t, invitation.Data.Token)
 			call(member.Id, team.ID, "view/members", "", 403)
 			call(member.Id, team.ID, "users", "", 403)
 			call(member.Id, other.ID, "logs", "", 403)
@@ -163,6 +172,12 @@ func TestTeamConsoleIsolation(t *testing.T) {
 				return team.SetAdminPermission(tx, m, admin.Id, "restrict_logs")
 			}))
 			call(admin.Id, team.ID, "view/members", "", 403)
+			call(admin.Id, team.ID, "invitations", link, 403)
+			call(admin.Id, team.ID, "invitations", revoke, 403)
+			call(owner.Id, team.ID, "invitations", revoke, 200)
+			// A fresh link must not reactivate the revoked one.
+			call(owner.Id, team.ID, "invitations", link, 200)
+			assert.ErrorIs(t, model.ApplyTeamLink(admin.Id, invitation.Data.Token), model.ErrTeamAccess)
 			assert.NotContains(t, call(admin.Id, team.ID, "logs?scope=all", "", 200), "shared-call")
 			call(admin.Id, team.ID, "users", "", 403)
 			common.OptionMapRWMutex.Lock()

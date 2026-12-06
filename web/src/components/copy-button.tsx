@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, Copy } from 'lucide-react'
-import { type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -27,10 +28,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
 interface CopyButtonProps {
-  value: string
+  value: string | (() => Promise<string>)
+  disabled?: boolean
   children?: ReactNode
   className?: string
   iconClassName?: string
@@ -43,6 +46,7 @@ interface CopyButtonProps {
 
 export function CopyButton({
   value,
+  disabled,
   children,
   className,
   iconClassName,
@@ -53,8 +57,12 @@ export function CopyButton({
   'aria-label': ariaLabel,
 }: CopyButtonProps) {
   const { t } = useTranslation()
-  const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
-  const isCopied = copiedText === value
+  const {
+    copiedText,
+    isCopied: didCopy,
+    copyToClipboard,
+  } = useCopyToClipboard({ notify: false })
+  const isCopied = typeof value === 'string' ? copiedText === value : didCopy
   const resolvedTooltip = tooltip ?? t('Copy to clipboard')
   const resolvedSuccessTooltip = successTooltip ?? t('Copied!')
   const resolvedAriaLabel = ariaLabel ?? resolvedTooltip
@@ -65,7 +73,20 @@ export function CopyButton({
       variant={variant}
       size={size}
       className={cn('shrink-0', className)}
-      onClick={() => copyToClipboard(value)}
+      disabled={disabled}
+      onClick={async () => {
+        try {
+          if (
+            !(await copyToClipboard(
+              typeof value === 'string' ? value : value()
+            ))
+          ) {
+            toast.error(t('Failed to copy to clipboard'))
+          }
+        } catch (error) {
+          handleServerError(error, t('Failed to copy to clipboard'))
+        }
+      }}
       aria-label={isCopied ? copiedAriaLabel : resolvedAriaLabel}
     >
       {isCopied ? (
@@ -80,7 +101,7 @@ export function CopyButton({
   if (tooltip || successTooltip) {
     return (
       <Tooltip>
-        <TooltipTrigger render={button}></TooltipTrigger>
+        <TooltipTrigger render={button} />
         <TooltipContent>
           <p>{isCopied ? resolvedSuccessTooltip : resolvedTooltip}</p>
         </TooltipContent>

@@ -24,18 +24,20 @@ afterEach(() => {
   sessionStorage.clear()
   vi.useRealTimers()
 })
-it('never includes an invitation in the sign-in URL and consumes it only once in this tab', () => {
-  const token = 'A'.repeat(43)
-  const hash = `#join=${token}`
-  expect(teamSignInDestination('/workspaces', `/workspaces${hash}`, hash)).toBe(
-    '/workspaces'
-  )
-  expect(takeTeamInvitation()).toBe(token)
-  expect(takeTeamInvitation()).toBeNull()
-  expect(teamSignInDestination('/wallet', '/wallet?q=1', '')).toBe(
-    '/wallet?q=1'
-  )
-})
+it.each(['A'.repeat(43), `v2.${'a'.repeat(64)}.${'1'.repeat(64)}`])(
+  'keeps the invitation out of the sign-in URL and consumes it only once',
+  (token) => {
+    const hash = `#join=${token}`
+    expect(
+      teamSignInDestination('/workspaces', `/workspaces${hash}`, hash)
+    ).toBe('/workspaces')
+    expect(takeTeamInvitation()).toBe(token)
+    expect(takeTeamInvitation()).toBeNull()
+    expect(teamSignInDestination('/wallet', '/wallet?q=1', '')).toBe(
+      '/wallet?q=1'
+    )
+  }
+)
 it('discards expired or malformed invitations', () => {
   vi.useFakeTimers()
   const token = 'B'.repeat(43)

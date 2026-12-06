@@ -42,7 +42,7 @@ export function useCopyToClipboard(options?: UseCopyToClipboardOptions) {
   } = options || {}
   const { t } = useTranslation()
 
-  const [copiedText, setCopiedText] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | true | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
@@ -56,14 +56,15 @@ export function useCopyToClipboard(options?: UseCopyToClipboardOptions) {
   }, [])
 
   const copyToClipboard = useCallback(
-    async (text: string): Promise<boolean> => {
+    async (text: string | Promise<string>): Promise<boolean> => {
       const resolvedSuccessMessage = successMessage ?? t('Copied to clipboard')
       const resolvedErrorMessage =
         errorMessage ?? t('Failed to copy to clipboard')
       const success = await copyToClipboardUtil(text)
 
       if (success) {
-        setCopiedText(text)
+        // A lazily fetched value can be a secret; keep only the success indicator.
+        setCopied(typeof text === 'string' ? text : true)
         if (notify) {
           toast.success(resolvedSuccessMessage)
         }
@@ -75,7 +76,7 @@ export function useCopyToClipboard(options?: UseCopyToClipboardOptions) {
 
         // Auto-reset after 2 seconds
         timeoutRef.current = setTimeout(() => {
-          setCopiedText(null)
+          setCopied(null)
         }, resetAfterMs)
 
         return true
@@ -85,12 +86,16 @@ export function useCopyToClipboard(options?: UseCopyToClipboardOptions) {
         if (notify) {
           toast.error(resolvedErrorMessage)
         }
-        setCopiedText(null)
+        setCopied(null)
         return false
       }
     },
     [notify, successMessage, errorMessage, resetAfterMs, t]
   )
 
-  return { copiedText, copyToClipboard }
+  return {
+    copiedText: typeof copied === 'string' ? copied : null,
+    isCopied: copied !== null,
+    copyToClipboard,
+  }
 }

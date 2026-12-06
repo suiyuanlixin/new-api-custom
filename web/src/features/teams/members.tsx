@@ -16,10 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -29,6 +29,7 @@ import {
   useDataTable,
   DataTablePage,
   StaticDataTable,
+  DataTableRowActionMenu,
 } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
@@ -39,6 +40,8 @@ import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -73,30 +76,25 @@ type Operation = {
   reference?: string
   group?: string
 }
-// Confirm the destination and amount before obtaining a proof bound to this exact operation.
-export function TeamOperation({
-  label,
-  description,
-  operation,
-  request,
-  destructive = false,
-  onDone,
-  disabled = false,
-}: {
+type TeamCommand = {
   label: string
   description: string
   operation: Operation
   request?: TeamAction
   destructive?: boolean
   onDone?: () => void
-  disabled?: boolean
-}) {
+}
+
+// The command and its verification belong to the page, not to a recyclable table row.
+function useTeamOperation() {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [command, begin] = useState<TeamCommand | null>(null)
   const verification = useSecureVerification()
   const mutation = useTeamAction()
   async function confirm() {
-    setOpen(false)
+    if (!command) return
+    begin(null)
+    const { label, description, operation, request, onDone } = command
     const proof = await verification.requestVerification({
       scope: 'team.operation',
       context: operation,
@@ -119,24 +117,42 @@ export function TeamOperation({
       }
     )
   }
+  return {
+    begin,
+    busy: !!command || mutation.isPending || verification.isActive,
+    dialogs: (
+      <>
+        <ConfirmDialog
+          open={!!command}
+          onOpenChange={(open) => {
+            if (!open) begin(null)
+          }}
+          title={command?.label ?? ''}
+          desc={command?.description ?? ''}
+          destructive={command?.destructive}
+          handleConfirm={() => void confirm()}
+        />
+        <SecureVerificationDialog {...verification.dialogProps} />
+      </>
+    ),
+  }
+}
+
+export function TeamOperation({
+  disabled = false,
+  ...command
+}: TeamCommand & { disabled?: boolean }) {
+  const { begin, busy, dialogs } = useTeamOperation()
   return (
     <>
       <Button
-        variant={destructive ? 'destructive' : 'outline'}
-        disabled={disabled || mutation.isPending || verification.isActive}
-        onClick={() => setOpen(true)}
+        variant={command.destructive ? 'destructive' : 'outline'}
+        disabled={disabled || busy}
+        onClick={() => begin(command)}
       >
-        {label}
+        {command.label}
       </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={label}
-        desc={description}
-        destructive={destructive}
-        handleConfirm={() => void confirm()}
-      />
-      <SecureVerificationDialog {...verification.dialogProps} />
+      {dialogs}
     </>
   )
 }
@@ -162,7 +178,9 @@ export function TeamMembers({
   const [inviting, setInviting] = useState(false)
   const [permissions, setPermissions] = useState<Member | null>(null)
   const [username, setUsername] = useState('')
-  const [link, setLink] = useState('')
+  const inviteFormId = useId()
+  const [revoking, setRevoking] = useState(false)
+  const memberOperation = useTeamOperation()
   const [remove, setRemove] = useState<Member | null>(null)
   const [target, setTarget] = useState(0)
   const goBack = () => void nav({ to: '/workspaces', replace: true })
@@ -182,6 +200,7 @@ export function TeamMembers({
         'After a member leaves, rotate any shared API keys they may have copied.'
       )}
       destructive
+      isLoading={action.isPending}
       handleConfirm={() => {
         if (!remove) return
         action.mutate(
@@ -202,22 +221,20 @@ export function TeamMembers({
   )
   if (settings) {
     return (
-      <div className='mx-auto grid w-full max-w-3xl gap-4'>
-        <Card>
-          <CardHeader>
-            <CardTitle>{team.name}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {owner ? (
-              <TeamSettingsForm
-                team={team}
-                onSaved={() => toast.success(t('Saved'))}
-              />
-            ) : (
-              <p>{team.description || t('No description')}</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className='grid w-full min-w-0 gap-6'>
+        {owner ? (
+          <TeamSettingsForm
+            team={team}
+            onSaved={() => toast.success(t('Saved'))}
+          />
+        ) : (
+          <Card data-card-hover='false'>
+            <CardHeader>
+              <CardTitle>{team.name}</CardTitle>
+            </CardHeader>
+            <CardContent>{team.description || t('No description')}</CardContent>
+          </Card>
+        )}
         {!owner && uid && (
           <Button
             variant='outline'
@@ -319,25 +336,65 @@ export function TeamMembers({
   }
   if (!manager) return <ErrorState title={t('Team access denied')} />
   return (
-    <SectionPageLayout fixedContent>
+    <SectionPageLayout stackActionsOnMobile>
       <SectionPageLayout.Title>{t('Team members')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
+        <CopyButton
+          size='sm'
+          variant='outline'
+          aria-label={t('Copy invite link')}
+          tooltip={t('Join links expire in 7 days. Requests must be approved.')}
+          disabled={action.isPending}
+          value={async () => {
+            const result = (await action.mutateAsync({
+              path: `${root}/invitations`,
+              data: { action: 'link' },
+            })) as { token: string }
+            return `${location.origin}/workspaces#join=${result.token}`
+          }}
+        >
+          {t('Copy invite link')}
+        </CopyButton>
         <Button size='sm' onClick={() => setInviting(true)}>
           <Plus />
           {t('Invite members')}
         </Button>
+        {team.link_expiry > Date.now() / 1000 && (
+          <DataTableRowActionMenu ariaLabel={t('More actions')}>
+            <DropdownMenuItem
+              disabled={action.isPending}
+              onClick={() => setRevoking(true)}
+            >
+              {t('Revoke link')}
+            </DropdownMenuItem>
+          </DataTableRowActionMenu>
+        )}
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <Dialog
-          open={inviting}
-          onOpenChange={setInviting}
-          title={t('Invite members')}
-        >
-          <div className='grid gap-4'>
+        <div className='space-y-4'>
+          <Dialog
+            open={inviting}
+            onOpenChange={(open) => {
+              setInviting(open)
+              if (!open) setUsername('')
+            }}
+            title={t('Invite members')}
+            contentClassName='sm:max-w-md'
+            footer={
+              <Button
+                form={inviteFormId}
+                type='submit'
+                disabled={action.isPending || !username.trim()}
+              >
+                {t('Invite')}
+              </Button>
+            }
+          >
             <form
-              className='flex flex-wrap gap-2'
+              id={inviteFormId}
               onSubmit={(e) => {
                 e.preventDefault()
+                if (!username.trim() || action.isPending) return
                 action.mutate(
                   {
                     path: `${root}/invitations`,
@@ -345,6 +402,7 @@ export function TeamMembers({
                   },
                   {
                     onSuccess: () => {
+                      setInviting(false)
                       setUsername('')
                       toast.success(t('Invitation submitted'))
                     },
@@ -352,184 +410,195 @@ export function TeamMembers({
                 )
               }}
             >
-              <Input
-                className='max-w-xs'
-                aria-label={t('Username')}
-                placeholder={t('Username')}
-                maxLength={100}
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-              <Button type='submit' disabled={action.isPending}>
-                {t('Invite')}
-              </Button>
-            </form>
-            <p className='text-muted-foreground text-sm'>
-              {t('Join links expire in 7 days. Requests must be approved.')}
-            </p>
-            <div className='flex flex-wrap gap-2'>
-              <Button
-                variant='outline'
-                disabled={action.isPending}
-                onClick={() =>
-                  action.mutate(
-                    { path: `${root}/invitations`, data: { action: 'link' } },
-                    {
-                      onSuccess: (r) =>
-                        setLink(
-                          `${location.origin}/workspaces#join=${(r as { token: string }).token}`
-                        ),
-                    }
-                  )
-                }
-              >
-                {t('Generate invite link')}
-              </Button>
-              {team.link_expiry > Date.now() / 1000 && (
-                <Button
-                  variant='outline'
-                  disabled={action.isPending}
-                  onClick={() =>
-                    action.mutate(
-                      {
-                        path: `${root}/invitations`,
-                        data: { action: 'revoke' },
-                      },
-                      { onSuccess: () => setLink('') }
-                    )
-                  }
-                >
-                  {t('Revoke link')}
-                </Button>
-              )}
-              {link && (
-                <CopyButton value={link} size='default'>
-                  {t('Copy link')}
-                </CopyButton>
-              )}
-            </div>
-          </div>
-        </Dialog>
-        <MemberDirectory
-          members={members}
-          actions={(m) => (
-            <div className='flex flex-wrap gap-2'>
-              {owner && m.role === 'admin' && (
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => setPermissions(m)}
-                >
-                  {t('Permissions')}
-                </Button>
-              )}
-              {owner && m.role !== 'owner' && (
-                <TeamOperation
-                  label={m.role === 'admin' ? t('Demote') : t('Promote')}
-                  description={m.username}
-                  operation={{
-                    team_id: team.id,
-                    action: m.role === 'admin' ? 'demote' : 'promote',
-                    target_id: m.user_id,
-                  }}
-                  request={{
-                    path: `${root}/members/${m.user_id}`,
-                    method: 'patch',
-                    data: { role: m.role === 'admin' ? 'member' : 'admin' },
-                  }}
+              <Field>
+                <FieldLabel htmlFor={`${inviteFormId}-username`}>
+                  {t('Username')}
+                </FieldLabel>
+                <Input
+                  id={`${inviteFormId}-username`}
+                  placeholder={t('Username')}
+                  maxLength={100}
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
-              )}{' '}
-              {m.role !== 'owner' &&
-                (m.user_id === uid ||
-                  owner ||
-                  (manager && m.role === 'member')) && (
-                  <Button variant='outline' onClick={() => setRemove(m)}>
-                    {m.user_id === uid ? t('Leave team') : t('Remove')}
-                  </Button>
-                )}
-            </div>
-          )}
-        />
-        <Dialog
-          open={!!permissions}
-          onOpenChange={(open) => {
-            if (!open) setPermissions(null)
-          }}
-          title={t('Permissions')}
-        >
-          {permissions && (
-            <div className='grid gap-3'>
-              {(
-                [
-                  [1, 'members', t('Manage members')],
-                  [2, 'logs', t('View all usage logs')],
-                ] as const
-              ).map(([bit, perm, label]) => {
-                const granted = !(permissions.admin_restrictions & bit)
-                return (
-                  <div
-                    key={perm}
-                    className='flex items-center justify-between gap-4'
-                  >
-                    <span>{label}</span>
-                    <TeamOperation
-                      label={granted ? t('Disable') : t('Enable')}
-                      description={`${permissions.username}: ${label}`}
-                      operation={{
-                        team_id: team.id,
-                        target_id: permissions.user_id,
-                        action: (granted ? 'restrict_' : 'grant_') + perm,
-                      }}
-                      onDone={() => setPermissions(null)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </Dialog>
-        {manager && requests.length > 0 && (
-          <StaticDataTable
-            data={requests}
-            getRowKey={(r) => r.id}
-            columns={[
-              { id: 'name', header: t('Username'), cell: (r) => r.username },
-              {
-                id: 'expires',
-                header: t('Expires at'),
-                cell: (r) => formatTimestamp(r.expires_at),
-              },
-              {
-                id: 'action',
-                header: t('Actions'),
-                cell: (r) =>
-                  r.kind === 'invite' ? (
-                    t('Invitation pending')
-                  ) : (
-                    <div className='flex gap-2'>
-                      {[true, false].map((accept) => (
-                        <Button
-                          variant='outline'
-                          key={String(accept)}
-                          disabled={action.isPending}
-                          onClick={() =>
-                            action.mutate({
-                              path: `${root}/requests/${r.id}`,
-                              data: { accept },
-                            })
-                          }
-                        >
-                          {accept ? t('Approve') : t('Decline')}
-                        </Button>
-                      ))}
-                    </div>
-                  ),
-              },
-            ]}
+              </Field>
+            </form>
+          </Dialog>
+          <ConfirmDialog
+            open={revoking}
+            onOpenChange={setRevoking}
+            title={t('Revoke link')}
+            desc={t(
+              'People will no longer be able to request to join with this link.'
+            )}
+            destructive
+            isLoading={action.isPending}
+            handleConfirm={() =>
+              action.mutate(
+                { path: `${root}/invitations`, data: { action: 'revoke' } },
+                { onSuccess: () => setRevoking(false) }
+              )
+            }
           />
-        )}
-        {removeDialog}
+          {memberOperation.dialogs}
+          <MemberDirectory
+            members={members}
+            actions={(m) => {
+              if (m.role === 'owner') {
+                return owner ? (
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    render={
+                      <Link
+                        to='/teams/$teamId/$section'
+                        params={{
+                          teamId: String(team.id),
+                          section: 'settings',
+                        }}
+                      />
+                    }
+                  >
+                    {t('Team settings')}
+                  </Button>
+                ) : (
+                  '—'
+                )
+              }
+              if (!owner && m.user_id !== uid && m.role !== 'member') return '—'
+              const promote = m.role === 'member'
+              return (
+                <DataTableRowActionMenu
+                  ariaLabel={t('Actions for {{name}}', { name: m.username })}
+                >
+                  {owner && m.role === 'admin' && (
+                    <DropdownMenuItem onClick={() => setPermissions(m)}>
+                      {t('Permissions')}
+                    </DropdownMenuItem>
+                  )}
+                  {owner && (
+                    <DropdownMenuItem
+                      disabled={memberOperation.busy}
+                      onClick={() =>
+                        memberOperation.begin({
+                          label: promote ? t('Promote') : t('Demote'),
+                          description: m.username,
+                          operation: {
+                            team_id: team.id,
+                            target_id: m.user_id,
+                            action: promote ? 'promote' : 'demote',
+                          },
+                          request: {
+                            path: `${root}/members/${m.user_id}`,
+                            method: 'patch',
+                            data: { role: promote ? 'admin' : 'member' },
+                          },
+                        })
+                      }
+                    >
+                      {promote ? t('Promote') : t('Demote')}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={() => setRemove(m)}
+                  >
+                    {m.user_id === uid ? t('Leave team') : t('Remove')}
+                  </DropdownMenuItem>
+                </DataTableRowActionMenu>
+              )
+            }}
+          />
+          <Dialog
+            open={!!permissions}
+            onOpenChange={(open) => {
+              if (!open) setPermissions(null)
+            }}
+            title={t('Permissions')}
+          >
+            {permissions && (
+              <div className='grid gap-3'>
+                {(
+                  [
+                    [1, 'members', t('Manage members')],
+                    [2, 'logs', t('View all usage logs')],
+                  ] as const
+                ).map(([bit, perm, label]) => {
+                  const granted = !(permissions.admin_restrictions & bit)
+                  return (
+                    <div
+                      key={perm}
+                      className='flex items-center justify-between gap-4'
+                    >
+                      <span>{label}</span>
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        disabled={memberOperation.busy}
+                        onClick={() => {
+                          setPermissions(null)
+                          memberOperation.begin({
+                            label: granted ? t('Disable') : t('Enable'),
+                            description: `${permissions.username}: ${label}`,
+                            operation: {
+                              team_id: team.id,
+                              target_id: permissions.user_id,
+                              action: (granted ? 'restrict_' : 'grant_') + perm,
+                            },
+                          })
+                        }}
+                      >
+                        {granted ? t('Disable') : t('Enable')}
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Dialog>
+          {manager && requests.length > 0 && (
+            <StaticDataTable
+              data={requests}
+              getRowKey={(r) => r.id}
+              columns={[
+                { id: 'name', header: t('Username'), cell: (r) => r.username },
+                {
+                  id: 'expires',
+                  header: t('Expires at'),
+                  cell: (r) => formatTimestamp(r.expires_at),
+                },
+                {
+                  id: 'action',
+                  header: t('Actions'),
+                  cell: (r) =>
+                    r.kind === 'invite' ? (
+                      t('Invitation pending')
+                    ) : (
+                      <div className='flex gap-2'>
+                        {[true, false].map((accept) => (
+                          <Button
+                            variant='outline'
+                            key={String(accept)}
+                            disabled={action.isPending}
+                            onClick={() =>
+                              action.mutate({
+                                path: `${root}/requests/${r.id}`,
+                                data: { accept },
+                              })
+                            }
+                          >
+                            {accept ? t('Approve') : t('Decline')}
+                          </Button>
+                        ))}
+                      </div>
+                    ),
+                },
+              ]}
+            />
+          )}
+          {removeDialog}
+        </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   )

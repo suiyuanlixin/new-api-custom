@@ -1,9 +1,9 @@
 package model
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"slices"
@@ -240,26 +240,59 @@ func (t *Team) Invite(tx *gorm.DB, actor int, username string) error {
 	}
 	return t.MembershipRequest(tx, u.Id, actor, "invite")
 }
-func (t *Team) NewInviteLink(tx *gorm.DB, actor int) (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
+
+// The random database digest is the revocation handle. A signed alias lets managers
+// copy the active invitation without storing a bearer secret or invalidating legacy links.
+func signedTeamInvite(digest string) (string, error) {
+	if len(common.TeamKeyEncryptionKey) != 32 {
+		return "", errors.New("team invitation key unavailable")
+	}
+	key := common.HmacSha256Raw([]byte("new-api/team-invite/v2"), common.TeamKeyEncryptionKey)
+	return "v2." + digest + "." + common.GenerateHMACWithKey(key, digest), nil
+}
+
+// Called inside TeamMutation with the team row locked and member management authorized.
+func (t *Team) EnsureInviteLink(tx *gorm.DB, actor int) (string, error) {
+	now := time.Now()
+	if t.LinkHash != "" && t.LinkExpiry > now.Unix() {
+		return signedTeamInvite(t.LinkHash)
+	}
+	var nonce [32]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
 		return "", err
 	}
-	secret := base64.RawURLEncoding.EncodeToString(raw)
-	digest := sha256.Sum256([]byte(secret))
-	if err := tx.Model(t).Updates(map[string]any{"link_hash": hex.EncodeToString(digest[:]), "link_expiry": time.Now().Add(7 * 24 * time.Hour).Unix()}).Error; err != nil {
+	digest := hex.EncodeToString(nonce[:])
+	secret, err := signedTeamInvite(digest)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Model(t).Updates(map[string]any{"link_hash": digest, "link_expiry": now.Add(7 * 24 * time.Hour).Unix()}).Error; err != nil {
 		return "", err
 	}
 	return secret, t.event(tx, actor, 0, "link_created")
 }
 func ApplyTeamLink(actor int, secret string) error {
-	if len(secret) != 43 {
+	var digest string
+	switch {
+	case len(secret) == 43: // Previously issued random base64url tokens remain valid until expiry/revocation.
+		sum := sha256.Sum256([]byte(secret))
+		digest = hex.EncodeToString(sum[:])
+	case len(secret) == len("v2.")+64+1+64 && strings.HasPrefix(secret, "v2."):
+		var ok bool
+		digest, _, ok = strings.Cut(secret[len("v2."):], ".")
+		if !ok || len(digest) != 64 {
+			return ErrTeamAccess
+		}
+		expected, err := signedTeamInvite(digest)
+		if err != nil || !hmac.Equal([]byte(secret), []byte(expected)) {
+			return ErrTeamAccess
+		}
+	default:
 		return ErrTeamAccess
 	}
-	digest := sha256.Sum256([]byte(secret))
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var team Team
-		err := lockForUpdate(tx).Where("link_hash = ? AND link_expiry > ? AND dissolved_at = 0", hex.EncodeToString(digest[:]), time.Now().Unix()).First(&team).Error
+		err := lockForUpdate(tx).Where("link_hash = ? AND link_expiry > ? AND dissolved_at = 0", digest, time.Now().Unix()).First(&team).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrTeamAccess
 		}
