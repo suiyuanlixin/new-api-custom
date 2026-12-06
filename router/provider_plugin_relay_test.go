@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"net/textproto"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -2309,8 +2310,84 @@ export function ingress(ctx, req) {
 	assert.Equal(t, "mail [email] a cat", task.Prompt)
 }
 
+func TestTeamKeyEncryptionUpgrade(t *testing.T) {
+	oldKey, oldCrypto, oldSession := common.TeamKeyEncryptionKey, common.CryptoSecret, common.SessionSecret
+	t.Cleanup(func() {
+		common.TeamKeyEncryptionKey, common.CryptoSecret, common.SessionSecret = oldKey, oldCrypto, oldSession
+	})
+	t.Setenv("TEAM_KEY_SECRET_FILE", "")
+	t.Setenv("CRYPTO_SECRET", "")
+	t.Setenv("SESSION_SECRET", "short-session-fixture")
+	common.SessionSecret, common.CryptoSecret = os.Getenv("SESSION_SECRET"), os.Getenv("SESSION_SECRET")
+	load := func() error {
+		var err error
+		common.TeamKeyEncryptionKey, err = common.LoadTeamKeyEncryptionKey()
+		return err
+	}
+	team := model.Team{ID: 42}
+	owner := model.TeamMember{TeamID: 42, UserID: 17, Role: model.TeamOwner}
+
+	t.Run("previously issued team key", func(t *testing.T) {
+		setupRelayRouterTestDB(t)
+		db := model.DB
+		require.NoError(t, db.AutoMigrate(&model.TeamKey{}, &model.TeamEvent{}))
+		// Fixed v1 ciphertext made before the dedicated file option existed.
+		cred := model.TeamKey{TeamID: 42, HolderID: 17, Kind: "member", Digest: "87723352cd7a752da9d108c502091791c55358751a844aa8fb5a2baf76aea36e", Sealed: "AAECAwQFBgcICQoLdJfejX6LbRsgHOc3If6vBZz+Mq7sllB2nuQ"}
+		require.NoError(t, db.Create(&cred).Error)
+		const legacy = "  fixture-only-legacy-team-key-for-compatibility  "
+		for _, source := range []string{"CRYPTO_SECRET", "SESSION_SECRET"} {
+			t.Setenv("CRYPTO_SECRET", "")
+			t.Setenv(source, legacy)
+			require.NoError(t, load())
+			raw, err := team.ReadKey(db, owner, cred.ID)
+			require.NoError(t, err)
+			assert.Equal(t, "sk-tm_fixture", raw)
+		}
+	})
+
+	t.Run("first use with short inherited session secret", func(t *testing.T) {
+		setupRelayRouterTestDB(t)
+		db := model.DB
+		require.NoError(t, db.AutoMigrate(&model.TeamKey{}, &model.TeamMember{}, &model.TeamEvent{}))
+		require.NoError(t, db.Create(&owner).Error)
+		access, err := service.IssueTaskArtifactAccess("prior-task", "prior-artifact")
+		require.NoError(t, err)
+		require.Error(t, load(), "must not use the short or per-process fallback")
+		path := filepath.Join(t.TempDir(), "team-key")
+		t.Setenv("TEAM_KEY_SECRET_FILE", path)
+		require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("a1", 32)+"\n"), 0600))
+		require.NoError(t, load())
+		require.NoError(t, team.CreateKey(db, owner, "first", "project", "default", 0, model.TeamKeyPolicy{}))
+		var cred model.TeamKey
+		require.NoError(t, db.First(&cred, "team_id = ?", team.ID).Error)
+		first, err := team.ReadKey(db, owner, cred.ID)
+		require.NoError(t, err)
+		require.NotEmpty(t, first)
+		common.TeamKeyEncryptionKey = nil
+		require.NoError(t, load()) // fresh key material from the same file
+		after, err := team.ReadKey(db, owner, cred.ID)
+		require.NoError(t, err)
+		assert.Equal(t, first, after)
+		assert.True(t, service.VerifyTaskArtifactAccess(access, "prior-task", "prior-artifact"))
+		assert.Equal(t, os.Getenv("SESSION_SECRET"), common.SessionSecret)
+
+		t.Setenv("CRYPTO_SECRET", strings.Repeat("c", 32))
+		require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("b2", 32)), 0600))
+		require.NoError(t, load())
+		_, err = team.ReadKey(db, owner, cred.ID)
+		require.Error(t, err, "a different team key must not open existing ciphertext")
+		require.NoError(t, os.WriteFile(path, []byte("not a 256-bit key"), 0600))
+		require.Error(t, load(), "an invalid configured file must not fall back to a global secret")
+		require.NoError(t, os.Remove(path))
+		require.Error(t, load(), "neither may a missing file")
+	})
+}
+
 // Drive the real token middleware, distributor, relay, poller and ledger against a loopback provider.
 func TestTeamRelayPayerIsolation(t *testing.T) {
+	previousKey := common.TeamKeyEncryptionKey
+	t.Cleanup(func() { common.TeamKeyEncryptionKey = previousKey })
+	common.TeamKeyEncryptionKey = []byte("team-test-key-32-bytes-only-0000")
 	h := newRelayHarness(t)
 	oldTeams, oldRelay, oldRetry := common.TeamWorkspacesEnabled, common.TeamRelayEnabled, common.RetryTimes
 	common.TeamWorkspacesEnabled, common.TeamRelayEnabled, common.RetryTimes = true, true, 0

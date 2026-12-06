@@ -20,6 +20,9 @@ import (
 
 // TEAM_TEST_* is opt-in: these databases must be disposable; no production tables are dropped.
 func TestTeamWorkspaceAccounting(t *testing.T) {
+	previousKey := common.TeamKeyEncryptionKey
+	t.Cleanup(func() { common.TeamKeyEncryptionKey = previousKey })
+	common.TeamKeyEncryptionKey = []byte("team-test-key-32-bytes-only-0000")
 	for _, engine := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(engine, func(t *testing.T) {
 			dsn := os.Getenv("TEAM_TEST_" + engine)

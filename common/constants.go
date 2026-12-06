@@ -290,3 +290,4 @@ const (
 // Team collaboration can be enabled independently of relay and payments.
 var TeamRelayEnabled bool
 var TeamWorkspacesEnabled bool
+var TeamKeyEncryptionKey []byte // initialized once, only when workspaces are enabled

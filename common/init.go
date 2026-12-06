@@ -204,11 +204,11 @@ func initConstantEnv() {
 	constant.NotificationLimitDurationMinute = positiveUserSessionEnv("NOTIFICATION_LIMIT_DURATION_MINUTE", 10)
 	TeamWorkspacesEnabled = GetEnvOrDefaultBool("TEAM_WORKSPACES_ENABLED", false)
 	if TeamWorkspacesEnabled {
-		// Never encrypt stored team credentials with the per-process random fallback.
-		secret := GetEnvOrDefaultString("CRYPTO_SECRET", os.Getenv("SESSION_SECRET"))
-		if len(strings.TrimSpace(secret)) < 32 {
-			log.Fatal(LogText("Team workspaces require a persistent CRYPTO_SECRET or SESSION_SECRET of at least 32 bytes to encrypt API keys."))
+		key, err := LoadTeamKeyEncryptionKey()
+		if err != nil {
+			log.Fatal(err)
 		}
+		TeamKeyEncryptionKey = key
 	}
 	TeamRelayEnabled = TeamWorkspacesEnabled && GetEnvOrDefaultBool("TEAM_RELAY_ENABLED", false)
 	// GenerateDefaultToken 是否生成初始令牌，默认关闭。

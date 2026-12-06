@@ -62,8 +62,7 @@ type TeamKey struct {
 }
 
 func (k *TeamKey) cipher() (cipher.AEAD, []byte, error) {
-	key := sha256.Sum256([]byte("team-key:v1:" + common.CryptoSecret))
-	block, err := aes.NewCipher(key[:])
+	block, err := aes.NewCipher(common.TeamKeyEncryptionKey)
 	if err != nil {
 		return nil, nil, err
 	}
