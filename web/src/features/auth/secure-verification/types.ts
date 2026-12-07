@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { MemberEdit } from '@/features/teams/api'
 import type { AuthBundle } from '@/stores/auth-store'
 
 export type VerificationMethod =
@@ -57,10 +58,12 @@ export type VerificationOperation =
       context: {
         team_id: number
         action: string
+        generation?: string
         target_id?: number
         amount?: number
         reference?: string
         group?: string
+        edit?: MemberEdit
         confirmed_name?: string
         confirmed_balance?: number
       }

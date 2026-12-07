@@ -97,6 +97,14 @@ func TestTeamConsoleIsolation(t *testing.T) {
 				require.Equal(t, status, w.Code, "%s response status", resource)
 				return w.Body.String()
 			}
+			require.NoError(t, db.Model(&model.TeamMember{}).Where("team_id = ? AND user_id = ?", team.ID, member.Id).Updates(map[string]any{"available_quota": 31, "remark": "private-note"}).Error)
+			mineOverview := call(member.Id, team.ID, "view/overview", "", 200)
+			assert.Contains(t, mineOverview, `"my_available_quota":31`)
+			assert.NotContains(t, mineOverview, "private-note")
+			assert.Contains(t, call(admin.Id, team.ID, "view/overview", "", 200), `"my_available_quota":0`)
+			assert.Contains(t, call(owner.Id, team.ID, "view/overview", "", 200), `"my_available_quota":null`)
+			assert.Contains(t, call(owner.Id, team.ID, "view/members", "", 200), "private-note")
+			call(member.Id, team.ID, "view/members", "", 403)
 			// Old settings payloads cannot switch on member issuance again.
 			call(owner.Id, team.ID, "settings", `{"name":"A","member_keys":true}`, 200)
 			create := `{"action":"create","name":"restricted"}`
@@ -232,6 +240,70 @@ func TestTeamConsoleIsolation(t *testing.T) {
 			call(owner.Id, team.ID, "action", read, 200)
 		})
 	}
+}
+
+func TestTeamMemberVerification(t *testing.T) {
+	owner, identity := setupSecurityEnrollmentTest(t)
+	db := model.DB
+	require.NoError(t, db.AutoMigrate(&model.Team{}, &model.TeamMember{}, &model.TeamEvent{}, &model.TeamRequest{}, &model.TeamKeyGrant{}))
+	team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "review"}, "UTC")
+	require.NoError(t, err)
+	target := model.TeamMember{TeamID: team.ID, UserID: owner.Id + 1, Role: model.TeamMemberRole, AvailableQuota: 15}
+	require.NoError(t, db.Create(&target).Error)
+	edit := model.TeamMemberEdit{Generation: target.Generation, Revision: target.Revision, Nickname: "Runner", Remark: "internal only", AvailableQuota: new(0)}
+	op := service.TeamOperationContext{TeamID: team.ID, TargetID: target.UserID, Action: "edit_member", Edit: &edit}
+	request := func(input any, proof string, teamID int, status int) string {
+		t.Helper()
+		data, err := common.Marshal(input)
+		require.NoError(t, err)
+		response := securityEnrollmentRequest(http.MethodPatch, "/", string(data), proof, identity, func(c *gin.Context) {
+			c.Params = gin.Params{{Key: "teamId", Value: strconv.Itoa(teamID)}, {Key: "memberId", Value: strconv.Itoa(target.UserID)}}
+			ManageTeamMember(c)
+		})
+		require.Equal(t, status, response.Code, response.Body.String())
+		return response.Body.String()
+	}
+	proofFor := func(op service.TeamOperationContext) string {
+		t.Helper()
+		raw, err := common.Marshal(op)
+		require.NoError(t, err)
+		return issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopeTeamOperation, Context: raw}, service.VerificationMethodPassword)
+	}
+	body := gin.H{"action": "edit_member", "edit": edit}
+	assert.Contains(t, request(body, "", team.ID, 403), "SECURITY_PROOF_REQUIRED")
+	proof := proofFor(op)
+	changed := edit
+	changed.AvailableQuota = new(50)
+	assert.Contains(t, request(gin.H{"action": "edit_member", "edit": changed}, proof, team.ID, 403), "SECURITY_PROOF_CONTEXT_MISMATCH")
+	assert.Contains(t, request(body, proof, team.ID+1, 403), "SECURITY_PROOF_CONTEXT_MISMATCH")
+	assert.Contains(t, request(gin.H{"action": "disable", "generation": target.Generation}, proof, team.ID, 403), "SECURITY_PROOF_CONTEXT_MISMATCH")
+	assert.Contains(t, request(body, proof, team.ID, 200), `"success":true`)
+	assert.Contains(t, request(body, proof, team.ID, 403), "SECURITY_PROOF_CONSUMED")
+	assert.Contains(t, request(body, proofFor(op), team.ID, 409), model.ErrTeamMemberChanged.Key)
+	for _, invalid := range []any{gin.H{"generation": target.Generation, "nickname": "x", "remark": "x"}, gin.H{"generation": target.Generation, "revision": 0, "nickname": "x", "remark": "", "available_quota": nil}, gin.H{"generation": target.Generation, "revision": 0, "nickname": "x", "remark": "", "role": "owner"}} {
+		request(gin.H{"action": "edit_member", "edit": invalid}, "", team.ID, 400)
+	}
+	for _, action := range []gin.H{{"action": "disable"}, {"action": "enable"}, {"role": "remove"}} {
+		request(action, "", team.ID, 400)
+		action["generation"] = target.Generation
+		assert.Contains(t, request(action, "", team.ID, 403), "SECURITY_PROOF_REQUIRED")
+	}
+	require.NoError(t, db.First(&target, "team_id=? AND user_id=?", team.ID, target.UserID).Error)
+	assert.Zero(t, target.AvailableQuota)
+	assert.Equal(t, "Runner", target.Nickname)
+	assert.False(t, target.Disabled)
+
+	remove := service.TeamOperationContext{TeamID: team.ID, TargetID: target.UserID, Action: "remove", Generation: target.Generation}
+	oldProof := proofFor(remove)
+	require.NoError(t, db.Delete(&target).Error)
+	rejoined := model.TeamMember{TeamID: team.ID, UserID: target.UserID, Role: model.TeamMemberRole}
+	require.NoError(t, db.Create(&rejoined).Error)
+	require.NotEqual(t, target.Generation, rejoined.Generation)
+	assert.Contains(t, request(gin.H{"role": "remove", "generation": rejoined.Generation}, oldProof, team.ID, 403), "SECURITY_PROOF_CONTEXT_MISMATCH")
+	assert.Contains(t, request(gin.H{"role": "remove", "generation": target.Generation}, oldProof, team.ID, 409), model.ErrTeamMemberChanged.Key)
+	require.NoError(t, db.First(&rejoined).Error)
+	remove.Generation = rejoined.Generation
+	assert.Contains(t, request(gin.H{"role": "remove", "generation": rejoined.Generation}, proofFor(remove), team.ID, 200), `"success":true`)
 }
 
 func TestTeamDissolution(t *testing.T) {

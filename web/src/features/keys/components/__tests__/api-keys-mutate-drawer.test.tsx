@@ -24,6 +24,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { UptimeHeartbeat } from '@/features/dashboard/types'
@@ -81,7 +82,7 @@ function installApiFixtures(
             data: {
               '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
               default: { desc: 'Standard access', ratio: 1 },
-              vip: { desc: 'Priority access', ratio: 2 },
+              vip: { desc: 'vip', ratio: 2 },
             },
           },
         }
@@ -107,14 +108,14 @@ function installApiFixtures(
   }
 }
 
-async function renderCreateDrawer(): Promise<void> {
+async function renderCreateDrawer(uptimeEnabled = true): Promise<void> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const freshAt = Date.now() + 60_000
   queryClient.setQueryData(
     ['status'],
-    { default_use_auto_group: true },
+    { default_use_auto_group: true, uptime_kuma_enabled: uptimeEnabled },
     { updatedAt: freshAt }
   )
   queryClient.setQueryData(
@@ -129,7 +130,7 @@ async function renderCreateDrawer(): Promise<void> {
       data: {
         '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
         default: { desc: 'Standard access', ratio: 1 },
-        vip: { desc: 'Priority access', ratio: 2 },
+        vip: { desc: 'vip', ratio: 2 },
       },
     },
     { updatedAt: freshAt }
@@ -298,11 +299,44 @@ describe('API keys mutate drawer Auto group integration', () => {
 })
 
 describe('API key group heartbeat history', () => {
-  test('shows only the selected parent history below the last form controls, never in the selector', async () => {
+  test('retains observed checks when a background refresh fails and identifies the stale history', async () => {
+    installApiFixtures([], {
+      complete: true,
+      histories: { default: [{ status: 1, time: '2020-01-01T09:00:00Z' }] },
+    })
+    await renderCreateDrawer()
+    fireEvent.click(getControlByLabel('Group'))
+    const option = await screen.findByRole('option', { name: 'default' })
+    await waitFor(() =>
+      expect(option).toHaveAccessibleDescription('Latest check: Operational')
+    )
+    const healthy = apiClient.get
+    vi.spyOn(apiClient, 'get').mockImplementation((url, config) =>
+      url === '/api/token/group-status'
+        ? Promise.reject(new Error('offline'))
+        : healthy(url, config)
+    )
+    await act(async () => {
+      await renderedDrawer?.queryClient.refetchQueries({
+        queryKey: ['token-group-status'],
+      })
+    })
+    await waitFor(() =>
+      expect(option).toHaveAccessibleDescription(
+        'Latest check: Operational / Unable to load channel status'
+      )
+    )
+    expect(
+      within(option).getByTitle(/Operational.*Unable to load channel status/)
+    ).toBeVisible()
+  })
+
+  test('shows each group history inside its option and keeps it inside the selected card', async () => {
     const created: Array<Record<string, unknown>> = []
     installApiFixtures(created, {
       complete: true,
       histories: {
+        '@Auto': [{ status: 2, time: '2020-01-01T09:00:00Z' }],
         default: [{ status: 3, time: '2020-01-01T09:00:00Z' }],
         vip: [
           { status: 0, time: '2020-01-01T08:00:00Z' },
@@ -310,43 +344,59 @@ describe('API key group heartbeat history', () => {
         ],
       },
     })
+    const get = vi.spyOn(apiClient, 'get')
+    const user = userEvent.setup()
     await renderCreateDrawer()
-    expect(screen.queryByText('Channel status')).not.toBeInTheDocument()
-    const trigger = getControlByLabel('Group')
-    fireEvent.click(trigger)
-    const vip = await screen.findByRole('option', { name: 'vip' })
-    expect(vip).toHaveTextContent('Priority access')
-    expect(vip).not.toHaveTextContent(/Operational|Down|Unknown|Not monitored/)
-    fireEvent.click(vip)
-    expect(trigger).not.toHaveTextContent(
-      /Operational|Down|Unknown|Not monitored/
-    )
-    const history = await screen.findByRole('group', {
-      name: 'Heartbeat history for vip',
-    })
-    expect(document.querySelector('form')?.lastElementChild).toContainElement(
-      history
-    )
-    expect(screen.getByText('Channel status')).toBeVisible()
-    const checks = await within(history).findAllByRole('button')
-    expect(checks).toHaveLength(2)
-    expect(checks[0]).toHaveAccessibleName(/Down$/)
-    expect(checks[1]).toHaveAccessibleName(/Operational$/)
     changeInput(getControlByLabel('Name'), 'not-submitted')
-    fireEvent.click(checks[1])
-    expect(created).toEqual([])
+    const trigger = getControlByLabel('Group')
+    expect(trigger).toHaveAccessibleName('Group')
+    expect(trigger).not.toHaveAccessibleDescription()
 
-    selectComboboxOption(trigger, 'Standard access')
-    const next = screen.getByRole('group', {
-      name: 'Heartbeat history for default',
-    })
-    expect(within(next).getAllByRole('button')).toHaveLength(1)
-    expect(within(next).getByRole('button')).toHaveAccessibleName(
-      /Maintenance$/
+    await user.click(trigger)
+    const vip = await screen.findByRole('option', { name: 'vip' })
+    const standard = screen.getByRole('option', { name: 'default' })
+    expect(within(vip).getAllByText('vip', { exact: true })).toHaveLength(1)
+    expect(within(standard).getByText('Standard access')).toBeVisible()
+    const checkTitle = / · (Operational|Down|Maintenance|Pending)$/
+    const vipChecks = await within(vip).findAllByTitle(checkTitle)
+    expect(vipChecks).toHaveLength(2)
+    expect(vipChecks[0]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Down$/)
     )
-    expect(history).not.toBeInTheDocument()
-    selectComboboxOption(trigger, 'Automatic routing')
-    expect(screen.queryByText('Channel status')).not.toBeInTheDocument()
+    expect(vipChecks[1]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Operational$/)
+    )
+    expect(vip).toHaveAccessibleDescription('Latest check: Operational')
+    expect(within(vip).getByText('Latest check: Operational')).not.toBeVisible()
+    expect(within(standard).getByTitle(checkTitle)).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Maintenance$/)
+    )
+    expect(standard).toHaveAccessibleDescription('Latest check: Maintenance')
+    expect(
+      within(screen.getByRole('option', { name: 'Auto' })).queryByTitle(
+        checkTitle
+      )
+    ).not.toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText('Search...'), 'vip')
+    await user.keyboard('{Enter}')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveAccessibleDescription('Latest check: Operational')
+    expect(trigger.querySelector('button')).toBeNull()
+    expect(within(trigger).getAllByText('vip', { exact: true })).toHaveLength(1)
+    expect(within(trigger).getAllByTitle(checkTitle)).toHaveLength(2)
+    await waitFor(() =>
+      expect(screen.getAllByTitle(checkTitle)).toEqual(
+        within(trigger).getAllByTitle(checkTitle)
+      )
+    )
+    expect(created).toHaveLength(0)
+    expect(
+      get.mock.calls.filter(([url]) => url === '/api/token/group-status')
+    ).toHaveLength(1)
   })
 
   test.each<[Record<string, UptimeHeartbeat[]>, boolean, string]>([
@@ -358,14 +408,33 @@ describe('API key group heartbeat history', () => {
     async (histories, complete, message) => {
       installApiFixtures([], { histories, complete })
       await renderCreateDrawer()
-      selectComboboxOption(getControlByLabel('Group'), 'Standard access')
-      const bar = await screen.findByRole('group', {
-        name: 'Heartbeat history for default',
-      })
-      await waitFor(() => expect(bar).toHaveAccessibleDescription(message))
-      expect(within(bar).queryByRole('button')).not.toBeInTheDocument()
+      const trigger = getControlByLabel('Group')
+      fireEvent.click(trigger)
+      const option = await screen.findByRole('option', { name: 'default' })
+      await waitFor(() => expect(option).toHaveAccessibleDescription(message))
+      expect(within(option).getByTitle(message)).toBeVisible()
+      expect(within(option).queryByTitle(/ · /)).not.toBeInTheDocument()
+      fireEvent.click(option)
+      expect(trigger).toHaveAccessibleDescription(message)
     }
   )
+
+  test('omits the strips and skips the status request when uptime monitoring is disabled', async () => {
+    installApiFixtures([])
+    const get = vi.spyOn(apiClient, 'get')
+    await renderCreateDrawer(false)
+    const trigger = getControlByLabel('Group')
+    fireEvent.click(trigger)
+    const option = await screen.findByRole('option', { name: 'default' })
+    expect(option).not.toHaveAccessibleDescription()
+    expect(within(option).queryByTitle('Not monitored')).not.toBeInTheDocument()
+    fireEvent.click(option)
+    expect(trigger).not.toHaveAccessibleDescription()
+    expect(get).not.toHaveBeenCalledWith(
+      '/api/token/group-status',
+      expect.anything()
+    )
+  })
 })
 
 describe('API key expiry across editing sessions', () => {

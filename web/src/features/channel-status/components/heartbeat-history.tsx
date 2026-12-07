@@ -34,44 +34,105 @@ import { getMonitorStatus } from '../status'
 
 const HISTORY_SLOTS = 60
 
+function getRecentHeartbeats(heartbeats?: UptimeHeartbeat[]) {
+  const occurrences = new Map<string, number>()
+  return (heartbeats ?? []).slice(-HISTORY_SLOTS).map((heartbeat) => {
+    const occurrence = occurrences.get(heartbeat.time) ?? 0
+    occurrences.set(heartbeat.time, occurrence + 1)
+    // Preserve retained cells and keyboard focus when the 60-check window rolls.
+    return { ...heartbeat, key: JSON.stringify([heartbeat.time, occurrence]) }
+  })
+}
+
+function EmptyHeartbeatSlots(props: { count: number }) {
+  // Blank slots are not observations and must not depict an unknown check.
+  return Array.from({ length: props.count }, (_, index) => (
+    <span
+      key={`empty-${index}`}
+      className='bg-muted rounded-row h-1'
+      aria-hidden='true'
+    />
+  ))
+}
+
+// Use no nested buttons or focus stops inside the group picker. The parent
+// control references the latest check (or the empty state) as its description.
+export function HeartbeatStrip(props: {
+  heartbeats?: UptimeHeartbeat[]
+  descriptionId: string
+  emptyLabel?: string
+  refreshWarning?: string
+}) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const heartbeats = getRecentHeartbeats(props.heartbeats)
+  const latest = heartbeats.at(-1)
+  const emptyMessage = props.emptyLabel ?? t('No heartbeat history available')
+
+  return (
+    <span className='block w-full min-w-0'>
+      <span
+        aria-hidden='true'
+        title={props.refreshWarning ?? (latest ? undefined : emptyMessage)}
+        className='grid h-1.5 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-px'
+      >
+        <EmptyHeartbeatSlots count={HISTORY_SLOTS - heartbeats.length} />
+        {heartbeats.map((heartbeat) => {
+          const status = getMonitorStatus(heartbeat.status)
+          const time = new Date(heartbeat.time)
+          const timeLabel = Number.isFinite(time.getTime())
+            ? time.toLocaleString(locale)
+            : t('Unknown')
+          const label = t('{{time}} · {{status}}', {
+            time: timeLabel,
+            status: t(status.labelKey),
+          })
+          return (
+            <span
+              key={heartbeat.key}
+              className={cn('rounded-row', status.barClassName, 'h-full')}
+              title={
+                props.refreshWarning
+                  ? `${label} / ${props.refreshWarning}`
+                  : label
+              }
+            />
+          )
+        })}
+      </span>
+      <span id={props.descriptionId} hidden>
+        {latest
+          ? `${t('Latest check')}: ${t(getMonitorStatus(latest.status).labelKey)}`
+          : emptyMessage}
+        {latest && props.refreshWarning && ` / ${props.refreshWarning}`}
+      </span>
+    </span>
+  )
+}
+
 export function HeartbeatHistory(props: {
   name: string
   heartbeats?: UptimeHeartbeat[]
-  compact?: boolean
-  emptyLabel?: string
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const helpId = useId()
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
-  // Older frontends/backends may omit history. Blank slots are not observations.
-  const occurrences = new Map<string, number>()
-  const heartbeats = (props.heartbeats ?? [])
-    .slice(-HISTORY_SLOTS)
-    .map((heartbeat) => {
-      const occurrence = occurrences.get(heartbeat.time) ?? 0
-      occurrences.set(heartbeat.time, occurrence + 1)
-      // Preserve retained cells and keyboard focus when the 60-check window rolls.
-      return { ...heartbeat, key: JSON.stringify([heartbeat.time, occurrence]) }
-    })
+  const heartbeats = getRecentHeartbeats(props.heartbeats)
   const focusedIndex = heartbeats.findIndex(
     (heartbeat) => heartbeat.key === focusedKey
   )
   const activeIndex = focusedIndex >= 0 ? focusedIndex : heartbeats.length - 1
 
-  const emptyMessage = props.emptyLabel ?? t('No heartbeat history available')
-
   return (
-    <div className={props.compact ? 'min-w-0 flex-1' : 'space-y-2'}>
-      {!props.compact && (
-        <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
-          <span>
-            {t('Recent {{count}} checks', { count: heartbeats.length })}
-          </span>
-          {heartbeats.length === 0 && <span>{t('No record')}</span>}
-        </div>
-      )}
+    <div className='space-y-2'>
+      <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
+        <span>
+          {t('Recent {{count}} checks', { count: heartbeats.length })}
+        </span>
+        {heartbeats.length === 0 && <span>{t('No record')}</span>}
+      </div>
       {heartbeats.length > 0 && (
         <p id={helpId} className='sr-only'>
           {t('Use the arrow keys to inspect each check.')}
@@ -81,24 +142,9 @@ export function HeartbeatHistory(props: {
         role='group'
         aria-label={t('Heartbeat history for {{name}}', { name: props.name })}
         aria-describedby={helpId}
-        title={
-          props.compact && heartbeats.length === 0 ? emptyMessage : undefined
-        }
-        className={cn(
-          'grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]',
-          props.compact && 'gap-px sm:gap-[2px]'
-        )}
+        className='grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]'
       >
-        {Array.from(
-          { length: HISTORY_SLOTS - heartbeats.length },
-          (_, index) => (
-            <span
-              key={`empty-${index}`}
-              className='bg-muted rounded-row h-1'
-              aria-hidden='true'
-            />
-          )
-        )}
+        <EmptyHeartbeatSlots count={HISTORY_SLOTS - heartbeats.length} />
         {heartbeats.map((heartbeat, index) => {
           const status = getMonitorStatus(heartbeat.status)
           const time = new Date(heartbeat.time)
@@ -181,21 +227,14 @@ export function HeartbeatHistory(props: {
         })}
       </div>
       {heartbeats.length === 0 ? (
-        <p
-          id={helpId}
-          className={
-            props.compact ? 'sr-only' : 'text-muted-foreground text-xs'
-          }
-        >
-          {emptyMessage}
+        <p id={helpId} className='text-muted-foreground text-xs'>
+          {t('No heartbeat history available')}
         </p>
       ) : (
-        !props.compact && (
-          <div className='text-muted-foreground flex justify-between text-[10px]'>
-            <span>{t('Past')}</span>
-            <span>{t('Latest check')}</span>
-          </div>
-        )
+        <div className='text-muted-foreground flex justify-between text-[10px]'>
+          <span>{t('Past')}</span>
+          <span>{t('Latest check')}</span>
+        </div>
       )}
     </div>
   )

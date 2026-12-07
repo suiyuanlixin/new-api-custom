@@ -70,7 +70,7 @@ func (v TicketViewer) tickets(db *gorm.DB) *gorm.DB {
 	if v.TeamID == 0 {
 		return q.Where("team_id = 0 AND user_id = ?", v.UserID)
 	}
-	return q.Where("team_id = ? AND EXISTS (SELECT 1 FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.team_id = ? AND t.dissolved_at = 0 AND m.user_id = ? AND (m.role IN ? OR support_tickets.user_id = ?))", v.TeamID, v.TeamID, v.UserID, []string{TeamOwner, TeamAdmin}, v.UserID)
+	return q.Where("team_id = ? AND EXISTS (SELECT 1 FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.team_id = ? AND t.dissolved_at = 0 AND m.user_id = ? AND m.disabled = ? AND (m.role IN ? OR support_tickets.user_id = ?))", v.TeamID, v.TeamID, v.UserID, false, []string{TeamOwner, TeamAdmin}, v.UserID)
 }
 
 func (v TicketViewer) List(status, search string, page *common.PageInfo) error {

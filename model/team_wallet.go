@@ -123,12 +123,12 @@ func (g *TeamKeyGrant) scope() string {
 }
 
 func (t *Team) CanManageKeys(m TeamMember) bool {
-	return m.TeamID == t.ID && m.Role == TeamOwner && m.UserID == t.OwnerID
+	return !m.Disabled && m.TeamID == t.ID && m.Role == TeamOwner && m.UserID == t.OwnerID
 }
 
 func (t *Team) VisibleKeys(tx *gorm.DB, m TeamMember) *gorm.DB {
 	q := tx.Model(&TeamKey{}).Where("team_keys.team_id = ?", t.ID)
-	if m.TeamID != t.ID {
+	if m.Disabled || m.TeamID != t.ID {
 		return q.Where("1 = 0")
 	}
 	if !t.CanManageKeys(m) {
@@ -338,6 +338,8 @@ func (m TeamMember) WalletEntries(tx *gorm.DB) ([]TeamEntry, error) {
 }
 
 type TeamUsage struct {
+	// Empty on legacy or owner reservations, which never debited a member.
+	MemberGeneration string `json:"-" gorm:"size:32"`
 	PromptTokens     *int   `json:"prompt_tokens" gorm:"type:bigint"`
 	CompletionTokens *int   `json:"completion_tokens" gorm:"type:bigint"`
 	TaskID           string `json:"task_id,omitempty" gorm:"size:100"`
@@ -489,6 +491,12 @@ func (t *Team) RedeemCode(tx *gorm.DB, actor int, code string) error {
 	return tx.Create(&TeamEntry{TeamID: t.ID, ActorID: actor, Kind: "redemption", Reference: fmt.Sprintf("redeem:%d", r.Id), Amount: r.Quota}).Error
 }
 
+type TeamAllowanceError struct{ Available, Required int }
+
+func (e *TeamAllowanceError) Error() string {
+	return fmt.Sprintf("insufficient member allowance: available %d, required %d", e.Available, e.Required)
+}
+
 // ReserveTeamCall is internal: the caller must derive the ceiling from an enforceable
 // provider contract. Never accept a client estimate or a nullable maximum as a bound.
 func ReserveTeamCall(id, keyID int, digest, request, modelName string, maximum int, now time.Time) error {
@@ -509,13 +517,18 @@ func ReserveTeamCall(id, keyID int, digest, request, modelName string, maximum i
 		if k.ID != keyID || k.TeamID != id {
 			return ErrTeamAccess
 		}
-		if err := t.authorizeKeyBearer(tx, &k, member, digest, now); err != nil {
+		bearer, err := t.authorizeKeyBearer(tx, &k, member, digest, now)
+		if err != nil {
 			return err
+		}
+		generation := ""
+		if member != t.OwnerID {
+			generation = bearer.Generation
 		}
 		var old TeamUsage
 		err = tx.Where("team_id = ? AND request_id = ?", id, request).First(&old).Error
 		if err == nil {
-			if old.KeyID == keyID && old.MemberID == member && old.ModelName == modelName && old.Ceiling == maximum && old.State == "reserved" {
+			if old.KeyID == keyID && old.MemberID == member && old.MemberGeneration == generation && old.ModelName == modelName && old.Ceiling == maximum && old.State == "reserved" {
 				return nil
 			}
 			return ErrTeamInput
@@ -529,6 +542,14 @@ func ReserveTeamCall(id, keyID int, digest, request, modelName string, maximum i
 		}
 		date := now.In(zone)
 		day, month := date.Format("2006-01-02"), date.Format("2006-01")
+		if generation != "" && maximum > 0 {
+			if maximum > bearer.AvailableQuota {
+				return &TeamAllowanceError{Available: bearer.AvailableQuota, Required: maximum}
+			}
+			if err := tx.Model(&bearer).Updates(map[string]any{"available_quota": bearer.AvailableQuota - maximum, "held_quota": bearer.HeldQuota + maximum, "revision": bearer.Revision + 1}).Error; err != nil {
+				return err
+			}
+		}
 		if maximum > t.Balance-t.Reserved || maximum > common.MaxWalletQuota-k.Spent-k.Reserved || k.QuotaLimit != nil && maximum > *k.QuotaLimit-k.Spent-k.Reserved {
 			return ErrTeamFunds
 		}
@@ -554,7 +575,7 @@ func ReserveTeamCall(id, keyID int, digest, request, modelName string, maximum i
 		if err := tx.Model(&k).UpdateColumn("reserved", gorm.Expr("reserved + ?", maximum)).Error; err != nil {
 			return err
 		}
-		return tx.Create(&TeamUsage{TeamID: id, RequestID: request, KeyID: keyID, MemberID: member, ModelName: modelName, Day: day, Month: month, Ceiling: maximum, State: "reserved"}).Error
+		return tx.Create(&TeamUsage{TeamID: id, RequestID: request, KeyID: keyID, MemberID: member, MemberGeneration: generation, ModelName: modelName, Day: day, Month: month, Ceiling: maximum, State: "reserved"}).Error
 	})
 }
 func SettleTeamCall(id int, request string, reported int, refund bool) error {
@@ -611,6 +632,25 @@ func settleTeamCall(tx *gorm.DB, id int, request string, reported int, refund bo
 			return ErrTeamFunds
 		}
 	}
+	if u.MemberGeneration != "" && u.Ceiling > 0 {
+		// A disabled member keeps their allowance. A removed membership does not;
+		// never refund an old hold to a new membership of the same user.
+		var member TeamMember
+		err := tx.First(&member, "team_id = ? AND user_id = ? AND generation = ?", id, u.MemberID, u.MemberGeneration).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+		case err != nil:
+			return err
+		default:
+			release := u.Ceiling - actual
+			if member.HeldQuota < u.Ceiling || member.AvailableQuota > common.MaxWalletQuota-release {
+				return ErrTeamFunds
+			}
+			if err := tx.Model(&member).Updates(map[string]any{"held_quota": member.HeldQuota - u.Ceiling, "available_quota": member.AvailableQuota + release, "revision": member.Revision + 1}).Error; err != nil {
+				return err
+			}
+		}
+	}
 	if err := tx.Model(&u).Updates(map[string]any{"state": state, "charge": actual}).Error; err != nil {
 		return err
 	}
@@ -639,22 +679,18 @@ func teamKeyByDigest(tx *gorm.DB, digest string) (TeamKey, int, error) {
 	return k, grant.UserID, err
 }
 
-func (t *Team) authorizeKeyBearer(tx *gorm.DB, k *TeamKey, user int, digest string, now time.Time) error {
-	// Owner bearers and member bearers are distinct; an ownership change
-	// cannot turn an old bearer into a credential for the new owner.
-	ownerBearer := k.Digest == digest
-	if ownerBearer != (user == t.OwnerID) || k.ExpiresAt > 0 && k.ExpiresAt <= now.Unix() {
-		return ErrTeamAccess
+func (t *Team) authorizeKeyBearer(tx *gorm.DB, k *TeamKey, user int, digest string, now time.Time) (TeamMember, error) {
+	var member TeamMember
+	// An ownership change cannot turn an old bearer into one for the new owner.
+	if (k.Digest == digest) != (user == t.OwnerID) || k.ExpiresAt > 0 && k.ExpiresAt <= now.Unix() {
+		return member, ErrTeamAccess
 	}
-	var n int64
-	if err := tx.Model(&TeamMember{}).Joins("JOIN users ON users.id = team_members.user_id").
-		Where("team_members.team_id = ? AND team_members.user_id = ? AND users.status = ? AND users.deleted_at IS NULL", t.ID, user, common.UserStatusEnabled).Count(&n).Error; err != nil {
-		return err
+	err := tx.Select("team_members.*").Joins("JOIN users ON users.id = team_members.user_id").
+		Where("team_members.team_id = ? AND team_members.user_id = ? AND team_members.disabled = ? AND users.status = ? AND users.deleted_at IS NULL", t.ID, user, false, common.UserStatusEnabled).First(&member).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return member, ErrTeamAccess
 	}
-	if n != 1 {
-		return ErrTeamAccess
-	}
-	return nil
+	return member, err
 }
 
 type TeamKeyCredential struct {
@@ -679,7 +715,8 @@ func AuthenticateTeamKey(raw string) (TeamKey, Team, TeamKeyCredential, error) {
 		if err := tx.First(&t, "id = ? AND dissolved_at = 0", k.TeamID).Error; err != nil {
 			return err
 		}
-		return t.authorizeKeyBearer(tx, &k, credential.UserID, credential.Digest, time.Now())
+		_, err = t.authorizeKeyBearer(tx, &k, credential.UserID, credential.Digest, time.Now())
+		return err
 	})
 	return k, t, credential, err
 }

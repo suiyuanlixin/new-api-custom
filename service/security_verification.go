@@ -72,14 +72,16 @@ type VerificationOperation struct {
 
 // TeamOperationContext binds the proof to the exact team action and its details.
 type TeamOperationContext struct {
-	Group            string `json:"group,omitempty"`
-	TeamID           int    `json:"team_id"`
-	Action           string `json:"action"`
-	TargetID         int    `json:"target_id,omitempty"`
-	Amount           int    `json:"amount,omitempty"`
-	Reference        string `json:"reference,omitempty"`
-	ConfirmedName    string `json:"confirmed_name,omitempty"`
-	ConfirmedBalance *int   `json:"confirmed_balance,omitempty"`
+	Generation       string                `json:"generation,omitempty"`
+	Edit             *model.TeamMemberEdit `json:"edit,omitempty"`
+	Group            string                `json:"group,omitempty"`
+	TeamID           int                   `json:"team_id"`
+	Action           string                `json:"action"`
+	TargetID         int                   `json:"target_id,omitempty"`
+	Amount           int                   `json:"amount,omitempty"`
+	Reference        string                `json:"reference,omitempty"`
+	ConfirmedName    string                `json:"confirmed_name,omitempty"`
+	ConfirmedBalance *int                  `json:"confirmed_balance,omitempty"`
 }
 type ChannelKeyReadContext struct {
 	ChannelID int `json:"channel_id"`
@@ -190,8 +192,12 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 			if len(fields) != 4 || context.Amount <= 0 || context.Amount > common.MaxWalletQuota || len(context.Reference) < 16 || len(context.Reference) > 64 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}
-		case "transfer", "accept", "promote", "demote", "restrict_members", "grant_members", "restrict_logs", "grant_logs":
-			if len(fields) != 3 || context.TargetID <= 0 {
+		case "edit_member":
+			if len(fields) != 4 || context.TargetID <= 0 || context.Edit == nil || !context.Edit.Valid() {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "disable", "enable", "remove", "transfer", "accept", "promote", "demote", "restrict_members", "grant_members", "restrict_logs", "grant_logs":
+			if len(fields) != 4 || context.TargetID <= 0 || context.Generation == "" || len(context.Generation) > 32 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}
 		case "dissolve":

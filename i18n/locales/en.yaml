@@ -101,5 +101,6 @@ channel.notify_scheduled_subject: "Channel \"{{.Name}}\" (#{{.Id}}) plugin notif
 
 team.unsupported_transport: "This endpoint does not support team keys. No personal wallet was charged."
 team.invalid_price: "The maximum team charge could not be calculated."
+team.insufficient_member_allowance: "Your available team allowance is {{.Available}}. This request requires a reservation of {{.Maximum}}. No request was sent."
 team.insufficient_budget: "The team balance or budget cannot cover the guaranteed maximum charge ({{.Maximum}}). No request was sent."
 team.reserve_failed: "The team key or reservation is no longer available."

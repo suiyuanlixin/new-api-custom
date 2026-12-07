@@ -44,7 +44,7 @@ func teamReply(c *gin.Context, data any, err error) {
 		common.ApiErrorStatus(c, 400, common.NewMessage("Invalid team operation"))
 	case errors.Is(err, model.ErrTeamFunds):
 		common.ApiErrorStatus(c, 409, common.NewMessage("Insufficient available balance or budget"))
-	case errors.Is(err, model.ErrTeamKeyReissue), errors.Is(err, model.ErrTeamDissolutionChanged), errors.Is(err, model.ErrTeamDissolutionPendingPayments),
+	case errors.Is(err, model.ErrTeamMemberChanged), errors.Is(err, model.ErrTeamKeyReissue), errors.Is(err, model.ErrTeamDissolutionChanged), errors.Is(err, model.ErrTeamDissolutionPendingPayments),
 		errors.Is(err, model.ErrTeamDissolutionPendingUsage), errors.Is(err, model.ErrWalletQuotaLimitExceeded):
 		common.ApiErrorStatus(c, http.StatusConflict, err)
 	default:
@@ -121,7 +121,11 @@ func GetTeamPanel(c *gin.Context) {
 			if err := tx.Model(&model.TeamUsage{}).Select("COALESCE(SUM(charge),0) AS used, COUNT(*) AS calls").Where("team_id = ? AND state = ?", id, "settled").Scan(&totals).Error; err != nil {
 				return err
 			}
-			data = gin.H{"can_manage_members": m.CanManageMembers(), "can_read_all_logs": m.CanReadAllLogs(), "used_quota": totals.Used, "request_count": totals.Calls, "team": t, "role": m.Role, "groups": service.GetUserUsableGroups(t.PricingGroup), "auto_groups": service.GetUserAutoGroup(t.PricingGroup), "day_spent": spent[day], "month_spent": spent[month], "relay_enabled": common.TeamRelayEnabled}
+			var myQuota *int
+			if m.Role != model.TeamOwner {
+				myQuota = &m.AvailableQuota
+			}
+			data = gin.H{"membership_generation": m.Generation, "my_available_quota": myQuota, "can_manage_members": m.CanManageMembers(), "can_read_all_logs": m.CanReadAllLogs(), "used_quota": totals.Used, "request_count": totals.Calls, "team": t, "role": m.Role, "groups": service.GetUserUsableGroups(t.PricingGroup), "auto_groups": service.GetUserAutoGroup(t.PricingGroup), "day_spent": spent[day], "month_spent": spent[month], "relay_enabled": common.TeamRelayEnabled}
 			return nil
 		case "members":
 			if !m.CanManageMembers() {
@@ -240,23 +244,67 @@ func ManageTeamMember(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("teamId"))
 	target, _ := strconv.Atoi(c.Param("memberId"))
 	var input struct {
-		Role string `json:"role"`
+		Role       string                `json:"role"`
+		Action     string                `json:"action"`
+		Edit       *model.TeamMemberEdit `json:"edit"`
+		Generation string                `json:"generation"`
 	}
-	if c.ShouldBindJSON(&input) != nil || target <= 0 {
+	if c.ShouldBindJSON(&input) != nil || target <= 0 || input.Role != "" && input.Action != "" {
 		teamReply(c, nil, model.ErrTeamInput)
 		return
 	}
-	if input.Role != "remove" {
-		action := "demote"
-		if input.Role == model.TeamAdmin {
-			action = "promote"
-		}
-		if !teamProof(c, service.TeamOperationContext{TeamID: id, TargetID: target, Action: action}) {
+	op := service.TeamOperationContext{TeamID: id, TargetID: target, Action: input.Action, Edit: input.Edit, Generation: input.Generation}
+	if input.Role != "" {
+		switch input.Role {
+		case model.TeamAdmin:
+			op.Action = "promote"
+		case model.TeamMemberRole:
+			op.Action = "demote"
+		case "remove":
+			op.Action = "remove"
+		default:
+			teamReply(c, nil, model.ErrTeamInput)
 			return
 		}
+	} else if input.Action != "edit_member" && input.Action != "enable" && input.Action != "disable" {
+		teamReply(c, nil, model.ErrTeamInput)
+		return
 	}
-	err := model.TeamMutation(id, c.GetInt("id"), nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
-		return t.UpdateMember(tx, m, target, input.Role)
+	validTarget := input.Edit == nil && input.Generation != "" && len(input.Generation) <= 32
+	if op.Action == "edit_member" {
+		validTarget = input.Edit != nil && input.Edit.Valid() && input.Generation == ""
+	}
+	if !validTarget {
+		teamReply(c, nil, model.ErrTeamInput)
+		return
+	}
+	identity, ok := middleware.GetSessionAuthIdentity(c)
+	if !ok {
+		teamReply(c, nil, model.ErrTeamAccess)
+		return
+	}
+	// Leaving your own team and editing display metadata do not grant privileges.
+	needsProof := op.Action != "remove" || target != identity.UserID
+	if input.Edit != nil {
+		needsProof = input.Edit.AvailableQuota != nil || input.Edit.AdminRestrictions != nil
+	}
+	if needsProof && !teamProof(c, op) {
+		return
+	}
+	err := model.TeamMutation(id, identity.UserID, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
+		if err := model.ValidateAuthSessionWithTx(tx, identity); err != nil {
+			return model.ErrTeamAccess
+		}
+		if input.Edit != nil {
+			return t.EditMember(tx, m, target, *input.Edit)
+		}
+		if err := t.CheckMemberGeneration(tx, m, target, input.Generation); err != nil {
+			return err
+		}
+		if input.Role != "" {
+			return t.UpdateMember(tx, m, target, input.Role)
+		}
+		return t.UpdateMember(tx, m, target, input.Action)
 	})
 	teamReply(c, nil, err)
 }
@@ -446,6 +494,11 @@ func TeamOwnerAction(c *gin.Context) {
 	err := model.TeamMutation(id, actor, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
 		if err := model.ValidateAuthSessionWithTx(tx, identity); err != nil {
 			return model.ErrTeamAccess
+		}
+		if op.TargetID != 0 {
+			if err := t.CheckMemberGeneration(tx, m, op.TargetID, op.Generation); err != nil {
+				return err
+			}
 		}
 		switch op.Action {
 		case "restrict_members", "grant_members", "restrict_logs", "grant_logs":

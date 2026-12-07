@@ -84,6 +84,7 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getTokenGroupStatus,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -98,7 +99,6 @@ import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
 } from './api-key-group-combobox'
-import { ApiKeyGroupHistory } from './api-key-group-history'
 import { useApiKeys } from './api-keys-provider'
 import { AutoGroupOrderEditor } from './auto-group-order-editor'
 
@@ -176,6 +176,16 @@ export function WorkspaceKeyDrawer({
     !!status &&
     parseHeaderNavModulesFromStatus(status as Record<string, unknown>)
       .channelStatus.enabled
+  const groupStatus = useQuery({
+    queryKey: ['token-group-status', userId, teamId ?? 'personal', 'groups'],
+    queryFn: async () =>
+      requireServerSuccess(await getTokenGroupStatus(teamId)).data,
+    enabled: open && showProbes,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
+    meta: { errorToast: false, errorRedirect: false },
+  })
   // Fetch models
   const { data: modelsData } = useQuery({
     queryKey: ['user-models', userId, teamId ?? 'personal'],
@@ -570,6 +580,8 @@ export function WorkspaceKeyDrawer({
                     <FormControl>
                       <ApiKeyGroupCombobox
                         options={groups}
+                        groupCards
+                        groupStatus={showProbes ? groupStatus : undefined}
                         value={field.value}
                         onValueChange={(group) => {
                           field.onChange(group)
@@ -921,17 +933,6 @@ export function WorkspaceKeyDrawer({
                 </CollapsibleContent>
               </SideDrawerSection>
             </Collapsible>
-            {open &&
-              isFormInitialized &&
-              showProbes &&
-              selectedGroup &&
-              selectedGroup !== AUTO_GROUP && (
-                <ApiKeyGroupHistory
-                  group={selectedGroup}
-                  userId={userId}
-                  teamId={teamId}
-                />
-              )}
           </form>
         </Form>
         <SheetFooter className={sideDrawerFooterClassName()}>

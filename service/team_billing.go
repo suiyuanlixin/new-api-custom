@@ -55,6 +55,10 @@ func reserveTeamBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 		return nil
 	}
 	if err := model.ReserveTeamCall(info.TeamID, info.TeamKeyID, common.GetContextKeyString(c, constant.ContextKeyTeamKeyDigest), info.RequestId, info.GetBillingModelName(), ceiling, time.Now()); err != nil {
+		var allowance *model.TeamAllowanceError
+		if errors.As(err, &allowance) {
+			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_member_allowance", map[string]any{"Available": logger.FormatQuota(allowance.Available), "Maximum": logger.FormatQuota(allowance.Required)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		}
 		if errors.Is(err, model.ErrTeamFunds) {
 			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_budget", map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}

@@ -16,27 +16,37 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Activity, BarChart3, WalletCards } from 'lucide-react'
+import { Activity, BarChart3, Gauge, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatQuota } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber, formatQuota } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import type { UserWalletData } from '../types'
 
 interface WalletStatsCardProps {
   user: Pick<UserWalletData, 'quota' | 'used_quota' | 'request_count'> | null
+  myAllowance?: number | null
   balanceDetail?: string
   loading?: boolean
 }
 
 export function WalletStatsCard(props: WalletStatsCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const teamStats = props.myAllowance !== undefined
+  const gridClass = teamStats
+    ? 'editorial-section grid grid-cols-2 gap-x-2 sm:grid-cols-4'
+    : 'editorial-section grid grid-cols-3 gap-x-2'
   if (props.loading) {
     return (
-      <div className='editorial-section grid grid-cols-3 gap-x-2'>
-        {['balance', 'usage', 'requests'].map((key) => (
+      <div className={gridClass}>
+        {(props.myAllowance === undefined
+          ? ['balance', 'usage', 'requests']
+          : ['balance', 'allowance', 'usage', 'requests']
+        ).map((key) => (
           <div key={key} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
             <Skeleton className='h-3.5 w-full' />
             <Skeleton className='mt-2 h-6 w-full sm:h-7' />
@@ -72,22 +82,53 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
     },
     {
       label: t('API Requests'),
-      value: (props.user?.request_count ?? 0).toLocaleString(),
+      value: formatNumber(
+        props.user?.request_count ?? 0,
+        toIntlLocale(i18n.resolvedLanguage || i18n.language)
+      ),
       description: t('Total requests made'),
       icon: Activity,
       tone: 'chart-4',
     },
   ]
 
+  if (props.myAllowance !== undefined) {
+    stats.splice(1, 0, {
+      label: t('My available allowance'),
+      value:
+        props.myAllowance === null
+          ? t('Unlimited')
+          : formatQuota(props.myAllowance, t),
+      description: t('Shared across your team API keys'),
+      icon: Gauge,
+      tone: 'info',
+    })
+  }
   return (
-    <div className='editorial-section grid grid-cols-3 gap-x-2'>
+    <div className={gridClass}>
       {stats.map((item) => (
-        <div key={item.label} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
-          <div className='flex items-center gap-1.5 sm:gap-2.5'>
+        <div
+          key={item.label}
+          className={cn(
+            'min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4',
+            teamStats && 'flex flex-col'
+          )}
+        >
+          <div
+            className={cn(
+              'flex items-center gap-1.5 sm:gap-2.5',
+              teamStats && 'grow'
+            )}
+          >
             <IconBadge tone={item.tone} size='stat'>
               <item.icon />
             </IconBadge>
-            <div className='text-muted-foreground truncate text-[11px] font-medium tracking-wider uppercase sm:text-xs'>
+            <div
+              className={cn(
+                'text-muted-foreground min-w-0 text-[11px] font-medium tracking-wider uppercase sm:text-xs',
+                teamStats ? 'wrap-anywhere' : 'truncate'
+              )}
+            >
               {item.label}
             </div>
           </div>

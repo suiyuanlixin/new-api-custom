@@ -41,7 +41,17 @@ export type Team = {
   next_owner_id: number
   link_expiry: number
 }
-export type Member = {
+export type MemberEdit = {
+  generation: string
+  revision: number
+  nickname: string
+  remark: string
+  available_quota?: number
+  admin_restrictions?: number
+}
+export type Member = MemberEdit & {
+  available_quota: number
+  disabled: boolean
   admin_restrictions: number
   user_id: number
   username: string
@@ -58,6 +68,8 @@ export type Invitation = {
 }
 export type TeamIndex = { teams: Team[]; invites: Invitation[] }
 export type TeamOverview = {
+  membership_generation: string
+  my_available_quota: number | null
   can_manage_members: boolean
   can_read_all_logs: boolean
   used_quota: number

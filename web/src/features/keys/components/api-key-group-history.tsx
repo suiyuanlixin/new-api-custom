@@ -16,58 +16,45 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
-import { SideDrawerSection } from '@/components/drawer-layout'
-import { HeartbeatHistory } from '@/features/channel-status/components/heartbeat-history'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import { HeartbeatStrip } from '@/features/channel-status/components/heartbeat-history'
 
-import { getTokenGroupStatus } from '../api'
+import type { getTokenGroupStatus } from '../api'
 
-export function ApiKeyGroupHistory({
-  group,
-  userId,
-  teamId,
-}: {
+export type ApiKeyGroupHistoryState = {
+  data?: Awaited<ReturnType<typeof getTokenGroupStatus>>['data']
+  isPending: boolean
+  isError: boolean
+}
+
+export function ApiKeyGroupHistory(props: {
   group: string
-  userId?: number
-  teamId?: number
+  descriptionId: string
+  status: ApiKeyGroupHistoryState
 }) {
   const { t } = useTranslation()
-  const { data, isPending, isError } = useQuery({
-    queryKey: ['token-group-status', userId, teamId ?? 'personal', 'groups'],
-    queryFn: async () =>
-      requireServerSuccess(await getTokenGroupStatus(teamId)).data,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    retry: false,
-    meta: { errorToast: false, errorRedirect: false },
-  })
-  const histories = isError ? undefined : data?.histories
+  const { data, isPending, isError } = props.status
+  const histories = data?.histories
   const heartbeats =
-    histories && Object.hasOwn(histories, group) ? histories[group] : undefined
+    histories && Object.hasOwn(histories, props.group)
+      ? histories[props.group]
+      : undefined
   let emptyLabel: string | undefined
   if (isPending) {
     emptyLabel = t('Loading...')
-  } else if (!histories || (!heartbeats && !data?.complete)) {
+  } else if (isError || !histories || (!heartbeats && !data?.complete)) {
     emptyLabel = t('Unable to load channel status')
   } else if (!heartbeats) {
     emptyLabel = t('Not monitored')
   }
 
   return (
-    <SideDrawerSection className='mt-auto flex-row items-center gap-3'>
-      <span className='max-w-2/5 shrink-0 text-sm font-medium'>
-        {t('Channel status')}
-      </span>
-      <HeartbeatHistory
-        key={group}
-        name={group}
-        heartbeats={heartbeats}
-        compact
-        emptyLabel={emptyLabel}
-      />
-    </SideDrawerSection>
+    <HeartbeatStrip
+      heartbeats={heartbeats}
+      descriptionId={props.descriptionId}
+      emptyLabel={emptyLabel}
+      refreshWarning={isError && heartbeats?.length ? emptyLabel : undefined}
+    />
   )
 }

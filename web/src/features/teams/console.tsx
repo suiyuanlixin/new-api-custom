@@ -69,6 +69,7 @@ function TeamWallet({ info }: { info: TeamOverview }) {
   return (
     <div className='flex w-full min-w-0 flex-col gap-4'>
       <WalletStatsCard
+        myAllowance={info.my_available_quota}
         balanceDetail={
           team.reserved > 0
             ? `${t('Available balance')}: ${formatQuota(
@@ -304,6 +305,7 @@ export function TeamConsole({
       key={[
         uid,
         id,
+        info.membership_generation,
         info.role,
         info.can_manage_members,
         info.can_read_all_logs,

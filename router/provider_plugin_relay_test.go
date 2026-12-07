@@ -28,6 +28,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relay"
@@ -2470,7 +2471,12 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 	require.Equal(t, 403, code)
 	code, _ = send("POST", route, relayTestBody, outsider)
 	require.Equal(t, 403, code)
+	code, denied := send("POST", route, relayTestBody, memberRaw)
+	require.Equal(t, 403, code, denied)
+	require.Contains(t, denied, logger.FormatQuota(common.MaxQuota))
+	require.Contains(t, denied, logger.FormatQuota(0))
 	require.Empty(t, h.upstream.captured())
+	require.NoError(t, db.Model(&model.TeamMember{}).Where("team_id=? AND user_id=?", team.ID, member.Id).Update("available_quota", initial).Error)
 	code, body := send("POST", route, relayTestBody, raw)
 	require.Equal(t, 200, code, body)
 	require.Contains(t, body, "chat.completion")

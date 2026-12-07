@@ -26,6 +26,7 @@ const (
 var ErrTeamAccess = errors.New("Team access denied")
 var ErrTeamInput = errors.New("Invalid team operation")
 var ErrTeamFunds = errors.New("Insufficient available balance or budget")
+var ErrTeamMemberChanged = common.NewMessage("This member changed. Refresh to see the current details.")
 var ErrTeamDissolutionChanged = common.NewMessage("The team name or balance changed. Review the details and try again.")
 var ErrTeamDissolutionPendingPayments = common.NewMessage("Resolve pending payments before dissolving the team.")
 var ErrTeamDissolutionPendingUsage = common.NewMessage("Wait for in-progress requests to finish before dissolving the team.")
@@ -51,11 +52,24 @@ type Team struct {
 	CreatedAt     int64  `json:"created_at"`
 }
 type TeamMember struct {
+	Nickname       string `json:"nickname" gorm:"size:80"`
+	Remark         string `json:"remark" gorm:"size:512"`
+	Disabled       bool   `json:"disabled" gorm:"not null;default:false"`
+	AvailableQuota int    `json:"available_quota" gorm:"type:bigint;not null;default:0"`
+	HeldQuota      int    `json:"-" gorm:"type:bigint;not null;default:0"`
+	// A removed and rejoined user is a different recipient of holds and edits.
+	Generation        string `json:"generation" gorm:"size:32;not null;default:legacy"`
+	Revision          int64  `json:"revision" gorm:"not null;default:0"`
 	AdminRestrictions int    `json:"admin_restrictions" gorm:"not null;default:0"`
 	TeamID            int    `json:"team_id" gorm:"primaryKey;autoIncrement:false"`
 	UserID            int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index"`
 	Role              string `json:"role" gorm:"size:12;not null"`
 	Username          string `json:"username" gorm:"->;-:migration"`
+}
+
+func (m *TeamMember) BeforeCreate(_ *gorm.DB) error {
+	m.Generation = common.GetUUID()
+	return nil
 }
 
 // Existing administrators keep the permissions of their role until the owner narrows them.
@@ -65,16 +79,16 @@ const (
 )
 
 func (m TeamMember) CanManageMembers() bool {
-	return m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictMembers == 0
+	return !m.Disabled && (m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictMembers == 0)
 }
 func (m TeamMember) CanReadAllLogs() bool {
-	return m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictLogs == 0
+	return !m.Disabled && (m.Role == TeamOwner || m.Role == TeamAdmin && m.AdminRestrictions&TeamRestrictLogs == 0)
 }
 func (t *Team) SetAdminPermission(tx *gorm.DB, owner TeamMember, target int, action string) error {
-	if owner.TeamID != t.ID || owner.Role != TeamOwner {
+	if owner.TeamID != t.ID || owner.Role != TeamOwner || owner.Disabled {
 		return ErrTeamAccess
 	}
-	m, err := t.member(tx, target)
+	m, err := t.membership(tx, target)
 	if err != nil {
 		return err
 	}
@@ -96,7 +110,7 @@ func (t *Team) SetAdminPermission(tx *gorm.DB, owner TeamMember, target int, act
 	default:
 		return ErrTeamInput
 	}
-	if err := tx.Model(&m).Update("admin_restrictions", m.AdminRestrictions).Error; err != nil {
+	if err := tx.Model(&m).Updates(map[string]any{"admin_restrictions": m.AdminRestrictions, "revision": m.Revision + 1}).Error; err != nil {
 		return err
 	}
 	return t.event(tx, owner.UserID, target, action)
@@ -148,6 +162,15 @@ func (t *Team) event(tx *gorm.DB, actor, target int, action string) error {
 	return tx.Create(&TeamEvent{TeamID: t.ID, ActorID: actor, TargetID: target, Action: action}).Error
 }
 func (t *Team) member(tx *gorm.DB, user int) (TeamMember, error) {
+	m, err := t.membership(tx, user)
+	if err == nil && m.Disabled {
+		return m, ErrTeamAccess
+	}
+	return m, err
+}
+
+// Management must still be able to find a disabled target to re-enable it.
+func (t *Team) membership(tx *gorm.DB, user int) (TeamMember, error) {
 	var m TeamMember
 	err := tx.First(&m, "team_id = ? AND user_id = ?", t.ID, user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -201,7 +224,7 @@ func CreateTeam(actor int, s TeamSettings, timezone string) (*Team, error) {
 }
 func ListTeams(user int) ([]TeamCard, error) {
 	rows := []TeamCard{}
-	err := DB.Table("teams").Select("teams.*, team_members.role").Joins("JOIN team_members ON team_members.team_id = teams.id").Where("team_members.user_id = ? AND teams.dissolved_at = 0", user).Order("teams.id").Scan(&rows).Error
+	err := DB.Table("teams").Select("teams.*, team_members.role").Joins("JOIN team_members ON team_members.team_id = teams.id").Where("team_members.user_id = ? AND team_members.disabled = ? AND teams.dissolved_at = 0", user, false).Order("teams.id").Scan(&rows).Error
 	return rows, err
 }
 func PendingTeamInvites(user int) ([]TeamRequest, error) {
@@ -210,7 +233,10 @@ func PendingTeamInvites(user int) ([]TeamRequest, error) {
 	return rows, err
 }
 func (t *Team) MembershipRequest(tx *gorm.DB, user, inviter int, kind string) error {
-	if _, err := t.member(tx, user); err == nil {
+	if current, err := t.membership(tx, user); err == nil {
+		if current.Disabled && kind == "apply" {
+			return ErrTeamAccess
+		}
 		return nil
 	} else if !errors.Is(err, ErrTeamAccess) {
 		return err
@@ -351,16 +377,133 @@ func ResolveTeamRequest(teamID, actor, requestID int, accept bool) error {
 		return team.event(tx, actor, req.UserID, action)
 	})
 }
-func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role string) error {
-	m, err := t.member(tx, target)
+
+// CheckMemberGeneration runs under the TeamMutation lock. An operation confirmed
+// for a former membership must never apply to a rejoin, even for the same user.
+func (t *Team) CheckMemberGeneration(tx *gorm.DB, actor TeamMember, target int, generation string) error {
+	if generation == "" || len(generation) > 32 {
+		return ErrTeamInput
+	}
+	if actor.TeamID != t.ID || actor.Disabled || actor.UserID != target && !actor.CanManageMembers() {
+		return ErrTeamAccess
+	}
+	m := actor
+	if target != actor.UserID {
+		var err error
+		m, err = t.membership(tx, target)
+		if err != nil {
+			return err
+		}
+	}
+	if m.Generation != generation {
+		return ErrTeamMemberChanged
+	}
+	return nil
+}
+
+func (actor TeamMember) canEditMember(m TeamMember) bool {
+	return actor.TeamID == m.TeamID && actor.CanManageMembers() && (actor.Role == TeamOwner || m.Role == TeamMemberRole && actor.UserID != m.UserID)
+}
+
+type TeamMemberEdit struct {
+	Generation        string `json:"generation"`
+	Revision          int64  `json:"revision"`
+	Nickname          string `json:"nickname"`
+	Remark            string `json:"remark"`
+	AvailableQuota    *int   `json:"available_quota,omitempty"`
+	AdminRestrictions *int   `json:"admin_restrictions,omitempty"`
+}
+
+// The editor and the step-up challenge must agree on the exact fields. A missing
+// revision is not revision zero, and a null allowance is not a request to set it to zero.
+func (e *TeamMemberEdit) UnmarshalJSON(data []byte) error {
+	var fields map[string]common.RawMessage
+	if err := common.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for _, key := range []string{"generation", "revision", "nickname", "remark"} {
+		if fields[key] == nil {
+			return ErrTeamInput
+		}
+	}
+	for key, value := range fields {
+		switch key {
+		case "generation", "nickname", "remark":
+			if common.GetJsonType(value) != "string" {
+				return ErrTeamInput
+			}
+		case "revision", "available_quota", "admin_restrictions":
+			if common.GetJsonType(value) != "number" {
+				return ErrTeamInput
+			}
+		default:
+			return ErrTeamInput
+		}
+	}
+	type wire TeamMemberEdit
+	return common.Unmarshal(data, (*wire)(e))
+}
+
+func (e TeamMemberEdit) Valid() bool {
+	return e.Generation != "" && len(e.Generation) <= 32 && e.Revision >= 0 && utf8.RuneCountInString(e.Nickname) <= 80 && utf8.RuneCountInString(e.Remark) <= 512 &&
+		(e.AvailableQuota == nil || *e.AvailableQuota >= 0 && common.ValidateWalletQuota(*e.AvailableQuota) == nil) &&
+		(e.AdminRestrictions == nil || *e.AdminRestrictions&^(TeamRestrictMembers|TeamRestrictLogs) == 0)
+}
+
+func (t *Team) EditMember(tx *gorm.DB, actor TeamMember, target int, edit TeamMemberEdit) error {
+	m, err := t.membership(tx, target)
 	if err != nil {
 		return err
 	}
-	if m.Role == TeamOwner {
+	if !actor.canEditMember(m) || edit.AvailableQuota != nil && m.Role == TeamOwner || edit.AdminRestrictions != nil && (actor.Role != TeamOwner || m.Role != TeamAdmin) {
 		return ErrTeamAccess
 	}
-	if role == "remove" {
-		if actor.UserID != target && actor.Role != TeamOwner && !(actor.CanManageMembers() && m.Role == TeamMemberRole) {
+	if !edit.Valid() {
+		return ErrTeamInput
+	}
+	if edit.Generation != m.Generation || edit.Revision != m.Revision {
+		return ErrTeamMemberChanged
+	}
+	changes := map[string]any{"nickname": strings.TrimSpace(edit.Nickname), "remark": strings.TrimSpace(edit.Remark), "revision": m.Revision + 1}
+	if edit.AvailableQuota != nil {
+		// Outstanding reservations can still be fully refunded.
+		if *edit.AvailableQuota > common.MaxWalletQuota-m.HeldQuota {
+			return ErrWalletQuotaLimitExceeded
+		}
+		changes["available_quota"] = *edit.AvailableQuota
+	}
+	if edit.AdminRestrictions != nil {
+		changes["admin_restrictions"] = *edit.AdminRestrictions
+		if *edit.AdminRestrictions&TeamRestrictMembers != 0 {
+			if err := tx.Where("team_id = ? AND inviter_id = ? AND kind = ?", t.ID, target, "invite").Delete(&TeamRequest{}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	if err := tx.Model(&m).Updates(changes).Error; err != nil {
+		return err
+	}
+	return t.event(tx, actor.UserID, target, "member_edited")
+}
+
+func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role string) error {
+	m, err := t.membership(tx, target)
+	if err != nil {
+		return err
+	}
+	if actor.TeamID != t.ID || actor.Disabled || m.Role == TeamOwner {
+		return ErrTeamAccess
+	}
+	switch role {
+	case "disable", "enable":
+		if !actor.canEditMember(m) {
+			return ErrTeamAccess
+		}
+		if err := tx.Model(&m).Updates(map[string]any{"disabled": role == "disable", "revision": m.Revision + 1}).Error; err != nil {
+			return err
+		}
+	case "remove":
+		if actor.UserID != target && !actor.canEditMember(m) {
 			return ErrTeamAccess
 		}
 		if err := tx.Delete(&m).Error; err != nil {
@@ -369,20 +512,24 @@ func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role stri
 		if err := tx.Where("team_id = ? AND user_id = ?", t.ID, target).Delete(&TeamKeyGrant{}).Error; err != nil {
 			return err
 		}
-		if t.NextOwnerID == target {
-			if err := tx.Model(t).Updates(map[string]any{"next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
-				return err
-			}
-		}
-	} else {
+	default:
 		if actor.Role != TeamOwner || (role != TeamAdmin && role != TeamMemberRole) {
 			return ErrTeamAccess
 		}
-		if err := tx.Model(&m).Updates(map[string]any{"role": role, "admin_restrictions": 0}).Error; err != nil {
+		// A duplicate promotion must not restore permissions the owner restricted.
+		if m.Role == role {
+			return nil
+		}
+		if err := tx.Model(&m).Updates(map[string]any{"role": role, "admin_restrictions": 0, "revision": m.Revision + 1}).Error; err != nil {
 			return err
 		}
 	}
-	if role == "remove" || role == TeamMemberRole {
+	if (role == "disable" || role == "remove") && t.NextOwnerID == target {
+		if err := tx.Model(t).Updates(map[string]any{"next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+			return err
+		}
+	}
+	if role == "remove" || role == "disable" || role == TeamMemberRole {
 		if err := tx.Where("team_id = ? AND inviter_id = ? AND kind = ?", t.ID, target, "invite").Delete(&TeamRequest{}).Error; err != nil {
 			return err
 		}
@@ -441,10 +588,10 @@ func (t *Team) ChangeOwnership(tx *gorm.DB, actor TeamMember, action string, tar
 		if t.NextOwnerID != actor.UserID || target != actor.UserID || t.TransferUntil <= now.Unix() {
 			return ErrTeamAccess
 		}
-		if err := tx.Model(&TeamMember{}).Where("team_id = ? AND user_id = ?", t.ID, t.OwnerID).Update("role", TeamAdmin).Error; err != nil {
+		if err := tx.Model(&TeamMember{}).Where("team_id = ? AND user_id = ?", t.ID, t.OwnerID).Updates(map[string]any{"role": TeamAdmin, "revision": gorm.Expr("revision + 1")}).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&actor).Update("role", TeamOwner).Error; err != nil {
+		if err := tx.Model(&actor).Updates(map[string]any{"role": TeamOwner, "revision": actor.Revision + 1}).Error; err != nil {
 			return err
 		}
 		// The former owner's copies must stop working, independently of any

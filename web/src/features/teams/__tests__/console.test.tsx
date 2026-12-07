@@ -33,14 +33,15 @@ import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import type { TeamOverview } from '../api'
+import type { Member, TeamOverview } from '../api'
 import { TeamConsole } from '../console'
 import { Workspaces, WorkspaceSwitcher } from '../workspaces'
 
 async function consoleFixture(
   section: string,
   role: TeamOverview['role'] = 'owner',
-  balance = 0
+  balance = 0,
+  canManageMembers = role === 'owner'
 ) {
   const status = {
     team_workspaces_enabled: true,
@@ -50,6 +51,8 @@ async function consoleFixture(
     }),
   }
   const info: TeamOverview = {
+    membership_generation: 'my-membership',
+    my_available_quota: role === 'owner' ? null : 0,
     team: {
       id: 9,
       name: 'Studio',
@@ -66,7 +69,7 @@ async function consoleFixture(
       monthly_limit: null,
     },
     role,
-    can_manage_members: role === 'owner',
+    can_manage_members: canManageMembers,
     can_read_all_logs: role === 'owner',
     groups: {},
     auto_groups: [],
@@ -125,6 +128,12 @@ async function consoleFixture(
             {
               user_id: 7,
               username: 'staff-example',
+              nickname: '',
+              remark: '',
+              available_quota: 0,
+              revision: 0,
+              generation: 'test-membership',
+              disabled: false,
               role: 'member',
               admin_restrictions: 0,
             },
@@ -438,6 +447,112 @@ it('renders the team directory with the original searchable table when permitted
       await screen.findByRole('dialog', { name: 'Invite members' })
     ).getByRole('textbox', { name: 'Username' })
   ).toBeVisible()
+})
+
+it('edits team-local metadata without resubmitting an unchanged allowance', async () => {
+  const { client } = await consoleFixture('members')
+  const user = userEvent.setup()
+  const patch = vi
+    .spyOn(api, 'request')
+    .mockResolvedValue({ data: { success: true } })
+  const openEditor = async () =>
+    user.click(
+      (await screen.findAllByRole('button', { name: 'Edit staff-example' }))[0]
+    )
+  await openEditor()
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Edit member' })
+  )
+  expect(
+    dialog.getByRole('spinbutton', { name: /Available allowance/ })
+  ).toHaveValue(0)
+  await user.type(dialog.getByLabelText('Team nickname'), 'Runner')
+  await user.type(dialog.getByLabelText('Remark'), 'Internal')
+  await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/teams/9/members/7',
+        method: 'patch',
+        data: {
+          action: 'edit_member',
+          edit: {
+            generation: 'test-membership',
+            revision: 0,
+            nickname: 'Runner',
+            remark: 'Internal',
+          },
+        },
+      })
+    )
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Edit member' })).toBeNull()
+  )
+  await openEditor()
+  const reopened = within(
+    await screen.findByRole('dialog', { name: 'Edit member' })
+  )
+  await user.type(reopened.getByRole('spinbutton'), '5')
+  act(() => {
+    client.setQueriesData<{ members: Member[] }>(
+      { predicate: (q) => q.queryKey.includes('/9/view/members') },
+      (old) =>
+        old && {
+          ...old,
+          members: old.members.map((m) => ({
+            ...m,
+            nickname: 'Latest name',
+            revision: 1,
+          })),
+        }
+    )
+  })
+  expect(await reopened.findByRole('alert')).toHaveTextContent(
+    'This member changed.'
+  )
+  expect(reopened.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  await user.click(reopened.getByRole('button', { name: 'Refresh' }))
+  const fresh = within(
+    await screen.findByRole('dialog', { name: 'Edit member' })
+  )
+  expect(fresh.getByRole('textbox', { name: 'Team nickname' })).toHaveValue(
+    'Latest name'
+  )
+  expect(fresh.getByRole('spinbutton')).toHaveValue(0)
+  expect(fresh.queryByRole('alert')).toBeNull()
+})
+
+it('does not reopen an editor when its target becomes an administrator', async () => {
+  const { client } = await consoleFixture('members', 'admin', 0, true)
+  const user = userEvent.setup()
+  await user.click(
+    (await screen.findAllByRole('button', { name: 'Edit staff-example' }))[0]
+  )
+  const editor = within(
+    await screen.findByRole('dialog', { name: 'Edit member' })
+  )
+  act(() => {
+    client.setQueriesData<{ members: Member[] }>(
+      { predicate: (q) => q.queryKey.includes('/9/view/members') },
+      (old) =>
+        old && {
+          ...old,
+          members: old.members.map((m) => ({
+            ...m,
+            role: 'admin',
+            revision: m.revision + 1,
+          })),
+        }
+    )
+  })
+  await user.click(await editor.findByRole('button', { name: 'Refresh' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Edit member' })).toBeNull()
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Edit staff-example' })
+  ).toBeNull()
 })
 
 it('drops the old team directory while checking membership in another workspace', async () => {

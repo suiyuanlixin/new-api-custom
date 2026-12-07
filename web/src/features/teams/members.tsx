@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
-import { Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -40,7 +40,11 @@ import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -51,11 +55,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import {
   SecureVerificationDialog,
   useSecureVerification,
 } from '@/features/auth/secure-verification'
 import { LanguagePreferencesCard } from '@/features/profile/components/language-preferences-card'
-import { formatTimestamp } from '@/lib/format'
+import { formatTimestamp, formatQuota } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -67,11 +76,13 @@ import {
   type TeamAction,
 } from './api'
 import { DissolveTeamSection } from './dissolve-team-section'
+import { MemberEditor } from './member-editor'
 import { TeamSettingsForm } from './settings-form'
 
 type Operation = {
   team_id: number
   action: string
+  generation?: string
   target_id?: number
   amount?: number
   reference?: string
@@ -87,7 +98,7 @@ type TeamCommand = {
 }
 
 // The command and its verification belong to the page, not to a recyclable table row.
-function useTeamOperation() {
+function useTeamOperation(onError?: () => void) {
   const { t } = useTranslation()
   const [command, begin] = useState<TeamCommand | null>(null)
   const verification = useSecureVerification()
@@ -115,6 +126,7 @@ function useTeamOperation() {
           toast.success(t('Success'))
           onDone?.()
         },
+        onError,
       }
     )
   }
@@ -131,6 +143,7 @@ function useTeamOperation() {
           title={command?.label ?? ''}
           desc={command?.description ?? ''}
           destructive={command?.destructive}
+          confirmText={command?.label}
           handleConfirm={() => void confirm()}
         />
         <SecureVerificationDialog {...verification.dialogProps} />
@@ -157,6 +170,18 @@ export function TeamOperation({
     </>
   )
 }
+function canEditTeamMember(
+  info: TeamOverview,
+  member: Member,
+  actorId?: number
+) {
+  return (
+    info.can_manage_members &&
+    (info.role === 'owner' ||
+      (member.role === 'member' && member.user_id !== actorId))
+  )
+}
+
 export function TeamMembers({
   info,
   settings = false,
@@ -177,54 +202,32 @@ export function TeamMembers({
   const action = useTeamAction()
   const nav = useNavigate()
   const [inviting, setInviting] = useState(false)
-  const [permissions, setPermissions] = useState<Member | null>(null)
+  const [editing, setEditing] = useState<Member | null>(null)
   const [username, setUsername] = useState('')
   const inviteFormId = useId()
   const [revoking, setRevoking] = useState(false)
-  const memberOperation = useTeamOperation()
-  const [remove, setRemove] = useState<Member | null>(null)
-  const [target, setTarget] = useState(0)
+  const memberOperation = useTeamOperation(() => void query.refetch())
+  const [leaving, setLeaving] = useState(false)
+  const [targetRef, setTargetRef] = useState('')
   const goBack = () => void nav({ to: '/workspaces', replace: true })
   if (manager && (!settings || owner) && query.isError) {
     return <ErrorState onRetry={() => void query.refetch()} />
   }
   if (manager && (!settings || owner) && !query.data) return <LoadingState />
   const { members, requests } = query.data ?? { members: [], requests: [] }
-  const leaving = !!remove && remove.user_id === uid
-  const removeDialog = (
-    <ConfirmDialog
-      open={!!remove}
-      onOpenChange={(open) => {
-        if (!open) setRemove(null)
-      }}
-      title={leaving ? t('Leave team') : t('Remove member')}
-      desc={
-        leaving
-          ? t('You will lose access to this team and its API keys.')
-          : t('This member will lose access to this team and its API keys.')
-      }
-      confirmText={leaving ? t('Leave team') : t('Remove member')}
-      destructive
-      isLoading={action.isPending}
-      handleConfirm={() => {
-        if (!remove) return
-        action.mutate(
-          {
-            path: `${root}/members/${remove.user_id}`,
-            method: 'patch',
-            data: { role: 'remove' },
-          },
-          {
-            onSuccess: () => {
-              if (remove.user_id === uid) goBack()
-              setRemove(null)
-            },
-          }
-        )
-      }}
-    />
-  )
+  const currentEditorRow =
+    editing &&
+    members.find(
+      (m) =>
+        m.user_id === editing.user_id &&
+        m.generation === editing.generation &&
+        canEditTeamMember(info, m, uid)
+    )
   if (settings) {
+    const eligible = members.filter((m) => m.user_id !== uid && !m.disabled)
+    const target = eligible.find(
+      (m) => `${m.user_id}:${m.generation}` === targetRef
+    )
     return (
       <div className='grid w-full min-w-0 gap-6'>
         {owner ? (
@@ -244,19 +247,35 @@ export function TeamMembers({
           <Button
             variant='outline'
             className='justify-self-start'
-            onClick={() =>
-              setRemove({
-                user_id: uid,
-                username: '',
-                role,
-                admin_restrictions: 0,
-              })
-            }
+            onClick={() => setLeaving(true)}
           >
             {t('Leave team')}
           </Button>
         )}
-        {removeDialog}
+        <ConfirmDialog
+          open={leaving}
+          onOpenChange={setLeaving}
+          title={t('Leave team')}
+          desc={t('You will lose access to this team and its API keys.')}
+          confirmText={t('Leave team')}
+          destructive
+          isLoading={action.isPending}
+          handleConfirm={() => {
+            if (uid) {
+              action.mutate(
+                {
+                  path: `${root}/members/${uid}`,
+                  method: 'patch',
+                  data: {
+                    role: 'remove',
+                    generation: info.membership_generation,
+                  },
+                },
+                { onSuccess: goBack }
+              )
+            }
+          }}
+        />
         <LanguagePreferencesCard profile={null} />
         {(owner || team.next_owner_id === uid) && (
           <Card>
@@ -267,41 +286,46 @@ export function TeamMembers({
               {owner ? (
                 <>
                   <Select
-                    value={String(target)}
-                    onValueChange={(value) => setTarget(Number(value))}
+                    value={target ? targetRef : ''}
+                    onValueChange={(value) => setTargetRef(value ?? '')}
                     items={[
-                      { value: '0', label: t('Select member') },
-                      ...members
-                        .filter((m) => m.user_id !== uid)
-                        .map((m) => ({
-                          value: String(m.user_id),
-                          label: m.username,
-                        })),
+                      { value: '', label: t('Select member') },
+                      ...eligible.map((m) => ({
+                        value: `${m.user_id}:${m.generation}`,
+                        label: m.username,
+                      })),
                     ]}
                   >
                     <SelectTrigger aria-label={t('New owner')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value='0'>{t('Select member')}</SelectItem>
-                      {members
-                        .filter((m) => m.user_id !== uid)
-                        .map((m) => (
-                          <SelectItem key={m.user_id} value={String(m.user_id)}>
-                            {m.username}
-                          </SelectItem>
-                        ))}
+                      <SelectItem value=''>{t('Select member')}</SelectItem>
+                      {eligible.map((m) => (
+                        <SelectItem
+                          key={m.user_id}
+                          value={`${m.user_id}:${m.generation}`}
+                        >
+                          {m.username}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <TeamOperation
                     label={t('Transfer ownership')}
-                    description={t(
-                      'The selected member must accept within 24 hours. The previous owner’s API keys will stop working after the transfer.'
-                    )}
+                    description={[
+                      target?.username,
+                      t(
+                        'The selected member must accept within 24 hours. The previous owner’s API keys will stop working after the transfer.'
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(': ')}
                     operation={{
                       team_id: team.id,
                       action: 'transfer',
-                      target_id: target,
+                      target_id: target?.user_id,
+                      generation: target?.generation,
                     }}
                     disabled={!target}
                   />
@@ -320,6 +344,7 @@ export function TeamMembers({
                   operation={{
                     team_id: team.id,
                     target_id: uid,
+                    generation: info.membership_generation,
                     action: 'accept',
                   }}
                 />
@@ -442,118 +467,141 @@ export function TeamMembers({
           <MemberDirectory
             members={members}
             actions={(m) => {
-              if (m.role === 'owner') {
-                return owner ? (
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    render={
-                      <Link
-                        to='/teams/$teamId/$section'
-                        params={{
-                          teamId: String(team.id),
-                          section: 'settings',
-                        }}
-                      />
-                    }
-                  >
-                    {t('Team settings')}
-                  </Button>
-                ) : (
-                  '—'
-                )
+              if (!canEditTeamMember(info, m, uid)) {
+                return '—'
               }
-              if (!owner && m.user_id !== uid && m.role !== 'member') return '—'
-              const promote = m.role === 'member'
+              const run = (
+                verb: 'enable' | 'disable' | 'promote' | 'demote' | 'remove',
+                label: string,
+                hint?: string
+              ) => {
+                const changes = {
+                  promote: { role: 'admin' },
+                  demote: { role: 'member' },
+                  remove: { role: 'remove' },
+                  enable: { action: 'enable' },
+                  disable: { action: 'disable' },
+                } as const
+                memberOperation.begin({
+                  label,
+                  description: hint ? `${m.username}: ${hint}` : m.username,
+                  destructive: verb === 'disable' || verb === 'remove',
+                  operation: {
+                    team_id: team.id,
+                    target_id: m.user_id,
+                    action: verb,
+                    generation: m.generation,
+                  },
+                  request: {
+                    path: `${root}/members/${m.user_id}`,
+                    method: 'patch',
+                    data: { ...changes[verb], generation: m.generation },
+                  },
+                })
+              }
               return (
-                <DataTableRowActionMenu
-                  ariaLabel={t('Actions for {{name}}', { name: m.username })}
-                >
-                  {owner && m.role === 'admin' && (
-                    <DropdownMenuItem onClick={() => setPermissions(m)}>
-                      {t('Permissions')}
-                    </DropdownMenuItem>
-                  )}
-                  {owner && (
-                    <DropdownMenuItem
-                      disabled={memberOperation.busy}
-                      onClick={() =>
-                        memberOperation.begin({
-                          label: promote ? t('Promote') : t('Demote'),
-                          description: m.username,
-                          operation: {
-                            team_id: team.id,
-                            target_id: m.user_id,
-                            action: promote ? 'promote' : 'demote',
-                          },
-                          request: {
-                            path: `${root}/members/${m.user_id}`,
-                            method: 'patch',
-                            data: { role: promote ? 'admin' : 'member' },
-                          },
-                        })
+                <div className='-ml-1.5 flex items-center gap-1'>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant='ghost'
+                          size='icon-sm'
+                          aria-label={t('Edit {{name}}', { name: m.username })}
+                          onClick={() => setEditing(m)}
+                          disabled={memberOperation.busy}
+                        />
                       }
                     >
-                      {promote ? t('Promote') : t('Demote')}
-                    </DropdownMenuItem>
+                      <Pencil />
+                    </TooltipTrigger>
+                    <TooltipContent>{t('Edit')}</TooltipContent>
+                  </Tooltip>
+                  {m.role !== 'owner' && (
+                    <DataTableRowActionMenu
+                      ariaLabel={t('Actions for {{name}}', {
+                        name: m.username,
+                      })}
+                      contentClassName='w-48'
+                    >
+                      <DropdownMenuItem
+                        disabled={memberOperation.busy}
+                        onClick={() =>
+                          m.disabled
+                            ? run('enable', t('Enable'))
+                            : run(
+                                'disable',
+                                t('Disable'),
+                                t(
+                                  'Team access and existing keys will be paused until re-enabled.'
+                                )
+                              )
+                        }
+                      >
+                        {m.disabled ? t('Enable') : t('Disable')}
+                        <DropdownMenuShortcut>
+                          <Power size={16} />
+                        </DropdownMenuShortcut>
+                      </DropdownMenuItem>
+                      {owner && (
+                        <DropdownMenuItem
+                          disabled={memberOperation.busy}
+                          onClick={() =>
+                            m.role === 'member'
+                              ? run('promote', t('Promote'))
+                              : run('demote', t('Demote'))
+                          }
+                        >
+                          {m.role === 'member' ? t('Promote') : t('Demote')}
+                          <DropdownMenuShortcut>
+                            {m.role === 'member' ? (
+                              <ArrowUp size={16} />
+                            ) : (
+                              <ArrowDown size={16} />
+                            )}
+                          </DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant='destructive'
+                        disabled={memberOperation.busy}
+                        onClick={() =>
+                          run(
+                            'remove',
+                            t('Remove member'),
+                            t(
+                              'This member will lose access to this team and its API keys.'
+                            )
+                          )
+                        }
+                      >
+                        {t('Remove member')}
+                        <DropdownMenuShortcut>
+                          <Trash2 size={16} />
+                        </DropdownMenuShortcut>
+                      </DropdownMenuItem>
+                    </DataTableRowActionMenu>
                   )}
-                  <DropdownMenuItem
-                    variant='destructive'
-                    onClick={() => setRemove(m)}
-                  >
-                    {m.user_id === uid ? t('Leave team') : t('Remove')}
-                  </DropdownMenuItem>
-                </DataTableRowActionMenu>
+                </div>
               )
             }}
           />
-          <Dialog
-            open={!!permissions}
-            onOpenChange={(open) => {
-              if (!open) setPermissions(null)
-            }}
-            title={t('Permissions')}
-          >
-            {permissions && (
-              <div className='grid gap-3'>
-                {(
-                  [
-                    [1, 'members', t('Manage members')],
-                    [2, 'logs', t('View all usage logs')],
-                  ] as const
-                ).map(([bit, perm, label]) => {
-                  const granted = !(permissions.admin_restrictions & bit)
-                  return (
-                    <div
-                      key={perm}
-                      className='flex items-center justify-between gap-4'
-                    >
-                      <span>{label}</span>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        disabled={memberOperation.busy}
-                        onClick={() => {
-                          setPermissions(null)
-                          memberOperation.begin({
-                            label: granted ? t('Disable') : t('Enable'),
-                            description: `${permissions.username}: ${label}`,
-                            operation: {
-                              team_id: team.id,
-                              target_id: permissions.user_id,
-                              action: (granted ? 'restrict_' : 'grant_') + perm,
-                            },
-                          })
-                        }}
-                      >
-                        {granted ? t('Disable') : t('Enable')}
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Dialog>
+          {editing && (
+            <MemberEditor
+              key={`${editing.user_id}:${editing.generation}:${editing.revision}`}
+              teamId={team.id}
+              owner={owner}
+              member={editing}
+              stale={
+                !currentEditorRow ||
+                currentEditorRow.revision !== editing.revision
+              }
+              reload={() => setEditing(currentEditorRow ?? null)}
+              onClose={() => setEditing(null)}
+              refresh={() => void query.refetch()}
+            />
+          )}
           {manager && requests.length > 0 && (
             <StaticDataTable
               data={requests}
@@ -594,7 +642,6 @@ export function TeamMembers({
               ]}
             />
           )}
-          {removeDialog}
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
@@ -626,12 +673,20 @@ function MemberDirectory({
       size: 80,
     },
     {
-      accessorKey: 'username',
+      accessorFn: (m) => [m.username, m.nickname].filter(Boolean).join(' '),
+      id: 'username',
       header: t('Username'),
       cell: ({ row }) => (
-        <LongText className='max-w-[140px] text-sm font-normal'>
-          {row.original.username}
-        </LongText>
+        <div className='grid min-w-0 gap-0.5'>
+          <LongText className='max-w-[160px] text-sm font-normal'>
+            {row.original.nickname || row.original.username}
+          </LongText>
+          {row.original.nickname && (
+            <LongText className='text-muted-foreground max-w-[160px] text-xs'>
+              {row.original.username}
+            </LongText>
+          )}
+        </div>
       ),
       meta: { mobileTitle: true },
     },
@@ -645,6 +700,25 @@ function MemberDirectory({
           copyable={false}
         />
       ),
+    },
+    {
+      accessorKey: 'disabled',
+      header: t('Status'),
+      cell: ({ row }) => (
+        <StatusBadge
+          label={row.original.disabled ? t('Disabled') : t('Enabled')}
+          variant={row.original.disabled ? 'danger' : 'success'}
+          copyable={false}
+        />
+      ),
+    },
+    {
+      accessorKey: 'available_quota',
+      header: t('Available allowance'),
+      cell: ({ row }) =>
+        row.original.role === 'owner'
+          ? t('Unlimited')
+          : formatQuota(row.original.available_quota, t),
     },
     {
       id: 'actions',
