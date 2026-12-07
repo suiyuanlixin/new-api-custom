@@ -2324,15 +2324,15 @@ func TestTeamKeyEncryptionUpgrade(t *testing.T) {
 		common.TeamKeyEncryptionKey, err = common.LoadTeamKeyEncryptionKey()
 		return err
 	}
-	team := model.Team{ID: 42}
+	team := model.Team{ID: 42, OwnerID: 17}
 	owner := model.TeamMember{TeamID: 42, UserID: 17, Role: model.TeamOwner}
 
 	t.Run("previously issued team key", func(t *testing.T) {
 		setupRelayRouterTestDB(t)
 		db := model.DB
 		require.NoError(t, db.AutoMigrate(&model.TeamKey{}, &model.TeamEvent{}))
-		// Fixed v1 ciphertext made before the dedicated file option existed.
-		cred := model.TeamKey{TeamID: 42, HolderID: 17, Kind: "member", Digest: "87723352cd7a752da9d108c502091791c55358751a844aa8fb5a2baf76aea36e", Sealed: "AAECAwQFBgcICQoLdJfejX6LbRsgHOc3If6vBZz+Mq7sllB2nuQ"}
+		// Retain the owner-cipher format with a fixed v1 ciphertext made before the dedicated file option existed.
+		cred := model.TeamKey{TeamID: 42, HolderID: 17, Kind: model.TeamRestrictedKey, TeamKeySecret: model.TeamKeySecret{Digest: "87723352cd7a752da9d108c502091791c55358751a844aa8fb5a2baf76aea36e", Sealed: "AAECAwQFBgcICQoLdJfejX6LbRsgHOc3If6vBZz+Mq7sllB2nuQ"}}
 		require.NoError(t, db.Create(&cred).Error)
 		const legacy = "  fixture-only-legacy-team-key-for-compatibility  "
 		for _, source := range []string{"CRYPTO_SECRET", "SESSION_SECRET"} {
@@ -2348,7 +2348,7 @@ func TestTeamKeyEncryptionUpgrade(t *testing.T) {
 	t.Run("first use with short inherited session secret", func(t *testing.T) {
 		setupRelayRouterTestDB(t)
 		db := model.DB
-		require.NoError(t, db.AutoMigrate(&model.TeamKey{}, &model.TeamMember{}, &model.TeamEvent{}))
+		require.NoError(t, db.AutoMigrate(&model.TeamKey{}, &model.TeamKeyGrant{}, &model.TeamMember{}, &model.TeamEvent{}))
 		require.NoError(t, db.Create(&owner).Error)
 		access, err := service.IssueTaskArtifactAccess("prior-task", "prior-artifact")
 		require.NoError(t, err)
@@ -2357,7 +2357,7 @@ func TestTeamKeyEncryptionUpgrade(t *testing.T) {
 		t.Setenv("TEAM_KEY_SECRET_FILE", path)
 		require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("a1", 32)+"\n"), 0600))
 		require.NoError(t, load())
-		require.NoError(t, team.CreateKey(db, owner, "first", "project", "default", 0, model.TeamKeyPolicy{}))
+		require.NoError(t, team.CreateKey(db, owner, "first", "default", model.TeamKeyPolicy{}, nil))
 		var cred model.TeamKey
 		require.NoError(t, db.First(&cred, "team_id = ?", team.ID).Error)
 		first, err := team.ReadKey(db, owner, cred.ID)
@@ -2412,17 +2412,20 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 			model.LOG_DB = db
 		})
 	}
-	require.NoError(t, db.AutoMigrate(&model.Team{}, &model.TeamMember{}, &model.TeamKey{}, &model.TeamUsage{}, &model.TeamPeriod{}, &model.TeamEntry{}, &model.TeamEvent{}))
+	require.NoError(t, db.AutoMigrate(&model.Team{}, &model.TeamMember{}, &model.TeamKey{}, &model.TeamKeyGrant{}, &model.TeamUsage{}, &model.TeamPeriod{}, &model.TeamEntry{}, &model.TeamEvent{}, &model.TeamRequest{}))
 	team, err := model.CreateTeam(h.userID, model.TeamSettings{Name: "relay"}, "UTC")
 	require.NoError(t, err)
 	const initial = common.MaxQuota + 10000000
 	require.NoError(t, db.Model(team).Update("balance", initial).Error)
-	issue := func(id int, name, kind string) (model.TeamKey, string) {
+	member := model.User{Username: "team-relay-member", AffCode: "team-relay", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(&member).Error)
+	require.NoError(t, db.Create(&model.TeamMember{TeamID: team.ID, UserID: member.Id, Role: model.TeamMemberRole}).Error)
+	issue := func(id int, name string, allowed []int) (model.TeamKey, string) {
 		t.Helper()
 		var key model.TeamKey
 		var raw string
 		require.NoError(t, model.TeamMutation(id, h.userID, nil, func(tx *gorm.DB, tm *model.Team, m model.TeamMember) error {
-			if err := tm.CreateKey(tx, m, name, kind, common.DefaultGroup, 0, model.TeamKeyPolicy{}); err != nil {
+			if err := tm.CreateKey(tx, m, name, common.DefaultGroup, model.TeamKeyPolicy{}, allowed); err != nil {
 				return err
 			}
 			if err := tx.Where("team_id=? AND name=?", id, name).First(&key).Error; err != nil {
@@ -2434,11 +2437,17 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 		}))
 		return key, raw
 	}
-	key, raw := issue(team.ID, "main", model.TeamSharedKey)
-	_, second := issue(team.ID, "other", "member")
+	key, raw := issue(team.ID, "main", []int{member.Id})
+	var memberRaw string
+	require.NoError(t, model.TeamMutation(team.ID, member.Id, nil, func(tx *gorm.DB, tm *model.Team, m model.TeamMember) error {
+		var err error
+		memberRaw, err = tm.ReadKey(tx, m, key.ID)
+		return err
+	}))
+	_, second := issue(team.ID, "other", nil)
 	foreign, err := model.CreateTeam(h.userID, model.TeamSettings{Name: "foreign"}, "UTC")
 	require.NoError(t, err)
-	_, outsider := issue(foreign.ID, "foreign", model.TeamSharedKey)
+	_, outsider := issue(foreign.ID, "foreign", nil)
 	send := func(method, path, body, credential string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequest(method, h.gateway.URL+path, strings.NewReader(body))
@@ -2465,7 +2474,7 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 	code, body := send("POST", route, relayTestBody, raw)
 	require.Equal(t, 200, code, body)
 	require.Contains(t, body, "chat.completion")
-	code, body = send("POST", route, strings.Replace(relayTestBody, `"max_tokens"`, `"stream":true,"max_tokens"`, 1), raw)
+	code, body = send("POST", route, strings.Replace(relayTestBody, `"max_tokens"`, `"stream":true,"max_tokens"`, 1), memberRaw)
 	require.Equal(t, 200, code, body)
 	require.Contains(t, body, "[DONE]")
 	var usage []model.TeamUsage
@@ -2473,8 +2482,9 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 	require.Len(t, usage, 2)
 	require.Positive(t, usage[0].Charge)
 	assert.Equal(t, usage[0].Charge, usage[1].Charge)
-	for _, u := range usage {
-		assert.Zero(t, u.MemberID, "a shared bearer does not identify an individual caller")
+	wantMembers := []int{h.userID, member.Id}
+	for i, u := range usage {
+		assert.Equal(t, wantMembers[i], u.MemberID)
 		assert.Equal(t, key.ID, u.KeyID)
 		require.NotNil(t, u.PromptTokens)
 		assert.Equal(t, 1000, *u.PromptTokens)
@@ -2528,9 +2538,10 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 		require.NotEmpty(t, row.PrivateData.TeamRequest)
 		var u model.TeamUsage
 		require.NoError(t, db.First(&u, "team_id=? AND task_id=?", team.ID, row.TaskID).Error)
+		assert.Equal(t, h.userID, u.MemberID)
 		require.Equal(t, "reserved", u.State)
 		assert.Equal(t, common.QuotaRound(0.005*common.QuotaPerUnit), u.Ceiling)
-		for _, k := range []string{second, outsider} {
+		for _, k := range []string{second, outsider, memberRaw} {
 			code, _ = send("GET", "/v1/tasks/"+row.TaskID, "", k)
 			assert.Equal(t, 404, code)
 		}
@@ -2549,6 +2560,23 @@ func TestTeamRelayPayerIsolation(t *testing.T) {
 			assert.Zero(t, u.Charge)
 		}
 	}
+	// Historical tasks can outlive a key ID. Even the current owner must be
+	// denied when the task belongs to a different workspace.
+	historical := model.Task{
+		TaskID:      "historical-foreign-task",
+		UserId:      -key.ID,
+		Status:      model.TaskStatusSuccess,
+		PrivateData: model.TaskPrivateData{TeamID: foreign.ID},
+	}
+	require.NoError(t, db.Create(&historical).Error)
+	code, _ = send("GET", "/v1/tasks/"+historical.TaskID, "", raw)
+	assert.Equal(t, http.StatusNotFound, code)
+
+	require.NoError(t, model.TeamMutation(team.ID, h.userID, nil, func(tx *gorm.DB, tm *model.Team, m model.TeamMember) error {
+		return tm.UpdateMember(tx, m, member.Id, "remove")
+	}))
+	code, _ = send("POST", route, relayTestBody, memberRaw)
+	assert.Equal(t, 401, code)
 	var total int
 	require.NoError(t, db.Model(&model.TeamUsage{}).Where("team_id=?", team.ID).Select("SUM(charge)").Scan(&total).Error)
 	require.NoError(t, db.First(team, team.ID).Error)

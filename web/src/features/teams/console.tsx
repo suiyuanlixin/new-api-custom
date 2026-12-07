@@ -201,6 +201,7 @@ const eventLabels: Record<string, string> = {
   dissolve: 'Dissolve team',
   key_created: 'Create API key',
   key_updated: 'Update API Key',
+  key_reissued: 'Reissue API key',
   key_enable: 'Enable',
   key_disable: 'Disable',
   key_delete: 'Delete API key',
@@ -306,7 +307,6 @@ export function TeamConsole({
         info.role,
         info.can_manage_members,
         info.can_read_all_logs,
-        info.team.member_keys,
       ].join(':')}
       value={info}
     >

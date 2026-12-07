@@ -294,10 +294,10 @@ export function ApiKeysTable() {
       globalFilter,
       teamId ? privateSearch.key : tokenFilter,
       workspace?.role,
-      workspace?.team.member_keys,
       refreshTrigger,
     ],
     gcTime: teamId ? 0 : undefined,
+    refetchInterval: teamId ? 30000 : false,
     queryFn: async () => {
       const result = shouldSearch
         ? await searchApiKeys(
@@ -337,8 +337,7 @@ export function ApiKeysTable() {
       prev &&
       prev.queryKey[1] === uid &&
       prev.queryKey[2] === teamId &&
-      prev.queryKey[7] === workspace?.role &&
-      prev.queryKey[8] === workspace?.team.member_keys
+      prev.queryKey[7] === workspace?.role
         ? previousData
         : undefined,
   })

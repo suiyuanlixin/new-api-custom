@@ -114,7 +114,7 @@ export function ApiKeysPrimaryButtons() {
           )}
         </PopoverContent>
       </Popover>
-      {(!team || team.role !== 'member' || team.team.member_keys) && (
+      {(!team || team.role === 'owner') && (
         <Button size='sm' onClick={() => setOpen('create')}>
           <Plus className='h-4 w-4' />
           {t('Create API Key')}

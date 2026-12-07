@@ -43,11 +43,19 @@ func (p TeamKeyPolicy) validate() error {
 	return nil
 }
 
-// TeamSharedKey is explicitly shareable. Pre-existing holder-bound keys keep their original disclosure policy.
-const TeamSharedKey = "shared"
+// TeamRestrictedKey distinguishes individually authorized credentials from legacy
+// keys. Legacy keys stay visible to the owner but must be reissued before use.
+const TeamRestrictedKey = "restricted"
+
+type TeamKeySecret struct {
+	Masked string `json:"masked" gorm:"size:32"`
+	Digest string `json:"-" gorm:"uniqueIndex;size:64;not null"`
+	Sealed string `json:"-" gorm:"type:text"`
+}
 
 type TeamKey struct {
 	TeamKeyPolicy `gorm:"embedded"`
+	TeamKeySecret `gorm:"embedded"`
 	Spent         int    `json:"used_quota" gorm:"type:bigint;not null;default:0"`
 	Reserved      int    `json:"reserved" gorm:"type:bigint;not null;default:0"`
 	ID            int    `json:"id"`
@@ -58,39 +66,88 @@ type TeamKey struct {
 	Name          string `json:"name" gorm:"size:80"`
 	RoutingGroup  string `json:"routing_group" gorm:"size:64"`
 	Enabled       bool   `json:"enabled"`
-	Masked        string `json:"masked" gorm:"size:32"`
-	Digest        string `json:"-" gorm:"uniqueIndex;size:64;not null"`
-	Sealed        string `json:"-" gorm:"type:text"`
 	CreatedAt     int64  `json:"created_at"`
 }
 
-func (k *TeamKey) cipher() (cipher.AEAD, []byte, error) {
+// Each selected member gets a distinct bearer for the same TeamKey policy and
+// budget. Removing this row invalidates only that member's copied credential.
+type TeamKeyGrant struct {
+	TeamKeySecret `gorm:"embedded"`
+	TeamID        int `gorm:"not null;index:idx_team_key_grants_member"`
+	KeyID         int `gorm:"primaryKey;autoIncrement:false"`
+	UserID        int `gorm:"primaryKey;autoIncrement:false;index:idx_team_key_grants_member"`
+}
+
+func teamKeyCipher() (cipher.AEAD, error) {
 	block, err := aes.NewCipher(common.TeamKeyEncryptionKey)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	aead, err := cipher.NewGCMWithRandomNonce(block)
-	return aead, []byte(fmt.Sprintf("%d:%d:%s", k.TeamID, k.HolderID, k.Digest)), err
+	return cipher.NewGCMWithRandomNonce(block)
 }
-func (t *Team) CreateKey(tx *gorm.DB, m TeamMember, name, kind, group string, holder int, policy TeamKeyPolicy) error {
+
+func newTeamKeySecret(scope string) (TeamKeySecret, error) {
+	raw, err := common.GenerateKey()
+	if err != nil {
+		return TeamKeySecret{}, err
+	}
+	aead, err := teamKeyCipher()
+	if err != nil {
+		return TeamKeySecret{}, err
+	}
+	raw = "tm_" + raw
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	sealed := aead.Seal(nil, nil, []byte(raw), []byte(scope+":"+digest))
+	return TeamKeySecret{Masked: MaskTokenKey(raw), Digest: digest, Sealed: base64.RawStdEncoding.EncodeToString(sealed)}, nil
+}
+
+func (s TeamKeySecret) reveal(scope string) (string, error) {
+	data, err := base64.RawStdEncoding.DecodeString(s.Sealed)
+	if err != nil {
+		return "", err
+	}
+	aead, err := teamKeyCipher()
+	if err != nil {
+		return "", err
+	}
+	raw, err := aead.Open(nil, nil, data, []byte(scope+":"+s.Digest))
+	if err != nil {
+		return "", err
+	}
+	return "sk-" + string(raw), nil
+}
+
+func (k *TeamKey) ownerScope() string { return fmt.Sprintf("%d:%d", k.TeamID, k.HolderID) }
+func (g *TeamKeyGrant) scope() string {
+	return fmt.Sprintf("grant:%d:%d:%d", g.TeamID, g.KeyID, g.UserID)
+}
+
+func (t *Team) CanManageKeys(m TeamMember) bool {
+	return m.TeamID == t.ID && m.Role == TeamOwner && m.UserID == t.OwnerID
+}
+
+func (t *Team) VisibleKeys(tx *gorm.DB, m TeamMember) *gorm.DB {
+	q := tx.Model(&TeamKey{}).Where("team_keys.team_id = ?", t.ID)
+	if m.TeamID != t.ID {
+		return q.Where("1 = 0")
+	}
+	if !t.CanManageKeys(m) {
+		q = q.Joins("JOIN team_key_grants ON team_key_grants.key_id = team_keys.id AND team_key_grants.team_id = team_keys.team_id AND team_key_grants.user_id = ?", m.UserID).
+			Where("team_keys.kind = ?", TeamRestrictedKey)
+	}
+	return q
+}
+
+func (t *Team) CreateKey(tx *gorm.DB, m TeamMember, name, group string, policy TeamKeyPolicy, userIDs []int) error {
+	if !t.CanManageKeys(m) {
+		return ErrTeamAccess
+	}
 	if err := policy.validate(); err != nil {
 		return err
 	}
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 80 || (kind != "member" && kind != "project" && kind != TeamSharedKey) {
+	if name == "" || utf8.RuneCountInString(name) > 80 {
 		return ErrTeamInput
-	}
-	if holder == 0 {
-		holder = m.UserID
-	}
-	if m.Role == TeamMemberRole && (!t.MemberKeys || kind == "project" || holder != m.UserID) {
-		return ErrTeamAccess
-	}
-	if kind != "member" && holder != m.UserID {
-		return ErrTeamInput
-	}
-	if _, err := t.member(tx, holder); err != nil {
-		return err
 	}
 	var count int64
 	if err := tx.Model(&TeamKey{}).Where("team_id = ?", t.ID).Count(&count).Error; err != nil {
@@ -99,40 +156,91 @@ func (t *Team) CreateKey(tx *gorm.DB, m TeamMember, name, kind, group string, ho
 	if count >= int64(operation_setting.GetMaxUserTokens()) {
 		return ErrTeamInput
 	}
-	raw, err := common.GenerateKey()
+	k := TeamKey{TeamKeyPolicy: policy, TeamID: t.ID, CreatorID: m.UserID, HolderID: m.UserID, Kind: TeamRestrictedKey, Name: name, RoutingGroup: group, Enabled: true}
+	secret, err := newTeamKeySecret(k.ownerScope())
 	if err != nil {
 		return err
 	}
-	raw = "tm_" + raw
-	k := TeamKey{TeamKeyPolicy: policy, TeamID: t.ID, CreatorID: m.UserID, HolderID: holder, Kind: kind, Name: name, RoutingGroup: group, Enabled: true, Masked: MaskTokenKey(raw), Digest: fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))}
-	aead, aad, err := k.cipher()
-	if err != nil {
-		return err
-	}
-	k.Sealed = base64.RawStdEncoding.EncodeToString(aead.Seal(nil, nil, []byte(raw), aad))
+	k.TeamKeySecret = secret
 	if err := tx.Create(&k).Error; err != nil {
+		return err
+	}
+	if err := t.replaceKeyGrants(tx, &k, userIDs); err != nil {
 		return err
 	}
 	return t.event(tx, m.UserID, k.ID, "key_created")
 }
 
-// Being the holder permits use, not expansion of the policy set by a manager.
-// Ordinary members may manage only their own self-issued keys while issuance is enabled.
-func (t *Team) CanManageKey(m TeamMember, k *TeamKey) bool {
-	if m.TeamID != t.ID || k.TeamID != t.ID {
-		return false
+// replaceKeyGrants preserves the credentials of members whose access did not change.
+func (t *Team) replaceKeyGrants(tx *gorm.DB, k *TeamKey, userIDs []int) error {
+	if len(userIDs) > 1000 {
+		return ErrTeamInput
 	}
-	switch m.Role {
-	case TeamOwner, TeamAdmin:
-		return true
-	case TeamMemberRole:
-		return t.MemberKeys && (k.Kind == "member" || k.Kind == TeamSharedKey) && k.CreatorID == m.UserID && k.HolderID == m.UserID
+	wanted := make(map[int]bool, len(userIDs))
+	for _, id := range userIDs {
+		if id <= 0 || id == t.OwnerID || wanted[id] {
+			return ErrTeamInput
+		}
+		wanted[id] = true
 	}
-	return false
+	if len(userIDs) > 0 {
+		var n int64
+		if err := tx.Model(&TeamMember{}).Joins("JOIN users ON users.id = team_members.user_id").
+			Where("team_members.team_id = ? AND team_members.user_id IN ? AND users.deleted_at IS NULL", t.ID, userIDs).Count(&n).Error; err != nil {
+			return err
+		}
+		if n != int64(len(userIDs)) {
+			return ErrTeamInput
+		}
+	}
+	var current []int
+	if err := tx.Model(&TeamKeyGrant{}).Where("team_id = ? AND key_id = ?", t.ID, k.ID).Pluck("user_id", &current).Error; err != nil {
+		return err
+	}
+	var removed []int
+	for _, id := range current {
+		if !wanted[id] {
+			removed = append(removed, id)
+		}
+		delete(wanted, id)
+	}
+	if len(removed) > 0 {
+		if err := tx.Where("team_id = ? AND key_id = ? AND user_id IN ?", t.ID, k.ID, removed).Delete(&TeamKeyGrant{}).Error; err != nil {
+			return err
+		}
+	}
+	if len(wanted) == 0 {
+		return nil
+	}
+	added := make([]TeamKeyGrant, 0, len(wanted))
+	for _, id := range userIDs {
+		if !wanted[id] {
+			continue
+		}
+		grant := TeamKeyGrant{TeamID: t.ID, KeyID: k.ID, UserID: id}
+		secret, err := newTeamKeySecret(grant.scope())
+		if err != nil {
+			return err
+		}
+		grant.TeamKeySecret = secret
+		added = append(added, grant)
+	}
+	return tx.CreateInBatches(&added, 100).Error
 }
 
-func (t *Team) EditKey(tx *gorm.DB, m TeamMember, k *TeamKey, name, group string, policy TeamKeyPolicy) error {
-	if !t.CanManageKey(m, k) {
+func (k *TeamKey) rotateOwnerSecret(tx *gorm.DB, owner int) error {
+	k.HolderID = owner
+	k.Kind = TeamRestrictedKey
+	secret, err := newTeamKeySecret(k.ownerScope())
+	if err != nil {
+		return err
+	}
+	k.TeamKeySecret = secret
+	return tx.Select("HolderID", "Kind", "Digest", "Sealed", "Masked").Updates(k).Error
+}
+
+func (t *Team) EditKey(tx *gorm.DB, m TeamMember, k *TeamKey, name, group string, policy TeamKeyPolicy, userIDs *[]int) error {
+	if k.TeamID != t.ID || !t.CanManageKeys(m) {
 		return ErrTeamAccess
 	}
 	if policy.QuotaLimit != nil {
@@ -145,44 +253,62 @@ func (t *Team) EditKey(tx *gorm.DB, m TeamMember, k *TeamKey, name, group string
 	if err := policy.validate(); err != nil {
 		return err
 	}
+	action := "key_updated"
+	if k.Kind != TeamRestrictedKey {
+		if userIDs == nil {
+			return ErrTeamKeyReissue
+		}
+		if err := k.rotateOwnerSecret(tx, m.UserID); err != nil {
+			return err
+		}
+		action = "key_reissued"
+	}
+	if userIDs != nil {
+		if err := t.replaceKeyGrants(tx, k, *userIDs); err != nil {
+			return err
+		}
+	}
 	k.TeamKeyPolicy = policy
 	k.Name = name
 	k.RoutingGroup = group
 	if err := tx.Select("Name", "RoutingGroup", "ExpiresAt", "QuotaLimit", "AllowIPs", "Models", "AutoGroups", "CrossGroupRetry").Updates(k).Error; err != nil {
 		return err
 	}
-	return t.event(tx, m.UserID, k.ID, "key_updated")
+	return t.event(tx, m.UserID, k.ID, action)
 }
+
 func (t *Team) ReadKey(tx *gorm.DB, m TeamMember, id int) (string, error) {
-	var k TeamKey
 	if m.TeamID != t.ID {
 		return "", ErrTeamAccess
 	}
-	q := tx.Where("team_id = ? AND id = ?", t.ID, id)
-	if m.Role == TeamMemberRole {
-		q = q.Where("kind = ? OR (kind = ? AND holder_id = ?)", TeamSharedKey, "member", m.UserID)
+	var k TeamKey
+	if err := t.VisibleKeys(tx, m).Where("team_keys.id = ?", id).First(&k).Error; err != nil {
+		return "", err
+	}
+	if k.Kind != TeamRestrictedKey {
+		return "", ErrTeamKeyReissue
+	}
+	var raw string
+	var err error
+	if t.CanManageKeys(m) {
+		if k.HolderID != m.UserID {
+			return "", ErrTeamAccess
+		}
+		raw, err = k.TeamKeySecret.reveal(k.ownerScope())
 	} else {
-		q = q.Where("kind = ? OR holder_id = ?", TeamSharedKey, m.UserID)
+		var grant TeamKeyGrant
+		if err := tx.First(&grant, "team_id = ? AND key_id = ? AND user_id = ?", t.ID, k.ID, m.UserID).Error; err != nil {
+			return "", err
+		}
+		raw, err = grant.TeamKeySecret.reveal(grant.scope())
 	}
-	if err := q.First(&k).Error; err != nil {
-		return "", err
-	}
-	data, err := base64.RawStdEncoding.DecodeString(k.Sealed)
 	if err != nil {
 		return "", err
 	}
-	aead, aad, err := k.cipher()
-	if err != nil {
+	if err := t.event(tx, m.UserID, id, "key_read"); err != nil {
 		return "", err
 	}
-	raw, err := aead.Open(nil, nil, data, aad)
-	if err != nil {
-		return "", err
-	}
-	if err = t.event(tx, m.UserID, id, "key_read"); err != nil {
-		return "", err
-	}
-	return "sk-" + string(raw), nil
+	return raw, nil
 }
 
 type TeamEntry struct {
@@ -228,6 +354,13 @@ type TeamUsage struct {
 	State            string `json:"state" gorm:"size:10"`
 	CreatedAt        int64  `json:"created_at"`
 }
+
+func TeamTaskBelongsToMember(teamID, keyID, userID int, taskID string) (bool, error) {
+	var count int64
+	err := DB.Model(&TeamUsage{}).Where("team_id = ? AND key_id = ? AND member_id = ? AND task_id = ?", teamID, keyID, userID, taskID).Count(&count).Error
+	return count > 0, err
+}
+
 type TeamPeriod struct {
 	TeamID   int    `gorm:"primaryKey;autoIncrement:false"`
 	Period   string `gorm:"primaryKey;size:10"`
@@ -235,17 +368,17 @@ type TeamPeriod struct {
 	Reserved int    `gorm:"type:bigint;not null"`
 }
 
-// transferToTeam is called under the team lock; the caller compensates a live-cache reservation if the database transaction rolls back.
+// transfer uses a namespaced ledger reference under the team lock. The caller
+// synchronizes a committed credit or compensates a rolled-back cache debit.
 func (t *Team) transfer(tx *gorm.DB, m TeamMember, amount int, direction, reference string, cacheDelta *int) error {
 	if m.TeamID != t.ID || m.Role != TeamOwner || m.UserID != t.OwnerID {
 		return ErrTeamAccess
 	}
-	if amount <= 0 || common.ValidateWalletQuota(amount) != nil || (direction != "deposit" && direction != "withdraw") || reference == "" || len(reference) > 64 {
+	if amount <= 0 || common.ValidateWalletQuota(amount) != nil || (direction != "deposit" && direction != "withdraw") {
 		return ErrTeamInput
 	}
-	ref := "transfer:" + reference
 	var e TeamEntry
-	err := tx.Where("team_id = ? AND reference = ?", t.ID, ref).First(&e).Error
+	err := tx.Where("team_id = ? AND reference = ?", t.ID, reference).First(&e).Error
 	delta := amount
 	if direction == "withdraw" {
 		delta = -amount
@@ -308,7 +441,7 @@ func (t *Team) transfer(tx *gorm.DB, m TeamMember, amount int, direction, refere
 	if delta < 0 {
 		*cacheDelta = amount
 	}
-	return tx.Create(&TeamEntry{TeamID: t.ID, Reference: ref, ActorID: m.UserID, Kind: direction, Amount: delta}).Error
+	return tx.Create(&TeamEntry{TeamID: t.ID, Reference: reference, ActorID: m.UserID, Kind: direction, Amount: delta}).Error
 }
 func TransferTeamFunds(id int, identity AuthSessionIdentity, amount int, direction, reference string) error {
 	var delta int
@@ -316,7 +449,10 @@ func TransferTeamFunds(id int, identity AuthSessionIdentity, amount int, directi
 		if err := ValidateAuthSessionWithTx(tx, identity); err != nil {
 			return ErrTeamAccess
 		}
-		return t.transfer(tx, m, amount, direction, reference, &delta)
+		if reference == "" || len(reference) > 64 {
+			return ErrTeamInput
+		}
+		return t.transfer(tx, m, amount, direction, "transfer:"+reference, &delta)
 	})
 	if err != nil && delta < 0 {
 		syncCreditUserQuotaCache(identity.UserID, -delta, "team transfer rollback")
@@ -355,7 +491,7 @@ func (t *Team) RedeemCode(tx *gorm.DB, actor int, code string) error {
 
 // ReserveTeamCall is internal: the caller must derive the ceiling from an enforceable
 // provider contract. Never accept a client estimate or a nullable maximum as a bound.
-func ReserveTeamCall(id, keyID int, request, modelName string, maximum int, now time.Time) error {
+func ReserveTeamCall(id, keyID int, digest, request, modelName string, maximum int, now time.Time) error {
 	if maximum < 0 || maximum > common.MaxQuota || len(request) == 0 || len(request) > 64 {
 		return ErrTeamInput
 	}
@@ -364,31 +500,22 @@ func ReserveTeamCall(id, keyID int, request, modelName string, maximum int, now 
 		if err := lockForUpdate(tx).First(&t, "id = ? AND dissolved_at = 0", id).Error; err != nil {
 			return err
 		}
-		var k TeamKey
-		if err := tx.Where("id = ? AND team_id = ? AND enabled = ?", keyID, id, true).First(&k).Error; err != nil {
+		// Recheck the exact bearer under the team lock. Revocation or owner
+		// transfer between token authentication and reservation cannot start a call.
+		k, member, err := teamKeyByDigest(tx, digest)
+		if err != nil {
+			return err
+		}
+		if k.ID != keyID || k.TeamID != id {
 			return ErrTeamAccess
 		}
-		member := 0
-		if k.ExpiresAt > 0 && k.ExpiresAt <= now.Unix() {
-			return ErrTeamAccess
-		}
-		if k.Kind == "member" {
-			if _, err := t.member(tx, k.HolderID); err != nil {
-				return err
-			}
-			var n int64
-			if err := tx.Model(&User{}).Where("id = ? AND status = ?", k.HolderID, common.UserStatusEnabled).Count(&n).Error; err != nil {
-				return err
-			}
-			if n != 1 {
-				return ErrTeamAccess
-			}
-			member = k.HolderID
+		if err := t.authorizeKeyBearer(tx, &k, member, digest, now); err != nil {
+			return err
 		}
 		var old TeamUsage
-		err := tx.Where("team_id = ? AND request_id = ?", id, request).First(&old).Error
+		err = tx.Where("team_id = ? AND request_id = ?", id, request).First(&old).Error
 		if err == nil {
-			if old.KeyID == keyID && old.ModelName == modelName && old.Ceiling == maximum && old.State == "reserved" {
+			if old.KeyID == keyID && old.MemberID == member && old.ModelName == modelName && old.Ceiling == maximum && old.State == "reserved" {
 				return nil
 			}
 			return ErrTeamInput
@@ -490,37 +617,69 @@ func settleTeamCall(tx *gorm.DB, id int, request string, reported int, refund bo
 	return tx.Create(&TeamEntry{TeamID: id, Kind: state, Amount: -actual, Reference: "usage:" + request, ActorID: u.MemberID}).Error
 }
 
-// AuthenticateTeamKey never decrypts credentials. Project keys belong to the team even after their original holder leaves.
-func AuthenticateTeamKey(raw string) (TeamKey, Team, error) {
+// teamKeyByDigest resolves the owner bearer or a member bearer to the same
+// logical TeamKey. It never opens or loads encrypted plaintext on the relay path.
+func teamKeyByDigest(tx *gorm.DB, digest string) (TeamKey, int, error) {
+	var k TeamKey
+	if len(digest) != 64 {
+		return k, 0, ErrTeamAccess
+	}
+	err := tx.Omit("sealed").First(&k, "digest = ? AND kind = ? AND enabled = ?", digest, TeamRestrictedKey, true).Error
+	if err == nil {
+		return k, k.HolderID, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return k, 0, err
+	}
+	var grant TeamKeyGrant
+	if err := tx.Select("team_id", "key_id", "user_id").First(&grant, "digest = ?", digest).Error; err != nil {
+		return k, 0, err
+	}
+	err = tx.Omit("sealed").First(&k, "id = ? AND team_id = ? AND kind = ? AND enabled = ?", grant.KeyID, grant.TeamID, TeamRestrictedKey, true).Error
+	return k, grant.UserID, err
+}
+
+func (t *Team) authorizeKeyBearer(tx *gorm.DB, k *TeamKey, user int, digest string, now time.Time) error {
+	// Owner bearers and member bearers are distinct; an ownership change
+	// cannot turn an old bearer into a credential for the new owner.
+	ownerBearer := k.Digest == digest
+	if ownerBearer != (user == t.OwnerID) || k.ExpiresAt > 0 && k.ExpiresAt <= now.Unix() {
+		return ErrTeamAccess
+	}
+	var n int64
+	if err := tx.Model(&TeamMember{}).Joins("JOIN users ON users.id = team_members.user_id").
+		Where("team_members.team_id = ? AND team_members.user_id = ? AND users.status = ? AND users.deleted_at IS NULL", t.ID, user, common.UserStatusEnabled).Count(&n).Error; err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrTeamAccess
+	}
+	return nil
+}
+
+type TeamKeyCredential struct {
+	Digest string
+	UserID int
+}
+
+// AuthenticateTeamKey checks the bearer and active team membership without decrypting it.
+func AuthenticateTeamKey(raw string) (TeamKey, Team, TeamKeyCredential, error) {
 	var k TeamKey
 	var t Team
 	if len(raw) != 51 || !strings.HasPrefix(raw, "tm_") {
-		return k, t, ErrTeamAccess
+		return k, t, TeamKeyCredential{}, ErrTeamAccess
 	}
+	credential := TeamKeyCredential{Digest: fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))}
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Omit("sealed").Where("digest = ? AND enabled = ?", fmt.Sprintf("%x", sha256.Sum256([]byte(raw))), true).First(&k).Error; err != nil {
+		var err error
+		k, credential.UserID, err = teamKeyByDigest(tx, credential.Digest)
+		if err != nil {
 			return err
 		}
 		if err := tx.First(&t, "id = ? AND dissolved_at = 0", k.TeamID).Error; err != nil {
 			return err
 		}
-		if k.ExpiresAt > 0 && k.ExpiresAt <= time.Now().Unix() {
-			return ErrTeamAccess
-		}
-		if k.Kind == "project" || k.Kind == TeamSharedKey {
-			return nil
-		}
-		if k.Kind != "member" {
-			return ErrTeamAccess
-		}
-		var n int64
-		if err := tx.Model(&TeamMember{}).Joins("JOIN users ON users.id = team_members.user_id").Where("team_id = ? AND user_id = ? AND users.status = ? AND users.deleted_at IS NULL", k.TeamID, k.HolderID, common.UserStatusEnabled).Count(&n).Error; err != nil {
-			return err
-		}
-		if n != 1 {
-			return ErrTeamAccess
-		}
-		return nil
+		return t.authorizeKeyBearer(tx, &k, credential.UserID, credential.Digest, time.Now())
 	})
-	return k, t, err
+	return k, t, credential, err
 }

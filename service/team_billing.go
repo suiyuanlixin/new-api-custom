@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -53,7 +54,7 @@ func reserveTeamBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 		}
 		return nil
 	}
-	if err := model.ReserveTeamCall(info.TeamID, info.TeamKeyID, info.RequestId, info.GetBillingModelName(), ceiling, time.Now()); err != nil {
+	if err := model.ReserveTeamCall(info.TeamID, info.TeamKeyID, common.GetContextKeyString(c, constant.ContextKeyTeamKeyDigest), info.RequestId, info.GetBillingModelName(), ceiling, time.Now()); err != nil {
 		if errors.Is(err, model.ErrTeamFunds) {
 			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_budget", map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}

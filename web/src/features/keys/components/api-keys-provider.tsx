@@ -77,7 +77,7 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
 
   const resolveRealKey = useCallback(
     async (id: number): Promise<string | null> => {
-      if (resolvedKeys[id]) return resolvedKeys[id]
+      if (!teamId && resolvedKeys[id]) return resolvedKeys[id]
       if (id in pendingRequests.current) return pendingRequests.current[id]
 
       const request = (async () => {
@@ -86,7 +86,7 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
           const res = await fetchTokenKey(id, teamId)
           if (res.success && res.data?.key) {
             const fullKey = `sk-${res.data.key}`
-            setResolvedKeys((prev) => ({ ...prev, [id]: fullKey }))
+            if (!teamId) setResolvedKeys((prev) => ({ ...prev, [id]: fullKey }))
             return fullKey
           }
           handleServerError(res, t(ERROR_MESSAGES.UNEXPECTED))
@@ -112,7 +112,7 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
 
   const resolveRealKeysBatch = useCallback(
     async (ids: number[]): Promise<Record<number, string>> => {
-      const uncachedIds = ids.filter((id) => !resolvedKeys[id])
+      const uncachedIds = teamId ? ids : ids.filter((id) => !resolvedKeys[id])
       if (uncachedIds.length === 0) {
         const result: Record<number, string> = {}
         for (const id of ids) result[id] = resolvedKeys[id]
@@ -130,6 +130,7 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
           for (const [idStr, key] of Object.entries(res.data.keys)) {
             newKeys[Number(idStr)] = `sk-${key}`
           }
+          if (teamId) return newKeys
           setResolvedKeys((prev) => ({ ...prev, ...newKeys }))
 
           const result: Record<number, string> = { ...newKeys }

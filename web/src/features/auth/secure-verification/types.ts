@@ -61,6 +61,8 @@ export type VerificationOperation =
         amount?: number
         reference?: string
         group?: string
+        confirmed_name?: string
+        confirmed_balance?: number
       }
     }
   | { scope: 'channel.key.read'; context: { channel_id: number } }

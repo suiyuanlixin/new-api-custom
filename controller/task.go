@@ -37,12 +37,26 @@ var (
 )
 
 func GetTask(c *gin.Context) {
-	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("key"))
+	id := c.Param("key")
+	teamID := c.GetInt("team_id")
+	if teamID != 0 && !c.GetBool("team_key_owner") {
+		allowed, err := model.TeamTaskBelongsToMember(teamID, c.GetInt("team_key_id"), c.GetInt("team_member_id"), id)
+		if err != nil {
+			videoProxyError(c, http.StatusInternalServerError, "server_error", "Failed to query task")
+			return
+		}
+		if !allowed {
+			videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
+			return
+		}
+	}
+	task, exists, err := model.GetByTaskId(c.GetInt("id"), id)
 	if err != nil {
 		videoProxyError(c, http.StatusInternalServerError, "server_error", "Failed to query task")
 		return
 	}
-	if !exists {
+	// The key ID used as the relay identity is not proof of workspace ownership.
+	if !exists || task == nil || teamID != 0 && task.PrivateData.TeamID != teamID {
 		videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
 		return
 	}

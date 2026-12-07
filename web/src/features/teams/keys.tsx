@@ -34,6 +34,8 @@ export async function teamKeyList(
     can_read: boolean
     can_manage: boolean
     accessed_time: number
+    allowed_user_ids?: number[]
+    needs_reissue: boolean
   }
   type Page = ApiResponse<{
     page: number
@@ -58,7 +60,7 @@ export async function teamKeyList(
       ...data,
       items: data.items.map((k) => {
         let status = 1
-        if (!k.enabled) status = 2
+        if (!k.enabled || k.needs_reissue) status = 2
         else if (k.expired_time > 0 && k.expired_time <= Date.now() / 1000) {
           status = 3
         } else if (k.quota_limit !== null && k.used_quota >= k.quota_limit) {
@@ -70,6 +72,8 @@ export async function teamKeyList(
           key: k.masked,
           can_read: k.can_read,
           can_manage: k.can_manage,
+          allowed_user_ids: k.allowed_user_ids,
+          needs_reissue: k.needs_reissue,
           status,
           group: k.routing_group,
           expired_time: k.expired_time || -1,
@@ -90,11 +94,13 @@ export async function teamKeyList(
     },
   }
 }
+export type TeamKeyFormData = ApiKeyFormData & { allowed_user_ids?: number[] }
+
 export async function teamKeyAction<T = unknown>(
   teamId: number,
   action: string,
   ids: number[],
-  fields?: ApiKeyFormData
+  fields?: TeamKeyFormData
 ) {
   return (
     await api.post<ApiResponse<T>>(`/api/teams/${teamId}/keys`, {

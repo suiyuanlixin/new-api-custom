@@ -197,11 +197,21 @@ func TestPersonalAccessTokenCannotEnterTeamWorkspaceOrAuthorizeTeamOperation(t *
 	common.TeamWorkspacesEnabled = true
 	engine := gin.New()
 	SetApiRouter(engine)
+	identity := dashboardScopeRequest(t, http.MethodGet, "/api/teams", common.RoleRootUser, "wallet:write")
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/teams"},
+		{http.MethodGet, "/api/teams/1/console/keys"},
+		{http.MethodPost, "/api/teams/1/console/keys/search"},
+		{http.MethodPost, "/api/teams/1/keys"},
+	} {
+		req := httptest.NewRequest(route.method, route.path, nil)
+		req.Header.Set("Authorization", identity.Header.Get("Authorization"))
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusForbidden, rec.Code, route.path)
+		assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED", route.path)
+	}
 	rec := httptest.NewRecorder()
-	engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodGet, "/api/teams", common.RoleRootUser, "wallet:write"))
-	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED")
-	rec = httptest.NewRecorder()
 	engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodGet, "/api/verify/methods?scope=team.operation", common.RoleRootUser, "account_security:write"))
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 	assert.Contains(t, rec.Body.String(), "SECURITY_ACTION_FORBIDDEN")

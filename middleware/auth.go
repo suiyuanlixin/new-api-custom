@@ -597,7 +597,7 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, "team.unsupported_transport"))
 				return
 			}
-			k, t, err := model.AuthenticateTeamKey(key)
+			k, t, credential, err := model.AuthenticateTeamKey(key)
 			if err != nil {
 				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
 				return
@@ -625,6 +625,9 @@ func TokenAuth() func(c *gin.Context) {
 			c.Set("token_name", k.Name)
 			c.Set("team_id", t.ID)
 			c.Set("team_key_id", k.ID)
+			common.SetContextKey(c, constant.ContextKeyTeamKeyDigest, credential.Digest)
+			c.Set("team_member_id", credential.UserID)
+			c.Set("team_key_owner", credential.UserID == t.OwnerID)
 			common.SetContextKey(c, constant.ContextKeyUserGroup, t.PricingGroup)
 			common.SetContextKey(c, constant.ContextKeyTokenGroup, k.RoutingGroup)
 			common.SetContextKey(c, constant.ContextKeyUsingGroup, k.RoutingGroup)

@@ -46,7 +46,7 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = sqlDB.Close() })
 			for range 2 {
-				require.NoError(t, db.AutoMigrate(&User{}, &Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamUsage{}, &TeamPeriod{}, &TeamKey{}, &TeamEntry{}, &TopUp{}, &Redemption{}, &Task{}, &UserSession{}))
+				require.NoError(t, db.AutoMigrate(&User{}, &Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamUsage{}, &TeamPeriod{}, &TeamKey{}, &TeamKeyGrant{}, &TeamEntry{}, &TopUp{}, &Redemption{}, &Task{}, &UserSession{}))
 			}
 			var version string
 			versionSQL := "SELECT version()"
@@ -64,7 +64,7 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 				require.NoError(t, db.Create(u).Error)
 			}
 			day, month := 100, 150
-			team, err := CreateTeam(owner.Id, TeamSettings{Name: "accounting", DailyLimit: &day, MonthlyLimit: &month, MemberKeys: true}, "America/Los_Angeles")
+			team, err := CreateTeam(owner.Id, TeamSettings{Name: "accounting", DailyLimit: &day, MonthlyLimit: &month}, "America/Los_Angeles")
 			require.NoError(t, err)
 			require.Zero(t, team.Balance)
 			id := team.ID
@@ -109,7 +109,7 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, ResolveTeamRequest(id, owner.Id, join.ID, false))
 			assert.ErrorIs(t, as(other.Id, func(*gorm.DB, *Team, TeamMember) error { return nil }), ErrTeamAccess)
 			deposit := func(tx *gorm.DB, t *Team, m TeamMember) error {
-				return t.transfer(tx, m, 240, "deposit", "unique-operation-1", new(int))
+				return t.transfer(tx, m, 240, "deposit", "transfer:unique-operation-1", new(int))
 			}
 			assert.ErrorIs(t, as(holder.Id, deposit), ErrTeamAccess)
 			require.NoError(t, as(owner.Id, deposit))
@@ -118,30 +118,29 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, db.Model(&User{}).Select("quota").Where("id=?", owner.Id).Scan(&balance).Error)
 			assert.Equal(t, 760, balance)
 			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.UpdateMember(tx, m, holder.Id, TeamAdmin) }))
-			require.NoError(t, as(holder.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
-				if err := t.CreateKey(tx, m, "member", "member", "default", 0, TeamKeyPolicy{}); err != nil {
+			assert.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				return t.CreateKey(tx, m, "denied", "default", TeamKeyPolicy{}, nil)
+			}), ErrTeamAccess)
+			assert.ErrorIs(t, as(holder.Id, deposit), ErrTeamAccess)
+			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
+				if err := t.CreateKey(tx, m, "member", "default", TeamKeyPolicy{}, []int{holder.Id}); err != nil {
 					return err
 				}
-				return t.CreateKey(tx, m, "project", "project", "default", 0, TeamKeyPolicy{})
+				return t.CreateKey(tx, m, "project", "default", TeamKeyPolicy{}, nil)
 			}))
-			assert.ErrorIs(t, as(holder.Id, deposit), ErrTeamAccess)
 			var personal, project TeamKey
-			require.NoError(t, db.Where("team_id=? AND kind=?", id, "member").First(&personal).Error)
-			require.NoError(t, db.Where("team_id=? AND kind=?", id, "project").First(&project).Error)
-			assert.Error(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
-				_, err := t.ReadKey(tx, m, personal.ID)
-				return err
-			}))
+			require.NoError(t, db.First(&personal, "team_id = ? AND name = ?", id, "member").Error)
+			require.NoError(t, db.First(&project, "team_id = ? AND name = ?", id, "project").Error)
+			var grant TeamKeyGrant
+			require.NoError(t, db.First(&grant, "key_id = ? AND user_id = ?", personal.ID, holder.Id).Error)
 			var secret string
 			require.NoError(t, as(holder.Id, func(tx *gorm.DB, t *Team, m TeamMember) error {
 				var err error
 				secret, err = t.ReadKey(tx, m, personal.ID)
 				return err
 			}))
-			assert.NotContains(t, personal.Masked, secret)
-			assert.NotContains(t, personal.Sealed, secret)
 			require.NoError(t, db.Model(&personal).Update("expires_at", time.Now().Add(-time.Hour).Unix()).Error)
-			_, _, err = AuthenticateTeamKey(strings.TrimPrefix(secret, "sk-"))
+			_, _, _, err = AuthenticateTeamKey(strings.TrimPrefix(secret, "sk-"))
 			assert.ErrorIs(t, err, ErrTeamAccess)
 			require.NoError(t, db.Model(&personal).Update("expires_at", 0).Error)
 			require.NoError(t, db.Model(team).Update("link_expiry", time.Now().Add(-time.Hour).Unix()).Error)
@@ -161,7 +160,7 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, db.First(&renewedRequest, "team_id=? AND user_id=?", id, other.Id).Error)
 			require.NoError(t, ResolveTeamRequest(id, owner.Id, renewedRequest.ID, false))
 			when := time.Date(2026, 12, 1, 7, 55, 0, 0, time.UTC)
-			require.NoError(t, ReserveTeamCall(id, personal.ID, "first", "m", 60, when))
+			require.NoError(t, ReserveTeamCall(id, personal.ID, grant.Digest, "first", "m", 60, when))
 			require.NoError(t, SettleTeamCall(id, "first", 45, false))
 			require.NoError(t, SettleTeamCall(id, "first", 45, false))
 			var entries []TeamEntry
@@ -185,37 +184,19 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			assert.Equal(t, -45, entries[0].Amount)
 			require.ErrorIs(t, ResolveTeamRequest(id, other.Id, outstanding[0].ID, true), ErrTeamAccess)
 			t.Run("holder cannot expand an assigned key policy", func(t *testing.T) {
-				limit := 4
-				require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
-					return team.CreateKey(tx, m, "assigned", "member", "default", holder.Id, TeamKeyPolicy{QuotaLimit: &limit})
-				}))
-				var assigned TeamKey
-				require.NoError(t, db.First(&assigned, "team_id = ? AND name = ?", id, "assigned").Error)
-				require.NoError(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
-					_, err := team.ReadKey(tx, m, assigned.ID)
-					return err
-				}))
 				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
-					return team.EditKey(tx, m, &assigned, "assigned", "default", TeamKeyPolicy{})
+					return team.EditKey(tx, m, &personal, "replace", "default", TeamKeyPolicy{}, nil)
 				}), ErrTeamAccess)
 				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
 					_, err := team.ReadKey(tx, m, project.ID)
 					return err
 				}), gorm.ErrRecordNotFound)
-				require.NoError(t, db.First(&assigned, assigned.ID).Error)
-				require.NotNil(t, assigned.QuotaLimit)
-				assert.Equal(t, limit, *assigned.QuotaLimit)
-				require.NoError(t, db.Model(team).Update("member_keys", false).Error)
-				require.ErrorIs(t, as(holder.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
-					return team.EditKey(tx, m, &personal, "replace", "default", TeamKeyPolicy{})
-				}), ErrTeamAccess)
-				require.NoError(t, db.Model(team).Update("member_keys", true).Error)
 			})
 			barrier := make(chan struct{})
 			results := make(chan error, 2)
 			var wg sync.WaitGroup
 			for _, r := range []string{"parallel-1", "parallel-2"} {
-				wg.Go(func() { <-barrier; results <- ReserveTeamCall(id, project.ID, r, "m", 50, when) })
+				wg.Go(func() { <-barrier; results <- ReserveTeamCall(id, project.ID, project.Digest, r, "m", 50, when) })
 			}
 			close(barrier)
 			wg.Wait()
@@ -232,7 +213,7 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			}
 			assert.Equal(t, 1, ok)
 			assert.Equal(t, 1, denied)
-			require.NoError(t, ReserveTeamCall(id, project.ID, "next", "m", 100, when.Add(time.Hour)))
+			require.NoError(t, ReserveTeamCall(id, project.ID, project.Digest, "next", "m", 100, when.Add(time.Hour)))
 			var pending TeamUsage
 			require.NoError(t, db.Where("team_id=? AND day=? AND state=?", id, "2026-11-30", "reserved").First(&pending).Error)
 			require.NoError(t, SettleTeamCall(id, pending.RequestID, 0, true))
@@ -243,8 +224,8 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			assert.Equal(t, 45, period.Spent)
 			assert.Zero(t, period.Reserved)
 			require.NoError(t, as(owner.Id, func(tx *gorm.DB, t *Team, m TeamMember) error { return t.UpdateMember(tx, m, holder.Id, "remove") }))
-			assert.Error(t, ReserveTeamCall(id, personal.ID, "after", "m", 1, when))
-			require.NoError(t, ReserveTeamCall(id, project.ID, "survives", "m", 1, when))
+			assert.Error(t, ReserveTeamCall(id, personal.ID, grant.Digest, "after", "m", 1, when))
+			require.NoError(t, ReserveTeamCall(id, project.ID, project.Digest, "survives", "m", 1, when))
 			require.NoError(t, SettleTeamCall(id, "survives", 0, true))
 			order := TopUp{UserId: owner.Id, TeamID: id, TradeNo: prefix, Amount: 1, Money: 1, Status: common.TopUpStatusPending, PaymentMethod: PaymentMethodStripe, PaymentProvider: PaymentProviderStripe}
 			require.NoError(t, order.Insert())
@@ -316,13 +297,68 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 				require.NoError(t, db.Model(&TeamEntry{}).Where("team_id = ? AND kind = ?", fresh.ID, "topup").Count(&n).Error)
 				assert.EqualValues(t, 1, n)
 			})
+			t.Run("editing access and transferring ownership invalidate only affected bearers", func(t *testing.T) {
+				nextOwner := User{Username: prefix + "n", AffCode: prefix + "n", Status: common.UserStatusEnabled}
+				require.NoError(t, db.Create(&nextOwner).Error)
+				require.NoError(t, db.Create(&TeamMember{TeamID: id, UserID: holder.Id, Role: TeamMemberRole}).Error)
+				require.NoError(t, db.Create(&TeamMember{TeamID: id, UserID: nextOwner.Id, Role: TeamMemberRole}).Error)
+				require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.CreateKey(tx, m, "transferable", "default", TeamKeyPolicy{}, []int{holder.Id, nextOwner.Id})
+				}))
+				var key TeamKey
+				require.NoError(t, db.First(&key, "team_id = ? AND name = ?", id, "transferable").Error)
+				read := func(actor int) string {
+					t.Helper()
+					var raw string
+					require.NoError(t, as(actor, func(tx *gorm.DB, team *Team, m TeamMember) error {
+						var err error
+						raw, err = team.ReadKey(tx, m, key.ID)
+						return err
+					}))
+					return strings.TrimPrefix(raw, "sk-")
+				}
+				oldOwner, oldHolder := read(owner.Id), read(holder.Id)
+				_, _, credential, err := AuthenticateTeamKey(oldHolder)
+				require.NoError(t, err)
+				require.Equal(t, holder.Id, credential.UserID)
+				edit := func(users []int) {
+					t.Helper()
+					require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+						return team.EditKey(tx, m, &key, key.Name, key.RoutingGroup, key.TeamKeyPolicy, &users)
+					}))
+				}
+				edit([]int{nextOwner.Id})
+				assert.Error(t, ReserveTeamCall(id, key.ID, credential.Digest, "revoked", "m", 1, when))
+				edit([]int{holder.Id, nextOwner.Id})
+				_, _, _, err = AuthenticateTeamKey(oldHolder)
+				assert.Error(t, err, "granting access again must not revive an old bearer")
+				kept := read(holder.Id)
+				require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.ChangeOwnership(tx, m, "transfer", nextOwner.Id)
+				}))
+				require.NoError(t, as(nextOwner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.ChangeOwnership(tx, m, "accept", nextOwner.Id)
+				}))
+				_, _, _, err = AuthenticateTeamKey(oldOwner)
+				assert.Error(t, err, "the former owner's copies must stop working")
+				assert.True(t, read(holder.Id) == kept, "another authorized member's credential must survive")
+				_, _, current, err := AuthenticateTeamKey(read(nextOwner.Id))
+				require.NoError(t, err)
+				assert.Equal(t, nextOwner.Id, current.UserID)
+				require.NoError(t, as(nextOwner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.ChangeOwnership(tx, m, "transfer", owner.Id)
+				}))
+				require.NoError(t, as(owner.Id, func(tx *gorm.DB, team *Team, m TeamMember) error {
+					return team.ChangeOwnership(tx, m, "accept", owner.Id)
+				}))
+			})
 			t.Run("atomic task settlement", func(t *testing.T) {
 				instant := when.Add(3 * 24 * time.Hour)
 				limit := 13
 				require.NoError(t, db.First(&project, project.ID).Error)
 				require.NoError(t, db.Model(&project).Update("quota_limit", project.Spent+limit).Error)
-				assert.ErrorIs(t, ReserveTeamCall(id, project.ID, "over-key", "m", limit+1, instant), ErrTeamFunds)
-				require.NoError(t, ReserveTeamCall(id, project.ID, "async", "m", limit, instant))
+				assert.ErrorIs(t, ReserveTeamCall(id, project.ID, project.Digest, "over-key", "m", limit+1, instant), ErrTeamFunds)
+				require.NoError(t, ReserveTeamCall(id, project.ID, project.Digest, "async", "m", limit, instant))
 				row := Task{TaskID: prefix + "async", UserId: -personal.ID, Status: TaskStatusSubmitted, Quota: 8, PrivateData: TaskPrivateData{TeamID: id, TeamRequest: "async"}}
 				require.ErrorIs(t, row.InsertWithContext(context.Background()), ErrTeamInput)
 				row.UserId = -project.ID
@@ -380,6 +416,17 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 				live, err = getUserQuotaCache(u.Id)
 				require.NoError(t, err)
 				assert.Equal(t, 27, live)
+				require.NoError(t, db.Model(&u).Select("quota").Scan(&balance).Error)
+				assert.Equal(t, live, balance)
+
+				closing, err := CreateTeam(u.Id, TeamSettings{Name: "close with live cache"}, "UTC")
+				require.NoError(t, err)
+				require.NoError(t, TransferTeamFunds(closing.ID, identity, 4, "deposit", "dissolution-funds"))
+				require.NoError(t, DissolveTeam(closing.ID, identity, closing.Name, 4))
+				assert.ErrorIs(t, DissolveTeam(closing.ID, identity, closing.Name, 4), ErrTeamAccess)
+				live, err = getUserQuotaCache(u.Id)
+				require.NoError(t, err)
+				assert.Equal(t, 27, live, "the committed credit is usable without waiting for cache expiry")
 				require.NoError(t, db.Model(&u).Select("quota").Scan(&balance).Error)
 				assert.Equal(t, live, balance)
 			})

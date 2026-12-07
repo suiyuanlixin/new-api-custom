@@ -125,8 +125,14 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
           if (!statusConfig) return null
           return (
             <StatusBadge
-              label={t(statusConfig.label)}
-              variant={statusConfig.variant}
+              label={
+                row.original.needs_reissue
+                  ? t('Reissue required')
+                  : t(statusConfig.label)
+              }
+              variant={
+                row.original.needs_reissue ? 'warning' : statusConfig.variant
+              }
               copyable={false}
               className='-ml-1.5'
             />

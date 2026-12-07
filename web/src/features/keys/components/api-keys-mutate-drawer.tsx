@@ -63,7 +63,8 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { RelatedPolicyLink } from '@/features/system-settings/request-policies/related-policy-link'
-import { teamKeyAction } from '@/features/teams/keys'
+import { useTeamData, type Member } from '@/features/teams/api'
+import { teamKeyAction, type TeamKeyFormData } from '@/features/teams/keys'
 import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useStatus } from '@/hooks/use-status'
 import { getUserModels, getUserGroups } from '@/lib/api'
@@ -92,7 +93,7 @@ import {
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from '../lib'
-import type { ApiKey, ApiKeyFormData } from '../types'
+import type { ApiKey } from '../types'
 import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
@@ -110,10 +111,11 @@ type ApiKeyMutateDrawerProps = {
 export function ApiKeysMutateDrawer(props: ApiKeyMutateDrawerProps) {
   const { triggerRefresh } = useApiKeys()
   const info = useTeamWorkspace()
+  if (info && info.role !== 'owner') return null
   const team = info
     ? {
         id: info.team.id,
-        save: (fields: ApiKeyFormData) =>
+        save: (fields: TeamKeyFormData) =>
           teamKeyAction(
             info.team.id,
             props.currentRow ? 'update' : 'create',
@@ -140,7 +142,7 @@ export function WorkspaceKeyDrawer({
   triggerRefresh: () => void
   team?: {
     id: number
-    save: (data: ApiKeyFormData) => Promise<{ success: boolean }>
+    save: (data: TeamKeyFormData) => Promise<{ success: boolean }>
   }
 }) {
   const teamId = team?.id
@@ -154,6 +156,20 @@ export function WorkspaceKeyDrawer({
     null
   )
   const defaultUseAutoGroup = status?.default_use_auto_group === true
+  const teamMembers = useTeamData<{ members: Member[] }>(
+    `/${teamId}/view/members`,
+    !!teamId && open
+  )
+  const memberOptions = useMemo(
+    () =>
+      (teamMembers.data?.members ?? [])
+        .filter((member) => member.role !== 'owner')
+        .map((member) => ({
+          label: member.username,
+          value: String(member.user_id),
+        })),
+    [teamMembers.data]
+  )
 
   const userId = useAuthStore((state) => state.auth.user?.id)
   const showProbes =
@@ -317,6 +333,11 @@ export function WorkspaceKeyDrawer({
   const formTarget =
     isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
   const isFormInitialized = initializedTarget === formTarget
+  const needsReissue = team && currentRow?.needs_reissue
+  let accessPlaceholder = t('Owner only')
+  if (teamMembers.isError) accessPlaceholder = t('Unavailable')
+  else if (teamMembers.isPending) accessPlaceholder = t('Loading...')
+  const canSubmit = isFormInitialized && (!teamId || teamMembers.isSuccess)
   const selectedGroup = form.watch('group')
 
   // Correct group after groups load: if the form value is not in available groups, fall back
@@ -338,13 +359,21 @@ export function WorkspaceKeyDrawer({
   }, [groups, form, selectedGroup])
 
   const onSubmit = async (data: ApiKeyFormValues) => {
+    if (team && !teamMembers.isSuccess) return
     setIsSubmitting(true)
     try {
       const basePayload = transformFormDataToPayload(data)
+      // Updating a name or quota must not restore stale access from a previous listing.
+      const saveAccess =
+        !isUpdate ||
+        currentRow?.needs_reissue ||
+        form.getFieldState('allowed_user_ids').isDirty
+      const allowed_user_ids =
+        team && saveAccess ? data.allowed_user_ids : undefined
 
       if (isUpdate && currentRow) {
         const result = team
-          ? await team.save(basePayload)
+          ? await team.save({ ...basePayload, allowed_user_ids })
           : await updateApiKey({
               ...basePayload,
               id: currentRow.id,
@@ -370,7 +399,7 @@ export function WorkspaceKeyDrawer({
                 : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`,
           }
           const result = team
-            ? await team.save(payload)
+            ? await team.save({ ...payload, allowed_user_ids })
             : await createApiKey(payload)
           if (result.success) {
             successCount++
@@ -424,6 +453,13 @@ export function WorkspaceKeyDrawer({
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
   const unlimitedQuota = form.watch('unlimited_quota')
+  let drawerTitle = isUpdate ? t('Update API Key') : t('Create API Key')
+  let submitLabel = t('Save changes')
+  if (needsReissue) {
+    drawerTitle = t('Reissue API key')
+    submitLabel = drawerTitle
+  }
+  if (isSubmitting) submitLabel = t('Saving...')
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -431,9 +467,7 @@ export function WorkspaceKeyDrawer({
         className={sideDrawerContentClassName('max-w-none sm:!max-w-[620px]')}
       >
         <SheetHeader className={sideDrawerHeaderClassName()}>
-          <SheetTitle>
-            {isUpdate ? t('Update API Key') : t('Create API Key')}
-          </SheetTitle>
+          <SheetTitle>{drawerTitle}</SheetTitle>
           <SheetDescription>
             {isUpdate
               ? t('Update the API key by providing necessary info.')
@@ -468,6 +502,64 @@ export function WorkspaceKeyDrawer({
                   </FormItem>
                 )}
               />
+
+              {team && (
+                <FormField
+                  control={form.control}
+                  name='allowed_user_ids'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Who can use this key')}</FormLabel>
+                      <FormControl>
+                        <MultiSelect
+                          options={memberOptions}
+                          aria-label={t('Who can use this key')}
+                          disabled={!teamMembers.isSuccess}
+                          selected={field.value.map(String)}
+                          onChange={(values) =>
+                            field.onChange(values.map(Number))
+                          }
+                          placeholder={accessPlaceholder}
+                          emptyText={
+                            memberOptions.length
+                              ? undefined
+                              : t('No other team members')
+                          }
+                          maxVisibleChips={4}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {t(
+                          'The owner always has access. Each selected member gets a separate credential.'
+                        )}
+                        {needsReissue && (
+                          <span className='text-warning block'>
+                            {t(
+                              'Saving reissues this key. Old copies will not work.'
+                            )}
+                          </span>
+                        )}
+                      </FormDescription>
+                      {teamMembers.isError && (
+                        <div className='flex flex-wrap items-center gap-2'>
+                          <p role='alert' className='text-destructive text-sm'>
+                            {t('Could not load team members.')}
+                          </p>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            disabled={teamMembers.isFetching}
+                            onClick={() => void teamMembers.refetch()}
+                          >
+                            {t('Retry')}
+                          </Button>
+                        </div>
+                      )}
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormField
                 control={form.control}
@@ -851,10 +943,10 @@ export function WorkspaceKeyDrawer({
           <Button
             type='button'
             onClick={form.handleSubmit(onSubmit, onInvalid)}
-            disabled={!isFormInitialized || isSubmitting}
+            disabled={!canSubmit || isSubmitting}
             className='w-full sm:w-auto'
           >
-            {isSubmitting ? t('Saving...') : t('Save changes')}
+            {submitLabel}
           </Button>
         </SheetFooter>
       </SheetContent>

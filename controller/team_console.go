@@ -78,10 +78,12 @@ func teamConsoleData(c *gin.Context, resource string) {
 	teamReply(c, data, err)
 }
 func teamConsoleKeys(c *gin.Context, tx *gorm.DB, t *model.Team, m model.TeamMember, page *common.PageInfo) error {
-	id, actor := m.TeamID, m.UserID
-	q := tx.Model(&model.TeamKey{}).Where("team_id = ?", id)
-	if m.Role == model.TeamMemberRole {
-		q = q.Where("kind = ? OR (kind = ? AND holder_id = ?)", model.TeamSharedKey, "member", actor)
+	id := m.TeamID
+	owner := t.CanManageKeys(m)
+	q := t.VisibleKeys(tx, m)
+	secretTable := "team_keys"
+	if !owner {
+		secretTable = "team_key_grants"
 	}
 	var filter struct {
 		Keyword string `json:"keyword"`
@@ -91,36 +93,55 @@ func teamConsoleKeys(c *gin.Context, tx *gorm.DB, t *model.Team, m model.TeamMem
 		return model.ErrTeamInput
 	}
 	if name := filter.Keyword; name != "" {
-		q = q.Where("name LIKE ?", "%"+name+"%")
+		q = q.Where("team_keys.name LIKE ?", "%"+name+"%")
 	}
 	if token := strings.TrimPrefix(strings.TrimSpace(filter.Token), "sk-"); token != "" {
 		// Only four characters at each end of a mask are public. Never pass a full
 		// or partially typed bearer to SQL, including the ORM's diagnostic logger.
 		switch {
 		case len(token) <= 4 && strings.Trim(token, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == "":
-			q = q.Where("masked LIKE ? ESCAPE '!'", "%"+strings.ReplaceAll(token, "_", "!_")+"%")
+			q = q.Where(secretTable+".masked LIKE ? ESCAPE '!'", "%"+strings.ReplaceAll(token, "_", "!_")+"%")
 		case len(token) == 18 && token[4:14] == "**********":
-			q = q.Where("masked = ?", token)
+			q = q.Where(secretTable+".masked = ?", token)
 		default:
-			q = q.Where("digest = ?", fmt.Sprintf("%x", sha256.Sum256([]byte(token))))
+			q = q.Where(secretTable+".digest = ?", fmt.Sprintf("%x", sha256.Sum256([]byte(token))))
 		}
 	}
 	var rows []model.TeamKey
-	if err := teamPage(q.Omit("sealed", "digest").Order("id DESC"), page, &rows); err != nil {
+	if err := teamPage(q.Omit("sealed", "digest").Order("team_keys.id DESC"), page, &rows); err != nil {
 		return err
 	}
 	type consoleKey struct {
 		model.TeamKey
-		AccessedTime int64 `json:"accessed_time"`
-		CanRead      bool  `json:"can_read"`
-		CanManage    bool  `json:"can_manage"`
+		AccessedTime   int64 `json:"accessed_time"`
+		CanRead        bool  `json:"can_read"`
+		CanManage      bool  `json:"can_manage"`
+		NeedsReissue   bool  `json:"needs_reissue"`
+		AllowedUserIDs []int `json:"allowed_user_ids,omitempty"`
 	}
 	ids := make([]int, 0, len(rows))
 	for _, k := range rows {
 		ids = append(ids, k.ID)
 	}
 	last := make(map[int]int64, len(rows))
+	allowed := make(map[int][]int, len(rows))
+	masks := make(map[int]string, len(rows))
 	if len(ids) > 0 {
+		var grants []model.TeamKeyGrant
+		gq := tx.Select("key_id", "user_id", "masked").Where("team_id = ? AND key_id IN ?", id, ids)
+		if !owner {
+			gq = gq.Where("user_id = ?", m.UserID)
+		}
+		if err := gq.Order("user_id").Find(&grants).Error; err != nil {
+			return err
+		}
+		for _, grant := range grants {
+			if owner {
+				allowed[grant.KeyID] = append(allowed[grant.KeyID], grant.UserID)
+			} else {
+				masks[grant.KeyID] = grant.Masked
+			}
+		}
 		var times []struct {
 			KeyID    int
 			LastUsed int64
@@ -134,7 +155,11 @@ func teamConsoleKeys(c *gin.Context, tx *gorm.DB, t *model.Team, m model.TeamMem
 	}
 	items := make([]consoleKey, 0, len(rows))
 	for _, k := range rows {
-		items = append(items, consoleKey{k, last[k.ID], k.Kind == model.TeamSharedKey || k.HolderID == actor && (m.Role != model.TeamMemberRole || k.Kind == "member"), t.CanManageKey(m, &k)})
+		if !owner {
+			k.Masked = masks[k.ID]
+		}
+		needsReissue := k.Kind != model.TeamRestrictedKey
+		items = append(items, consoleKey{TeamKey: k, AccessedTime: last[k.ID], CanRead: !needsReissue, CanManage: owner, NeedsReissue: needsReissue, AllowedUserIDs: allowed[k.ID]})
 	}
 	page.Items = items
 	return nil

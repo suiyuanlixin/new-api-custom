@@ -66,6 +66,7 @@ import {
   type Invitation,
   type TeamAction,
 } from './api'
+import { DissolveTeamSection } from './dissolve-team-section'
 import { TeamSettingsForm } from './settings-form'
 
 type Operation = {
@@ -189,16 +190,20 @@ export function TeamMembers({
   }
   if (manager && (!settings || owner) && !query.data) return <LoadingState />
   const { members, requests } = query.data ?? { members: [], requests: [] }
+  const leaving = !!remove && remove.user_id === uid
   const removeDialog = (
     <ConfirmDialog
       open={!!remove}
       onOpenChange={(open) => {
         if (!open) setRemove(null)
       }}
-      title={t('Remove member')}
-      desc={t(
-        'After a member leaves, rotate any shared API keys they may have copied.'
-      )}
+      title={leaving ? t('Leave team') : t('Remove member')}
+      desc={
+        leaving
+          ? t('You will lose access to this team and its API keys.')
+          : t('This member will lose access to this team and its API keys.')
+      }
+      confirmText={leaving ? t('Leave team') : t('Remove member')}
       destructive
       isLoading={action.isPending}
       handleConfirm={() => {
@@ -291,7 +296,7 @@ export function TeamMembers({
                   <TeamOperation
                     label={t('Transfer ownership')}
                     description={t(
-                      'The selected member must accept within 24 hours.'
+                      'The selected member must accept within 24 hours. The previous owner’s API keys will stop working after the transfer.'
                     )}
                     operation={{
                       team_id: team.id,
@@ -307,15 +312,6 @@ export function TeamMembers({
                       operation={{ team_id: team.id, action: 'cancel' }}
                     />
                   )}
-                  <TeamOperation
-                    destructive
-                    label={t('Dissolve team')}
-                    description={t(
-                      'The balance must be zero and all payments and requests must be finished.'
-                    )}
-                    operation={{ team_id: team.id, action: 'dissolve' }}
-                    onDone={goBack}
-                  />
                 </>
               ) : (
                 <TeamOperation
@@ -331,6 +327,7 @@ export function TeamMembers({
             </CardContent>
           </Card>
         )}
+        {owner && <DissolveTeamSection team={team} onDone={goBack} />}
       </div>
     )
   }

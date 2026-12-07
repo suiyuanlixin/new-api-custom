@@ -36,7 +36,6 @@ export type Team = {
   timezone: string
   daily_limit: number | null
   monthly_limit: number | null
-  member_keys: boolean
   balance: number
   reserved: number
   next_owner_id: number
@@ -152,7 +151,7 @@ export function useTeamData<T>(path: string, enabled = true) {
       ).data,
   })
 }
-export function useTeamAction() {
+export function useTeamAction({ refetchOnSuccess = true } = {}) {
   const cache = useQueryClient()
   const uid = useAuthStore((s) => s.auth.user?.id)
   return useMutation({
@@ -170,7 +169,11 @@ export function useTeamAction() {
           })
         ).data
       ).data,
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['teams', uid] }),
+    onSuccess: () =>
+      cache.invalidateQueries({
+        queryKey: ['teams', uid],
+        refetchType: refetchOnSuccess ? 'active' : 'none',
+      }),
     onError: (error) => handleServerError(error),
   })
 }

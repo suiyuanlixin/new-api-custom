@@ -53,6 +53,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PATCH /api/teams/:teamId/pricing":                           accessTokenSessionRule,
 	"GET /api/teams/transfers":                                   accessTokenSessionRule,
 	"GET /api/teams/:teamId/view/:panel":                         accessTokenSessionRule,
+	"GET /api/teams/:teamId/console/:resource":                   accessTokenSessionRule,
+	"POST /api/teams/:teamId/console/keys/search":                accessTokenSessionRule,
 	"PATCH /api/teams/:teamId/settings":                          accessTokenSessionRule,
 	"POST /api/teams/:teamId/invitations":                        accessTokenSessionRule,
 	"POST /api/teams/:teamId/requests/:requestId":                accessTokenSessionRule,

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -69,14 +70,16 @@ type VerificationOperation struct {
 	Context json.RawMessage `json:"context,omitempty"`
 }
 
-// TeamOperationContext binds the proof to both endpoints of a transfer and its idempotency key.
+// TeamOperationContext binds the proof to the exact team action and its details.
 type TeamOperationContext struct {
-	Group     string `json:"group,omitempty"`
-	TeamID    int    `json:"team_id"`
-	Action    string `json:"action"`
-	TargetID  int    `json:"target_id,omitempty"`
-	Amount    int    `json:"amount,omitempty"`
-	Reference string `json:"reference,omitempty"`
+	Group            string `json:"group,omitempty"`
+	TeamID           int    `json:"team_id"`
+	Action           string `json:"action"`
+	TargetID         int    `json:"target_id,omitempty"`
+	Amount           int    `json:"amount,omitempty"`
+	Reference        string `json:"reference,omitempty"`
+	ConfirmedName    string `json:"confirmed_name,omitempty"`
+	ConfirmedBalance *int   `json:"confirmed_balance,omitempty"`
 }
 type ChannelKeyReadContext struct {
 	ChannelID int `json:"channel_id"`
@@ -191,7 +194,12 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 			if len(fields) != 3 || context.TargetID <= 0 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}
-		case "dissolve", "cancel":
+		case "dissolve":
+			if len(fields) != 4 || context.ConfirmedName == "" || utf8.RuneCountInString(context.ConfirmedName) > model.TeamNameMaxLength ||
+				context.ConfirmedBalance == nil || *context.ConfirmedBalance < 0 || *context.ConfirmedBalance > common.MaxWalletQuota {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "cancel":
 			if len(fields) != 2 {
 				return VerificationBinding{}, ErrVerificationContextInvalid
 			}

@@ -39,7 +39,8 @@ import { Workspaces, WorkspaceSwitcher } from '../workspaces'
 
 async function consoleFixture(
   section: string,
-  role: TeamOverview['role'] = 'owner'
+  role: TeamOverview['role'] = 'owner',
+  balance = 0
 ) {
   const status = {
     team_workspaces_enabled: true,
@@ -54,12 +55,11 @@ async function consoleFixture(
       name: 'Studio',
       description: 'Team description',
       role,
-      owner_id: 1,
+      owner_id: role === 'owner' ? 2 : 1,
       timezone: 'UTC',
       pricing_group: 'Default',
-      balance: 0,
+      balance,
       reserved: 0,
-      member_keys: false,
       next_owner_id: 0,
       link_expiry: 0,
       daily_limit: null,
@@ -107,6 +107,14 @@ async function consoleFixture(
       case '/api/teams':
         data = { teams: [info.team], invites: [] }
         break
+      case '/api/verify/methods':
+        data = {
+          scope: 'team.operation',
+          methods: [{ method: 'password', available: true }],
+          oauth_providers: [],
+          password_encryption_enabled: false,
+        }
+        break
       case '/api/teams/9/console/keys':
       case '/api/teams/9/console/logs':
         data = { items: [], total: 0, page: 1, page_size: 10 }
@@ -132,7 +140,10 @@ async function consoleFixture(
         data = { quota: 0, rpm: 0, tpm: 0 }
         break
       case '/api/teams/9/groups':
-        data = {}
+        data = { default: { desc: 'Default', ratio: 1 } }
+        break
+      case '/api/teams/9/auto-groups':
+        data = { groups: [], max_count: 5 }
         break
       default:
         throw new Error(`Unexpected: ${url}`)
@@ -229,6 +240,136 @@ it.each(['members', 'audit', 'playground'])(
     expect(get.mock.calls.some((c) => c[0].endsWith(`/${section}`))).toBe(false)
   }
 )
+it.each(['admin', 'member'] as const)(
+  'keeps the team key page read-only for a team %s, even for site root',
+  async (role) => {
+    await consoleFixture('keys', role)
+    await screen.findByRole('heading', { name: 'API Keys' })
+    expect(screen.queryByRole('button', { name: 'Create API Key' })).toBeNull()
+  }
+)
+
+it('lets only the team owner select members using the original key drawer', async () => {
+  await consoleFixture('keys')
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', { name: 'Create API Key' })
+  )
+  const drawer = within(
+    await screen.findByRole('dialog', { name: 'Create API Key' })
+  )
+  const save = drawer.getByRole('button', { name: 'Save changes' })
+  await waitFor(() => expect(save).toBeEnabled())
+  await user.type(drawer.getByRole('textbox', { name: 'Name' }), 'Project')
+  await user.click(
+    drawer.getByRole('combobox', { name: 'Who can use this key' })
+  )
+  await user.click(await screen.findByRole('option', { name: 'staff-example' }))
+  await user.click(save)
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/teams/9/keys',
+      expect.objectContaining({
+        action: 'create',
+        name: 'Project',
+        allowed_user_ids: [7],
+      })
+    )
+  )
+})
+
+it('pauses key creation until the member list can be loaded on retry', async () => {
+  const { get } = await consoleFixture('keys')
+  const fixtureGet = get.getMockImplementation()
+  get.mockImplementation(async (...args) => {
+    if (args[0] === '/api/teams/9/view/members') {
+      return { data: { success: false } }
+    }
+    return fixtureGet?.(...args)
+  })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', { name: 'Create API Key' })
+  )
+  const drawer = within(
+    await screen.findByRole('dialog', { name: 'Create API Key' })
+  )
+  expect(await drawer.findByText('Could not load team members.')).toBeVisible()
+  expect(
+    drawer.getByRole('combobox', { name: 'Who can use this key' })
+  ).toBeDisabled()
+  const save = drawer.getByRole('button', { name: 'Save changes' })
+  expect(save).toBeDisabled()
+
+  get.mockImplementation(async (...args) => fixtureGet?.(...args))
+  await user.click(drawer.getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(save).toBeEnabled())
+  expect(drawer.queryByRole('alert')).not.toBeInTheDocument()
+  expect(
+    drawer.getByRole('combobox', { name: 'Who can use this key' })
+  ).toHaveAttribute('placeholder', 'Owner only')
+})
+
+it('shows that a legacy key needs reissue and defaults to owner-only access', async () => {
+  const { get } = await consoleFixture('keys')
+  const fixtureGet = get.getMockImplementation()
+  get.mockImplementation(async (...args) => {
+    if (args[0] !== '/api/teams/9/console/keys') return fixtureGet?.(...args)
+    return {
+      data: {
+        success: true,
+        data: {
+          items: [
+            {
+              id: 51,
+              name: 'Old project key',
+              created_at: 1_733_456_789,
+              accessed_time: 0,
+              enabled: true,
+              masked: 'tm_A**********z999',
+              routing_group: 'default',
+              quota_limit: null,
+              used_quota: 0,
+              needs_reissue: true,
+              can_read: false,
+              can_manage: true,
+            },
+          ],
+          page: 1,
+          page_size: 10,
+          total: 1,
+        },
+      },
+    }
+  })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  expect(await screen.findByText('Reissue required')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Reissue API key' }))
+  const drawer = within(
+    await screen.findByRole('dialog', { name: 'Reissue API key' })
+  )
+  const reissue = drawer.getByRole('button', { name: 'Reissue API key' })
+  await waitFor(() => expect(reissue).toBeEnabled())
+  await user.click(reissue)
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/teams/9/keys',
+      expect.objectContaining({
+        action: 'update',
+        ids: [51],
+        allowed_user_ids: [],
+      })
+    )
+  )
+})
+
 it('navigates to a dedicated chooser, links both cards to their overview, and creates a team with just name and description', async () => {
   const { router } = await consoleFixture('keys', 'member')
   const user = userEvent.setup()
@@ -385,6 +526,88 @@ it('keeps a member operation open when the member directory refreshes', async ()
   await screen.findAllByText('new-arrival')
   expect(dialog).toBeVisible()
   expect(within(dialog).getByText('staff-example')).toBeVisible()
+})
+
+it('confirms the team name and wallet transfer with the owner password in one dialog', async () => {
+  const { get, router } = await consoleFixture('settings', 'owner', 123_456)
+  let dissolved = false
+  let reloadedClosedTeam = false
+  const fixtureGet = get.getMockImplementation()
+  get.mockImplementation(async (...args) => {
+    if (dissolved && args[0] === '/api/teams/9/view/overview') {
+      reloadedClosedTeam = true
+      throw new Error('Team access denied')
+    }
+    if (dissolved && args[0] === '/api/teams') {
+      return { data: { success: true, data: { teams: [], invites: [] } } }
+    }
+    return fixtureGet?.(...args)
+  })
+  const user = userEvent.setup()
+  const verify = vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        scope: 'team.operation',
+        method: 'password',
+        proof_token: 'dissolve-proof',
+        expires_at: Math.floor(Date.now() / 1000) + 120,
+      },
+    },
+  })
+  const execute = vi.spyOn(api, 'request').mockImplementation(async () => {
+    dissolved = true
+    return { data: { success: true, data: null } }
+  })
+  await user.click(await screen.findByRole('button', { name: 'Dissolve team' }))
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Dissolve team' })
+  )
+  expect(dialog.getByText('Transfer to your personal wallet')).toBeVisible()
+  expect(dialog.getByText('Studio')).toBeVisible()
+  expect(dialog.queryByRole('tab', { name: 'Password' })).toBeNull()
+  const name = dialog.getByRole('textbox', {
+    name: 'Type the full team name to confirm',
+  })
+  const password = await dialog.findByLabelText('Owner’s account password')
+  const confirm = dialog.getByRole('button', {
+    name: 'Transfer balance and dissolve team',
+  })
+  await user.type(name, 'studio')
+  await user.type(password, 'fixture-password{Enter}')
+  expect(confirm).toBeDisabled()
+  expect(verify).not.toHaveBeenCalled()
+  expect(execute).not.toHaveBeenCalled()
+  await user.clear(name)
+  await user.type(name, 'Studio')
+  await user.click(confirm)
+  const details = {
+    team_id: 9,
+    action: 'dissolve',
+    confirmed_name: 'Studio',
+    confirmed_balance: 123_456,
+  }
+  expect(verify).toHaveBeenCalledWith(
+    '/api/verify',
+    {
+      scope: 'team.operation',
+      method: 'password',
+      password: 'fixture-password',
+      context: details,
+    },
+    expect.anything()
+  )
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe('/workspaces')
+  )
+  expect(reloadedClosedTeam).toBe(false)
+  expect(execute).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      url: '/api/teams/9/owner-actions',
+      headers: { 'X-Security-Proof': 'dissolve-proof' },
+      data: details,
+    })
+  )
 })
 
 it('accepts an incoming invitation fragment when the chooser is already open, then scrubs it from history', async () => {

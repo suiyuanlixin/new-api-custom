@@ -376,7 +376,7 @@ func migrateDB() error {
 		&CasbinRule{},
 		&AuthzRole{},
 		&UserAccessToken{},
-		&Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamKey{}, &TeamEntry{}, &TeamUsage{}, &TeamPeriod{},
+		&Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamKey{}, &TeamKeyGrant{}, &TeamEntry{}, &TeamUsage{}, &TeamPeriod{},
 		&SupportTicket{},
 		&SupportTicketMessage{},
 		&SupportTicketAttachment{},

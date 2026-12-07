@@ -44,6 +44,9 @@ func teamReply(c *gin.Context, data any, err error) {
 		common.ApiErrorStatus(c, 400, common.NewMessage("Invalid team operation"))
 	case errors.Is(err, model.ErrTeamFunds):
 		common.ApiErrorStatus(c, 409, common.NewMessage("Insufficient available balance or budget"))
+	case errors.Is(err, model.ErrTeamKeyReissue), errors.Is(err, model.ErrTeamDissolutionChanged), errors.Is(err, model.ErrTeamDissolutionPendingPayments),
+		errors.Is(err, model.ErrTeamDissolutionPendingUsage), errors.Is(err, model.ErrWalletQuotaLimitExceeded):
+		common.ApiErrorStatus(c, http.StatusConflict, err)
 	default:
 		common.SysError(common.LogText("team workspace operation failed (%T)", err))
 		common.ApiErrorStatus(c, 500, common.NewMessage("Please try again later."))
@@ -141,12 +144,9 @@ func GetTeamPanel(c *gin.Context) {
 				return model.ErrTeamAccess
 			}
 			rows := []model.TeamKey{}
-			q := tx.Where("team_id = ?", id)
-			if m.Role == model.TeamMemberRole {
-				q = q.Where("kind = ? OR (holder_id = ? AND kind = ?)", model.TeamSharedKey, actor, "member")
-			}
+			q := t.VisibleKeys(tx, m)
 			data = &rows
-			return q.Omit("sealed", "digest").Order("id DESC").Limit(200).Find(&rows).Error
+			return q.Omit("sealed", "digest", "masked").Order("team_keys.id DESC").Limit(200).Find(&rows).Error
 		case "wallet":
 			rows, err := m.WalletEntries(tx)
 			data = rows
@@ -267,6 +267,7 @@ func TeamKeys(c *gin.Context) {
 		Name            string   `json:"name"`
 		Kind            string   `json:"kind"`
 		Holder          int      `json:"holder_id"`
+		AllowedUserIDs  *[]int   `json:"allowed_user_ids"`
 		ExpiredTime     int64    `json:"expired_time"`
 		UnlimitedQuota  *bool    `json:"unlimited_quota"`
 		RemainQuota     int      `json:"remain_quota"`
@@ -291,14 +292,9 @@ func TeamKeys(c *gin.Context) {
 			if !service.GroupInUserUsableGroups(t.PricingGroup, input.Group) {
 				return model.ErrTeamInput
 			}
-			q := tx.Model(&model.TeamKey{}).Select("id, models").Where("team_id = ? AND routing_group = ? AND enabled = ? AND (expires_at <= 0 OR expires_at > ?) AND (quota_limit IS NULL OR quota_limit > spent + reserved)", id, input.Group, true, time.Now().Unix())
-			if m.Role == model.TeamMemberRole {
-				q = q.Where("kind = ? OR (kind = ? AND holder_id = ?)", model.TeamSharedKey, "member", m.UserID)
-			} else {
-				q = q.Where("kind = ? OR holder_id = ?", model.TeamSharedKey, m.UserID)
-			}
+			q := t.VisibleKeys(tx, m).Select("team_keys.id, team_keys.models").Where("team_keys.kind = ? AND team_keys.routing_group = ? AND team_keys.enabled = ? AND (team_keys.expires_at <= 0 OR team_keys.expires_at > ?) AND (team_keys.quota_limit IS NULL OR team_keys.quota_limit > team_keys.spent + team_keys.reserved)", model.TeamRestrictedKey, input.Group, true, time.Now().Unix())
 			var keys []model.TeamKey
-			if err := q.Order("id DESC").Find(&keys).Error; err != nil {
+			if err := q.Order("team_keys.id DESC").Find(&keys).Error; err != nil {
 				return err
 			}
 			for _, k := range keys {
@@ -309,6 +305,9 @@ func TeamKeys(c *gin.Context) {
 				data = gin.H{"key": raw}
 				return err
 			}
+			return model.ErrTeamAccess
+		}
+		if input.Action != "read" && !t.CanManageKeys(m) {
 			return model.ErrTeamAccess
 		}
 		if input.Action == "create" || input.Action == "update" {
@@ -340,11 +339,14 @@ func TeamKeys(c *gin.Context) {
 				policy.QuotaLimit = &input.RemainQuota
 			}
 			if input.Action == "create" {
-				// Do not silently publish a credential requested under an old private scope.
-				if input.Kind != "" && input.Kind != model.TeamSharedKey {
+				if input.Kind != "" && input.Kind != model.TeamRestrictedKey || input.Holder != 0 {
 					return model.ErrTeamInput
 				}
-				return t.CreateKey(tx, m, input.Name, model.TeamSharedKey, input.Group, input.Holder, policy)
+				var users []int
+				if input.AllowedUserIDs != nil {
+					users = *input.AllowedUserIDs
+				}
+				return t.CreateKey(tx, m, input.Name, input.Group, policy, users)
 			}
 			if len(input.IDs) != 1 || strings.TrimSpace(input.Name) == "" || utf8.RuneCountInString(input.Name) > 80 {
 				return model.ErrTeamInput
@@ -353,7 +355,7 @@ func TeamKeys(c *gin.Context) {
 			if err := tx.First(&k, "id = ? AND team_id = ?", input.IDs[0], id).Error; err != nil {
 				return err
 			}
-			return t.EditKey(tx, m, &k, strings.TrimSpace(input.Name), input.Group, policy)
+			return t.EditKey(tx, m, &k, strings.TrimSpace(input.Name), input.Group, policy, input.AllowedUserIDs)
 		}
 		if len(input.IDs) == 0 {
 			return model.ErrTeamInput
@@ -372,19 +374,10 @@ func TeamKeys(c *gin.Context) {
 			if err := tx.Where("id = ? AND team_id = ?", keyID, id).First(&k).Error; err != nil {
 				return err
 			}
-			if !t.CanManageKey(m, &k) {
-				return model.ErrTeamAccess
-			}
 			switch input.Action {
 			case "disable", "enable":
-				if input.Action == "enable" && k.Kind == "member" {
-					var count int64
-					if err := tx.Model(&model.TeamMember{}).Where("team_id = ? AND user_id = ?", id, k.HolderID).Count(&count).Error; err != nil {
-						return err
-					}
-					if count == 0 {
-						return model.ErrTeamAccess
-					}
+				if input.Action == "enable" && k.Kind != model.TeamRestrictedKey {
+					return model.ErrTeamKeyReissue
 				}
 				if err := tx.Model(&k).Update("enabled", input.Action == "enable").Error; err != nil {
 					return err
@@ -392,6 +385,9 @@ func TeamKeys(c *gin.Context) {
 			case "delete":
 				if k.Reserved > 0 {
 					return model.ErrTeamFunds
+				}
+				if err := tx.Where("team_id = ? AND key_id = ?", id, k.ID).Delete(&model.TeamKeyGrant{}).Error; err != nil {
+					return err
 				}
 				if err := tx.Delete(&k).Error; err != nil {
 					return err
@@ -437,6 +433,14 @@ func TeamOwnerAction(c *gin.Context) {
 	}
 	if op.Action == "deposit" || op.Action == "withdraw" {
 		teamReply(c, nil, model.TransferTeamFunds(id, identity, op.Amount, op.Action, op.Reference))
+		return
+	}
+	if op.Action == "dissolve" {
+		if op.ConfirmedBalance == nil {
+			teamReply(c, nil, model.ErrTeamInput)
+			return
+		}
+		teamReply(c, nil, model.DissolveTeam(id, identity, op.ConfirmedName, *op.ConfirmedBalance))
 		return
 	}
 	err := model.TeamMutation(id, actor, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {

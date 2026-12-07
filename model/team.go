@@ -17,14 +17,19 @@ import (
 )
 
 const (
-	TeamOwner      = "owner"
-	TeamAdmin      = "admin"
-	TeamMemberRole = "member"
+	TeamOwner         = "owner"
+	TeamAdmin         = "admin"
+	TeamMemberRole    = "member"
+	TeamNameMaxLength = 80
 )
 
 var ErrTeamAccess = errors.New("Team access denied")
 var ErrTeamInput = errors.New("Invalid team operation")
 var ErrTeamFunds = errors.New("Insufficient available balance or budget")
+var ErrTeamDissolutionChanged = common.NewMessage("The team name or balance changed. Review the details and try again.")
+var ErrTeamDissolutionPendingPayments = common.NewMessage("Resolve pending payments before dissolving the team.")
+var ErrTeamDissolutionPendingUsage = common.NewMessage("Wait for in-progress requests to finish before dissolving the team.")
+var ErrTeamKeyReissue = common.NewMessage("Edit this team API key to issue new credentials.")
 
 // A team is a payer, never a login identity or an alias for the owner's user ID.
 type Team struct {
@@ -36,7 +41,6 @@ type Team struct {
 	Timezone      string `json:"timezone" gorm:"size:80;not null"`
 	DailyLimit    *int   `json:"daily_limit" gorm:"type:bigint"`
 	MonthlyLimit  *int   `json:"monthly_limit" gorm:"type:bigint"`
-	MemberKeys    bool   `json:"member_keys"`
 	Balance       int    `json:"balance" gorm:"type:bigint;not null"`
 	Reserved      int    `json:"reserved" gorm:"type:bigint;not null"`
 	DissolvedAt   int64  `json:"-"`
@@ -125,13 +129,12 @@ type TeamSettings struct {
 	Description  string `json:"description"`
 	DailyLimit   *int   `json:"daily_limit"`
 	MonthlyLimit *int   `json:"monthly_limit"`
-	MemberKeys   bool   `json:"member_keys"`
 }
 
 func (s *TeamSettings) validate() error {
 	s.Name = strings.TrimSpace(s.Name)
 	s.Description = strings.TrimSpace(s.Description)
-	if s.Name == "" || utf8.RuneCountInString(s.Name) > 80 || utf8.RuneCountInString(s.Description) > 512 {
+	if s.Name == "" || utf8.RuneCountInString(s.Name) > TeamNameMaxLength || utf8.RuneCountInString(s.Description) > 512 {
 		return ErrTeamInput
 	}
 	for _, n := range []*int{s.DailyLimit, s.MonthlyLimit} {
@@ -180,7 +183,7 @@ func CreateTeam(actor int, s TeamSettings, timezone string) (*Team, error) {
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return nil, ErrTeamInput
 	}
-	team := Team{Name: s.Name, Description: s.Description, OwnerID: actor, PricingGroup: common.DefaultGroup, Timezone: timezone, DailyLimit: s.DailyLimit, MonthlyLimit: s.MonthlyLimit, MemberKeys: s.MemberKeys}
+	team := Team{Name: s.Name, Description: s.Description, OwnerID: actor, PricingGroup: common.DefaultGroup, Timezone: timezone, DailyLimit: s.DailyLimit, MonthlyLimit: s.MonthlyLimit}
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var user User
 		if err := lockForUpdate(tx).Select("id").First(&user, "id = ? AND status = ?", actor, common.UserStatusEnabled).Error; err != nil {
@@ -363,7 +366,7 @@ func (t *Team) UpdateMember(tx *gorm.DB, actor TeamMember, target int, role stri
 		if err := tx.Delete(&m).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&TeamKey{}).Where("team_id = ? AND holder_id = ? AND kind = ?", t.ID, target, "member").Update("enabled", false).Error; err != nil {
+		if err := tx.Where("team_id = ? AND user_id = ?", t.ID, target).Delete(&TeamKeyGrant{}).Error; err != nil {
 			return err
 		}
 		if t.NextOwnerID == target {
@@ -427,7 +430,7 @@ func (s TeamSettings) Save(tx *gorm.DB, t *Team, actor int) error {
 			return ErrTeamFunds
 		}
 	}
-	if err := tx.Model(t).Updates(map[string]any{"name": s.Name, "description": s.Description, "daily_limit": s.DailyLimit, "monthly_limit": s.MonthlyLimit, "member_keys": s.MemberKeys}).Error; err != nil {
+	if err := tx.Model(t).Updates(map[string]any{"name": s.Name, "description": s.Description, "daily_limit": s.DailyLimit, "monthly_limit": s.MonthlyLimit}).Error; err != nil {
 		return err
 	}
 	return t.event(tx, actor, 0, "settings")
@@ -442,6 +445,20 @@ func (t *Team) ChangeOwnership(tx *gorm.DB, actor TeamMember, action string, tar
 			return err
 		}
 		if err := tx.Model(&actor).Update("role", TeamOwner).Error; err != nil {
+			return err
+		}
+		// The former owner's copies must stop working, independently of any
+		// other member's access to the same keys.
+		var keys []TeamKey
+		if err := tx.Select("id", "team_id").Where("team_id = ? AND kind = ?", t.ID, TeamRestrictedKey).Find(&keys).Error; err != nil {
+			return err
+		}
+		for i := range keys {
+			if err := keys[i].rotateOwnerSecret(tx, actor.UserID); err != nil {
+				return err
+			}
+		}
+		if err := tx.Where("team_id = ? AND user_id = ?", t.ID, actor.UserID).Delete(&TeamKeyGrant{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Model(t).Updates(map[string]any{"owner_id": actor.UserID, "next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
@@ -466,36 +483,72 @@ func (t *Team) ChangeOwnership(tx *gorm.DB, actor TeamMember, action string, tar
 			if err := tx.Model(t).Updates(map[string]any{"next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
 				return err
 			}
-		case "dissolve":
-			var orders int64
-			if err := tx.Model(&TopUp{}).Where("team_id = ? AND status = ?", t.ID, common.TopUpStatusPending).Count(&orders).Error; err != nil {
-				return err
-			}
-			if orders != 0 {
-				return ErrTeamInput
-			}
-			if t.Balance != 0 || t.Reserved != 0 {
-				return ErrTeamFunds
-			}
-			var count int64
-			if err := tx.Model(&TeamUsage{}).Where("team_id = ? AND state = ?", t.ID, "reserved").Count(&count).Error; err != nil {
-				return err
-			}
-			if count != 0 {
-				return ErrTeamInput
-			}
-			if err := tx.Where("team_id = ?", t.ID).Delete(&TeamRequest{}).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&TeamKey{}).Where("team_id = ?", t.ID).Update("enabled", false).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(t).Updates(map[string]any{"dissolved_at": now.Unix(), "link_hash": "", "link_expiry": 0, "next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
-				return err
-			}
 		default:
 			return ErrTeamInput
 		}
 	}
 	return t.event(tx, actor.UserID, target, action)
+}
+
+// DissolveTeam closes the workspace and returns its confirmed balance to the
+// current owner in one transaction, under the same lock as payments and usage.
+func DissolveTeam(id int, identity AuthSessionIdentity, confirmedName string, confirmedBalance int) error {
+	if confirmedName == "" || confirmedBalance < 0 || common.ValidateWalletQuota(confirmedBalance) != nil {
+		return ErrTeamInput
+	}
+	var credit int
+	err := TeamMutation(id, identity.UserID, []string{TeamOwner}, func(tx *gorm.DB, t *Team, m TeamMember) error {
+		if t.OwnerID != m.UserID || ValidateAuthSessionWithTx(tx, identity) != nil {
+			return ErrTeamAccess
+		}
+		if t.Name != confirmedName || t.Balance != confirmedBalance {
+			return ErrTeamDissolutionChanged
+		}
+		var pending int64
+		if err := tx.Model(&TopUp{}).Where("team_id = ? AND status = ?", id, common.TopUpStatusPending).Count(&pending).Error; err != nil {
+			return err
+		}
+		if pending != 0 {
+			return ErrTeamDissolutionPendingPayments
+		}
+		if t.Reserved != 0 {
+			return ErrTeamDissolutionPendingUsage
+		}
+		if err := tx.Model(&TeamUsage{}).Where("team_id = ? AND state = ?", id, "reserved").Count(&pending).Error; err != nil {
+			return err
+		}
+		if pending != 0 {
+			return ErrTeamDissolutionPendingUsage
+		}
+		if confirmedBalance > 0 {
+			// This ledger reference cannot collide with a manual transfer reference.
+			if err := t.transfer(tx, m, confirmedBalance, "withdraw", "dissolve", &credit); err != nil {
+				if errors.Is(err, ErrTeamFunds) {
+					return ErrWalletQuotaLimitExceeded
+				}
+				return err
+			}
+			if credit != confirmedBalance {
+				// A prior dissolution credit cannot belong to an active team.
+				return ErrTeamInput
+			}
+		}
+		if err := tx.Where("team_id = ?", id).Delete(&TeamRequest{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("team_id = ?", id).Delete(&TeamKeyGrant{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&TeamKey{}).Where("team_id = ?", id).Update("enabled", false).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(t).Updates(map[string]any{"dissolved_at": time.Now().Unix(), "link_hash": "", "link_expiry": 0, "next_owner_id": 0, "transfer_until": 0}).Error; err != nil {
+			return err
+		}
+		return t.event(tx, m.UserID, 0, "dissolve")
+	})
+	if err == nil {
+		syncCreditUserQuotaCache(identity.UserID, credit, "team dissolution")
+	}
+	return err
 }

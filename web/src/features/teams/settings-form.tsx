@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useId, useRef } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,6 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   SettingsFormGrid,
   SettingsFormGridItem,
-  SettingsSwitchField,
 } from '@/features/system-settings/components/settings-form-layout'
 import { SettingsPageFormActions } from '@/features/system-settings/components/settings-page-context'
 import { getCurrencyLabel } from '@/lib/currency'
@@ -48,7 +47,6 @@ export function TeamSettingsForm({
   const action = useTeamAction()
   const {
     register,
-    control,
     handleSubmit,
     reset,
     formState: { isDirty },
@@ -64,7 +62,6 @@ export function TeamSettingsForm({
         team?.monthly_limit == null
           ? ''
           : String(quotaUnitsToDollars(team.monthly_limit)),
-      memberKeys: team?.member_keys ?? false,
     },
   })
   const currency = getCurrencyLabel(t)
@@ -90,7 +87,6 @@ export function TeamSettingsForm({
                   values.month === ''
                     ? null
                     : parseQuotaFromDollars(Number(values.month)),
-                member_keys: values.memberKeys,
               }),
             },
           },
@@ -160,20 +156,6 @@ export function TeamSettingsForm({
                 />
               </Field>
             ))}
-            <SettingsFormGridItem span='full'>
-              <Controller
-                control={control}
-                name='memberKeys'
-                render={({ field }) => (
-                  <SettingsSwitchField
-                    controlId={`${prefix}keys`}
-                    label={t('Allow members to create API keys')}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                )}
-              />
-            </SettingsFormGridItem>
           </>
         )}
       </SettingsFormGrid>

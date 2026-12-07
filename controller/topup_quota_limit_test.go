@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -222,9 +223,12 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 		model.DB, setting.StripeApiSecret, operation_setting.GetGeneralSetting().QuotaDisplayType, setting.StripeMinTopUp = previousDB, stripeSecret, display, minTopUp
 		require.NoError(t, sqlDB.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Team{}, &model.TeamMember{}, &model.TeamUsage{}, &model.TeamKey{}, &model.TeamRequest{}, &model.TeamEntry{}, &model.TeamEvent{}, &model.TopUp{}, &model.SubscriptionOrder{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.Team{}, &model.TeamMember{}, &model.TeamUsage{}, &model.TeamKey{}, &model.TeamKeyGrant{}, &model.TeamRequest{}, &model.TeamEntry{}, &model.TeamEvent{}, &model.TopUp{}, &model.SubscriptionOrder{}))
 	owner := model.User{Username: "failed-checkout", Status: common.UserStatusEnabled, Quota: 37, Group: common.DefaultGroup}
 	require.NoError(t, db.Create(&owner).Error)
+	session := model.UserSession{SID: "checkout-owner", UserID: owner.Id, UserAuthVersion: owner.AuthVersion, Version: 1, Status: model.UserSessionStatusActive, ExpiresAt: time.Now().Add(time.Hour).Unix()}
+	require.NoError(t, db.Create(&session).Error)
+	identity := model.AuthSessionIdentity{UserID: owner.Id, SessionID: session.SID, UserAuthVersion: owner.AuthVersion, SessionVersion: session.Version}
 	team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Checkout"}, "UTC")
 	require.NoError(t, err)
 	w := httptest.NewRecorder()
@@ -238,9 +242,7 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 	var order model.TopUp
 	require.NoError(t, db.Where("team_id = ? AND user_id = ?", team.ID, owner.Id).Take(&order).Error)
 	assert.Equal(t, common.TopUpStatusFailed, order.Status)
-	require.NoError(t, model.TeamMutation(team.ID, owner.Id, []string{model.TeamOwner}, func(tx *gorm.DB, team *model.Team, m model.TeamMember) error {
-		return team.ChangeOwnership(tx, m, "dissolve", 0)
-	}))
+	require.NoError(t, model.DissolveTeam(team.ID, identity, team.Name, 0))
 	var balance int
 	require.NoError(t, db.Model(&owner).Select("quota").Scan(&balance).Error)
 	assert.Equal(t, 37, balance)
@@ -288,9 +290,7 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 			require.NoError(t, db.Where("team_id = ?", team.ID).Take(&order).Error)
 			if !before {
 				require.Equal(t, common.TopUpStatusPending, order.Status)
-				require.ErrorIs(t, model.TeamMutation(team.ID, owner.Id, nil, func(tx *gorm.DB, t *model.Team, m model.TeamMember) error {
-					return t.ChangeOwnership(tx, m, "dissolve", 0)
-				}), model.ErrTeamInput)
+				require.ErrorIs(t, model.DissolveTeam(team.ID, identity, team.Name, 0), model.ErrTeamDissolutionPendingPayments)
 				require.NoError(t, db.Model(team).Update("balance", common.MaxWalletQuota).Error)
 				require.Equal(t, http.StatusServiceUnavailable, notify(order.TradeNo), "a failed credit must not acknowledge a paid webhook")
 				require.NoError(t, db.Model(team).Update("balance", 0).Error)
