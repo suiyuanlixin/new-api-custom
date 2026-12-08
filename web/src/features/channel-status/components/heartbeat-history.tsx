@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { textColorMap, type StatusVariant } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -33,13 +34,19 @@ import { cn } from '@/lib/utils'
 import { getMonitorStatus } from '../status'
 
 const HISTORY_SLOTS = 60
+// The picker strip is a short, chunky meter: fewer, wider cells in a narrower
+// track. The dashboard history keeps the full 60-check window.
+const STRIP_SLOTS = 16
 
-function getRecentHeartbeats(heartbeats?: UptimeHeartbeat[]) {
+function getRecentHeartbeats(
+  heartbeats?: UptimeHeartbeat[],
+  slots = HISTORY_SLOTS
+) {
   const occurrences = new Map<string, number>()
-  return (heartbeats ?? []).slice(-HISTORY_SLOTS).map((heartbeat) => {
+  return (heartbeats ?? []).slice(-slots).map((heartbeat) => {
     const occurrence = occurrences.get(heartbeat.time) ?? 0
     occurrences.set(heartbeat.time, occurrence + 1)
-    // Preserve retained cells and keyboard focus when the 60-check window rolls.
+    // Preserve retained cells and keyboard focus when the check window rolls.
     return { ...heartbeat, key: JSON.stringify([heartbeat.time, occurrence]) }
   })
 }
@@ -55,6 +62,15 @@ function EmptyHeartbeatSlots(props: { count: number }) {
   ))
 }
 
+// Compact height scale for the picker's one-line track; every state stays distinct.
+const STRIP_BAR_HEIGHT: Partial<Record<StatusVariant, string>> = {
+  success: 'h-2.5',
+  warning: 'h-2',
+  info: 'h-1.5',
+  danger: 'h-1',
+  neutral: 'h-0.5',
+}
+
 // Use no nested buttons or focus stops inside the group picker. The parent
 // control references the latest check (or the empty state) as its description.
 export function HeartbeatStrip(props: {
@@ -65,40 +81,71 @@ export function HeartbeatStrip(props: {
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const heartbeats = getRecentHeartbeats(props.heartbeats)
+  const heartbeats = getRecentHeartbeats(props.heartbeats, STRIP_SLOTS)
   const latest = heartbeats.at(-1)
   const emptyMessage = props.emptyLabel ?? t('No heartbeat history available')
+  const latestStatus = latest ? getMonitorStatus(latest.status) : null
 
   return (
     <span className='block w-full min-w-0'>
+      {/* Decorative: the hidden description below announces the same status. */}
       <span
         aria-hidden='true'
-        title={props.refreshWarning ?? (latest ? undefined : emptyMessage)}
-        className='grid h-1.5 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-px'
+        className='flex h-4 w-full min-w-0 items-center justify-between gap-3 text-xs leading-4'
       >
-        <EmptyHeartbeatSlots count={HISTORY_SLOTS - heartbeats.length} />
-        {heartbeats.map((heartbeat) => {
-          const status = getMonitorStatus(heartbeat.status)
-          const time = new Date(heartbeat.time)
-          const timeLabel = Number.isFinite(time.getTime())
-            ? time.toLocaleString(locale)
-            : t('Unknown')
-          const label = t('{{time}} · {{status}}', {
-            time: timeLabel,
-            status: t(status.labelKey),
-          })
-          return (
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-1.5 truncate',
+            latestStatus
+              ? textColorMap[latestStatus.variant]
+              : 'text-muted-foreground'
+          )}
+        >
+          {latestStatus && (
             <span
-              key={heartbeat.key}
-              className={cn('rounded-row', status.barClassName, 'h-full')}
-              title={
-                props.refreshWarning
-                  ? `${label} / ${props.refreshWarning}`
-                  : label
-              }
+              className={cn(
+                'size-1.5 shrink-0 rounded-full',
+                latestStatus.colorClassName
+              )}
             />
-          )
-        })}
+          )}
+          <span className='truncate'>
+            {latestStatus ? t(latestStatus.labelKey) : emptyMessage}
+          </span>
+        </span>
+        <span
+          data-heartbeat-strip='true'
+          title={props.refreshWarning ?? (latest ? undefined : emptyMessage)}
+          className='grid h-2.5 w-20 shrink-0 grid-cols-[repeat(16,minmax(0,1fr))] items-end gap-px'
+        >
+          <EmptyHeartbeatSlots count={STRIP_SLOTS - heartbeats.length} />
+          {heartbeats.map((heartbeat) => {
+            const status = getMonitorStatus(heartbeat.status)
+            const time = new Date(heartbeat.time)
+            const timeLabel = Number.isFinite(time.getTime())
+              ? time.toLocaleString(locale)
+              : t('Unknown')
+            const label = t('{{time}} · {{status}}', {
+              time: timeLabel,
+              status: t(status.labelKey),
+            })
+            return (
+              <span
+                key={heartbeat.key}
+                className={cn(
+                  'rounded-row w-full',
+                  status.colorClassName,
+                  STRIP_BAR_HEIGHT[status.variant]
+                )}
+                title={
+                  props.refreshWarning
+                    ? `${label} / ${props.refreshWarning}`
+                    : label
+                }
+              />
+            )
+          })}
+        </span>
       </span>
       <span id={props.descriptionId} hidden>
         {latest

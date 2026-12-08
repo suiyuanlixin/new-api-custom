@@ -6115,6 +6115,7 @@
     "Route models must be unique for the same incoming path": "同じ入力パスではルートのモデルを一意にしてください",
     "Route, auth, and balance check in one place": "ルート、認証、残高確認を一か所に集約",
     "Routes": "ルート",
+    "Routes across groups": "グループ間でルーティング",
     "Routes in this plan": "このプランのルート",
     "Routes with the same incoming path are matched by model. Leave the model scope empty only for the final fallback route.": "同じ入口パスのルートはモデルで照合されます。モデル範囲を空にできるのは最後のフォールバックルートだけです。",
     "Routes with the same incoming path are split by client model rules. Unmatched requests use the final fallback.": "同じ入口パスのルートはクライアント model ルールで分岐します。一致しないリクエストは最後のフォールバックを使います。",

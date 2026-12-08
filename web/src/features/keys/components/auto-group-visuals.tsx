@@ -72,6 +72,25 @@ export function AutoGroupFrame(props: AutoGroupFrameProps) {
   )
 }
 
+/**
+ * Frameless Auto carrier. The ring-shaped flow border needs a box, so on the
+ * ratio figure the travelling highlight rides a text-width underline instead.
+ * The static line stays under reduced motion.
+ */
+export function AutoGroupFlowUnderline(props: { shouldReduceMotion: boolean }) {
+  return (
+    <span
+      aria-hidden='true'
+      data-auto-group-flow-underline='true'
+      className='bg-primary/40 pointer-events-none absolute inset-x-0 bottom-0 h-px overflow-hidden'
+    >
+      {!props.shouldReduceMotion && (
+        <span className='auto-group-flow-track-sheen bg-primary absolute inset-y-0 left-0 w-1/3' />
+      )}
+    </span>
+  )
+}
+
 type GroupRatioBadgeProps = {
   isAuto?: boolean
   ratio: GroupRatio
@@ -93,16 +112,18 @@ export function GroupRatioBadge(props: GroupRatioBadgeProps) {
           ? undefined
           : t('Auto', { context: 'routing' })
       }
-      className={cn(
-        props.isAuto &&
-          'overflow-visible border-primary/30 bg-primary/10 text-primary'
-      )}
+      tone={props.isAuto ? 'primary' : undefined}
     >
       {props.isAuto && (
-        <AutoGroupFlowBorder
-          appearance='subtle'
-          shouldReduceMotion={props.shouldReduceMotion ?? false}
-        />
+        <>
+          <span
+            aria-hidden='true'
+            className='bg-primary size-1.5 shrink-0 rounded-full'
+          />
+          <AutoGroupFlowUnderline
+            shouldReduceMotion={props.shouldReduceMotion ?? false}
+          />
+        </>
       )}
     </GroupMultiplierBadge>
   )

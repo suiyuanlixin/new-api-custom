@@ -34,6 +34,7 @@ const STATUSES: Record<
     labelKey: string
     variant: StatusVariant
     barClassName: string
+    colorClassName: string
     icon: LucideIcon
   }
 > = {
@@ -42,23 +43,27 @@ const STATUSES: Record<
     icon: Check,
     variant: 'success',
     barClassName: `h-5 ${SUCCESS_RATE_DOT_CLASS.excellent}`,
+    colorClassName: SUCCESS_RATE_DOT_CLASS.excellent,
   },
   0: {
     labelKey: 'Down',
     icon: Unplug,
     variant: 'danger',
     barClassName: `h-3 ${SUCCESS_RATE_DOT_CLASS.critical}`,
+    colorClassName: SUCCESS_RATE_DOT_CLASS.critical,
   },
   2: {
     labelKey: 'Pending',
     icon: Hourglass,
     variant: 'warning',
     barClassName: `h-4 ${SUCCESS_RATE_DOT_CLASS.warning}`,
+    colorClassName: SUCCESS_RATE_DOT_CLASS.warning,
   },
   3: {
     labelKey: 'Maintenance',
     variant: 'info',
     barClassName: 'h-3.5 bg-info',
+    colorClassName: 'bg-info',
     icon: Wrench,
   },
 }
@@ -74,6 +79,7 @@ export function getMonitorStatus(status: number) {
       icon: CircleHelp,
       variant: 'neutral' as const,
       barClassName: 'h-2 bg-muted-foreground/75',
+      colorClassName: 'bg-muted-foreground/75',
     }
   )
 }

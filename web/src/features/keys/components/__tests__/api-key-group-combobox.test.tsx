@@ -116,7 +116,7 @@ describe('API key group combobox Auto effect', () => {
         />
       )
       const trigger = getTrigger()
-      const badge = trigger.querySelector('[data-slot=badge]')
+      const badge = trigger.querySelector('[data-slot="group-ratio"]')
       expect(badge).toHaveTextContent(`${ratio}x`)
       expect(badge?.parentElement).not.toHaveClass('hidden')
       expect(badge?.parentElement).toHaveClass('shrink-0')
@@ -193,7 +193,7 @@ describe('API key group combobox Auto effect', () => {
     expect(screen.getByTestId('selected-group')).toHaveTextContent('Auto')
   })
 
-  test('uses the compact table capsules in the selected group and dropdown options', () => {
+  test('uses the frameless multiplier figure in the selected group and dropdown options', () => {
     setReducedMotion(false)
     render(<Harness initialValue='@Auto' />)
 
@@ -212,21 +212,32 @@ describe('API key group combobox Auto effect', () => {
       'auto-group-flow-border'
     )
 
-    const triggerRatio = trigger.querySelector('[data-slot="badge"]')
+    const triggerRatio = trigger.querySelector('[data-slot="group-ratio"]')
     expect(triggerRatio).toHaveTextContent('Auto')
     expect(triggerRatio).not.toHaveTextContent('Ratio')
     expect(triggerRatio).not.toHaveTextContent('x')
     expect(trigger).not.toHaveTextContent('自动')
     expect(triggerRatio).toHaveClass(
       'relative',
-      'overflow-visible',
-      'rounded-full',
       'h-5',
-      'min-w-12'
+      'min-w-12',
+      'shrink-0',
+      'justify-end',
+      'text-primary'
     )
+    expect(triggerRatio).not.toHaveClass(
+      'rounded-full',
+      'border-primary/40',
+      'bg-primary/10',
+      'overflow-visible'
+    )
+    const triggerUnderline = triggerRatio?.querySelector(
+      '[data-auto-group-flow-underline]'
+    )
+    expect(triggerUnderline).toHaveClass('bg-primary/40', 'h-px')
     expect(
-      triggerRatio?.querySelector('[data-auto-group-flow-border]')
-    ).toHaveClass('auto-group-flow-border-subtle')
+      triggerUnderline?.querySelector('.auto-group-flow-track-sheen')
+    ).toHaveClass('bg-primary')
 
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -236,11 +247,11 @@ describe('API key group combobox Auto effect', () => {
     expect(autoOption).toHaveAttribute('aria-selected', 'true')
     expect(autoOption).not.toHaveClass('bg-linear-to-r')
     expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBeNull()
-    const optionRatio = autoOption.querySelector('[data-slot="badge"]')
+    const optionRatio = autoOption.querySelector('[data-slot="group-ratio"]')
     expect(optionRatio).toHaveTextContent('Auto')
     expect(optionRatio).not.toHaveTextContent('Ratio')
     expect(
-      optionRatio?.querySelector('[data-auto-group-flow-border]')
+      optionRatio?.querySelector('[data-auto-group-flow-underline]')
     ).toBeNull()
 
     const defaultOption = getCommandItem('User group')
@@ -248,16 +259,22 @@ describe('API key group combobox Auto effect', () => {
     expect(defaultOption.querySelector('[data-auto-group-flow-border]')).toBe(
       null
     )
-    const defaultRatio = within(defaultOption)
-      .getByText('1x')
-      .closest('[data-slot="badge"]')
+    const defaultFigure = within(defaultOption).getByText('1x')
+    const defaultRatio = defaultFigure.closest('[data-slot="group-ratio"]')
     expect(defaultRatio).toHaveClass(
       'h-5',
       'min-w-12',
-      'rounded-full',
-      'tabular-nums',
-      'border-muted-foreground/30'
+      'shrink-0',
+      'justify-end',
+      'text-muted-foreground'
     )
+    expect(defaultFigure).toHaveClass('numeric-value')
+    expect(
+      [...(defaultRatio?.classList ?? [])].some(
+        (className) =>
+          className.startsWith('border') || className.startsWith('bg-')
+      )
+    ).toBe(false)
     expect(defaultRatio).not.toHaveTextContent('Ratio')
     expect(
       defaultOption.querySelector('[data-auto-group-effect="ratio"]')
@@ -301,6 +318,10 @@ describe('API key group combobox Auto effect', () => {
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
+    expect(trigger.querySelector('.auto-group-flow-track-sheen')).toBe(null)
+    expect(
+      trigger.querySelector('[data-auto-group-flow-underline]')
+    ).not.toBeNull()
     expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
 
     fireEvent.click(trigger)

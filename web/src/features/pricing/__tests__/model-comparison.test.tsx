@@ -493,7 +493,7 @@ describe('model comparison', () => {
     })
     const multiplier = within(group).getByText('3x')
     expect(multiplier).toBeVisible()
-    expect(multiplier.closest('[data-slot=badge]')?.parentElement).toHaveClass(
+    expect(multiplier.closest('[data-slot="group-ratio"]')).toHaveClass(
       'shrink-0'
     )
     const second = await screen.findByRole('combobox', { name: 'Second model' })

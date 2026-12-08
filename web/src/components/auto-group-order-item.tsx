@@ -28,6 +28,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 type AutoGroupOrderItemProps = {
   group: string
@@ -35,6 +36,8 @@ type AutoGroupOrderItemProps = {
   value?: string
   index: number
   count: number
+  /** `row` drops the per-row border for use inside a bordered list panel. */
+  variant?: 'card' | 'row'
   leading?: ReactNode
   children?: ReactNode
   onMove: (index: number, direction: 'up' | 'down') => void
@@ -66,7 +69,12 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
       dragListener={false}
       dragMomentum={false}
       dragControls={dragControls}
-      className='bg-background relative flex min-w-0 items-center gap-2 rounded-lg border p-2'
+      className={cn(
+        'relative flex min-w-0 items-center gap-2',
+        props.variant === 'row'
+          ? 'bg-card px-2 py-1.5'
+          : 'bg-background rounded-lg border p-2'
+      )}
     >
       <Button
         type='button'

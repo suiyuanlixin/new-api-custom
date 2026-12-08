@@ -43,6 +43,7 @@ import {
   ApiKeyGroupHistory,
   type ApiKeyGroupHistoryState,
 } from './api-key-group-history'
+import { AutoGroupFlowFiller } from './auto-group-flow-filler'
 import {
   AUTO_GROUP_FRAME_CLASS_NAME,
   AutoGroupFlowBorder,
@@ -62,13 +63,11 @@ function GroupCardText({
   option,
   card,
   trigger = false,
-  history,
 }: {
   label: string
   option?: ApiKeyGroupOption
   card: boolean
   trigger?: boolean
-  history?: React.ReactNode
 }) {
   const desc = card ? option?.desc?.trim() : option?.desc
   return (
@@ -84,9 +83,38 @@ function GroupCardText({
           {desc}
         </span>
       )}
-      {history && (
-        <span className='mt-1.5 block w-full max-w-36 sm:max-w-48'>
-          {history}
+    </span>
+  )
+}
+
+/**
+ * The probe row runs under the label and the trailing column, so the strip's
+ * right edge lines up with the ratio figure above it.
+ */
+function GroupCardRow(props: {
+  label: string
+  option?: ApiKeyGroupOption
+  card: boolean
+  trigger?: boolean
+  history?: React.ReactNode
+  trailing?: React.ReactNode
+}) {
+  return (
+    <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:gap-x-3'>
+      <GroupCardText
+        label={props.label}
+        option={props.option}
+        card={props.card}
+        trigger={props.trigger}
+      />
+      {props.trailing && (
+        <span className='flex shrink-0 items-center gap-2 self-center sm:gap-3'>
+          {props.trailing}
+        </span>
+      )}
+      {props.history && (
+        <span className='col-span-full block w-full min-w-0'>
+          {props.history}
         </span>
       )}
     </span>
@@ -101,6 +129,8 @@ type ApiKeyGroupComboboxProps = {
   onValueChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  /** Short single-line trigger for "add" pickers. */
+  size?: 'default' | 'compact'
   'aria-label'?: string
   'aria-describedby'?: string
   id?: string
@@ -115,6 +145,7 @@ export function ApiKeyGroupCombobox({
   onValueChange,
   placeholder,
   disabled,
+  size = 'default',
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedBy,
   id,
@@ -128,17 +159,22 @@ export function ApiKeyGroupCombobox({
   const selectedOption = options.find((option) => option.value === value)
   const isAutoSelected = selectedOption?.value === AUTO_GROUP
   const selectedHistoryId = `${historyId}-selected`
-  const selectedHistory =
-    groupStatus && selectedOption && !isAutoSelected ? (
+  // Auto has no monitor: its slot shows the decorative filler and adds no description id.
+  let selectedHistory: React.ReactNode = null
+  if (groupStatus && selectedOption) {
+    selectedHistory = isAutoSelected ? (
+      <AutoGroupFlowFiller />
+    ) : (
       <ApiKeyGroupHistory
         group={selectedOption.value}
         descriptionId={selectedHistoryId}
         status={groupStatus}
       />
-    ) : null
+    )
+  }
   const triggerDescription = [
     ariaDescribedBy,
-    selectedHistory && selectedHistoryId,
+    !isAutoSelected && selectedHistory && selectedHistoryId,
   ]
     .filter(Boolean)
     .join(' ')
@@ -185,8 +221,9 @@ export function ApiKeyGroupCombobox({
             disabled={disabled}
             className={cn(
               'border-input bg-card hover:bg-surface-hover hover:text-foreground active:bg-background data-popup-open:border-ring data-popup-open:bg-background data-popup-open:ring-ring relative h-auto min-h-14 w-full justify-between gap-2 px-3 py-2 text-start shadow-none transition-[background-color,border-color,box-shadow] duration-150 data-popup-open:ring-1 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
-              groupCards &&
-                'min-h-12 items-start gap-3 sm:min-h-14 sm:px-3 sm:py-2.5',
+              groupCards && 'min-h-12 gap-3 sm:min-h-14 sm:px-3 sm:py-2.5',
+              size === 'compact' &&
+                'min-h-9 gap-2 px-2.5 py-1.5 sm:min-h-9 sm:gap-2 sm:px-2.5 sm:py-1.5',
               isAutoSelected && AUTO_GROUP_FRAME_CLASS_NAME,
               isAutoSelected && 'hover:border-ring'
             )}
@@ -196,16 +233,11 @@ export function ApiKeyGroupCombobox({
         {isAutoSelected && (
           <AutoGroupFlowBorder shouldReduceMotion={shouldReduceMotion} />
         )}
-        <span
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 sm:gap-3',
-            groupCards && 'items-start gap-3'
-          )}
-        >
+        <span className='flex min-w-0 flex-1 items-center gap-2 sm:gap-3'>
           {groupCards && selectedOption && (
-            <Check aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <Check aria-hidden='true' className='size-4 shrink-0 self-start' />
           )}
-          <GroupCardText
+          <GroupCardRow
             label={
               isAutoSelected
                 ? t('Auto', { context: 'routing' })
@@ -215,14 +247,14 @@ export function ApiKeyGroupCombobox({
             option={selectedOption}
             card={groupCards}
             history={selectedHistory}
+            trailing={
+              <GroupRatioBadge
+                ratio={selectedOption?.ratio}
+                isAuto={isAutoSelected}
+                shouldReduceMotion={shouldReduceMotion}
+              />
+            }
           />
-          <span className='shrink-0'>
-            <GroupRatioBadge
-              ratio={selectedOption?.ratio}
-              isAuto={isAutoSelected}
-              shouldReduceMotion={shouldReduceMotion}
-            />
-          </span>
           <ChevronsUpDown
             aria-hidden='true'
             className='size-4 shrink-0 opacity-50'
@@ -244,7 +276,7 @@ export function ApiKeyGroupCombobox({
             value={searchValue}
             onValueChange={setSearchValue}
           />
-          <CommandList className='max-h-[360px]'>
+          <CommandList className='max-h-[420px]'>
             <CommandEmpty>{t('No group found.')}</CommandEmpty>
             <CommandGroup>
               {filteredOptions.map((option, index) => {
@@ -270,28 +302,32 @@ export function ApiKeyGroupCombobox({
                       aria-describedby={optionHistoryId}
                       onSelect={() => handleSelect(option.value)}
                       className={cn(
-                        'items-start gap-3 px-3 py-3 transition-colors',
-                        groupCards && '[&>svg:last-child]:hidden'
+                        'items-center gap-3 transition-colors',
+                        groupCards
+                          ? 'px-3 py-2.5 [&>svg:last-child]:hidden'
+                          : 'px-3 py-3'
                       )}
                     >
-                      <span className='flex min-w-0 flex-1 items-start gap-3'>
-                        <Check
-                          aria-hidden='true'
-                          className={cn(
-                            'mt-0.5 size-4',
-                            value === option.value ? 'opacity-100' : 'opacity-0'
-                          )}
-                        />
-                        <GroupCardText
-                          label={
-                            isAutoOption
-                              ? t('Auto', { context: 'routing' })
-                              : option.label
-                          }
-                          option={option}
-                          card={groupCards}
-                          history={
-                            groupStatus &&
+                      <Check
+                        aria-hidden='true'
+                        className={cn(
+                          'size-4 shrink-0 self-start',
+                          value === option.value ? 'opacity-100' : 'opacity-0'
+                        )}
+                      />
+                      <GroupCardRow
+                        label={
+                          isAutoOption
+                            ? t('Auto', { context: 'routing' })
+                            : option.label
+                        }
+                        option={option}
+                        card={groupCards}
+                        history={
+                          groupStatus &&
+                          (isAutoOption ? (
+                            <AutoGroupFlowFiller />
+                          ) : (
                             optionHistoryId && (
                               <ApiKeyGroupHistory
                                 group={option.value}
@@ -299,10 +335,10 @@ export function ApiKeyGroupCombobox({
                                 status={groupStatus}
                               />
                             )
-                          }
-                        />
-                        <GroupRatioBadge ratio={option.ratio} />
-                      </span>
+                          ))
+                        }
+                        trailing={<GroupRatioBadge ratio={option.ratio} />}
+                      />
                     </CommandItem>
                   </Fragment>
                 )

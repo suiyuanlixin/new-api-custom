@@ -6115,6 +6115,7 @@
     "Route models must be unique for the same incoming path": "同一入口路徑下的路由模型必須唯一",
     "Route, auth, and balance check in one place": "路由、認證和餘額檢查集中展示",
     "Routes": "路由",
+    "Routes across groups": "跨分組路由",
     "Routes in this plan": "方案中的路由",
     "Routes with the same incoming path are matched by model. Leave the model scope empty only for the final fallback route.": "同一入口路徑的路由按模型匹配。僅最後一個兜底路由可留空模型範圍。",
     "Routes with the same incoming path are split by client model rules. Unmatched requests use the final fallback.": "同一入口路徑按客戶端 model 規則分流；未命中的請求走最後的兜底。",

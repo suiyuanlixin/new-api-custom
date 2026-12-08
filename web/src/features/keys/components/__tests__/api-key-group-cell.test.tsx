@@ -62,33 +62,52 @@ function CellHarness(props: {
 }
 
 describe('API key group table cell', () => {
-  test('keeps the group and compact localized multiplier together with one subtle flowing edge', () => {
+  test('keeps the group and compact localized multiplier together with one subtle flowing underline', () => {
     const { container } = render(
       <CellHarness group='@Auto' ratio='自动' crossGroupRetry />
     )
     const group = screen.getByText('Cross-group')
     const multiplier = screen
       .getByText('Auto')
-      .closest<HTMLElement>('[data-slot="badge"]')
+      .closest<HTMLElement>('[data-slot="group-ratio"]')
     expect(group).toBeInTheDocument()
-    expect(multiplier).toHaveClass('h-5', 'min-w-12', 'rounded-full')
+    expect(multiplier).toHaveClass(
+      'h-5',
+      'min-w-12',
+      'shrink-0',
+      'justify-end',
+      'text-primary'
+    )
+    expect(multiplier).not.toHaveClass(
+      'rounded-full',
+      'border',
+      'bg-primary/10'
+    )
     expect(multiplier).not.toHaveTextContent('Ratio')
     expect(container).not.toHaveTextContent('自动')
     expect(container.querySelector('[data-auto-group-frame]')).toBeNull()
-    const flow = container.querySelector('[data-auto-group-flow-border]')
-    expect(flow).toHaveClass('auto-group-flow-border-subtle')
+    const flow = container.querySelector('[data-auto-group-flow-underline]')
+    expect(flow).toHaveClass('bg-primary/40', 'h-px')
     expect(flow).toHaveAttribute('aria-hidden', 'true')
+    expect(flow?.querySelector('.auto-group-flow-track-sheen')).toHaveClass(
+      'bg-primary'
+    )
+    expect(
+      multiplier?.querySelector('[aria-hidden="true"].bg-primary')
+    ).not.toBeNull()
     expect(group.closest('[data-api-key-group-cell]')).toContainElement(
       multiplier
     )
   })
 
-  test('keeps the automatic tag visible but static when reduced motion is requested', () => {
+  test('keeps the automatic tag visible with a static underline when reduced motion is requested', () => {
     const { container } = render(
       <CellHarness group='@Auto' ratio='Auto' shouldReduceMotion />
     )
     expect(screen.getByText('Auto')).toBeInTheDocument()
-    expect(container.querySelector('[data-auto-group-flow-border]')).toBeNull()
+    const flow = container.querySelector('[data-auto-group-flow-underline]')
+    expect(flow).toHaveClass('bg-primary/40')
+    expect(container.querySelector('.auto-group-flow-track-sheen')).toBeNull()
   })
 
   test('does not invent a multiplier while automatic ratio data is unavailable', () => {
@@ -98,27 +117,33 @@ describe('API key group table cell', () => {
   })
 
   test.each([
-    [0.8, 'bg-info/10', 'text-info', 'border-info/30'],
-    [1, 'bg-muted', 'text-muted-foreground', 'border-muted-foreground/30'],
-    [3, 'bg-warning/10', 'text-warning', 'border-warning/30'],
+    [0.8, 'text-info'],
+    [1, 'text-muted-foreground'],
+    [3, 'text-warning'],
   ])(
-    'preserves the original %s multiplier color in the compact layout',
-    (ratio, background, color, border) => {
+    'shows the %s multiplier as frameless text in the compact layout',
+    (ratio, toneText) => {
       const { container } = render(
         <CellHarness group='default' ratio={ratio} />
       )
-      const multiplier = screen.getByText(`${ratio}x`).parentElement
+      const figure = screen.getByText(`${ratio}x`)
+      const multiplier = figure.parentElement
       expect(multiplier).toHaveClass(
-        background,
-        color,
-        border,
-        'rounded-full',
-        'tabular-nums',
+        toneText,
         'h-5',
-        'min-w-12'
+        'min-w-12',
+        'shrink-0',
+        'justify-end'
       )
+      expect(figure).toHaveClass('numeric-value')
       expect(
-        container.querySelector('[data-auto-group-flow-border]')
+        [...(multiplier?.classList ?? [])].some(
+          (className) =>
+            className.startsWith('border') || className.startsWith('bg-')
+        )
+      ).toBe(false)
+      expect(
+        container.querySelector('[data-auto-group-flow-underline]')
       ).toBeNull()
     }
   )
@@ -128,8 +153,14 @@ describe('API key group table cell', () => {
     expect(screen.getByText('User Group')).toBeInTheDocument()
     expect(screen.getByText('Inherited')).toBeInTheDocument()
     expect(screen.getByText('Inherited').parentElement).toHaveClass(
-      'border-muted-foreground/30',
-      'rounded-full'
+      'text-muted-foreground',
+      'h-5',
+      'min-w-12'
+    )
+    expect(screen.getByText('Inherited').parentElement).not.toHaveClass(
+      'rounded-full',
+      'border-border',
+      'bg-muted'
     )
     expect(screen.queryByText('1x')).not.toBeInTheDocument()
     await userEvent.tab()

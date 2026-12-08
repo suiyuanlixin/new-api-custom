@@ -6115,6 +6115,7 @@
     "Route models must be unique for the same incoming path": "Модели маршрутов для одного входного пути должны быть уникальными",
     "Route, auth, and balance check in one place": "Маршрут, аутентификация и баланс в одном месте",
     "Routes": "Маршруты",
+    "Routes across groups": "Маршрутизация между группами",
     "Routes in this plan": "Маршруты в этой схеме",
     "Routes with the same incoming path are matched by model. Leave the model scope empty only for the final fallback route.": "Маршруты с одним входным путем сопоставляются по модели. Оставляйте область моделей пустой только для последнего резервного маршрута.",
     "Routes with the same incoming path are split by client model rules. Unmatched requests use the final fallback.": "Маршруты с одним входным путем разделяются правилами client model. Неподходящие запросы используют последний резервный маршрут.",

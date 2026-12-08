@@ -6115,6 +6115,7 @@
     "Route models must be unique for the same incoming path": "Route models must be unique for the same incoming path",
     "Route, auth, and balance check in one place": "Route, auth, and balance check in one place",
     "Routes": "Routes",
+    "Routes across groups": "Routes across groups",
     "Routes in this plan": "Routes in this plan",
     "Routes with the same incoming path are matched by model. Leave the model scope empty only for the final fallback route.": "Routes with the same incoming path are matched by model. Leave the model scope empty only for the final fallback route.",
     "Routes with the same incoming path are split by client model rules. Unmatched requests use the final fallback.": "Routes with the same incoming path are split by client model rules. Unmatched requests use the final fallback.",
