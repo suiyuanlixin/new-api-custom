@@ -18,8 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
 import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Pencil,
+  Plus,
+  Power,
+  Trash2,
+  Users,
+} from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -45,7 +53,14 @@ import {
   DropdownMenuShortcut,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { Field, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldLabel,
+  FieldTitle,
+  FieldDescription,
+  FieldGroup,
+  FieldSeparator,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -54,6 +69,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { TitledCard } from '@/components/ui/titled-card'
 import {
   Tooltip,
   TooltipContent,
@@ -209,6 +225,16 @@ export function TeamMembers({
   const memberOperation = useTeamOperation(() => void query.refetch())
   const [leaving, setLeaving] = useState(false)
   const [targetRef, setTargetRef] = useState('')
+  const transferUntil = settings && team.next_owner_id ? team.transfer_until : 0
+  const [expiredTransfer, setExpiredTransfer] = useState(0)
+  useEffect(() => {
+    if (!transferUntil) return
+    const timeout = window.setTimeout(
+      () => setExpiredTransfer(transferUntil),
+      Math.max(0, transferUntil * 1000 - Date.now())
+    )
+    return () => window.clearTimeout(timeout)
+  }, [transferUntil])
   const goBack = () => void nav({ to: '/workspaces', replace: true })
   if (manager && (!settings || owner) && query.isError) {
     return <ErrorState onRetry={() => void query.refetch()} />
@@ -224,9 +250,14 @@ export function TeamMembers({
         canEditTeamMember(info, m, uid)
     )
   if (settings) {
+    const pendingTransfer =
+      transferUntil !== expiredTransfer && transferUntil * 1000 > Date.now()
     const eligible = members.filter((m) => m.user_id !== uid && !m.disabled)
     const target = eligible.find(
       (m) => `${m.user_id}:${m.generation}` === targetRef
+    )
+    const transferHint = t(
+      'The selected member must accept within 24 hours. The previous owner’s API keys will stop working after the transfer.'
     )
     return (
       <div className='grid w-full min-w-0 gap-6'>
@@ -277,82 +308,90 @@ export function TeamMembers({
           }}
         />
         <LanguagePreferencesCard profile={null} />
-        {(owner || team.next_owner_id === uid) && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('Team ownership')}</CardTitle>
-            </CardHeader>
-            <CardContent className='flex flex-wrap items-center gap-3'>
+        {(owner || (pendingTransfer && team.next_owner_id === uid)) && (
+          <TitledCard
+            title={t('Team ownership')}
+            icon={<Users />}
+            disableHoverEffect
+          >
+            <FieldGroup>
               {owner ? (
                 <>
-                  <Select
-                    value={target ? targetRef : ''}
-                    onValueChange={(value) => setTargetRef(value ?? '')}
-                    items={[
-                      { value: '', label: t('Select member') },
-                      ...eligible.map((m) => ({
-                        value: `${m.user_id}:${m.generation}`,
-                        label: m.username,
-                      })),
-                    ]}
-                  >
-                    <SelectTrigger aria-label={t('New owner')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value=''>{t('Select member')}</SelectItem>
-                      {eligible.map((m) => (
-                        <SelectItem
-                          key={m.user_id}
-                          value={`${m.user_id}:${m.generation}`}
+                  <Field aria-label={t('Transfer ownership')}>
+                    <FieldTitle>{t('Transfer ownership')}</FieldTitle>
+                    <FieldDescription>{transferHint}</FieldDescription>
+                    <div className='flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+                      <Select
+                        value={target ? targetRef : ''}
+                        onValueChange={(value) => setTargetRef(value ?? '')}
+                        items={[
+                          { value: '', label: t('Select member') },
+                          ...eligible.map((m) => ({
+                            value: `${m.user_id}:${m.generation}`,
+                            label: m.username,
+                          })),
+                        ]}
+                      >
+                        <SelectTrigger
+                          aria-label={t('New owner')}
+                          className='w-full min-w-0 sm:w-56'
                         >
-                          {m.username}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <TeamOperation
-                    label={t('Transfer ownership')}
-                    description={[
-                      target?.username,
-                      t(
-                        'The selected member must accept within 24 hours. The previous owner’s API keys will stop working after the transfer.'
-                      ),
-                    ]
-                      .filter(Boolean)
-                      .join(': ')}
-                    operation={{
-                      team_id: team.id,
-                      action: 'transfer',
-                      target_id: target?.user_id,
-                      generation: target?.generation,
-                    }}
-                    disabled={!target}
-                  />
-                  {team.next_owner_id !== 0 && (
-                    <TeamOperation
-                      label={t('Cancel transfer')}
-                      description={team.name}
-                      operation={{ team_id: team.id, action: 'cancel' }}
-                    />
-                  )}
+                          <SelectValue className='min-w-0 truncate' />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value=''>{t('Select member')}</SelectItem>
+                          {eligible.map((m) => (
+                            <SelectItem
+                              key={m.user_id}
+                              value={`${m.user_id}:${m.generation}`}
+                            >
+                              {m.username}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <TeamOperation
+                        label={t('Transfer ownership')}
+                        description={[target?.username, transferHint]
+                          .filter(Boolean)
+                          .join(': ')}
+                        operation={{
+                          team_id: team.id,
+                          action: 'transfer',
+                          target_id: target?.user_id,
+                          generation: target?.generation,
+                        }}
+                        disabled={!target}
+                      />
+                      {pendingTransfer && (
+                        <TeamOperation
+                          label={t('Cancel transfer')}
+                          description={team.name}
+                          operation={{ team_id: team.id, action: 'cancel' }}
+                        />
+                      )}
+                    </div>
+                  </Field>
+                  <FieldSeparator />
+                  <DissolveTeamSection team={team} onDone={goBack} />
                 </>
               ) : (
-                <TeamOperation
-                  label={t('Accept ownership')}
-                  description={team.name}
-                  operation={{
-                    team_id: team.id,
-                    target_id: uid,
-                    generation: info.membership_generation,
-                    action: 'accept',
-                  }}
-                />
+                <div className='flex flex-col sm:items-start'>
+                  <TeamOperation
+                    label={t('Accept ownership')}
+                    description={team.name}
+                    operation={{
+                      team_id: team.id,
+                      target_id: uid,
+                      generation: info.membership_generation,
+                      action: 'accept',
+                    }}
+                  />
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </FieldGroup>
+          </TitledCard>
         )}
-        {owner && <DissolveTeamSection team={team} onDone={goBack} />}
       </div>
     )
   }

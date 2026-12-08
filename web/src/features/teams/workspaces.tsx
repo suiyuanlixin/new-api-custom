@@ -30,15 +30,12 @@ import { useTranslation } from 'react-i18next'
 import { CatalogCardHeader } from '@/components/catalog-card-header'
 import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
+import { SidebarNavSection } from '@/components/layout/components/nav-group'
 import { SectionPageLayout } from '@/components/layout/components/section-page-layout'
 import { LoadingState } from '@/components/loading-state'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from '@/components/ui/sidebar'
+import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useStatus } from '@/hooks/use-status'
 import { cn } from '@/lib/utils'
 
@@ -51,7 +48,7 @@ import {
 } from './api'
 import { invitationInFragment, takeTeamInvitation } from './join-link'
 import { TeamSettingsForm } from './settings-form'
-import { teamIdFromPath } from './workspace'
+import { teamIdFromPath, useTeamWorkspace } from './workspace'
 
 export function WorkspaceSwitcher({
   compact = false,
@@ -70,38 +67,42 @@ export function WorkspaceSwitcher({
   )
   if (!status?.team_workspaces_enabled) return null
   const Icon = id ? Users : UserRound
-  let label = t('Personal')
-  if (id) label = info.data?.team.name ?? t('Team')
-  if (pathname === '/workspaces') label = t('Workspaces')
+  const label = id ? (info.data?.team.name ?? t('Team')) : t('Personal')
+  const accessibleLabel = `${t('Switch workspace')}: ${label}`
+  const chooserPath = id ? `/teams/${id}/workspaces` : '/workspaces'
   return (
-    <SidebarMenu className='px-2 pb-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0'>
+    <SidebarNavSection title={t('Workspaces')}>
       <SidebarMenuItem>
         <SidebarMenuButton
-          isActive={pathname === '/workspaces'}
-          size='lg'
-          tooltip={t('Switch workspace')}
-          aria-label={t('Switch workspace')}
-          render={<Link to='/workspaces' onClick={onSwitch} />}
+          isActive={pathname === chooserPath}
+          tooltip={accessibleLabel}
+          aria-label={accessibleLabel}
+          render={
+            id ? (
+              <Link
+                to='/teams/$teamId/$section'
+                params={{ teamId: String(id), section: 'workspaces' }}
+                onClick={onSwitch}
+              />
+            ) : (
+              <Link to='/workspaces' onClick={onSwitch} />
+            )
+          }
         >
           <Icon aria-hidden />
           {!compact && (
             <>
-              <span className='grid min-w-0 flex-1 gap-0.5'>
-                <span className='text-muted-foreground truncate text-xs'>
-                  {t('Switch workspace')}
-                </span>
-                <span className='truncate font-medium'>{label}</span>
-              </span>
+              <span className='min-w-0 flex-1 truncate'>{label}</span>
               <ArrowLeftRight aria-hidden className='text-muted-foreground' />
             </>
           )}
         </SidebarMenuButton>
       </SidebarMenuItem>
-    </SidebarMenu>
+    </SidebarNavSection>
   )
 }
 
-function WorkspaceCard({ team }: { team?: Team }) {
+function WorkspaceCard({ team, current }: { team?: Team; current: boolean }) {
   const { t } = useTranslation()
   const title = team?.name ?? t('Personal')
   const subtitle = team
@@ -121,12 +122,13 @@ function WorkspaceCard({ team }: { team?: Team }) {
             params: { section: 'overview' },
           })}
       aria-label={title}
+      aria-current={current || undefined}
       className='group/workspace focus-visible:ring-ring block min-w-0 focus-visible:ring-2 focus-visible:outline-none'
     >
       <Card className='h-full min-w-0 gap-3'>
         <CatalogCardHeader
           title={title}
-          subtitle={subtitle}
+          subtitle={current ? `${subtitle} · ${t('Current')}` : subtitle}
           icon={team ? <Users /> : <UserRound />}
           initial={title.slice(0, 1)}
         >
@@ -152,6 +154,7 @@ function WorkspaceCard({ team }: { team?: Team }) {
 
 export function Workspaces() {
   const { t } = useTranslation()
+  const currentTeamId = useTeamWorkspace()?.team.id
   const query = useTeamData<TeamIndex>('')
   const action = useTeamAction()
   const nav = useNavigate()
@@ -164,7 +167,7 @@ export function Workspaces() {
     const token = fragment ?? pending
     if (token) setJoin(token)
     if (fragment) {
-      void nav({ to: '/workspaces', replace: true, search: true, hash: '' })
+      void nav({ replace: true, search: true, hash: '' })
     }
   }, [hash, nav])
   return (
@@ -205,9 +208,13 @@ export function Workspaces() {
           {!query.isError && query.data && (
             <>
               <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
-                <WorkspaceCard />
+                <WorkspaceCard current={currentTeamId === undefined} />
                 {query.data.teams.map((team) => (
-                  <WorkspaceCard key={team.id} team={team} />
+                  <WorkspaceCard
+                    key={team.id}
+                    team={team}
+                    current={team.id === currentTeamId}
+                  />
                 ))}
               </div>
               {query.data.invites.map((inv) => (
@@ -245,17 +252,7 @@ export function Workspaces() {
             onOpenChange={setCreating}
           >
             {creating && (
-              <TeamSettingsForm
-                onSaved={(id) => {
-                  setCreating(false)
-                  if (id) {
-                    void nav({
-                      to: '/teams/$teamId/$section',
-                      params: { teamId: String(id), section: 'overview' },
-                    })
-                  }
-                }}
-              />
+              <TeamSettingsForm onSaved={() => setCreating(false)} />
             )}
           </Dialog>
         </div>

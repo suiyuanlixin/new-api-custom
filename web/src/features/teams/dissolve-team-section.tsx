@@ -23,13 +23,11 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   SecureVerificationDialog,
@@ -101,30 +99,26 @@ export function DissolveTeamSection(props: { team: Team; onDone: () => void }) {
   }
 
   return (
-    <Card
-      data-card-hover='false'
-      className='sm:flex-row sm:items-center sm:justify-between'
-    >
-      <CardHeader className='min-w-0'>
-        <CardTitle>{t('Dissolve team')}</CardTitle>
-        <CardDescription>
+    <>
+      <Field aria-label={t('Dissolve team')}>
+        <FieldTitle>{t('Dissolve team')}</FieldTitle>
+        <FieldDescription>
           {t(
             'Permanently close this workspace and return its remaining balance to your personal wallet.'
           )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='sm:shrink-0'>
-        <Button
-          ref={buttonRef}
-          type='button'
-          variant='destructive'
-          className='w-full sm:w-auto'
-          disabled={action.isPending}
-          onClick={() => void begin()}
-        >
-          {t('Dissolve team')}
-        </Button>
-      </CardContent>
+        </FieldDescription>
+        <div className='flex flex-col sm:items-start'>
+          <Button
+            ref={buttonRef}
+            type='button'
+            variant='destructive'
+            disabled={action.isPending}
+            onClick={() => void begin()}
+          >
+            {t('Dissolve team')}
+          </Button>
+        </div>
+      </Field>
       {snapshot && (
         <SecureVerificationDialog
           {...verification.dialogProps}
@@ -186,6 +180,6 @@ export function DissolveTeamSection(props: { team: Team; onDone: () => void }) {
           }}
         />
       )}
-    </Card>
+    </>
   )
 }

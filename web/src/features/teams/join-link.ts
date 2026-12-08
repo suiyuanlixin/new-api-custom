@@ -55,8 +55,11 @@ export function teamSignInDestination(
   href: string,
   hash: string
 ) {
-  if (pathname.replace(/\/$/, '') !== '/workspaces') return href
+  const path = pathname.replace(/\/$/, '')
+  if (path !== '/workspaces' && !/^\/teams\/[1-9]\d*\/workspaces$/.test(path)) {
+    return href
+  }
   const token = invitationInFragment(hash)
   if (token) rememberTeamInvitation(token)
-  return '/workspaces'
+  return path
 }

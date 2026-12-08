@@ -25,6 +25,7 @@ export const TeamWorkspace = createContext<TeamOverview | null>(null)
 export const useTeamWorkspace = () => useContext(TeamWorkspace)
 
 export const teamPages: Record<string, string> = {
+  workspaces: '/workspaces',
   overview: '/dashboard/overview',
   analytics: '/dashboard/models',
   flow: '/dashboard/models',

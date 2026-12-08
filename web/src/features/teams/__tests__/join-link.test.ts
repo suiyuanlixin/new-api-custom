@@ -28,11 +28,13 @@ it.each(['A'.repeat(43), `v2.${'a'.repeat(64)}.${'1'.repeat(64)}`])(
   'keeps the invitation out of the sign-in URL and consumes it only once',
   (token) => {
     const hash = `#join=${token}`
-    expect(
-      teamSignInDestination('/workspaces', `/workspaces${hash}`, hash)
-    ).toBe('/workspaces')
-    expect(takeTeamInvitation()).toBe(token)
-    expect(takeTeamInvitation()).toBeNull()
+    for (const path of ['/workspaces', '/teams/9/workspaces']) {
+      expect(teamSignInDestination(`${path}/`, `${path}/${hash}`, hash)).toBe(
+        path
+      )
+      expect(takeTeamInvitation()).toBe(token)
+      expect(takeTeamInvitation()).toBeNull()
+    }
     expect(teamSignInDestination('/wallet', '/wallet?q=1', '')).toBe(
       '/wallet?q=1'
     )

@@ -22,6 +22,7 @@ import {
   createRoute,
   createRouter,
   createMemoryHistory,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
@@ -64,6 +65,7 @@ async function consoleFixture(
       balance,
       reserved: 0,
       next_owner_id: 0,
+      transfer_until: 0,
       link_expiry: 0,
       daily_limit: null,
       monthly_limit: null,
@@ -159,8 +161,7 @@ async function consoleFixture(
     }
     return { data: { success: true, data } }
   })
-  function Page() {
-    const { teamId, section: active } = teamRoute.useParams()
+  function Shell() {
     const { navGroups } = useSidebarView()
     return (
       <>
@@ -174,16 +175,23 @@ async function consoleFixture(
             </div>
           ))}
         </nav>
-        <TeamConsole id={Number(teamId)} section={active} />
+        <Outlet />
       </>
     )
   }
   const root = createRootRoute()
-  const auth = createRoute({ getParentRoute: () => root, id: '_authenticated' })
+  const auth = createRoute({
+    getParentRoute: () => root,
+    id: '_authenticated',
+    component: Shell,
+  })
   const teamRoute = createRoute({
     getParentRoute: () => auth,
     path: 'teams/$teamId/$section',
-    component: Page,
+    component: () => {
+      const { teamId, section: active } = teamRoute.useParams()
+      return <TeamConsole id={Number(teamId)} section={active} />
+    },
   })
   const chooserRoute = createRoute({
     getParentRoute: () => auth,
@@ -379,16 +387,28 @@ it('shows that a legacy key needs reissue and defaults to owner-only access', as
   )
 })
 
-it('navigates to a dedicated chooser, links both cards to their overview, and creates a team with just name and description', async () => {
-  const { router } = await consoleFixture('keys', 'member')
+it('keeps the team navigation in the chooser and after creating a team until a card is selected', async () => {
+  const { router, get, info } = await consoleFixture('keys', 'member')
   const user = userEvent.setup()
-  await user.click(
-    await screen.findByRole('link', { name: 'Switch workspace' })
+  const nav = within(
+    screen.getByRole('navigation', { name: 'workspace navigation' })
   )
+  const switcher = await nav.findByRole('link', {
+    name: 'Switch workspace: Studio',
+  })
+  expect(switcher.textContent).toBe('Studio')
+  expect(nav.getByText('Workspaces')).toBeVisible()
+  await user.click(switcher)
   expect(
     await screen.findByRole('heading', { name: 'Workspaces' })
   ).toBeVisible()
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(
+    await screen.findByRole('link', { name: 'Studio', current: true })
+  ).toHaveTextContent('Current')
+  expect(router.state.location.pathname).toBe('/teams/9/workspaces')
+  expect(nav.getByRole('group', { name: 'Team' })).toHaveTextContent('Wallet')
+  expect(nav.queryByRole('group', { name: 'Personal' })).toBeNull()
   expect(await screen.findByRole('link', { name: 'Studio' })).toHaveAttribute(
     'href',
     '/teams/9/overview'
@@ -412,10 +432,33 @@ it('navigates to a dedicated chooser, links both cards to their overview, and cr
     form.getByRole('textbox', { name: 'Description' }),
     'New team'
   )
-  const request = vi
-    .spyOn(api, 'request')
-    .mockResolvedValue({ data: { success: true, data: { id: 10 } } })
+  const originalGet = get.getMockImplementation()
+  const request = vi.spyOn(api, 'request').mockImplementation(async () => {
+    get.mockImplementation(async (...args) =>
+      args[0] === '/api/teams'
+        ? {
+            data: {
+              success: true,
+              data: {
+                teams: [
+                  info.team,
+                  { ...info.team, id: 10, name: 'New Studio' },
+                ],
+                invites: [],
+              },
+            },
+          }
+        : originalGet?.(...args)
+    )
+    return { data: { success: true, data: { id: 10 } } }
+  })
   await user.click(form.getByRole('button', { name: 'Create team' }))
+  const newCard = await screen.findByRole('link', { name: 'New Studio' })
+  expect(router.state.location.pathname).toBe('/teams/9/workspaces')
+  expect(
+    nav.getByRole('link', { name: 'Switch workspace: Studio' })
+  ).toBeVisible()
+  await user.click(newCard)
   await waitFor(() =>
     expect(router.state.location.pathname).toBe('/teams/10/overview')
   )
@@ -425,6 +468,35 @@ it('navigates to a dedicated chooser, links both cards to their overview, and cr
       data: { name: 'New Studio', description: 'New team' },
     })
   )
+})
+
+it('switches to personal only after selecting its card and restores the previous workspace on Back', async () => {
+  const { router } = await consoleFixture('keys')
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('link', { name: 'Switch workspace: Studio' })
+  )
+  await user.click(await screen.findByRole('link', { name: 'Personal' }))
+  expect(
+    await screen.findByRole('link', { name: 'Switch workspace: Personal' })
+  ).toBeVisible()
+  await user.click(
+    screen.getByRole('link', { name: 'Switch workspace: Personal' })
+  )
+  expect(router.state.location.pathname).toBe('/workspaces')
+  expect(
+    screen.getByRole('link', { name: 'Personal', current: true })
+  ).toHaveTextContent('Current')
+  expect(screen.getByRole('group', { name: 'Personal' })).toBeVisible()
+  await act(async () => router.history.back())
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe('/dashboard/overview')
+  )
+  await act(async () => router.history.back())
+  expect(
+    await screen.findByRole('link', { name: 'Switch workspace: Studio' })
+  ).toBeVisible()
+  expect(router.state.location.pathname).toBe('/teams/9/workspaces')
 })
 
 it('renders the team directory with the original searchable table when permitted', async () => {
@@ -643,6 +715,40 @@ it('keeps a member operation open when the member directory refreshes', async ()
   expect(within(dialog).getByText('staff-example')).toBeVisible()
 })
 
+it('offers a designated successor acceptance only before the deadline and never dissolution', async () => {
+  const { client, info } = await consoleFixture('settings', 'member')
+  await screen.findByRole('button', { name: 'Leave team' })
+  expect(screen.queryByText('Team ownership')).toBeNull()
+  const now = new Date('2026-01-01T10:00:00Z')
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(now)
+    await act(async () => {
+      client.setQueryData(['teams', 2, '/9/view/overview'], {
+        ...info,
+        team: {
+          ...info.team,
+          next_owner_id: 2,
+          transfer_until: now.getTime() / 1000 + 5,
+        },
+      })
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(
+      screen.getByRole('button', { name: 'Accept ownership' })
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Dissolve team' })).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Accept ownership' })
+    ).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('confirms the team name and wallet transfer with the owner password in one dialog', async () => {
   const { get, router } = await consoleFixture('settings', 'owner', 123_456)
   let dissolved = false
@@ -674,7 +780,16 @@ it('confirms the team name and wallet transfer with the owner password in one di
     dissolved = true
     return { data: { success: true, data: null } }
   })
-  await user.click(await screen.findByRole('button', { name: 'Dissolve team' }))
+  const ownership = (
+    await screen.findByText('Team ownership')
+  ).closest<HTMLElement>('[data-slot="card"]')
+  if (!ownership) throw new Error('Missing ownership card')
+  expect(
+    within(ownership).getByRole('combobox', { name: 'New owner' })
+  ).toBeVisible()
+  await user.click(
+    within(ownership).getByRole('button', { name: 'Dissolve team' })
+  )
   const dialog = within(
     await screen.findByRole('dialog', { name: 'Dissolve team' })
   )
@@ -725,25 +840,37 @@ it('confirms the team name and wallet transfer with the owner password in one di
   )
 })
 
-it('accepts an incoming invitation fragment when the chooser is already open, then scrubs it from history', async () => {
-  const { router } = await consoleFixture('keys', 'member')
-  await act(async () => {
-    await router.navigate({ to: '/workspaces' })
-  })
-  expect(await screen.findByRole('link', { name: 'Studio' })).toBeVisible()
-  const token = `v2.${'1'.repeat(64)}.${'a'.repeat(64)}`
-  await act(async () => {
-    await router.navigate({ to: '/workspaces', hash: `join=${token}` })
-  })
-  const join = await screen.findByRole('button', { name: 'Request to join' })
-  await waitFor(() => expect(router.state.location.hash).toBe(''))
-  const submit = vi
-    .spyOn(api, 'request')
-    .mockResolvedValue({ data: { success: true, data: null } })
-  await userEvent.click(join)
-  await waitFor(() =>
-    expect(submit).toHaveBeenCalledWith(
-      expect.objectContaining({ url: '/api/teams/join', data: { token } })
+it.each([false, true])(
+  'scrubs incoming invitations without switching the current workspace (team chooser: %s)',
+  async (inTeam) => {
+    const { router } = await consoleFixture('keys', 'member')
+    const route = inTeam
+      ? {
+          to: '/teams/$teamId/$section' as const,
+          params: { teamId: '9', section: 'workspaces' },
+        }
+      : { to: '/workspaces' as const }
+    await act(async () => {
+      await router.navigate(route)
+    })
+    expect(await screen.findByRole('link', { name: 'Studio' })).toBeVisible()
+    const token = `v2.${'1'.repeat(64)}.${'a'.repeat(64)}`
+    await act(async () => {
+      await router.navigate({ ...route, hash: `join=${token}` })
+    })
+    const join = await screen.findByRole('button', { name: 'Request to join' })
+    await waitFor(() => expect(router.state.location.hash).toBe(''))
+    expect(router.state.location.pathname).toBe(
+      inTeam ? '/teams/9/workspaces' : '/workspaces'
     )
-  )
-})
+    const submit = vi
+      .spyOn(api, 'request')
+      .mockResolvedValue({ data: { success: true, data: null } })
+    await userEvent.click(join)
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({ url: '/api/teams/join', data: { token } })
+      )
+    )
+  }
+)

@@ -39,6 +39,7 @@ export type Team = {
   balance: number
   reserved: number
   next_owner_id: number
+  transfer_until: number
   link_expiry: number
 }
 export type MemberEdit = {

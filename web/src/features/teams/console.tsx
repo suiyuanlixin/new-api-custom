@@ -52,6 +52,7 @@ import { useTeamData, type TeamOverview, type Entry } from './api'
 import { TeamMembers, TeamOperation } from './members'
 import { TeamPlayground } from './playground'
 import { TeamWorkspace, teamPages } from './workspace'
+import { Workspaces } from './workspaces'
 
 function TeamWallet({ info }: { info: TeamOverview }) {
   const { t } = useTranslation()
@@ -255,6 +256,9 @@ export function TeamConsole({
   if (!info) return <LoadingState />
   let page
   switch (section) {
+    case 'workspaces':
+      page = <Workspaces />
+      break
     case 'overview':
     case 'analytics':
     case 'users':
