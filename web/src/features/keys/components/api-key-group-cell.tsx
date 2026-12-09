@@ -36,7 +36,6 @@ type ApiKeyGroupCellProps = {
   crossGroupRetry: boolean
   group: string
   ratio?: GroupRatio
-  shouldReduceMotion: boolean
 }
 
 export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
@@ -86,11 +85,7 @@ export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
           copyable={false}
           className='px-0'
         />
-        <GroupRatioBadge
-          ratio={props.ratio}
-          isAuto
-          shouldReduceMotion={props.shouldReduceMotion}
-        />
+        <GroupRatioBadge ratio={props.ratio} isAuto />
       </TooltipTrigger>
       <TooltipContent>
         <span className='text-xs'>

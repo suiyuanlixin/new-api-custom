@@ -49,13 +49,11 @@ export function RechargePanel({
   teamId,
   onRefresh,
   onOpenBilling,
-  onCompliance,
   children,
 }: {
   teamId?: number
   onRefresh: () => void | Promise<unknown>
   onOpenBilling?: () => void
-  onCompliance?: (confirmed: boolean) => void
   children?: (info: TopupInfo | null) => ReactNode
 }) {
   const [topupAmount, setTopupAmount] = useState(0)
@@ -93,9 +91,6 @@ export function RechargePanel({
   const { processing: pancakeProcessing, processWaffoPancakePayment } =
     useWaffoPancakePayment(teamId)
 
-  useEffect(() => {
-    onCompliance?.(topupInfo?.payment_compliance_confirmed !== false)
-  }, [onCompliance, topupInfo])
   // Initialize topup amount when topup info is loaded
   const topupAmountInitializedRef = useRef(false)
   useEffect(() => {

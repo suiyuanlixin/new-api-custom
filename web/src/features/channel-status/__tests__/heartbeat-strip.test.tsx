@@ -92,16 +92,27 @@ describe('HeartbeatStrip compact probe footer', () => {
   })
 
   it('shows the empty label when no check has been observed', () => {
-    render(
+    const { container } = render(
       <HeartbeatStrip
         descriptionId='strip-description'
         emptyLabel='Not monitored'
       />
     )
     const description = document.querySelector('#strip-description')
+    const caption = within(container).getByText('Not monitored', {
+      selector: '[aria-hidden="true"] span',
+    })
+    const dot = caption.previousElementSibling
+    const title = screen.getByTitle('Not monitored')
 
-    expect(screen.getAllByTitle('Not monitored').length).toBeGreaterThan(0)
+    expect(title).toBeInTheDocument()
     expect(description).toHaveTextContent('Not monitored')
+    expect(dot).toHaveClass(
+      'rounded-full',
+      'bg-muted-foreground/75',
+      'size-1.5'
+    )
+    expect(dot?.querySelector('svg')).toBeNull()
   })
 
   it('marks a stale history with the refresh warning while keeping the observed bars', () => {

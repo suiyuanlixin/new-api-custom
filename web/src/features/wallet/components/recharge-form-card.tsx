@@ -30,7 +30,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TitledCard } from '@/components/ui/titled-card'
@@ -60,7 +59,8 @@ import type {
 } from '../types'
 import { CreemProductsSection } from './creem-products-section'
 
-const redemptionFormLayout = '@container grid gap-2 px-3 py-4 sm:px-5'
+const redemptionSectionLayout =
+  '@container space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'
 const redemptionControlsLayout =
   'grid min-w-0 gap-2 @min-[17rem]:grid-cols-[minmax(0,1fr)_auto]'
 
@@ -195,18 +195,14 @@ export function RechargeFormCard({
 
           {/* Redemption Code Section Skeleton */}
           {redemptionEnabled && (
-            <div className='editorial-section bg-paper' aria-hidden='true'>
-              {topupLink && (
-                <div className='bg-surface-inset border-rule flex min-h-14 items-center border-b px-3 sm:px-5'>
-                  <Skeleton className='h-5 w-36' />
-                </div>
-              )}
-              <div className={redemptionFormLayout}>
-                <Skeleton className='h-4 w-24' />
-                <div className={redemptionControlsLayout}>
-                  <Skeleton className='rounded-control h-10' />
-                  <Skeleton className='rounded-control h-10 @min-[17rem]:w-20' />
-                </div>
+            <div className={redemptionSectionLayout} aria-hidden='true'>
+              <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+                <Skeleton className='h-3 w-24' />
+                {topupLink && <Skeleton className='h-4 w-32' />}
+              </div>
+              <div className={redemptionControlsLayout}>
+                <Skeleton className='rounded-control h-10' />
+                <Skeleton className='rounded-control h-10 @min-[17rem]:w-20' />
               </div>
             </div>
           )}
@@ -535,67 +531,61 @@ export function RechargeFormCard({
 
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
-        <div className='editorial-section bg-paper'>
-          {topupLink && (
-            <Item
-              render={
-                <a href={topupLink} target='_blank' rel='noopener noreferrer' />
-              }
-              className='bg-surface-inset text-foreground border-rule [a]:hover:bg-surface-hover min-h-14 flex-nowrap gap-3 border-0 border-b px-3 py-3 focus-visible:ring-inset sm:px-5'
+        <div className={redemptionSectionLayout}>
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+            <Label
+              id='wallet-redemption-title'
+              htmlFor='redemption-code'
+              className='text-muted-foreground min-w-0 text-xs font-medium tracking-wider uppercase'
             >
-              <Ticket
-                aria-hidden='true'
-                className='text-muted-foreground size-5 shrink-0'
-              />
-              <ItemContent className='min-w-0'>
-                <ItemTitle className='font-display line-clamp-none block text-lg font-semibold wrap-anywhere group-hover/item:underline'>
-                  {t('Get a Redemption Code')}
-                </ItemTitle>
-              </ItemContent>
-              <span
-                aria-hidden='true'
-                className='border-rule flex h-7 shrink-0 items-center border-s border-dashed ps-3 sm:ps-5'
+              {t('Redeem codes')}
+            </Label>
+            {topupLink && (
+              <a
+                href={topupLink}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-control inline-flex shrink-0 items-center gap-1 py-1 text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]'
               >
-                <ArrowUpRight className='size-5' />
-              </span>
-            </Item>
-          )}
+                <Ticket aria-hidden='true' className='size-4' />
+                {t('Get a Redemption Code')}
+                <ArrowUpRight aria-hidden='true' className='size-4' />
+              </a>
+            )}
+          </div>
           <form
             aria-labelledby='wallet-redemption-title'
-            className={redemptionFormLayout}
+            className={redemptionControlsLayout}
             onSubmit={(event) => {
               event.preventDefault()
               if (!redeeming) onRedeem()
             }}
           >
-            <Label id='wallet-redemption-title' htmlFor='redemption-code'>
-              {t('Redeem codes')}
-            </Label>
-            <div className={redemptionControlsLayout}>
-              <Input
-                id='redemption-code'
-                value={redemptionCode}
-                onChange={(e) => onRedemptionCodeChange(e.target.value)}
-                placeholder={t('Enter your redemption code')}
-                className='h-10 px-3'
-              />
-              <Button type='submit' disabled={redeeming} className='h-10 px-4'>
-                {redeeming && (
-                  <Loader2 aria-hidden='true' className='size-4 animate-spin' />
-                )}
-                {t('Redeem')}
-              </Button>
-            </div>
+            <Input
+              id='redemption-code'
+              value={redemptionCode}
+              onChange={(e) => onRedemptionCodeChange(e.target.value)}
+              placeholder={t('Enter your redemption code')}
+              className='h-10 px-3'
+            />
+            <Button type='submit' disabled={redeeming} className='h-10 px-4'>
+              {redeeming && (
+                <Loader2 aria-hidden='true' className='size-4 animate-spin' />
+              )}
+              {t('Redeem')}
+            </Button>
           </form>
         </div>
       ) : (
-        <Alert className='border-t'>
-          <AlertDescription>
-            {t(
-              'Redemption codes are disabled until the administrator confirms compliance terms.'
-            )}
-          </AlertDescription>
-        </Alert>
+        <div className='border-t pt-4 sm:pt-6'>
+          <Alert>
+            <AlertDescription>
+              {t(
+                'Redemption codes are disabled until the administrator confirms compliance terms.'
+              )}
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
     </TitledCard>
   )

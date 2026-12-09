@@ -1198,7 +1198,12 @@ function TestStatusCell({ result }: { result?: TestResult }) {
 
   if (!result || result.status === 'idle') {
     return (
-      <StatusBadge label={t('Not tested')} variant='neutral' copyable={false} />
+      <StatusBadge
+        label={t('Not tested')}
+        variant='neutral'
+        showDot
+        copyable={false}
+      />
     )
   }
 
@@ -1215,11 +1220,23 @@ function TestStatusCell({ result }: { result?: TestResult }) {
 
   if (result.status === 'success') {
     return (
-      <StatusBadge label={t('Success')} variant='success' copyable={false} />
+      <StatusBadge
+        label={t('Success')}
+        variant='success'
+        showDot
+        copyable={false}
+      />
     )
   }
 
-  return <StatusBadge label={t('Failed')} variant='danger' copyable={false} />
+  return (
+    <StatusBadge
+      label={t('Failed')}
+      variant='danger'
+      showDot
+      copyable={false}
+    />
+  )
 }
 
 function TestResultCell({

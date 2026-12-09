@@ -84,6 +84,63 @@ it('translates billing history statuses and updates them when the language chang
   }
 })
 
+it.each([true, false])(
+  'keeps the redemption section a peer of the payment sections with the code link as an auxiliary action: %s',
+  async (withLink) => {
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <RechargeFormCard
+          topupInfo={{
+            enable_online_topup: false,
+            enable_stripe_topup: false,
+            pay_methods: [],
+            min_topup: 1,
+            stripe_min_topup: 1,
+            amount_options: [],
+            discount: {},
+          }}
+          presetAmounts={[]}
+          selectedPreset={null}
+          topupAmount={1}
+          paymentAmount={0}
+          calculating={false}
+          paymentLoading={null}
+          redemptionCode=''
+          redeeming={false}
+          topupLink={withLink ? 'https://example.com/redeem' : undefined}
+          onSelectPreset={vi.fn()}
+          onTopupAmountChange={vi.fn()}
+          onPaymentMethodSelect={vi.fn()}
+          onRedemptionCodeChange={vi.fn()}
+          onRedeem={vi.fn()}
+        />
+      </I18nextProvider>
+    )
+
+    const label = screen.getByText('兑换码')
+    expect(label.tagName).toBe('LABEL')
+    expect(label).toHaveClass(
+      'text-muted-foreground',
+      'text-xs',
+      'tracking-wider',
+      'uppercase'
+    )
+    const section = label.parentElement?.parentElement
+    expect(section).toHaveClass('border-t', 'pt-4', 'sm:pt-6')
+    expect(section).not.toHaveClass('bg-paper')
+    expect(container.querySelector('.font-display')).toBeNull()
+    expect(container.querySelector('.bg-surface-inset')).toBeNull()
+
+    if (withLink) {
+      const link = screen.getByRole('link', { name: '获取兑换码' })
+      expect(link).toHaveClass('text-muted-foreground', 'text-sm')
+      expect(link).toHaveClass('focus-visible:ring-[3px]')
+      expect(link).not.toHaveClass('font-semibold', 'font-display')
+      expect(link.parentElement).toBe(label.parentElement)
+    }
+  }
+)
+
 it.each([
   ['USD', '$3.00'],
   ['EUR', '€3.00'],

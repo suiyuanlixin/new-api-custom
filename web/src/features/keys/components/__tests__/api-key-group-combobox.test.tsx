@@ -231,13 +231,12 @@ describe('API key group combobox Auto effect', () => {
       'bg-primary/10',
       'overflow-visible'
     )
-    const triggerUnderline = triggerRatio?.querySelector(
-      '[data-auto-group-flow-underline]'
-    )
-    expect(triggerUnderline).toHaveClass('bg-primary/40', 'h-px')
     expect(
-      triggerUnderline?.querySelector('.auto-group-flow-track-sheen')
-    ).toHaveClass('bg-primary')
+      triggerRatio?.querySelector('[data-auto-group-flow-underline]')
+    ).toBeNull()
+    expect(
+      triggerRatio?.querySelector('[aria-hidden="true"].bg-primary')
+    ).not.toBeNull()
 
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -318,10 +317,7 @@ describe('API key group combobox Auto effect', () => {
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
-    expect(trigger.querySelector('.auto-group-flow-track-sheen')).toBe(null)
-    expect(
-      trigger.querySelector('[data-auto-group-flow-underline]')
-    ).not.toBeNull()
+    expect(trigger.querySelector('[data-auto-group-flow-underline]')).toBe(null)
     expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
 
     fireEvent.click(trigger)

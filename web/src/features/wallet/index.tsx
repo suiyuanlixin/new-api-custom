@@ -23,12 +23,9 @@ import { SectionPageLayout } from '@/components/layout'
 import { PersonalTeamTransfers } from '@/features/teams/personal-transfers'
 import { getSelf } from '@/lib/api'
 
-import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
-import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
-import { useAffiliate } from './hooks'
 import { RechargePanel } from './recharge-panel'
 import type { UserWalletData } from './types'
 
@@ -40,17 +37,9 @@ export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
-  const [transferDialogOpen, setTransferDialogOpen] = useState(false)
   const [billingDialogOpen, setBillingDialogOpen] = useState(false)
-  const [complianceConfirmed, setComplianceConfirmed] = useState(false)
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(false)
 
-  const {
-    affiliateLink,
-    loading: affiliateLoading,
-    transferQuota,
-    transferring,
-  } = useAffiliate()
   // Fetch and refresh user data
   const fetchUser = useCallback(async () => {
     try {
@@ -78,15 +67,6 @@ export function Wallet(props: WalletProps) {
     }
   }, [props.initialShowHistory])
 
-  // Handle transfer
-  const handleTransfer = async (amount: number) => {
-    const success = await transferQuota(amount)
-    if (success) {
-      await fetchUser()
-    }
-    return success
-  }
-
   const handleSubscriptionAvailabilityChange = useCallback(
     (available: boolean) => {
       setShowSubscriptionPanel(available)
@@ -110,7 +90,6 @@ export function Wallet(props: WalletProps) {
               }
             >
               <RechargePanel
-                onCompliance={setComplianceConfirmed}
                 onRefresh={fetchUser}
                 onOpenBilling={() => setBillingDialogOpen(true)}
               >
@@ -126,24 +105,9 @@ export function Wallet(props: WalletProps) {
             </div>
 
             <PersonalTeamTransfers />
-            <AffiliateRewardsCard
-              user={user}
-              affiliateLink={affiliateLink}
-              onTransfer={() => setTransferDialogOpen(true)}
-              complianceConfirmed={complianceConfirmed}
-              loading={affiliateLoading}
-            />
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
-
-      <TransferDialog
-        open={transferDialogOpen}
-        onOpenChange={setTransferDialogOpen}
-        onConfirm={handleTransfer}
-        availableQuota={user?.aff_quota ?? 0}
-        transferring={transferring}
-      />
 
       <BillingHistoryDialog
         open={billingDialogOpen}

@@ -235,7 +235,7 @@ export function ApiKeyGroupCombobox({
         )}
         <span className='flex min-w-0 flex-1 items-center gap-2 sm:gap-3'>
           {groupCards && selectedOption && (
-            <Check aria-hidden='true' className='size-4 shrink-0 self-start' />
+            <Check aria-hidden='true' className='size-4 shrink-0 self-center' />
           )}
           <GroupCardRow
             label={
@@ -251,7 +251,6 @@ export function ApiKeyGroupCombobox({
               <GroupRatioBadge
                 ratio={selectedOption?.ratio}
                 isAuto={isAutoSelected}
-                shouldReduceMotion={shouldReduceMotion}
               />
             }
           />
@@ -311,7 +310,7 @@ export function ApiKeyGroupCombobox({
                       <Check
                         aria-hidden='true'
                         className={cn(
-                          'size-4 shrink-0 self-start',
+                          'size-4 shrink-0 self-center',
                           value === option.value ? 'opacity-100' : 'opacity-0'
                         )}
                       />

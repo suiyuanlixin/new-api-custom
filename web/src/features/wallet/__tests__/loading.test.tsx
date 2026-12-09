@@ -71,8 +71,6 @@ beforeEach(() => {
         return { data: await topup.promise }
       case '/api/user/self':
         return { data: { success: true, data: { id: 1, quota: 0 } } }
-      case '/api/user/aff':
-        return { data: { success: true, data: '' } }
       case '/api/status':
         return { data: { success: true, data: { price: 1 } } }
       default:
@@ -119,6 +117,24 @@ it('keeps recharge full width without a subscription placeholder while availabil
   expect(grid?.children).toHaveLength(1)
   expect(grid).not.toHaveClass(
     'xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]'
+  )
+})
+
+it('never shows the referral program or requests the referral code on the wallet page', async () => {
+  const post = vi.spyOn(api, 'post')
+  renderWalletContent(<Wallet />)
+  await act(async () => {
+    plans.resolve({ success: true, data: [] })
+    subscriptions.resolve({ success: true, data: noSubscriptions })
+  })
+
+  expect(screen.queryByText('Referral Program')).not.toBeInTheDocument()
+  expect(screen.queryByText('Transfer to Balance')).not.toBeInTheDocument()
+  expect(screen.queryByText('Invites')).not.toBeInTheDocument()
+  expect(api.get).not.toHaveBeenCalledWith('/api/user/aff')
+  expect(post).not.toHaveBeenCalledWith(
+    '/api/user/aff_transfer',
+    expect.anything()
   )
 })
 

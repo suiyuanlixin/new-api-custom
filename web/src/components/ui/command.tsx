@@ -188,7 +188,7 @@ function CommandItem({
       <HugeiconsIcon
         icon={Tick02Icon}
         strokeWidth={2}
-        className='ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100 group-data-[layout=search-dialog]/command:hidden'
+        className='ml-auto self-center opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100 group-data-[layout=search-dialog]/command:hidden'
       />
     </CommandPrimitive.Item>
   )

@@ -130,3 +130,24 @@ test('a built-in channel offers every endpoint', async () => {
   expect(options).toContain('OpenAI (/v1/chat/completions)')
   expect(api.get).not.toHaveBeenCalledWith('/api/task_plugin_options')
 })
+
+test('every untested model row leads its status with a dot', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChannelsProvider>
+        <OpenDialog channel={channel(1)} />
+      </ChannelsProvider>
+    </QueryClientProvider>
+  )
+
+  const badges = await screen.findAllByText('Not tested')
+  expect(badges.length).toBeGreaterThan(0)
+  for (const label of badges) {
+    const badge = label.closest('[data-slot="status-badge"]')
+    const dot = label.previousElementSibling
+    expect(badge).toHaveClass('text-muted-foreground')
+    expect(dot).toHaveClass('rounded-full', 'bg-neutral', 'size-1.5')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    expect(dot?.querySelector('svg')).toBeNull()
+  }
+})

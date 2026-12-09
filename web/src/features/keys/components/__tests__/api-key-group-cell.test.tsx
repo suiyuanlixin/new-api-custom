@@ -45,7 +45,6 @@ function CellHarness(props: {
   group: string
   ratio?: number | string
   crossGroupRetry?: boolean
-  shouldReduceMotion?: boolean
 }) {
   return (
     <I18nextProvider i18n={i18n}>
@@ -54,7 +53,6 @@ function CellHarness(props: {
           group={props.group}
           ratio={props.ratio}
           crossGroupRetry={props.crossGroupRetry ?? false}
-          shouldReduceMotion={props.shouldReduceMotion ?? false}
         />
       </TooltipProvider>
     </I18nextProvider>
@@ -62,7 +60,7 @@ function CellHarness(props: {
 }
 
 describe('API key group table cell', () => {
-  test('keeps the group and compact localized multiplier together with one subtle flowing underline', () => {
+  test('keeps the group and compact localized multiplier together with a plain dot', () => {
     const { container } = render(
       <CellHarness group='@Auto' ratio='自动' crossGroupRetry />
     )
@@ -86,28 +84,15 @@ describe('API key group table cell', () => {
     expect(multiplier).not.toHaveTextContent('Ratio')
     expect(container).not.toHaveTextContent('自动')
     expect(container.querySelector('[data-auto-group-frame]')).toBeNull()
-    const flow = container.querySelector('[data-auto-group-flow-underline]')
-    expect(flow).toHaveClass('bg-primary/40', 'h-px')
-    expect(flow).toHaveAttribute('aria-hidden', 'true')
-    expect(flow?.querySelector('.auto-group-flow-track-sheen')).toHaveClass(
-      'bg-primary'
-    )
+    expect(
+      container.querySelector('[data-auto-group-flow-underline]')
+    ).toBeNull()
     expect(
       multiplier?.querySelector('[aria-hidden="true"].bg-primary')
     ).not.toBeNull()
     expect(group.closest('[data-api-key-group-cell]')).toContainElement(
       multiplier
     )
-  })
-
-  test('keeps the automatic tag visible with a static underline when reduced motion is requested', () => {
-    const { container } = render(
-      <CellHarness group='@Auto' ratio='Auto' shouldReduceMotion />
-    )
-    expect(screen.getByText('Auto')).toBeInTheDocument()
-    const flow = container.querySelector('[data-auto-group-flow-underline]')
-    expect(flow).toHaveClass('bg-primary/40')
-    expect(container.querySelector('.auto-group-flow-track-sheen')).toBeNull()
   })
 
   test('does not invent a multiplier while automatic ratio data is unavailable', () => {

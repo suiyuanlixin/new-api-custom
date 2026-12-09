@@ -101,14 +101,14 @@ export function HeartbeatStrip(props: {
               : 'text-muted-foreground'
           )}
         >
-          {latestStatus && (
-            <span
-              className={cn(
-                'size-1.5 shrink-0 rounded-full',
-                latestStatus.colorClassName
-              )}
-            />
-          )}
+          <span
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              latestStatus
+                ? latestStatus.colorClassName
+                : 'bg-muted-foreground/75'
+            )}
+          />
           <span className='truncate'>
             {latestStatus ? t(latestStatus.labelKey) : emptyMessage}
           </span>
