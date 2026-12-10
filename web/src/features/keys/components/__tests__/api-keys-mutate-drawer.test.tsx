@@ -268,6 +268,8 @@ describe('API keys mutate drawer Auto group integration', () => {
     installApiFixtures(createdPayloads)
     await renderCreateDrawer()
 
+    const groupTrigger = getControlByLabel('Group')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove default' }))
 
     expect(
@@ -278,10 +280,11 @@ describe('API keys mutate drawer Auto group integration', () => {
     )
     expect(findButton('Restore global Auto', true).disabled).toBe(false)
 
-    const groupTrigger = getControlByLabel('Group')
     selectComboboxOption(groupTrigger, 'Standard access')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
     expect(document.querySelector('button[aria-label="Remove vip"]')).toBe(null)
     selectComboboxOption(groupTrigger, 'Automatic routing')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
 
     expect(
       document.querySelector('button[aria-label="Remove vip"]')

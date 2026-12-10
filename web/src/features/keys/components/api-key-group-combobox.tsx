@@ -124,6 +124,7 @@ function GroupCardRow(props: {
 type ApiKeyGroupComboboxProps = {
   options: ApiKeyGroupOption[]
   groupCards?: boolean
+  hideChevronWhenSelected?: boolean
   groupStatus?: ApiKeyGroupHistoryState
   value?: string
   onValueChange: (value: string) => void
@@ -140,6 +141,7 @@ type ApiKeyGroupComboboxProps = {
 export function ApiKeyGroupCombobox({
   options,
   groupCards = false,
+  hideChevronWhenSelected = false,
   groupStatus,
   value,
   onValueChange,
@@ -254,10 +256,12 @@ export function ApiKeyGroupCombobox({
               />
             }
           />
-          <ChevronsUpDown
-            aria-hidden='true'
-            className='size-4 shrink-0 opacity-50'
-          />
+          {(!hideChevronWhenSelected || !selectedOption) && (
+            <ChevronsUpDown
+              aria-hidden='true'
+              className='size-4 shrink-0 opacity-50'
+            />
+          )}
         </span>
       </PopoverTrigger>
       <PopoverContent

@@ -581,6 +581,7 @@ export function WorkspaceKeyDrawer({
                       <ApiKeyGroupCombobox
                         options={groups}
                         groupCards
+                        hideChevronWhenSelected={!isUpdate}
                         groupStatus={showProbes ? groupStatus : undefined}
                         value={field.value}
                         onValueChange={(group) => {
