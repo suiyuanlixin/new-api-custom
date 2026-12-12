@@ -37,8 +37,12 @@ interface ErrorStateProps {
   title?: string
   description?: string
   onRetry?: () => void
+  retrying?: boolean
   action?: ReactNode
   className?: string
+  /** Page errors have a single document heading; inline errors stay compact. */
+  page?: boolean
+  statusCode?: number
 }
 
 export function ErrorState(props: ErrorStateProps) {
@@ -47,26 +51,51 @@ export function ErrorState(props: ErrorStateProps) {
 
   return (
     <FadeIn>
-      <Empty className={cn('min-h-[300px]', props.className)}>
-        <EmptyHeader>
+      <Empty
+        className={cn(
+          props.page
+            ? 'page-gutter min-h-svh py-10'
+            : 'min-h-48 py-6 sm:min-h-60 sm:py-8',
+          props.className
+        )}
+      >
+        <EmptyHeader role='alert'>
           <EmptyMedia variant='icon'>
-            <Icon className='text-destructive size-6' />
+            <Icon aria-hidden='true' className='text-destructive size-4' />
           </EmptyMedia>
-          <EmptyTitle>
-            {props.title ?? t('Oops! Something went wrong')}
-          </EmptyTitle>
+          {props.statusCode !== undefined && (
+            <p className='text-muted-foreground numeric-value text-sm'>
+              {props.statusCode}
+            </p>
+          )}
+          {props.page ? (
+            <h1 className='page-title'>
+              {props.title ?? t('Oops! Something went wrong')}
+            </h1>
+          ) : (
+            <EmptyTitle>
+              {props.title ?? t('Oops! Something went wrong')}
+            </EmptyTitle>
+          )}
           {props.description != null && (
             <EmptyDescription>{props.description}</EmptyDescription>
           )}
         </EmptyHeader>
-        <EmptyContent>
-          {props.onRetry != null && (
-            <Button variant='outline' size='sm' onClick={props.onRetry}>
-              {t('Retry')}
-            </Button>
-          )}
-          {props.action}
-        </EmptyContent>
+        {(props.onRetry || props.action != null) && (
+          <EmptyContent className='flex-row flex-wrap justify-center'>
+            {props.onRetry != null && (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={props.onRetry}
+                disabled={props.retrying}
+              >
+                {t('Retry')}
+              </Button>
+            )}
+            {props.action}
+          </EmptyContent>
+        )}
       </Empty>
     </FadeIn>
   )

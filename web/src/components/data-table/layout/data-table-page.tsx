@@ -21,6 +21,7 @@ import type {
   Row,
   Table as TanstackTable,
 } from '@tanstack/react-table'
+import { Search } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -40,8 +41,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
 import { PageFooterPortal } from '@/components/layout/components/page-footer'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
@@ -91,6 +96,14 @@ export type DataTablePageProps<TData> = {
    * Refetch / background loading — dims the table without removing rows.
    */
   isFetching?: boolean
+  /** Use an inline error instead of treating a failed request as an empty list. */
+  loadError?: {
+    title?: string
+    onRetry: () => void
+    showExistingData?: boolean
+  }
+  /** Includes any server-side filters held outside the table's state. */
+  filtered?: boolean
 
   /**
    * Empty-state title (used for both desktop {@link TableEmpty} and mobile fallback).
@@ -315,6 +328,7 @@ export type DataTablePageProps<TData> = {
  * `toolbar` / `mobile` / `renderRow` slots instead of the `*Props` variants.
  */
 export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
+  const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const showMobile = isMobile && !props.hideMobile
 
@@ -336,13 +350,37 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   ) : undefined
 
   const toolbarNode = renderToolbar(props, viewToggle)
-  const mobileNode = renderMobile(props, showMobile, cardViewActive, viewMode)
-  const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
-  const paginationNode = renderPagination(props)
+  const failed = props.loadError != null && !props.loadError.showExistingData
+  const noMatches =
+    props.filtered && !props.isLoading && !props.table.getRowModel().rows.length
+  let results: React.ReactNode
+  if (failed) {
+    results = (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <ErrorState
+          title={props.loadError?.title}
+          onRetry={props.loadError?.onRetry}
+          retrying={props.isFetching}
+        />
+      </div>
+    )
+  } else if (noMatches) {
+    results = (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <EmptyState icon={Search} title={t('No matching results')} />
+      </div>
+    )
+  } else if (showMobile) {
+    results = renderMobile(props, showMobile, cardViewActive, viewMode)
+  } else {
+    results = renderDesktop(props, showMobile, cardViewActive, viewMode)
+  }
 
   return (
     <>
       <div
+        data-slot='data-table-page'
+        aria-busy={Boolean(props.isLoading || props.isFetching) || undefined}
         className={cn(
           props.fixedHeight !== false
             ? 'flex h-full min-h-0 flex-col gap-2.5 sm:gap-3'
@@ -351,16 +389,24 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
         )}
       >
         {toolbarNode}
-        {mobileNode}
-        {desktopNode}
-        {props.afterTable}
+        {props.loadError?.showExistingData && (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {t('Refresh failed. Showing the last successfully fetched data.')}
+            </AlertDescription>
+          </Alert>
+        )}
+        {results}
+        {!failed && props.afterTable}
       </div>
 
       {/* Bulk actions are typically a fixed-position toolbar; let the consumer
           handle its own visibility, we just gate it to non-mobile. */}
-      {(!showMobile || props.showMobileBulkActions) && props.bulkActions}
+      {!failed &&
+        (!showMobile || props.showMobileBulkActions) &&
+        props.bulkActions}
 
-      {paginationNode}
+      {!failed && renderPagination(props)}
     </>
   )
 }

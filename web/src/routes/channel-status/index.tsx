@@ -44,8 +44,8 @@ export const Route = createFileRoute('/channel-status/')({
     }
   },
   component: () => (
-    <PublicLayout showMainContainer={false}>
-      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pb-8 sm:pb-10 md:px-6 xl:px-8'>
+    <PublicLayout frame='wide'>
+      <PageTransition>
         <ChannelStatus />
       </PageTransition>
     </PublicLayout>

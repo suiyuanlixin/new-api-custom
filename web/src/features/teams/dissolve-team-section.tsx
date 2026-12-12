@@ -133,7 +133,7 @@ export function DissolveTeamSection(props: { team: Team; onDone: () => void }) {
             destructive: true,
             details: (
               <>
-                <div className='bg-muted/50 space-y-1 rounded-md p-3 text-sm'>
+                <div className='border-rule bg-surface-inset space-y-1 border-y p-3 text-sm wrap-anywhere'>
                   {snapshot.balance > 0 ? (
                     <dl className='grid gap-1'>
                       <dt className='text-muted-foreground'>

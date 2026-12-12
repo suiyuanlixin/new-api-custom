@@ -253,6 +253,7 @@ export function PrefillGroupManagementDialog({
                     <StatusBadge
                       key={item}
                       label={item}
+                      copyable
                       autoColor={item}
                       size='sm'
                     />
@@ -334,6 +335,7 @@ export function PrefillGroupManagementDialog({
                         <StatusBadge
                           key={item}
                           label={item}
+                          copyable
                           autoColor={item}
                           size='sm'
                         />

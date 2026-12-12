@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { SkipToMain } from '@/components/skip-to-main'
 import { cn } from '@/lib/utils'
 
 import type { TopNavLink } from '../types'
@@ -23,7 +24,9 @@ import { PublicHeader, type PublicHeaderProps } from './public-header'
 
 type PublicLayoutProps = {
   children: React.ReactNode
-  showMainContainer?: boolean
+  frame?: 'default' | 'wide' | 'unframed'
+  mainClassName?: string
+  footer?: React.ReactNode
   overlayHeader?: boolean
   navContent?: React.ReactNode
   headerProps?: Omit<PublicHeaderProps, 'navContent'>
@@ -36,13 +39,15 @@ type PublicLayoutProps = {
 }
 
 export function PublicLayout(props: PublicLayoutProps) {
+  const frame = props.frame ?? 'default'
   return (
     <div
       className={cn(
-        'text-foreground relative min-h-svh overflow-x-clip',
+        'text-foreground relative flex min-h-svh flex-col overflow-x-clip',
         !props.overlayHeader && 'pt-(--page-top)'
       )}
     >
+      <SkipToMain />
       <PublicHeader
         navContent={props.navContent}
         navLinks={props.navLinks}
@@ -54,13 +59,19 @@ export function PublicLayout(props: PublicLayoutProps) {
         {...props.headerProps}
       />
 
-      {props.showMainContainer !== false ? (
-        <main className='container px-4 pb-6 max-md:max-w-none md:px-6 xl:px-8'>
-          {props.children}
-        </main>
-      ) : (
-        props.children
-      )}
+      <main
+        id='content'
+        tabIndex={-1}
+        className={cn(
+          'mx-auto w-full min-w-0 scroll-mt-(--page-top) focus:outline-none',
+          frame === 'default' && 'page-gutter container pb-6 max-md:max-w-none',
+          frame === 'wide' && 'page-gutter max-w-[1800px] pb-8 sm:pb-10',
+          props.mainClassName
+        )}
+      >
+        {props.children}
+      </main>
+      {props.footer}
     </div>
   )
 }

@@ -43,12 +43,10 @@ export function RankingsHero(props: RankingsHeroProps) {
       <header>
         <Card
           data-card-hover='false'
-          className='editorial-masthead gap-0 py-4 sm:py-5'
+          className='editorial-masthead border-b-rule gap-0 border-b py-4 sm:py-5'
         >
           <div className='min-w-0 space-y-3'>
-            <h1 className='text-3xl leading-tight font-semibold wrap-anywhere sm:text-4xl'>
-              {t('Rankings')}
-            </h1>
+            <h1 className='page-title text-3xl sm:text-4xl'>{t('Rankings')}</h1>
             <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
               {t(
                 'Discover the most-used models and rising vendors on the platform, updated from live usage data.'

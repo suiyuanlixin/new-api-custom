@@ -21,8 +21,10 @@ import { GitCompareArrows } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 import {
@@ -55,9 +57,13 @@ export function Pricing() {
     autoGroups,
     modelOrder,
     isLoading,
+    isFetching,
+    error,
+    hasData,
+    refetch,
     priceRate,
     usdExchangeRate,
-  } = usePricingData()
+  } = usePricingData(true, { errorToast: false })
 
   const {
     searchInput,
@@ -169,18 +175,25 @@ export function Pricing() {
 
   if (isLoading) {
     return (
-      <PublicLayout showMainContainer={false}>
-        <div className='mx-auto w-full max-w-[1800px] px-4 pb-8 sm:pb-10 md:px-6 xl:px-8'>
-          <LoadingSkeleton viewMode={viewMode} />
-        </div>
+      <PublicLayout frame='wide'>
+        <LoadingSkeleton viewMode={viewMode} />
+      </PublicLayout>
+    )
+  }
+
+  if (error && !hasData) {
+    return (
+      <PublicLayout frame='wide'>
+        <PricingHeader>{null}</PricingHeader>
+        <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
       </PublicLayout>
     )
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
+    <PublicLayout frame='wide'>
       <div className='relative'>
-        <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pb-8 sm:pb-10 md:px-6 xl:px-8'>
+        <PageTransition className='min-w-0'>
           <PricingHeader
             action={
               <Button
@@ -214,6 +227,16 @@ export function Pricing() {
             onClearSearch={clearSearch}
           />
 
+          {error && (
+            <Alert variant='destructive' className='mb-4'>
+              <AlertDescription>
+                {t(
+                  'Refresh failed. Showing the last successfully fetched data.'
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
           <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
             <PricingSidebar
               quotaTypeFilter={quotaTypeFilter}
@@ -236,7 +259,7 @@ export function Pricing() {
               className='hover-scrollbar sticky top-(--page-top) hidden max-h-[calc(100dvh-var(--page-top)-1rem)] self-start overflow-y-auto xl:block'
             />
 
-            <main className='min-w-0 space-y-4'>
+            <div className='min-w-0 space-y-4'>
               <PricingToolbar
                 filteredCount={filteredModels.length}
                 totalCount={models?.length}
@@ -267,7 +290,7 @@ export function Pricing() {
               />
 
               {renderPricingContent()}
-            </main>
+            </div>
           </div>
 
           {selectedModel && (

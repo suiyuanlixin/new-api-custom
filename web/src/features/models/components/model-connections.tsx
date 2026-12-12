@@ -75,7 +75,12 @@ export function ModelConnections(props: { model: Model }) {
         <h3 className='font-medium'>{t('Supported endpoints')}</h3>
         <div className='flex flex-wrap gap-2'>
           {props.model.supported_endpoints?.map((endpoint) => (
-            <StatusBadge key={endpoint} variant='neutral' label={endpoint} />
+            <StatusBadge
+              key={endpoint}
+              variant='neutral'
+              label={endpoint}
+              copyable
+            />
           ))}
           {!props.model.supported_endpoints?.length && (
             <span className='text-muted-foreground text-sm'>
@@ -89,7 +94,7 @@ export function ModelConnections(props: { model: Model }) {
           <h3 className='font-medium'>{t('Matched models')}</h3>
           <div className='flex flex-wrap gap-2'>
             {props.model.matched_models?.map((name) => (
-              <StatusBadge key={name} variant='neutral' label={name} />
+              <StatusBadge key={name} variant='neutral' label={name} copyable />
             ))}
           </div>
         </section>

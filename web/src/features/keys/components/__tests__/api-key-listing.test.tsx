@@ -303,10 +303,22 @@ function KeysPage() {
   )
 }
 
-async function renderKeysPage(status = 1, overrides: Partial<ApiKey> = {}) {
+async function renderKeysPage(
+  status = 1,
+  overrides: Partial<ApiKey> = {},
+  failInitialRequest = false
+) {
+  const expectInitialFailure = failInitialRequest
   let currentKey = { ...key, status, ...overrides }
   vi.mocked(api.get).mockImplementation(async (url) => {
     if (url.startsWith('/api/token/')) {
+      if (failInitialRequest) {
+        failInitialRequest = false
+        throw new Error('Failed to load API keys')
+      }
+      if (url.startsWith('/api/token/search')) {
+        return { data: { success: true, data: { items: [], total: 0 } } }
+      }
       return {
         data: { success: true, data: { items: [currentKey], total: 1 } },
       }
@@ -345,9 +357,29 @@ async function renderKeysPage(status = 1, overrides: Partial<ApiKey> = {}) {
       </QueryClientProvider>
     </I18nextProvider>
   )
-  await screen.findByText(currentKey.name)
+  await screen.findByText(
+    expectInitialFailure ? 'Failed to load API keys' : currentKey.name
+  )
   return { post, put }
 }
+
+it('offers a retry instead of telling the user to create a key when loading fails', async () => {
+  await renderKeysPage(1, {}, true)
+  expect(screen.getByRole('alert')).toHaveTextContent('Failed to load API keys')
+  expect(screen.queryByText('No API Keys Found')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('production')).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('keeps the search available and distinguishes no matching keys from a new account', async () => {
+  await renderKeysPage()
+  const search = screen.getByRole('textbox', { name: 'Filter by name...' })
+  await userEvent.type(search, 'missing')
+  expect(await screen.findByText('No matching results')).toBeVisible()
+  expect(search).toHaveValue('missing')
+  expect(screen.queryByText('No API Keys Found')).not.toBeInTheDocument()
+})
 
 it('combines creation and last use while keeping expiry, models and IP restrictions separate', async () => {
   await renderKeysPage()

@@ -130,7 +130,8 @@ export function UsersTable() {
   }
 
   // Fetch data with React Query
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    meta: { errorToast: false },
     queryKey: [
       'users',
       pagination.pageIndex + 1,
@@ -220,6 +221,15 @@ export function UsersTable() {
       columns={columns}
       isLoading={isLoading}
       isFetching={isFetching}
+      filtered={Boolean(globalFilter?.trim()) || columnFilters.length > 0}
+      loadError={
+        isError
+          ? {
+              onRetry: () => void refetch(),
+              showExistingData: data !== undefined,
+            }
+          : undefined
+      }
       emptyTitle={t('No Users Found')}
       emptyDescription={t(
         'No users available. Try adjusting your search or filters.'

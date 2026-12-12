@@ -22,6 +22,9 @@ import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
+import { LoadingState } from '@/components/loading-state'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 
 import { useSystemOptions, getOptionValue } from '../hooks/use-system-options'
 import type { SystemOption } from '../types'
@@ -71,8 +74,8 @@ export function SettingsPageFrame(props: SettingsPageFrameProps) {
     >
       <SectionPageLayout fixedContent={props.fixedContent}>
         <SectionPageLayout.Title>
-          <span className='inline-flex max-w-full min-w-0 items-center gap-2 align-middle'>
-            <span className='truncate'>{props.title}</span>
+          <span className='inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 align-middle'>
+            <span className='min-w-0 wrap-anywhere'>{props.title}</span>
             <span
               ref={setTitleStatusContainer}
               className='inline-flex min-w-0 shrink-0 items-center'
@@ -114,7 +117,12 @@ export function SettingsPage<
   resolveSettings,
 }: SettingsPageProps<TSettings, TSectionId, TExtraArgs>) {
   const { t } = useTranslation()
-  const { data, isLoading, isError, refetch } = useSystemOptions()
+  const { data, isLoading, isError, isFetching, refetch } = useSystemOptions(
+    true,
+    {
+      errorToast: false,
+    }
+  )
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const params = useParams({ from: routePath as any })
   const activeSection = (params?.section ?? defaultSection) as TSectionId
@@ -136,9 +144,7 @@ export function SettingsPage<
         title={t(sectionMeta.titleKey)}
         fixedContent={sectionMeta.fixedContent}
       >
-        <div className='text-muted-foreground flex min-h-40 items-center justify-center text-sm'>
-          {t(loadingMessage)}
-        </div>
+        <LoadingState message={t(loadingMessage)} />
       </SettingsPageFrame>
     )
   }
@@ -152,6 +158,7 @@ export function SettingsPage<
         <ErrorState
           title={t('Failed to load settings')}
           onRetry={() => void refetch()}
+          retrying={isFetching}
         />
       </SettingsPageFrame>
     )
@@ -168,6 +175,24 @@ export function SettingsPage<
       title={t(sectionMeta.titleKey)}
       fixedContent={sectionMeta.fixedContent}
     >
+      {isError && (
+        <Alert
+          variant='destructive'
+          className='flex shrink-0 flex-wrap items-center gap-2'
+        >
+          <AlertDescription className='grow basis-40 text-left'>
+            {t('Refresh failed. Showing the last successfully fetched data.')}
+          </AlertDescription>
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            {t('Retry')}
+          </Button>
+        </Alert>
+      )}
       {sectionContent}
     </SettingsPageFrame>
   )

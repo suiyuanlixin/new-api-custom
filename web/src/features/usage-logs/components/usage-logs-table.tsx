@@ -163,7 +163,8 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     ],
   })
 
-  const { data, isLoading, isFetching, isError } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    meta: { errorToast: false },
     queryKey: [
       'logs',
       logCategory,
@@ -242,6 +243,16 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       columns={columns as ColumnDef<Record<string, unknown>>[]}
       isLoading={isLoadingData}
       isFetching={isFetching}
+      filtered={columnFilters.length > 0}
+      loadError={
+        isError
+          ? {
+              title: t('Failed to load logs'),
+              onRetry: () => void refetch(),
+              showExistingData: !teamId && data !== undefined,
+            }
+          : undefined
+      }
       emptyTitle={t('No Logs Found')}
       emptyDescription={t(
         'No usage logs available. Logs will appear here once API calls are made.'

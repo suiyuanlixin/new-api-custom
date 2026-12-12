@@ -215,7 +215,7 @@ export function Footer(props: FooterProps) {
     <footer
       className={cn('border-rule relative z-10 border-t', props.className)}
     >
-      <div className='mx-auto max-w-7xl px-4 py-4 sm:px-8'>
+      <div className='page-gutter mx-auto max-w-7xl py-4'>
         {isDemoSiteMode && displayColumns.length > 0 && (
           <div className='border-border/30 mb-4 grid grid-cols-3 gap-4 border-b pb-4 sm:gap-8'>
             {displayColumns.map((column) => (

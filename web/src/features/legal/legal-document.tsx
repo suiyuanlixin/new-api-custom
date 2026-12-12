@@ -123,14 +123,14 @@ export function LegalDocument({
   }
 
   return (
-    <PublicLayout showMainContainer={!contentIsHtml}>
+    <PublicLayout frame={contentIsHtml ? 'unframed' : 'default'}>
       {contentIsHtml ? (
         <RichContent mode='html' htmlVariant='isolated' content={rawContent} />
       ) : (
         <div className='mx-auto max-w-4xl space-y-4 pb-12'>
-          <div className='space-y-2'>
-            <h1 className='text-3xl font-semibold tracking-tight'>{title}</h1>
-          </div>
+          <header className='editorial-masthead border-b-rule border-b py-4'>
+            <h1 className='page-title'>{title}</h1>
+          </header>
 
           <RichContent
             mode='markdown'

@@ -101,20 +101,15 @@ export function AccessTokensCard() {
 
   let content: ReactNode
   if (access.list.isPending) {
-    content = (
-      <div role='status'>
-        <LoadingState size='sm' className='min-h-24' />
-      </div>
-    )
+    content = <LoadingState size='sm' className='min-h-24' />
   } else if (access.list.isError || !list) {
     content = (
-      <div role='alert'>
-        <ErrorState
-          className='min-h-40'
-          title={t('Failed to load access tokens')}
-          onRetry={() => void access.list.refetch()}
-        />
-      </div>
+      <ErrorState
+        className='min-h-40'
+        title={t('Failed to load access tokens')}
+        onRetry={() => void access.list.refetch()}
+        retrying={access.list.isFetching}
+      />
     )
   } else {
     const legacy = list.legacy

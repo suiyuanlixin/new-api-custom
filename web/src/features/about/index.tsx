@@ -148,7 +148,7 @@ export function About() {
 
   if (isUrl) {
     return (
-      <PublicLayout showMainContainer={false}>
+      <PublicLayout frame='unframed'>
         <iframe
           src={rawContent}
           className='block h-[calc(100dvh-var(--page-top))] w-full border-0'
@@ -161,7 +161,7 @@ export function About() {
 
   if (contentIsHtml) {
     return (
-      <PublicLayout showMainContainer={false}>
+      <PublicLayout frame='unframed'>
         <RichContent
           mode='html'
           htmlVariant='isolated'

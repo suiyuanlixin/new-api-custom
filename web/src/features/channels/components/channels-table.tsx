@@ -233,7 +233,8 @@ export function ChannelsTable() {
 
   // Fetch channels data
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    meta: { errorToast: false },
     queryKey: channelsQueryKeys.list({
       keyword: globalFilter,
       model: modelFilter,
@@ -529,6 +530,15 @@ export function ChannelsTable() {
           columns={columns}
           isLoading={isLoading}
           isFetching={isFetching}
+          filtered={shouldSearch || columnFilters.length > 0}
+          loadError={
+            isError
+              ? {
+                  onRetry: () => void refetch(),
+                  showExistingData: data !== undefined,
+                }
+              : undefined
+          }
           emptyTitle={t('No Channels Found')}
           emptyDescription={t(
             'No channels available. Create your first channel to get started.'

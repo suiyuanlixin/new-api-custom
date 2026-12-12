@@ -61,7 +61,8 @@ export type SectionPageLayoutProps = {
 }
 
 export function SectionPageLayout(props: SectionPageLayoutProps) {
-  const pageRef = useRef<HTMLElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const mastheadRef = useRef<HTMLDivElement>(null)
   const [footerContainer, setFooterContainer] = useState<HTMLDivElement | null>(
     null
   )
@@ -71,7 +72,8 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
     const workspace = page?.closest<HTMLElement>(
       '[data-slot=console-workspace]'
     )
-    if (!props.fixedContent || !page || !workspace) return
+    const masthead = mastheadRef.current
+    if (!props.fixedContent || !page || !workspace || !masthead) return
 
     let frame = 0
     const updateHeight = () => {
@@ -83,7 +85,16 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
       const pageTop = Math.max(viewportTop, page.getBoundingClientRect().top)
       const bottomPadding =
         Number.parseFloat(getComputedStyle(workspace).paddingBottom) || 0
-      const height = `${Math.max(0, Math.floor(viewportBottom - pageTop - bottomPadding))}px`
+      const mastheadMargin =
+        Number.parseFloat(getComputedStyle(masthead).marginBottom) || 0
+      // If the keyboard or wrapped controls leave too little height, scroll
+      // the page rather than collapsing the table and hiding its controls.
+      const minimum =
+        masthead.offsetHeight +
+        mastheadMargin +
+        (footerContainer?.offsetHeight ?? 0) +
+        144
+      const height = `${Math.max(minimum, Math.floor(viewportBottom - pageTop - bottomPadding))}px`
       if (page.style.height !== height) page.style.height = height
     }
     const scheduleUpdate = () => {
@@ -94,6 +105,8 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
     const observer = new ResizeObserver(scheduleUpdate)
     observer.observe(workspace)
     observer.observe(page)
+    observer.observe(masthead)
+    if (footerContainer) observer.observe(footerContainer)
     window.addEventListener('resize', scheduleUpdate)
     window.addEventListener('scroll', scheduleUpdate, { passive: true })
     window.visualViewport?.addEventListener('resize', scheduleUpdate)
@@ -109,7 +122,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
       if (frame) cancelAnimationFrame(frame)
       page.style.removeProperty('height')
     }
-  }, [props.fixedContent])
+  }, [props.fixedContent, footerContainer])
 
   let title: ReactNode = null
   let actions: ReactNode = null
@@ -136,24 +149,25 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
         className={props.fixedContent ? 'flex-none' : undefined}
       >
         <div
+          ref={mastheadRef}
           data-slot='page-masthead'
-          className='editorial-masthead mb-4 flex shrink-0 flex-col gap-2 px-0 py-3'
+          className='editorial-masthead border-b-rule mb-5 flex shrink-0 flex-col gap-2 border-b px-0 pt-4 pb-3 sm:pb-4'
         >
           {breadcrumb != null && <div>{breadcrumb}</div>}
-          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3'>
             <div
-              className={
-                props.stackActionsOnMobile
-                  ? 'min-w-0 flex-1 max-sm:basis-full'
-                  : 'min-w-0 flex-1'
-              }
+              className={cn(
+                'min-w-0 grow basis-44',
+                props.stackActionsOnMobile && 'max-sm:basis-full'
+              )}
             >
-              <h2 className='truncate text-xl leading-tight font-semibold sm:text-2xl'>
-                {title}
-              </h2>
+              <h1 className='page-title'>{title}</h1>
             </div>
             {actions != null && (
-              <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
+              <div
+                data-slot='page-actions'
+                className='flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:ms-auto [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:whitespace-normal'
+              >
                 {actions}
               </div>
             )}

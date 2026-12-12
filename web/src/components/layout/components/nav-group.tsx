@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { type ReactNode, useState, useEffect } from 'react'
+import { type ReactNode, useState, useEffect, useId } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import {
@@ -63,9 +63,17 @@ export function SidebarNavSection({
   title: string
   children: ReactNode
 }) {
+  const labelId = useId()
   return (
-    <SidebarGroup className='px-2 py-1 group-data-[collapsible=icon]:px-1.5'>
-      <SidebarGroupLabel className='text-muted-foreground/70 px-2 text-[11px] font-medium tracking-wider uppercase'>
+    <SidebarGroup
+      role='group'
+      aria-labelledby={labelId}
+      className='px-2 py-1 group-data-[collapsible=icon]:px-1.5'
+    >
+      <SidebarGroupLabel
+        id={labelId}
+        className='text-muted-foreground px-2 text-[11px] leading-tight font-medium tracking-wide uppercase'
+      >
         {title}
       </SidebarGroupLabel>
       <SidebarMenu>{children}</SidebarMenu>
@@ -129,14 +137,17 @@ function NavBadge({ children }: { children: ReactNode }) {
  */
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const active = checkIsActive(href, item)
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={checkIsActive(href, item)}
+        isActive={active}
         tooltip={item.title}
         render={
           <Link
             to={item.url}
+            aria-current={active ? 'page' : undefined}
+            activeOptions={{ exact: true }}
             preload={isMobile ? false : undefined}
             onClick={() => setOpenMobile(false)}
           />
@@ -193,12 +204,13 @@ function SidebarMenuCollapsible({
       <CollapsibleContent className='CollapsibleContent'>
         <SidebarMenuSub>
           {item.items.map((subItem) => (
-            <SidebarMenuSubItem key={subItem.title}>
+            <SidebarMenuSubItem key={subItem.url || subItem.title}>
               <SidebarMenuSubButton
                 isActive={checkIsActive(href, subItem)}
                 render={
                   <Link
                     to={subItem.url}
+                    activeOptions={{ exact: true }}
                     preload={isMobile ? false : undefined}
                     onClick={() => setOpenMobile(false)}
                   />

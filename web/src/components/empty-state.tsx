@@ -48,14 +48,14 @@ export function EmptyState(props: EmptyStateProps) {
     <FadeIn>
       <Empty
         className={cn(
-          'min-h-[300px]',
-          props.bordered && 'border',
+          'min-h-48 py-6 sm:min-h-60 sm:py-8',
+          props.bordered && 'border-rule border-y',
           props.className
         )}
       >
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Icon className='size-6' />
+            <Icon aria-hidden='true' className='size-4' />
           </EmptyMedia>
           <EmptyTitle>{props.title ?? t('No Data')}</EmptyTitle>
           {props.description != null && (

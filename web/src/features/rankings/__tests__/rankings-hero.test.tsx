@@ -27,7 +27,7 @@ describe('rankings header', () => {
     render(<RankingsHero period='week' onPeriodChange={vi.fn()} />)
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Rankings' })
-    expect(heading).toHaveClass('wrap-anywhere')
+    expect(heading).toHaveClass('page-title')
     expect(heading.closest('[data-slot=card]')).toHaveClass(
       'editorial-masthead'
     )

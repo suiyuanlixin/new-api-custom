@@ -284,7 +284,7 @@ export function ApiKeysTable() {
 
   // Fetch data with React Query
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, isError } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: [
       'keys',
       uid,
@@ -298,6 +298,7 @@ export function ApiKeysTable() {
     ],
     gcTime: teamId ? 0 : undefined,
     refetchInterval: teamId ? 30000 : false,
+    meta: { errorToast: false },
     queryFn: async () => {
       const result = shouldSearch
         ? await searchApiKeys(
@@ -384,6 +385,18 @@ export function ApiKeysTable() {
       columns={columns}
       isLoading={isLoading}
       isFetching={isFetching}
+      filtered={
+        shouldSearch || columnFilters.some((filter) => filter.id === 'status')
+      }
+      loadError={
+        isError
+          ? {
+              title: t(ERROR_MESSAGES.LOAD_FAILED),
+              onRetry: () => void refetch(),
+              showExistingData: !teamId && data !== undefined,
+            }
+          : undefined
+      }
       emptyTitle={t('No API Keys Found')}
       emptyDescription={t(
         'No API keys available. Create your first API key to get started.'

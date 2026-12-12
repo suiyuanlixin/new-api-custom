@@ -85,8 +85,9 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Activity,
           },
           {
-            title: t('Dashboard'),
+            title: t('Usage Analytics'),
             url: '/dashboard/models',
+            activeUrls: ['/dashboard/flow', '/dashboard/users'],
             icon: LayoutDashboard,
           },
           {
@@ -149,8 +150,9 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Radio,
           },
           {
-            title: t('Models'),
+            title: t('Model Catalog'),
             url: '/models/metadata',
+            activeUrls: ['/models/vendors', '/models/deployments'],
             icon: Box,
           },
           {

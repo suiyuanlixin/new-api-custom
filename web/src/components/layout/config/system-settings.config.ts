@@ -42,9 +42,7 @@ import type { NavGroup, SidebarBadges, SidebarView } from '../types'
 /**
  * Sidebar nav groups for the System Settings nested view.
  *
- * Kept as a single group because the workspace title in the sidebar
- * header already provides top-level context — the inner group label
- * scopes the items as "administration" actions.
+ * Group by task, retaining each section registry as the source of its URLs.
  */
 function getSystemSettingsNavGroups(
   t: TFunction,
@@ -52,8 +50,8 @@ function getSystemSettingsNavGroups(
 ): NavGroup[] {
   return [
     {
-      id: 'system-administration',
-      title: t('System Administration'),
+      id: 'site-content',
+      title: t('Site & Content'),
       items: [
         {
           title: t('Site & Branding'),
@@ -61,9 +59,36 @@ function getSystemSettingsNavGroups(
           items: getSiteSectionNavItems(t),
         },
         {
+          title: t('Console Content'),
+          icon: Layout,
+          items: getContentSectionNavItems(t),
+        },
+      ],
+    },
+    {
+      id: 'access-protection',
+      title: t('Access & Protection'),
+      items: [
+        {
           title: t('Authentication'),
           icon: Shield,
           items: getAuthSectionNavItems(t),
+        },
+        {
+          title: t('Security & Limits'),
+          icon: ShieldAlert,
+          items: getSecuritySectionNavItems(t),
+        },
+      ],
+    },
+    {
+      id: 'models-billing',
+      title: t('Models & Billing'),
+      items: [
+        {
+          title: t('Model Configuration'),
+          icon: Box,
+          items: getModelsSectionNavItems(t),
         },
         {
           title: t('Billing & Payment'),
@@ -73,25 +98,16 @@ function getSystemSettingsNavGroups(
             'model-pricing': badges.modelPricing,
           }),
         },
-        {
-          title: t('Models'),
-          icon: Box,
-          items: getModelsSectionNavItems(t),
-        },
+      ],
+    },
+    {
+      id: 'policies-operations',
+      title: t('Policies & Operations'),
+      items: [
         {
           title: t('Request policies'),
           icon: Route,
           items: getPolicySectionNavItems(t),
-        },
-        {
-          title: t('Security & Limits'),
-          icon: ShieldAlert,
-          items: getSecuritySectionNavItems(t),
-        },
-        {
-          title: t('Console Content'),
-          icon: Layout,
-          items: getContentSectionNavItems(t),
         },
         {
           title: t('Operations'),
@@ -106,16 +122,14 @@ function getSystemSettingsNavGroups(
 /**
  * Nested sidebar view for `/system-settings/*`.
  *
- * Activates the Vercel / Cloudflare-style drill-in sidebar:
- * the root navigation is replaced by the system administration
- * groups, with a "Back to Dashboard" affordance in the header.
+ * Replaces root navigation with the contextual settings groups.
  */
 export const SYSTEM_SETTINGS_VIEW: SidebarView = {
   id: 'system-settings',
   pathPattern: /^\/system-settings(\/|$)/,
   parent: {
     to: '/dashboard/overview',
-    label: 'Back to Dashboard',
+    label: 'Back to Console',
   },
   getNavGroups: getSystemSettingsNavGroups,
 }

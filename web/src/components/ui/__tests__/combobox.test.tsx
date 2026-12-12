@@ -49,6 +49,20 @@ function Fixture() {
 }
 
 describe('searchable single selection', () => {
+  it('composes the disclosure with a native button and opens the list on activation', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      render(<Fixture />)
+      const trigger = screen.getByRole('button', { name: 'Provider' })
+      expect(trigger.tagName).toBe('BUTTON')
+      await userEvent.setup().click(trigger)
+      expect(screen.getByRole('listbox')).toBeVisible()
+      expect(error.mock.calls.flat().join(' ')).not.toContain('nativeButton')
+    } finally {
+      error.mockRestore()
+    }
+  })
+
   it.each(['dialog', 'sheet'] as const)(
     'keeps the options closed when a %s autofocuses the input, then opens on click',
     async (container) => {

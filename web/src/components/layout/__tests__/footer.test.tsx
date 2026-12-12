@@ -78,6 +78,9 @@ it('combines the configured year and system name with one original project attri
   const footer = await renderFooter('OmniRouter', '2024')
 
   const link = footer.getByRole('link', { name: 'New API' })
+  expect(screen.getByRole('contentinfo').firstElementChild).toHaveClass(
+    'page-gutter'
+  )
   expect(link).toHaveAttribute('href', 'https://github.com/QuantumNous/new-api')
   expect(link.parentElement).toHaveTextContent(
     /^© 2024 OmniRouter & New API 版权所有，由项目贡献者设计与开发。$/

@@ -131,10 +131,7 @@ export function DocsContent() {
           <span aria-hidden='true'>/</span>
           <span>{current.group}</span>
         </div>
-        <h1
-          id='docs-title'
-          className='text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl'
-        >
+        <h1 id='docs-title' className='page-title text-3xl sm:text-4xl'>
           {current.title}
         </h1>
       </header>

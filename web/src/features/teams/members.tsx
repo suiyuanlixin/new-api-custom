@@ -400,6 +400,10 @@ export function TeamMembers({
     <SectionPageLayout stackActionsOnMobile>
       <SectionPageLayout.Title>{t('Team members')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
+        <Button size='sm' onClick={() => setInviting(true)}>
+          <Plus aria-hidden='true' />
+          {t('Invite members')}
+        </Button>
         <CopyButton
           size='sm'
           variant='outline'
@@ -416,10 +420,6 @@ export function TeamMembers({
         >
           {t('Copy invite link')}
         </CopyButton>
-        <Button size='sm' onClick={() => setInviting(true)}>
-          <Plus />
-          {t('Invite members')}
-        </Button>
         {team.link_expiry > Date.now() / 1000 && (
           <DataTableRowActionMenu ariaLabel={t('More actions')}>
             <DropdownMenuItem

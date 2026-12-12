@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 import { SearchBar } from './search-bar'
 
@@ -80,11 +81,17 @@ export function PricingHeader(props: PricingHeaderProps) {
     <header aria-busy={props.loading || undefined} className='mb-4'>
       <Card
         data-card-hover='false'
-        className='editorial-masthead gap-0 py-4 sm:py-5'
+        className='editorial-masthead border-b-rule gap-0 border-b py-4 sm:py-5'
       >
-        <div className='grid min-w-0 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-8'>
+        <div
+          className={cn(
+            'grid min-w-0 items-center gap-5 lg:gap-8',
+            actions != null &&
+              'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
+          )}
+        >
           <div className='min-w-0 space-y-3'>
-            <h1 className='text-3xl leading-tight font-semibold wrap-anywhere sm:text-4xl'>
+            <h1 className='page-title text-3xl sm:text-4xl'>
               {props.title ?? t('Model Square')}
             </h1>
             <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
@@ -94,7 +101,9 @@ export function PricingHeader(props: PricingHeaderProps) {
                 )}
             </p>
           </div>
-          <div className='min-w-0 space-y-3'>{actions}</div>
+          {actions != null && (
+            <div className='min-w-0 space-y-3'>{actions}</div>
+          )}
         </div>
       </Card>
     </header>

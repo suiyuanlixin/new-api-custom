@@ -193,16 +193,17 @@ it.each([
       name: title,
       level: 1,
     })
-    const frame = heading.closest('.mx-auto')
-    expect(frame).toHaveClass('px-4', 'md:px-6')
-    expect(frame).not.toHaveClass('sm:px-6')
+    const frame = screen.getByRole('main')
+    expect(frame).toContainElement(heading)
+    expect(frame).toHaveClass('page-gutter')
   }
 )
 
 it('keeps the model square mobile gutter unchanged from loading to ready', async () => {
   const { pricing, finishPricing, loaded } = await renderPage('/pricing/', true)
   const skeleton = await screen.findByRole('status', { name: 'Loading...' })
-  expect(skeleton.parentElement).toHaveClass('px-4', 'md:px-6')
+  const main = screen.getByRole('main')
+  expect(skeleton.parentElement).toBe(main)
   await act(async () => {
     finishPricing(pricing)
     await loaded
@@ -211,19 +212,27 @@ it('keeps the model square mobile gutter unchanged from loading to ready', async
     name: 'Model Square',
     level: 1,
   })
-  expect(heading.closest('.mx-auto')).toHaveClass('px-4', 'md:px-6')
+  expect(heading.closest('main')).toBe(main)
+  expect(main).toHaveClass('page-gutter')
 })
 
 it('keeps the documentation frame full width on phones', async () => {
   await renderPage('/docs')
-  expect(screen.getByRole('main')).toHaveClass('px-4', 'max-md:max-w-none')
+  expect(screen.getByRole('main')).toHaveClass(
+    'page-gutter',
+    'max-md:max-w-none'
+  )
 })
 
 it.each(['/about', '/profile', '/pricing/example-model/'])(
   'avoids a second mobile gutter around the built-in content on %s',
   async (path) => {
     await renderPage(path)
-    const content = screen.getByRole('main').firstElementChild
+    const frame =
+      path === '/profile'
+        ? document.querySelector('[data-slot=console-page]')
+        : screen.getByRole('main')
+    const content = frame?.firstElementChild
     expect(content).toHaveClass('px-0')
     expect(content).not.toHaveClass('sm:px-4', 'sm:px-6')
   }

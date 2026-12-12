@@ -121,7 +121,7 @@ export function ChannelStatus() {
   ]
 
   return (
-    <main className='min-w-0'>
+    <div className='min-w-0'>
       <PricingHeader
         title={t('Channel status')}
         description={t(
@@ -275,6 +275,6 @@ export function ChannelStatus() {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

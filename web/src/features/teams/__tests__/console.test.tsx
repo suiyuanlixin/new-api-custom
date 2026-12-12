@@ -219,20 +219,19 @@ async function consoleFixture(
   )
   return { client, get, info, router, resolveMembership }
 }
-it('uses the original overview and team data; keeps General, Team and Admin separate', async () => {
+it('groups team members with team settings without adding site administration links', async () => {
   const { get } = await consoleFixture('overview')
   expect(await screen.findByText('Usage at a glance')).toBeVisible()
   expect(await screen.findByText('7', { exact: true })).toBeInTheDocument()
   const nav = screen.getByRole('navigation', { name: 'workspace navigation' })
-  expect(within(nav).getByRole('group', { name: 'General' })).toHaveTextContent(
-    'API Keys'
-  )
-  expect(within(nav).getByRole('group', { name: 'Team' })).toHaveTextContent(
-    'Wallet'
-  )
-  expect(within(nav).getByRole('group', { name: 'Admin' })).toHaveTextContent(
-    'Team members'
-  )
+  expect(
+    within(nav).getByRole('group', { name: 'Workbench' })
+  ).toHaveTextContent('API Keys')
+  const team = within(nav).getByRole('group', { name: 'Team' })
+  expect(team).toHaveTextContent('Wallet')
+  expect(team).toHaveTextContent('Team members')
+  expect(within(nav).queryByText('System Settings')).toBeNull()
+  expect(within(nav).queryByRole('group', { name: 'Admin' })).toBeNull()
   expect(within(nav).queryByText('Playground')).toBeNull()
   expect(within(nav).queryByText('Audit Logs')).toBeNull()
   expect(screen.getByRole('heading', { name: 'Overview' })).toBeVisible()

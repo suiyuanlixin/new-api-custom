@@ -254,7 +254,13 @@ export function useModelsColumns(
             expandable
             max={1}
             items={parseModelTags(row.original.tags ?? '').map((tag) => (
-              <StatusBadge key={tag} label={tag} variant='neutral' size='sm' />
+              <StatusBadge
+                key={tag}
+                label={tag}
+                variant='neutral'
+                size='sm'
+                copyable
+              />
             ))}
           />
         ),
@@ -350,6 +356,7 @@ export function useModelsColumns(
                 <StatusBadge
                   key={endpoint}
                   label={endpoint}
+                  copyable
                   variant='neutral'
                 />
               )

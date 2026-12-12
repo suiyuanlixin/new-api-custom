@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,6 +38,75 @@ import { useSidebarData } from './use-sidebar-data'
 
 /** Sentinel key used for the root navigation in animation `key=` props */
 const ROOT_VIEW_KEY = '__root'
+
+// Reorganize already-visible entries without changing the persisted sidebar
+// modules, role checks, or personal-to-team route mapping.
+function groupWorkspaceNavigation(
+  groups: NavGroup[],
+  t: TFunction
+): NavGroup[] {
+  const byId = new Map(groups.map((group) => [group.id, group]))
+  const general = byId.get('general')?.items ?? []
+  const workbench: NavGroup = {
+    id: 'workbench',
+    title: t('Workbench'),
+    items: [],
+  }
+  const logs: NavGroup = { id: 'logs', title: t('Logs'), items: [] }
+  for (const item of general) {
+    const url = item.url
+    const isLog =
+      typeof url === 'string' &&
+      (url.startsWith('/usage-logs/') ||
+        /^\/teams\/\d+\/(logs|audit|tasks)$/.test(url))
+    if (isLog) logs.items.push(item)
+    else workbench.items.push(item)
+  }
+
+  const chat = byId.get('chat')
+  const account = byId.get('personal')
+  const gateway: NavGroup = {
+    id: 'gateway',
+    title: t('Gateway Management'),
+    items: [],
+  }
+  const operations: NavGroup = {
+    id: 'user-operations',
+    title: t('Users & Operations'),
+    items: [],
+  }
+  const system: NavGroup = {
+    id: 'system-management',
+    title: t('System Management'),
+    items: [],
+  }
+  for (const item of byId.get('admin')?.items ?? []) {
+    switch (item.url) {
+      case '/channels':
+      case '/models/metadata':
+      case '/task-plugins':
+      case '/request-processing':
+        gateway.items.push(item)
+        break
+      case '/system-info':
+      case '/system-settings/site':
+        system.items.push(item)
+        break
+      default:
+        operations.items.push(item)
+    }
+  }
+
+  return [
+    workbench,
+    logs,
+    ...(chat ? [{ ...chat, title: t('AI Tools') }] : []),
+    ...(account ? [account] : []),
+    gateway,
+    operations,
+    system,
+  ].filter((group) => group.items.length > 0)
+}
 
 /**
  * Resolve the active sidebar view for the current location.
@@ -82,7 +152,6 @@ export function useSidebarView(): ResolvedSidebarView {
     const groups = configFilteredRoot
       .map((group) => ({
         ...group,
-        title: group.id === 'personal' ? t('Team') : group.title,
         items: group.items.flatMap((item) => {
           const section = Object.keys(teamPages).find(
             (key) => teamPages[key] === item.url
@@ -115,7 +184,27 @@ export function useSidebarView(): ResolvedSidebarView {
         }),
       }))
       .filter((group) => group.items.length)
-    return { key: `team-${teamId}`, view: null, navGroups: groups }
+    const team: NavGroup = {
+      id: 'personal',
+      title: t('Team'),
+      items: [
+        ...(groups.find((group) => group.id === 'personal')?.items ?? []),
+        ...(groups.find((group) => group.id === 'admin')?.items ?? []),
+      ],
+    }
+    return {
+      key: `team-${teamId}`,
+      view: null,
+      navGroups: groupWorkspaceNavigation(
+        [
+          ...groups.filter(
+            (group) => group.id !== 'personal' && group.id !== 'admin'
+          ),
+          team,
+        ],
+        t
+      ),
+    }
   }
   const view = resolveSidebarView(pathname)
 
@@ -130,6 +219,6 @@ export function useSidebarView(): ResolvedSidebarView {
   return {
     key: ROOT_VIEW_KEY,
     view: null,
-    navGroups: rootNavGroups,
+    navGroups: groupWorkspaceNavigation(rootNavGroups, t),
   }
 }

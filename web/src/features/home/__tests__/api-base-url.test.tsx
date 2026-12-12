@@ -48,9 +48,10 @@ async function renderHero(status: StatusData = {}) {
   )
 }
 
-it('keeps the labelled base URL and its copy action in the leading column with the hero heading', async () => {
+it('keeps the hero heading and base URL in the lower leading column', async () => {
   await renderHero()
   const column = screen.getByRole('heading', { level: 1 }).parentElement
+  expect(column?.closest('section')).toHaveClass('items-end')
   expect(column).toHaveClass('flex-col', 'items-start')
   expect(column).toContainElement(screen.getByRole('term'))
   const address = screen.getByRole('definition')
@@ -58,6 +59,25 @@ it('keeps the labelled base URL and its copy action in the leading column with t
   expect(within(address).getByRole('code')).toBeVisible()
   expect(
     within(address).getByRole('button', { name: 'Copy to clipboard' })
+  ).toBeVisible()
+})
+
+it('exposes the hero navigation as links and keeps copy as an action', async () => {
+  await renderHero()
+  expect(screen.getByRole('link', { name: 'Get Started' })).toHaveAttribute(
+    'href',
+    '/sign-up'
+  )
+  expect(screen.getByRole('link', { name: 'View Pricing' })).toHaveAttribute(
+    'href',
+    '/pricing'
+  )
+  expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute(
+    'href',
+    '/docs'
+  )
+  expect(
+    screen.getByRole('button', { name: 'Copy to clipboard' })
   ).toBeVisible()
 })
 

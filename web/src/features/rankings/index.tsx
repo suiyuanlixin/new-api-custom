@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -45,7 +46,7 @@ export function Rankings() {
     ? (search.period as RankingPeriod)
     : 'week'
 
-  const rankingsQuery = useRankings(period)
+  const rankingsQuery = useRankings(period, { errorToast: false })
   const snapshot = rankingsQuery.data?.data
 
   const handlePeriodChange = (next: RankingPeriod) => {
@@ -56,19 +57,17 @@ export function Rankings() {
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
+    <PublicLayout mainClassName='max-w-7xl pb-10 sm:pb-12'>
       <div className='relative'>
-        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 pb-10 sm:pb-12 md:px-6 xl:px-8'>
+        <PageTransition className='flex min-w-0 flex-col gap-4'>
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
           {rankingsQuery.isLoading && <RankingsLoading />}
           {!rankingsQuery.isLoading && !snapshot && (
-            <RankingsError
-              message={
-                rankingsQuery.error instanceof Error
-                  ? rankingsQuery.error.message
-                  : t('Unable to load rankings data')
-              }
+            <ErrorState
+              title={t('Unable to load rankings')}
+              onRetry={() => void rankingsQuery.refetch()}
+              retrying={rankingsQuery.isFetching}
             />
           )}
           {!rankingsQuery.isLoading && snapshot && (
@@ -103,20 +102,6 @@ function RankingsLoading() {
       <Skeleton className='h-[420px] w-full rounded-none' />
       <Skeleton className='h-[360px] w-full rounded-none' />
       <Skeleton className='h-[180px] w-full rounded-none' />
-    </div>
-  )
-}
-
-function RankingsError(props: { message: string }) {
-  const { t } = useTranslation()
-  return (
-    <div className='editorial-section px-6 py-12 text-center'>
-      <h2 className='text-foreground text-base font-semibold'>
-        {t('Unable to load rankings')}
-      </h2>
-      <p className='text-muted-foreground mx-auto mt-2 max-w-md text-sm'>
-        {props.message}
-      </p>
     </div>
   )
 }

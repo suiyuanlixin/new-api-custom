@@ -1103,11 +1103,13 @@ export function useChannelsColumns(
                 <StatusBadge
                   key={model}
                   label={model}
+                  copyable
                   autoColor={model}
                   size='sm'
                   className='font-mono'
                 />
               ))}
+              expandable
             />
           )
         },
@@ -1162,6 +1164,7 @@ export function useChannelsColumns(
           return (
             <StatusBadge
               label={tag}
+              copyable
               autoColor={tag}
               size='sm'
               className='-ml-1.5'

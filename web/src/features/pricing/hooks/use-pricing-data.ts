@@ -47,18 +47,21 @@ export function useModelPerformance(modelName: string) {
 
 export function usePricingData(
   enabled = true,
-  options: { errorRedirect?: boolean } = {}
+  options: { errorRedirect?: boolean; errorToast?: boolean } = {}
 ) {
   const { status } = useStatus()
   const viewer = usePricingViewerScope()
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['pricing', ...viewer],
     queryFn: async ({ signal }) =>
       requireServerSuccess(await getPricing(signal)),
     staleTime: 5 * 60 * 1000,
     enabled,
-    meta: { errorRedirect: options.errorRedirect },
+    meta: {
+      errorRedirect: options.errorRedirect,
+      errorToast: options.errorToast,
+    },
   })
 
   // Ensure rates never reach zero to prevent division errors
@@ -116,6 +119,8 @@ export function usePricingData(
     autoGroups: data?.auto_groups ?? [],
     modelOrder: data?.model_order,
     isLoading,
+    isFetching,
+    hasData: data !== undefined,
     error,
     refetch,
     priceRate,

@@ -90,8 +90,8 @@ export function ModelComparison() {
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
-      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pb-8 sm:pb-10 md:px-6 xl:px-8'>
+    <PublicLayout frame='wide'>
+      <PageTransition className='min-w-0'>
         <PricingHeader
           title={t('Model comparison')}
           description={t(
@@ -109,7 +109,7 @@ export function ModelComparison() {
             </Button>
           </div>
         </PricingHeader>
-        <main className='space-y-4'>
+        <div className='space-y-4'>
           {data.isLoading && <LoadingState />}
           {!data.isLoading && data.error && (
             <ErrorState
@@ -339,7 +339,7 @@ export function ModelComparison() {
               )}
             </>
           )}
-        </main>
+        </div>
       </PageTransition>
     </PublicLayout>
   )

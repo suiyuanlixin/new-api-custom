@@ -37,8 +37,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 /* eslint-disable react-refresh/only-export-components */
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
 import { colorToBgClass, colorToTextClass, stringToColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
@@ -63,7 +65,7 @@ export const textColorMap = {
 export type StatusVariant = keyof typeof dotColorMap
 
 /** Controls the visual style of the badge.
- * - `badge`    — default pill with background and padding (default)
+ * - `badge`    — default pill with padding
  * - `text`     — plain text, no background or padding, only color
  * - `underline`— plain text with a bottom border underline
  */
@@ -87,7 +89,7 @@ const textSizeMap = {
 } as const
 
 export interface StatusBadgeProps extends Omit<
-  React.HTMLAttributes<HTMLSpanElement>,
+  React.HTMLAttributes<HTMLElement>,
   'children'
 > {
   label?: string
@@ -98,6 +100,7 @@ export interface StatusBadgeProps extends Omit<
   showDot?: boolean
   variant?: StatusVariant | null
   size?: 'sm' | 'md' | 'lg' | null
+  /** Opt in to copying the label; a supplied copyText also opts in by default. */
   copyable?: boolean
   copyText?: string
   autoColor?: string
@@ -113,29 +116,23 @@ export function StatusBadge({
   size = 'sm',
   pulse = false,
   showDot = false,
-  copyable = true,
   copyText,
+  copyable = copyText !== undefined,
   autoColor,
   type: typeProp,
   className,
   onClick,
+  title = label,
+  'aria-label': ariaLabel,
   ...props
 }: StatusBadgeProps) {
-  const { copyToClipboard } = useCopyToClipboard()
+  const { t } = useTranslation()
   const contextType = React.useContext(StatusBadgeTypeContext)
   const type = typeProp ?? contextType
 
   const computedVariant: StatusVariant = autoColor
     ? stringToColor(autoColor)
     : (variant ?? 'neutral')
-
-  const handleClick = (e: React.MouseEvent<HTMLSpanElement>) => {
-    if (copyable) {
-      e.stopPropagation()
-      copyToClipboard(copyText || label || '')
-    }
-    onClick?.(e)
-  }
 
   const content =
     children ??
@@ -144,31 +141,20 @@ export function StatusBadge({
     ) : null)
 
   const isBadge = type === 'badge'
-  const title = copyable
-    ? `Click to copy: ${copyText || label || ''}`
-    : label || undefined
-
-  return (
-    <span
-      data-slot='status-badge'
-      className={cn(
-        'inline-flex w-fit max-w-full min-w-0 shrink items-center font-medium tracking-normal whitespace-nowrap transition-colors',
-        isBadge
-          ? cn('rounded-full', sizeMap[size ?? 'sm'])
-          : cn(
-              textSizeMap[size ?? 'sm'],
-              type === 'underline' && 'border-b border-current pb-px'
-            ),
-        textColorMap[computedVariant],
-        pulse && 'animate-pulse',
-        copyable &&
-          'cursor-copy hover:brightness-95 active:scale-95 dark:hover:brightness-110',
-        className
-      )}
-      onClick={handleClick}
-      title={title}
-      {...props}
-    >
+  const appearance = cn(
+    'inline-flex w-fit max-w-full min-w-0 shrink items-center font-medium tracking-normal whitespace-nowrap',
+    isBadge
+      ? sizeMap[size ?? 'sm']
+      : cn(
+          textSizeMap[size ?? 'sm'],
+          type === 'underline' && 'border-b border-current pb-px'
+        ),
+    textColorMap[computedVariant],
+    pulse && 'motion-safe:animate-pulse',
+    className
+  )
+  const marker = (
+    <>
       {showDot && (
         <span
           className={cn(
@@ -178,8 +164,72 @@ export function StatusBadge({
           aria-hidden='true'
         />
       )}
-      {Icon && <Icon className='size-3.5 shrink-0' />}
+      {Icon && <Icon aria-hidden='true' className='size-3.5 shrink-0' />}
       {content}
+    </>
+  )
+
+  const value = copyText ?? label
+  const shape = isBadge ? 'marker' : 'flush'
+  const actionClass = cn(
+    'justify-start transition-colors',
+    appearance,
+    'min-h-6',
+    !isBadge && 'px-0'
+  )
+  if (copyable && value) {
+    const copyLabel =
+      ariaLabel ??
+      (label ? t('Copy {{label}}', { label }) : t('Copy to clipboard'))
+    return (
+      <CopyButton
+        {...props}
+        data-slot='status-badge'
+        value={value}
+        shape={shape}
+        size='xs'
+        iconClassName='size-3'
+        className={actionClass}
+        title={copyLabel}
+        aria-label={copyLabel}
+        onClick={(event) => {
+          event.stopPropagation()
+          onClick?.(event)
+        }}
+      >
+        {marker}
+      </CopyButton>
+    )
+  }
+
+  if (onClick) {
+    return (
+      <Button
+        {...props}
+        type='button'
+        data-slot='status-badge'
+        variant='ghost'
+        shape={shape}
+        size='xs'
+        className={actionClass}
+        title={title}
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {marker}
+      </Button>
+    )
+  }
+
+  return (
+    <span
+      {...props}
+      data-slot='status-badge'
+      className={cn(isBadge && 'rounded-full', appearance)}
+      aria-label={ariaLabel}
+      title={title}
+    >
+      {marker}
     </span>
   )
 }

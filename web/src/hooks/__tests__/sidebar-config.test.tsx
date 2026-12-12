@@ -175,6 +175,15 @@ describe('audit log sidebar entry', () => {
     expect(selected.map((item) => item.title)).toEqual(['Audit Logs'])
   })
 
+  it('keeps the analytics entry active from a trailing-slash report bookmark', () => {
+    const { result } = sidebarFor()
+    const items = result.current.flatMap((group) => group.items)
+    const selected = items.filter((item) =>
+      checkIsActive('/dashboard/flow/?period=week#details', item)
+    )
+    expect(selected.map((item) => item.title)).toEqual(['Usage Analytics'])
+  })
+
   it.each([
     [{ console: { enabled: true, audit: false } }, undefined],
     [{ console: { enabled: false } }, { console: { audit: true } }],

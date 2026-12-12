@@ -203,13 +203,18 @@ async function renderConsole(
     path: '/profile',
     component: () => <p>Profile content</p>,
   })
+  const flow = createRoute({
+    getParentRoute: () => root,
+    path: '/dashboard/flow',
+    component: () => <p>Flow analytics content</p>,
+  })
   const settings = createRoute({
     getParentRoute: () => root,
     path: '/system-settings',
     component: () => <p>Settings content</p>,
   })
   const router = createRouter({
-    routeTree: root.addChildren([keys, profile, settings]),
+    routeTree: root.addChildren([keys, profile, settings, flow]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   await router.load()
@@ -222,13 +227,43 @@ async function renderConsole(
       </DirectionProvider>
     </QueryClientProvider>
   )
-  await screen.findByText(
-    initialPath === '/system-settings'
-      ? 'Settings content'
-      : 'Key management content'
-  )
+  const content: Record<string, string> = {
+    '/system-settings': 'Settings content',
+    '/dashboard/flow': 'Flow analytics content',
+  }
+  await screen.findByText(content[initialPath] ?? 'Key management content')
   return router
 }
+
+it('marks the analytics entry as current when opening a flow report directly', async () => {
+  mockMobileViewport(1280)
+  await renderConsole(false, false, '/dashboard/flow')
+  const nav = screen.getByRole('navigation', { name: 'Console' })
+  const workbench = within(nav).getByRole('group', { name: 'Workbench' })
+  expect(
+    within(workbench).getByRole('link', { name: 'Usage Analytics' })
+  ).toHaveAttribute('aria-current', 'page')
+  expect(
+    within(workbench).getByRole('link', { name: 'Overview' })
+  ).not.toHaveAttribute('aria-current')
+})
+
+it('omits empty management groups for non-admin accounts', async () => {
+  mockMobileViewport(1280)
+  useAuthStore.getState().auth.setUser({ id: 2, username: 'member', role: 1 })
+  await renderConsole()
+  const nav = screen.getByRole('navigation', { name: 'Console' })
+  expect(within(nav).getByRole('group', { name: 'Logs' })).toBeVisible()
+  expect(
+    within(nav).queryByRole('group', { name: 'Gateway Management' })
+  ).toBeNull()
+  expect(
+    within(nav).queryByRole('group', { name: 'Users & Operations' })
+  ).toBeNull()
+  expect(
+    within(nav).queryByRole('group', { name: 'System Management' })
+  ).toBeNull()
+})
 
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {
   await renderConsole()
@@ -363,7 +398,7 @@ it.each([false, true])(
   async (fixedContent) => {
     await renderConsole(false, fixedContent)
     const title = screen.getByRole('heading', { name: 'API Keys' })
-    const page = title.closest('main')
+    const page = title.closest('[data-slot=console-page]')
     const body = screen.getByText('Key management content').parentElement
     expect(page).not.toHaveClass('overflow-hidden')
     expect(page).not.toHaveClass('overflow-auto')
@@ -397,14 +432,16 @@ it('keeps a fixed table page above the screen bottom as the page scrolls and res
   const originalBounds = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
-      if (this.tagName === 'MAIN') {
+      if (this.dataset.slot === 'console-page') {
         return new DOMRect(0, pageTop, 1200, 0)
       }
       return originalBounds.call(this)
     }
   )
   await renderConsole(false, true)
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest('[data-slot=console-page]')
   const workspace = document.querySelector<HTMLElement>(
     '[data-slot=console-workspace]'
   )
@@ -427,7 +464,9 @@ it('keeps a fixed table page above the screen bottom as the page scrolls and res
 
 it('lets ordinary content pages grow naturally without a fixed table height', async () => {
   await renderConsole()
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest<HTMLElement>('[data-slot=console-page]')
   expect(page?.style.height).toBe('')
 })
 
@@ -441,16 +480,23 @@ it('fits the table page to the visible area when the mobile keyboard changes the
   const originalBounds = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
-      if (this.tagName === 'MAIN') return new DOMRect(0, 260, 358, 0)
+      if (this.dataset.slot === 'console-page') {
+        return new DOMRect(0, 260, 358, 0)
+      }
       return originalBounds.call(this)
     }
   )
   await renderConsole(false, true)
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest('[data-slot=console-page]')
   expect(page).toHaveStyle({ height: '260px' })
   viewport.height = 700
   viewport.dispatchEvent(new Event('resize'))
   await waitFor(() => expect(page).toHaveStyle({ height: '460px' }))
+  viewport.height = 280
+  viewport.dispatchEvent(new Event('resize'))
+  await waitFor(() => expect(page).toHaveStyle({ height: '144px' }))
 })
 
 it('keeps the public navigation aligned on restored scroll and when returning to the top', async () => {
@@ -612,16 +658,17 @@ it('uses a centered content frame and inline floating sidebar despite old layout
   expect(workspace).toHaveClass(
     'mx-auto',
     'max-w-[1800px]',
-    'md:px-6',
-    'xl:px-8',
+    'page-gutter',
     'justify-center',
     'pt-(--page-top)',
     'gap-4'
   )
   const title = screen.getByRole('heading', { name: 'API Keys' })
   const masthead = title.closest('[data-slot=page-masthead]')
-  expect(masthead).toBe(title.closest('main')?.firstElementChild)
-  expect(masthead).toHaveClass('editorial-masthead', 'mb-4')
+  expect(masthead).toBe(
+    title.closest('[data-slot=console-page]')?.firstElementChild
+  )
+  expect(masthead).toHaveClass('editorial-masthead')
   expect(masthead?.closest('[data-slot=card]')).toBeNull()
   const sidebar = document.querySelector('[data-slot=sidebar-container]')
   expect(sidebar).toHaveAttribute('data-position', 'inline')
@@ -683,13 +730,15 @@ it.each([390, 720])(
       card?.parentElement?.querySelectorAll('[data-slot=card]')
     ).toHaveLength(1)
     expect(document.querySelector('[data-slot=console-workspace]')).toHaveClass(
-      'px-4'
+      'page-gutter'
     )
     expect(
       document.querySelector('[data-slot=console-workspace]')
     ).not.toHaveClass('sm:px-5')
     const title = screen.getByRole('heading', { name: 'API Keys' })
-    expect(title.closest('main')?.firstElementChild).toHaveClass('px-0')
+    expect(
+      title.closest('[data-slot=console-page]')?.firstElementChild
+    ).toHaveClass('px-0')
     expect(
       screen.getByText('Key management content').parentElement
     ).toHaveClass('px-0')
@@ -724,12 +773,27 @@ it('closes the mobile directory when resized to a desktop sidebar', async () => 
 it('keeps the public page full width with the console top offset and mobile gutter', async () => {
   mockMobileViewport(720)
   await renderConsole(true)
-  const publicMain = screen
-    .getByText('Key management content')
-    .closest('main')?.parentElement
-  expect(publicMain).toHaveClass('px-4', 'max-md:max-w-none')
+  const publicMain = screen.getByRole('main')
+  expect(publicMain).toContainElement(
+    screen.getByText('Key management content')
+  )
+  expect(publicMain).toHaveClass('page-gutter', 'max-md:max-w-none')
   expect(publicMain?.parentElement).toHaveClass('pt-(--page-top)')
 })
+
+it.each([true, false])(
+  'offers one keyboard skip target with public=%s',
+  async (publicPage) => {
+    await renderConsole(publicPage)
+    const main = screen.getByRole('main')
+    const skip = screen.getByRole('link', { name: 'Skip to Main' })
+    const user = userEvent.setup()
+    await user.tab()
+    expect(skip).toHaveFocus()
+    expect(skip).toHaveAttribute('href', `#${main.id}`)
+    expect(main).toHaveAttribute('tabindex', '-1')
+  }
+)
 
 it('keeps closed mobile navigation out of the tab order and releases the page on desktop', async () => {
   const resize = mockMobileViewport()

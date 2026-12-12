@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, Copy } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -31,22 +31,19 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
-interface CopyButtonProps {
+type CopyButtonProps = Omit<
+  ComponentProps<typeof Button>,
+  'value' | 'type' | 'render' | 'nativeButton' | 'variant'
+> & {
   value: string | (() => Promise<string>)
-  disabled?: boolean
-  children?: ReactNode
-  className?: string
   iconClassName?: string
   variant?: 'ghost' | 'outline' | 'default' | 'secondary' | 'destructive'
-  size?: 'default' | 'sm' | 'lg' | 'icon'
   tooltip?: string
   successTooltip?: string
-  'aria-label'?: string
 }
 
 export function CopyButton({
   value,
-  disabled,
   children,
   className,
   iconClassName,
@@ -55,6 +52,8 @@ export function CopyButton({
   tooltip,
   successTooltip,
   'aria-label': ariaLabel,
+  onClick,
+  ...props
 }: CopyButtonProps) {
   const { t } = useTranslation()
   const {
@@ -70,11 +69,14 @@ export function CopyButton({
 
   const button = (
     <Button
+      {...props}
+      type='button'
       variant={variant}
       size={size}
       className={cn('shrink-0', className)}
-      disabled={disabled}
-      onClick={async () => {
+      onClick={async (event) => {
+        onClick?.(event)
+        if (event.defaultPrevented) return
         try {
           if (
             !(await copyToClipboard(
@@ -90,9 +92,12 @@ export function CopyButton({
       aria-label={isCopied ? copiedAriaLabel : resolvedAriaLabel}
     >
       {isCopied ? (
-        <Check className={cn('text-success', iconClassName)} />
+        <Check
+          aria-hidden='true'
+          className={cn('text-success', iconClassName)}
+        />
       ) : (
-        <Copy className={cn(iconClassName)} />
+        <Copy aria-hidden='true' className={iconClassName} />
       )}
       {children}
     </Button>

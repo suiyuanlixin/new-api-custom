@@ -123,7 +123,11 @@ export function AppSidebar() {
       <Card data-card-hover='false' className='min-h-0 gap-0 py-2'>
         <WorkspaceSwitcher compact={compact} />
         {view && <SidebarViewHeader view={view} />}
-        <SidebarContent className='hover-scrollbar gap-0 py-0'>
+        <SidebarContent
+          role='navigation'
+          aria-label={t('Console')}
+          className='hover-scrollbar gap-0 py-0'
+        >
           <AnimatePresence mode='wait' initial={false}>
             <motion.div
               key={key}

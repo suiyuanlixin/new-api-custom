@@ -232,6 +232,7 @@ export function BillingHistoryDialog({
                             {isAdmin && !!record.team_id && (
                               <StatusBadge
                                 label={`${t('Team')}: #${record.team_id}`}
+                                copyText={String(record.team_id)}
                                 variant='neutral'
                                 size='sm'
                               />

@@ -18,13 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { cn } from '@/lib/utils'
 
-type MainProps = React.ComponentProps<'main'> & {
+type MainProps = React.ComponentProps<'div'> & {
   fluid?: boolean
 }
 
 export function Main({ className, fluid = true, ...props }: MainProps) {
   return (
-    <main
+    <div
+      data-slot='console-page'
       className={cn(
         'flex min-h-0 min-w-0 flex-1 flex-col',
         !fluid &&

@@ -28,9 +28,7 @@ export function Otp() {
     <AuthLayout>
       <div className='w-full space-y-8'>
         <div className='space-y-3'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Security verification')}
-          </h2>
+          <h1 className='page-title'>{t('Security verification')}</h1>
           <p className='text-muted-foreground text-left text-sm sm:text-base'>
             {t('Verify your identity to finish signing in.')}
           </p>

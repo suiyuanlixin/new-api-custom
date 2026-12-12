@@ -39,13 +39,11 @@ function urlToString(url: LinkProps['to'] | (string & {})): string | null {
 }
 
 /**
- * Normalize URL by removing query parameters and trailing slashes
+ * Normalize a navigation path by removing the query, fragment and trailing slash.
  */
 export function normalizeHref(href: string): string {
-  const withoutQuery = href.split('?')[0]
-  return withoutQuery.length > 1
-    ? withoutQuery.replace(/\/+$/, '')
-    : withoutQuery
+  const pathname = href.split(/[?#]/, 1)[0]
+  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
 }
 
 /**
@@ -59,9 +57,14 @@ export function checkIsActive(
   item: NavItem,
   mainNav = false
 ): boolean {
-  const hrefWithoutQuery = href.split('?')[0]
+  const pathname = normalizeHref(href)
 
-  if (item.activeUrls?.some((url) => urlToString(url) === hrefWithoutQuery)) {
+  if (
+    item.activeUrls?.some((url) => {
+      const target = urlToString(url)
+      return target !== null && normalizeHref(target) === pathname
+    })
+  ) {
     return true
   }
 
@@ -77,9 +80,9 @@ export function checkIsActive(
         const subItemUrl = urlToString(i.url)
         if (!subItemUrl) return false
         if (href === subItemUrl) return true
-        const subItemUrlWithoutQuery = subItemUrl.split('?')[0]
+        const subItemPathname = normalizeHref(subItemUrl)
         const subItemUrlHasQuery = subItemUrl.includes('?')
-        if (subItemUrlWithoutQuery === hrefWithoutQuery) {
+        if (subItemPathname === pathname) {
           // If sub-item URL has no query params, pathname match is enough (href may have query params)
           if (!subItemUrlHasQuery) return true
           // If sub-item URL has query params, they must match exactly
@@ -87,8 +90,9 @@ export function checkIsActive(
         }
         return false
       })
-    )
+    ) {
       return true
+    }
   }
 
   // For regular link items, check the item's URL
@@ -100,11 +104,11 @@ export function checkIsActive(
   // Exact match
   if (href === itemUrl) return true
 
-  const itemUrlWithoutQuery = itemUrl.split('?')[0]
+  const itemPathname = normalizeHref(itemUrl)
   const itemUrlHasQuery = itemUrl.includes('?')
 
   // If both URLs have the same base path
-  if (hrefWithoutQuery === itemUrlWithoutQuery) {
+  if (pathname === itemPathname) {
     // If item.url has no query params, pathname match is enough (current URL may have query params)
     if (!itemUrlHasQuery) return true
     // If item.url has query params, they must match exactly

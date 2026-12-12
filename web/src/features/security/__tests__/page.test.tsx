@@ -22,6 +22,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
 import {
@@ -131,7 +132,13 @@ async function renderPage(path = '/security') {
       },
     ],
   })
-  const root = createRootRoute()
+  const root = createRootRoute({
+    component: () => (
+      <main>
+        <Outlet />
+      </main>
+    ),
+  })
   const security = createRoute({
     getParentRoute: () => root,
     path: '/security',
@@ -189,11 +196,13 @@ describe('security page migration', () => {
     'uses the full console content width on %s',
     async (path) => {
       await renderPage(path)
-      const main = screen.getByRole('main')
+      const page = screen
+        .getByRole('main')
+        .querySelector('[data-slot=console-page]')
       const content =
         path === '/profile'
-          ? main.firstElementChild?.firstElementChild
-          : main.children[1]?.firstElementChild
+          ? page?.firstElementChild?.firstElementChild
+          : page?.children[1]?.firstElementChild
       expect(content).toHaveClass('w-full')
       expect(content).not.toHaveClass('max-w-7xl')
     }

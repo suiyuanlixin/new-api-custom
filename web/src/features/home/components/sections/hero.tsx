@@ -37,18 +37,18 @@ export function Hero(props: { isAuthenticated: boolean }) {
   const docs = typeof status?.docs_link === 'string' && status.docs_link.trim()
 
   return (
-    <section className='editorial-cover mx-auto flex w-full max-w-7xl items-end px-4 pt-18 pb-6 sm:px-8 sm:pt-24 sm:pb-14 md:pb-18'>
+    <section className='page-gutter mx-auto flex w-full max-w-7xl items-end pt-(--page-top) pb-8 sm:pb-14 md:pb-18'>
       <div className='flex w-full min-w-0 flex-col items-start sm:pt-7'>
-        <p className='text-muted-foreground mb-5 text-xs'>
+        <p className='text-muted-foreground border-rule mb-4 border-b pb-2 text-sm font-medium'>
           {t('AI Application Infrastructure Foundation')}
         </p>
-        <h1 className='max-w-full text-6xl leading-none font-medium wrap-anywhere sm:text-8xl lg:text-9xl'>
+        <h1 className='max-w-full text-5xl leading-[1.04] font-medium wrap-anywhere sm:text-7xl lg:text-8xl'>
           {systemName}
         </h1>
-        <p className='text-foreground/80 mt-5 max-w-prose text-lg leading-relaxed sm:text-xl'>
+        <p className='text-muted-foreground mt-4 max-w-prose text-base leading-relaxed text-pretty sm:text-xl'>
           {t('Unified API Gateway for')} {t('Vast Range of AI Models')}
         </p>
-        <dl className='border-rule mt-6 w-fit max-w-full min-w-0 border-y py-2'>
+        <dl className='border-rule mt-6 grid w-fit max-w-full min-w-0 gap-1 border-y py-2.5'>
           <dt className='text-muted-foreground text-xs'>{t('API Base URL')}</dt>
           <dd className='flex min-w-0 items-center gap-2 text-sm'>
             <code className='min-w-0 wrap-anywhere'>{endpoint}</code>
@@ -59,17 +59,19 @@ export function Hero(props: { isAuthenticated: boolean }) {
           <Button
             shape='entry'
             size='lg'
-            className='h-11 px-5'
+            role='link'
+            className='min-h-11 px-5'
             render={
               <Link to={props.isAuthenticated ? '/dashboard' : '/sign-up'} />
             }
           >
             {props.isAuthenticated ? t('Go to Dashboard') : t('Get Started')}{' '}
-            <ArrowRight />
+            <ArrowRight aria-hidden='true' />
           </Button>
           <Button
             size='lg'
             variant='outline'
+            role='link'
             className='h-11 px-5'
             render={<Link to='/pricing' />}
           >
@@ -78,6 +80,7 @@ export function Hero(props: { isAuthenticated: boolean }) {
           <Button
             size='lg'
             variant='ghost'
+            role='link'
             className='h-11'
             render={
               docs && /^https?:\/\//i.test(docs) ? (
@@ -93,7 +96,7 @@ export function Hero(props: { isAuthenticated: boolean }) {
               )
             }
           >
-            <BookOpen />
+            <BookOpen aria-hidden='true' />
             {t('Docs')}
           </Button>
         </div>
