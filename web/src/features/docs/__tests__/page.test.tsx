@@ -421,6 +421,82 @@ describe('documentation center', () => {
     ).toBeVisible()
   })
 
+  it.each([
+    [
+      'workspaces',
+      'Team workspace guide',
+      'Create or join a team',
+      'Workspaces',
+      '/workspaces',
+    ],
+    [
+      'routing',
+      'API key routing and pricing',
+      'Model comparison',
+      'Model comparison',
+      '/pricing/compare',
+    ],
+    [
+      'support',
+      'Troubleshooting and support',
+      'Support tickets',
+      'My tickets',
+      '/tickets',
+    ],
+  ])(
+    'shows the %s guide and links to the console from its article',
+    async (page, title, section, link, href) => {
+      await renderPage(`/docs?page=${page}`)
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: title })
+      ).toBeVisible()
+      expect(
+        within(screen.getByRole('region', { name: section })).getByRole(
+          'link',
+          { name: link }
+        )
+      ).toHaveAttribute('href', href)
+    }
+  )
+
+  it('finds the new routing instructions by translated body text and opens the section', async () => {
+    const user = userEvent.setup()
+    const { i18n, router } = await renderPage()
+    await act(async () => {
+      await i18n.changeLanguage('zhCN')
+    })
+    const label = zhCN.translation['Search documentation']
+    await user.click(screen.getByRole('button', { name: label }))
+    const dialog = await screen.findByRole('dialog', { name: label })
+    await user.type(within(dialog).getByRole('combobox'), '恢复全局 Auto')
+    await user.click(
+      await within(dialog).findByRole('option', { name: /Auto 分组顺序/ })
+    )
+    expect(router.state.location.search).toMatchObject({ page: 'routing' })
+    expect(router.state.location.hash).toBe('auto-order')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Auto 分组顺序' })
+    ).toBeVisible()
+  })
+
+  it('indexes the team relay availability note in documentation search', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(
+      screen.getByRole('button', { name: 'Search documentation' })
+    )
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Search documentation',
+    })
+    await user.type(within(dialog).getByRole('combobox'), 'generic task API')
+    expect(
+      await within(dialog).findByRole('option', {
+        name: /Team workspace guide/,
+      })
+    ).toBeVisible()
+  })
+
   it('shows the management access token example and actual endpoint permissions', async () => {
     const user = userEvent.setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')

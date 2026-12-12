@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { FOOTER_YEAR_PATTERN } from '@/lib/constants'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -76,12 +77,14 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
+  // Non-year values saved by older versions are not used for copyright.
+  const savedFooter = normalizeValue(defaultValues.Footer).trim()
   const normalizedDefaults: SystemInfoFormValues = {
     SystemName: normalizeValue(defaultValues.SystemName),
     ServerAddress: normalizeValue(defaultValues.ServerAddress),
     TaskPublicAddress: normalizeValue(defaultValues.TaskPublicAddress),
     Logo: normalizeValue(defaultValues.Logo),
-    Footer: normalizeValue(defaultValues.Footer),
+    Footer: FOOTER_YEAR_PATTERN.test(savedFooter) ? savedFooter : '',
     About: normalizeValue(defaultValues.About),
     general_setting: {
       docs_link: normalizeValue(defaultValues.general_setting?.docs_link),
@@ -104,7 +107,13 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
         ),
     }),
     Logo: z.string().url().optional().or(z.literal('')),
-    Footer: z.string().optional(),
+    Footer: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || FOOTER_YEAR_PATTERN.test(value), {
+        error: () => t('Enter a four-digit year'),
+      })
+      .optional(),
     About: z.string().optional(),
     general_setting: z.object({
       docs_link: z.string(),
@@ -255,18 +264,16 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                 name='Footer'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('Footer')}</FormLabel>
+                    <FormLabel>{t('Footer copyright year')}</FormLabel>
                     <FormControl>
-                      <Textarea
-                        placeholder={t(
-                          '© 2025 Your Company. All rights reserved.'
-                        )}
-                        rows={4}
+                      <Input
+                        inputMode='numeric'
+                        placeholder={String(new Date().getFullYear())}
                         {...field}
                       />
                     </FormControl>
                     <FormDescription>
-                      {t('Footer text displayed at the bottom of pages')}
+                      {t('Leave blank to use the current year')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

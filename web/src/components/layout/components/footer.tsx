@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { DEFAULT_SYSTEM_NAME, FOOTER_YEAR_PATTERN } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 interface FooterLink {
@@ -37,7 +38,6 @@ interface FooterColumnProps {
 interface FooterProps {
   name?: string
   columns?: FooterColumnProps[]
-  copyright?: string
   className?: string
 }
 
@@ -120,13 +120,14 @@ function LegalLinks(props: { leadingSeparator?: boolean }) {
   )
 }
 
-// inline=true returns just the inner span for composition in a parent flex
-// row. inline=false wraps in a centered/right-aligned div (default).
-function ProjectAttribution(props: { currentYear: number; inline?: boolean }) {
+function ProjectAttribution(props: { year: string; systemName: string }) {
   const { t } = useTranslation()
-  const content = (
-    <span className='text-muted-foreground'>
-      &copy; {props.currentYear}{' '}
+  return (
+    <span className='wrap-anywhere'>
+      &copy; {props.year}{' '}
+      {props.systemName !== DEFAULT_SYSTEM_NAME && (
+        <>{props.systemName} &amp; </>
+      )}
       <a
         href='https://github.com/QuantumNous/new-api'
         target='_blank'
@@ -134,17 +135,9 @@ function ProjectAttribution(props: { currentYear: number; inline?: boolean }) {
         className='text-foreground/70 hover:text-foreground font-medium transition-colors'
       >
         {t('New API')}
-      </a>
-      . {t(NEW_API_FOOTER_ATTRIBUTION_KEY)}
+      </a>{' '}
+      {t(NEW_API_FOOTER_ATTRIBUTION_KEY)}
     </span>
-  )
-  if (props.inline) {
-    return content
-  }
-  return (
-    <div className='text-muted-foreground text-center text-xs sm:text-right'>
-      {content}
-    </div>
   )
 }
 
@@ -152,9 +145,12 @@ export function Footer(props: FooterProps) {
   const { t } = useTranslation()
   const { systemName, footerHtml, demoSiteEnabled } = useSystemConfig()
 
-  const displayName = systemName || props.name || 'New API'
+  const displayName = systemName?.trim() || props.name || DEFAULT_SYSTEM_NAME
   const isDemoSiteMode = Boolean(demoSiteEnabled)
-  const currentYear = new Date().getFullYear()
+  const savedYear = footerHtml?.trim() ?? ''
+  const year = FOOTER_YEAR_PATTERN.test(savedYear)
+    ? savedYear
+    : String(new Date().getFullYear())
 
   const fallbackColumns = useMemo<FooterColumnProps[]>(
     () => [
@@ -215,27 +211,6 @@ export function Footer(props: FooterProps) {
 
   const displayColumns = props.columns ?? fallbackColumns
 
-  if (footerHtml) {
-    return (
-      <footer
-        className={cn('border-rule relative z-10 border-t', props.className)}
-      >
-        <div className='mx-auto w-full max-w-7xl px-4 py-5 sm:px-8'>
-          <div className='flex flex-col items-center justify-between gap-4 py-4 sm:flex-row'>
-            <div
-              className='custom-footer text-muted-foreground min-w-0 text-center text-sm sm:text-left'
-              dangerouslySetInnerHTML={{ __html: footerHtml }}
-            />
-            <div className='border-border/60 text-muted-foreground flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t pt-4 text-xs sm:w-auto sm:justify-end sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5'>
-              <LegalLinks />
-              <ProjectAttribution currentYear={currentYear} inline />
-            </div>
-          </div>
-        </div>
-      </footer>
-    )
-  }
-
   return (
     <footer
       className={cn('border-rule relative z-10 border-t', props.className)}
@@ -260,17 +235,9 @@ export function Footer(props: FooterProps) {
           </div>
         )}
 
-        {/* Copyright + optional legal links inline on the left, project
-            attribution on the right; wraps on narrow screens. */}
-        <div className='flex flex-col items-center justify-between gap-x-3 gap-y-2 sm:flex-row'>
-          <div className='text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs sm:justify-start'>
-            <span>
-              &copy; {currentYear} {displayName}.{' '}
-              {props.copyright ?? t('footer.defaultCopyright')}
-            </span>
-            <LegalLinks leadingSeparator />
-          </div>
-          <ProjectAttribution currentYear={currentYear} />
+        <div className='text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs sm:justify-start sm:text-left'>
+          <ProjectAttribution year={year} systemName={displayName} />
+          <LegalLinks leadingSeparator />
         </div>
       </div>
     </footer>

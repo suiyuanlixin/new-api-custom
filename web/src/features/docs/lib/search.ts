@@ -23,6 +23,9 @@ export const docsSearchSchema = z.object({
     .enum([
       'features',
       'management-api',
+      'workspaces',
+      'routing',
+      'support',
       'chatgpt',
       'claude-code',
       'agents',

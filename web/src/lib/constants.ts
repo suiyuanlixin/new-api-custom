@@ -23,6 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
 // System Configuration Defaults
 export const DEFAULT_GROUP = 'Default' as const
 export const DEFAULT_SYSTEM_NAME = 'New API'
+export const FOOTER_YEAR_PATTERN = /^[1-9][0-9]{3}$/
 
 // Separate the built-in option from administrator-created auto/Auto groups.
 export const AUTO_GROUP = '@Auto'

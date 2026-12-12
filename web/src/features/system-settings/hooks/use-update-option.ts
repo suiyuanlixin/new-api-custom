@@ -44,6 +44,7 @@ const STATUS_RELATED_KEYS = new Set([
   'oidc.display_name',
   'ServerAddress',
   'SystemName',
+  'Footer',
   'AutoGroupEnabled',
   'DefaultUseAutoGroup',
   'passkey.enabled',

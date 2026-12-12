@@ -35,7 +35,7 @@ import { SystemInfoSection } from '../system-info-section'
 
 afterEach(() => vi.restoreAllMocks())
 
-function SiteSettings() {
+function SiteSettings(props: { footer?: string }) {
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   return (
     <>
@@ -45,6 +45,7 @@ function SiteSettings() {
           defaultValues={{
             SystemName: 'Test gateway',
             TaskPublicAddress: '',
+            Footer: props.footer,
             general_setting: { docs_link: '' },
             legal: {},
           }}
@@ -54,15 +55,14 @@ function SiteSettings() {
   )
 }
 
-it('saves the server address exactly as entered, including its trailing slash', async () => {
-  const user = userEvent.setup()
-  const put = vi
-    .spyOn(api, 'put')
-    .mockResolvedValue({ data: { success: true } })
+async function renderSiteSettings(footer?: string) {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const client = new QueryClient()
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ['/'] }),
-    routeTree: createRootRoute({ component: SiteSettings }),
+    routeTree: createRootRoute({
+      component: () => <SiteSettings footer={footer} />,
+    }),
   })
   await router.load()
   render(
@@ -70,6 +70,14 @@ it('saves the server address exactly as entered, including its trailing slash', 
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+}
+
+it('saves the server address exactly as entered, including its trailing slash', async () => {
+  const user = userEvent.setup()
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  await renderSiteSettings()
   const url = 'https://gateway.example.com/proxy/'
   await user.type(screen.getByRole('textbox', { name: 'Server Address' }), url)
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))
@@ -77,6 +85,63 @@ it('saves the server address exactly as entered, including its trailing slash', 
     expect(put).toHaveBeenCalledWith('/api/option/', {
       key: 'ServerAddress',
       value: url,
+    })
+  )
+})
+
+it('saves a four-digit copyright year in place of legacy footer text', async () => {
+  const user = userEvent.setup()
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  await renderSiteSettings('<b>@ 2026 OmniRouter</b>')
+
+  const year = screen.getByRole('textbox', { name: 'Footer copyright year' })
+  expect(year).toHaveValue('')
+  await user.type(year, '2024')
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/option/', {
+      key: 'Footer',
+      value: '2024',
+    })
+  )
+})
+
+it('rejects a copyright year that is not four digits', async () => {
+  const user = userEvent.setup()
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  await renderSiteSettings()
+
+  await user.type(
+    screen.getByRole('textbox', { name: 'Footer copyright year' }),
+    '24'
+  )
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  expect(await screen.findByText('Enter a four-digit year')).toBeVisible()
+  expect(put).not.toHaveBeenCalled()
+})
+
+it('clears a saved year to restore the automatic year', async () => {
+  const user = userEvent.setup()
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  await renderSiteSettings('2024')
+
+  const year = screen.getByRole('textbox', { name: 'Footer copyright year' })
+  expect(year).toHaveValue('2024')
+  await user.clear(year)
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/option/', {
+      key: 'Footer',
+      value: '',
     })
   )
 })

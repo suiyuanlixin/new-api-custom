@@ -86,7 +86,7 @@ export function DocsSearch(props: {
       pageTitle: page.title,
       title: page.title,
       hash: '',
-      text: page.intro,
+      text: [page.intro, page.note].join(' '),
     },
     ...page.sections.map((section) => ({
       page: page.id,
