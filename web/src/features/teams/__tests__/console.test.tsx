@@ -329,8 +329,8 @@ it('pauses key creation until the member list can be loaded on retry', async () 
   ).toHaveAttribute('placeholder', 'Owner only')
 })
 
-it('imports only the team key and its routing group models into AstrLink', async () => {
-  const { get } = await consoleFixture('keys')
+async function openTeamKeyImportMenu() {
+  const { client, get } = await consoleFixture('keys')
   const fixtureGet = get.getMockImplementation()
   get.mockImplementation(async (...args) => {
     if (args[0] === '/api/teams/9/models') {
@@ -366,10 +366,34 @@ it('imports only the team key and its routing group models into AstrLink', async
   const post = vi.spyOn(api, 'post').mockResolvedValue({
     data: { success: true, data: { 51: 'sk-demo-studio' } },
   })
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
   const user = userEvent.setup()
   await screen.findByText('Studio key')
   await user.click(screen.getByRole('button', { name: 'Open menu' }))
+  return { client, user, get, post }
+}
+
+it('loads only team models for CC Switch even with personal models in the cache', async () => {
+  const { client, user, get } = await openTeamKeyImportMenu()
+  client.setQueryData(['user-models', 2, 'personal'], {
+    success: true,
+    data: ['personal-only'],
+  })
+  await user.click(screen.getByRole('menuitem', { name: 'CC Switch' }))
+  await user.click(
+    await screen.findByRole('combobox', { name: 'Primary Model' })
+  )
+  expect(get.mock.calls.map(([url]) => url)).not.toContain('/api/user/models')
+  expect(
+    await screen.findByRole('option', { name: 'team-model' })
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('option', { name: 'personal-only' })
+  ).not.toBeInTheDocument()
+})
+
+it('imports only the team key and its routing group models into AstrLink', async () => {
+  const { user, get, post } = await openTeamKeyImportMenu()
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
   await user.click(screen.getByRole('menuitem', { name: 'AstrLink' }))
   await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
   expect(post).toHaveBeenCalledExactlyOnceWith('/api/teams/9/keys', {

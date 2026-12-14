@@ -27,8 +27,10 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { getUserModels } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 const APP_CONFIGS = {
   claude: {
@@ -102,9 +104,11 @@ export function CCSwitchDialog(props: Props) {
   const [name, setName] = useState<string>(APP_CONFIGS.claude.defaultName)
   const [models, setModels] = useState<Record<string, string>>({})
 
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const teamId = useTeamWorkspace()?.team.id
   const { data: modelsData } = useQuery({
-    queryKey: ['user-models-ccswitch'],
-    queryFn: async () => requireServerSuccess(await getUserModels()),
+    queryKey: ['user-models', userId, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getUserModels(teamId)),
     enabled: props.open,
     staleTime: 5 * 60 * 1000,
   })
