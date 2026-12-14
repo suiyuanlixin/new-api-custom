@@ -21,6 +21,7 @@ import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
@@ -31,7 +32,10 @@ import {
   getSuccessRateDotClass,
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 const PERFORMANCE_WINDOW_HOURS = 24
@@ -73,76 +77,87 @@ export function PerformanceHealthPanel() {
       </div>
 
       <div className='space-y-3 p-4 sm:p-5'>
-        <div className='grid grid-cols-3 gap-2'>
-          <MetricCell
-            icon={HeartPulse}
-            label={t('Success rate')}
-            value={formatUptimePct(summary?.success_rate ?? Number.NaN)}
-            loading={loading}
-            valueClassName={getSuccessRateTextClass(
-              summary?.success_rate ?? Number.NaN
-            )}
-            tone='success'
+        {metricsQuery.isError ? (
+          <ErrorState
+            title={t('Failed to load')}
+            description={getServerErrorMessage(metricsQuery.error)}
+            onRetry={() => void metricsQuery.refetch()}
+            retrying={metricsQuery.isFetching}
           />
-          <MetricCell
-            icon={Timer}
-            label={t('Average latency')}
-            value={formatLatency(summary?.avg_latency_ms ?? 0)}
-            loading={loading}
-            tone='warning'
-          />
-          <MetricCell
-            icon={Gauge}
-            label={t('Throughput')}
-            value={formatThroughput(summary?.avg_tps ?? 0)}
-            loading={loading}
-            tone='info'
-          />
-        </div>
-
-        {loading ? (
-          <div className='space-y-1'>
-            {['success', 'latency', 'throughput'].map((key) => (
-              <Skeleton key={key} className='h-5 w-full rounded' />
-            ))}
-          </div>
         ) : (
-          hasData && (
-            <div>
-              <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
-                {t('Top models by traffic')}
-              </span>
-              <div className='grid grid-cols-1 gap-x-4 sm:grid-cols-2'>
-                {topModels.map((model) => (
-                  <div
-                    key={model.model_name}
-                    className='flex items-center justify-between gap-2 rounded px-1.5 py-1'
-                  >
-                    <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
-                      {model.model_name}
-                    </span>
-                    <span className='inline-flex shrink-0 items-center gap-1'>
-                      <span
-                        className={cn(
-                          'size-1.5 rounded-full',
-                          getSuccessRateDotClass(model.success_rate)
-                        )}
-                        aria-hidden='true'
-                      />
-                      <span
-                        className={cn(
-                          'numeric-value text-[11px] font-semibold',
-                          getSuccessRateTextClass(model.success_rate)
-                        )}
-                      >
-                        {formatUptimePct(model.success_rate)}
-                      </span>
-                    </span>
-                  </div>
+          <>
+            <div className='grid grid-cols-3 gap-2'>
+              <MetricCell
+                icon={HeartPulse}
+                label={t('Success rate')}
+                value={formatUptimePct(summary?.success_rate ?? Number.NaN)}
+                loading={loading}
+                valueClassName={getSuccessRateTextClass(
+                  summary?.success_rate ?? Number.NaN
+                )}
+                tone='success'
+              />
+              <MetricCell
+                icon={Timer}
+                label={t('Average latency')}
+                value={formatLatency(summary?.avg_latency_ms ?? 0)}
+                loading={loading}
+                tone='warning'
+              />
+              <MetricCell
+                icon={Gauge}
+                label={t('Throughput')}
+                value={formatThroughput(summary?.avg_tps ?? 0)}
+                loading={loading}
+                tone='info'
+              />
+            </div>
+
+            {loading ? (
+              <div className='space-y-1'>
+                {['success', 'latency', 'throughput'].map((key) => (
+                  <Skeleton key={key} className='h-5 w-full rounded' />
                 ))}
               </div>
-            </div>
-          )
+            ) : (
+              hasData && (
+                <div>
+                  <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
+                    {t('Top models by traffic')}
+                  </span>
+                  <div className='grid grid-cols-1 gap-x-4 sm:grid-cols-2'>
+                    {topModels.map((model) => (
+                      <div
+                        key={model.model_name}
+                        className='flex items-center justify-between gap-2 rounded px-1.5 py-1'
+                      >
+                        <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
+                          {model.model_name}
+                        </span>
+                        <span className='inline-flex shrink-0 items-center gap-1'>
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              getSuccessRateDotClass(model.success_rate)
+                            )}
+                            aria-hidden='true'
+                          />
+                          <span
+                            className={cn(
+                              'numeric-value text-[11px] font-semibold',
+                              getSuccessRateTextClass(model.success_rate)
+                            )}
+                          >
+                            {formatUptimePct(model.success_rate)}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            )}
+          </>
         )}
       </div>
     </section>

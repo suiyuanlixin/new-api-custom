@@ -22,6 +22,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { handleServerError } from '@/lib/handle-server-error'
+import { getServerErrorMessage } from '@/lib/server-error-message'
 
 import { listMarketplaceSources, updateMarketplaceSources } from '../api'
 import { marketplaceSourceKind } from '../lib/marketplace'
@@ -100,6 +103,8 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
   const invalidRow = draft.some(
     (row) => !row.name.trim() || !row.index_url.trim()
   )
+  const sourceEditorDisabled =
+    sourcesQuery.isFetching || sourcesQuery.isError || saveMutation.isPending
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -111,94 +116,138 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <div className='space-y-3'>
-          {draft.length === 0 && (
-            <p className='text-muted-foreground text-sm'>
-              {t('No marketplace sources configured.')}
-            </p>
+          {sourcesQuery.isLoading && !sourcesQuery.data && (
+            <LoadingState message={t('Loading...')} />
           )}
-          {draft.map((row, index) => (
-            <div key={row.rowId} className='space-y-2 rounded-md border p-3'>
-              <div className='flex items-center justify-between gap-2'>
-                <Label htmlFor={`marketplace-source-name-${row.rowId}`}>
-                  {t('Source name')}
-                </Label>
-                <div className='flex items-center gap-2'>
-                  {marketplaceSourceKind(row.index_url) === 'official' && (
-                    <Badge variant='secondary'>{t('Official')}</Badge>
-                  )}
-                  {marketplaceSourceKind(row.index_url) === 'community' && (
-                    <Badge variant='secondary'>{t('Community')}</Badge>
-                  )}
-                  {marketplaceSourceKind(row.index_url) === 'third_party' && (
-                    <Badge variant='destructive'>
-                      {t('Third-party — use at your own risk')}
-                    </Badge>
-                  )}
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('Remove source {{name}}', {
-                      name: row.name || row.index_url,
-                    })}
-                    onClick={() =>
-                      setDraft((rows) =>
-                        rows.filter((_, position) => position !== index)
-                      )
-                    }
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              </div>
-              <Input
-                id={`marketplace-source-name-${row.rowId}`}
-                value={row.name}
-                onChange={(event) =>
-                  updateRow(index, { name: event.target.value })
-                }
-              />
-              <Label htmlFor={`marketplace-source-url-${row.rowId}`}>
-                {t('Source address')}
-              </Label>
-              <Input
-                id={`marketplace-source-url-${row.rowId}`}
-                type='url'
-                inputMode='url'
-                value={row.index_url}
-                placeholder='https://example.com/index.json'
-                onChange={(event) =>
-                  updateRow(index, { index_url: event.target.value })
-                }
-              />
-            </div>
-          ))}
-          <Button
-            variant='outline'
-            onClick={() =>
-              setDraft((rows) => [
-                ...rows,
-                { name: '', index_url: '', rowId: makeRowId() },
-              ])
-            }
-          >
-            <Plus />
-            {t('Add source')}
-          </Button>
-          <Alert>
-            <AlertTitle>{t('Third-party source risk')}</AlertTitle>
-            <AlertDescription>
-              {t(
-                'Third-party sources are run by others. Read the plugin code before installing it.'
+          {sourcesQuery.isError && !sourcesQuery.data && (
+            <ErrorState
+              title={t('Failed to load')}
+              description={getServerErrorMessage(sourcesQuery.error)}
+              onRetry={() => void sourcesQuery.refetch()}
+              retrying={sourcesQuery.isFetching}
+            />
+          )}
+          {sourcesQuery.data !== undefined && (
+            <>
+              {sourcesQuery.isFetching && (
+                <LoadingState inline message={t('Loading...')} />
               )}
-            </AlertDescription>
-          </Alert>
+              {sourcesQuery.isError && (
+                <Alert variant='destructive'>
+                  <AlertTitle>{t('Failed to load')}</AlertTitle>
+                  <AlertDescription className='flex flex-wrap items-center gap-2'>
+                    {t(
+                      'Refresh failed. Showing the last successfully fetched data.'
+                    )}
+                    <Button
+                      variant='outline'
+                      size='xs'
+                      onClick={() => void sourcesQuery.refetch()}
+                      disabled={sourcesQuery.isFetching}
+                    >
+                      {t('Retry')}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {draft.length === 0 && (
+                <p className='text-muted-foreground text-sm'>
+                  {t('No marketplace sources configured.')}
+                </p>
+              )}
+              {draft.map((row, index) => (
+                <div
+                  key={row.rowId}
+                  className='border-rule space-y-2 border p-3'
+                >
+                  <div className='flex items-center justify-between gap-2'>
+                    <Label htmlFor={`marketplace-source-name-${row.rowId}`}>
+                      {t('Source name')}
+                    </Label>
+                    <div className='flex items-center gap-2'>
+                      {marketplaceSourceKind(row.index_url) === 'official' && (
+                        <Badge variant='secondary'>{t('Official')}</Badge>
+                      )}
+                      {marketplaceSourceKind(row.index_url) === 'community' && (
+                        <Badge variant='secondary'>{t('Community')}</Badge>
+                      )}
+                      {marketplaceSourceKind(row.index_url) ===
+                        'third_party' && (
+                        <Badge variant='destructive'>
+                          {t('Third-party — use at your own risk')}
+                        </Badge>
+                      )}
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('Remove source {{name}}', {
+                          name: row.name || row.index_url,
+                        })}
+                        disabled={sourceEditorDisabled}
+                        onClick={() =>
+                          setDraft((rows) =>
+                            rows.filter((_, position) => position !== index)
+                          )
+                        }
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  </div>
+                  <Input
+                    id={`marketplace-source-name-${row.rowId}`}
+                    disabled={sourceEditorDisabled}
+                    value={row.name}
+                    onChange={(event) =>
+                      updateRow(index, { name: event.target.value })
+                    }
+                  />
+                  <Label htmlFor={`marketplace-source-url-${row.rowId}`}>
+                    {t('Source address')}
+                  </Label>
+                  <Input
+                    id={`marketplace-source-url-${row.rowId}`}
+                    disabled={sourceEditorDisabled}
+                    type='url'
+                    inputMode='url'
+                    value={row.index_url}
+                    placeholder='https://example.com/index.json'
+                    onChange={(event) =>
+                      updateRow(index, { index_url: event.target.value })
+                    }
+                  />
+                </div>
+              ))}
+              <Button
+                variant='outline'
+                disabled={sourceEditorDisabled}
+                onClick={() =>
+                  setDraft((rows) => [
+                    ...rows,
+                    { name: '', index_url: '', rowId: makeRowId() },
+                  ])
+                }
+              >
+                <Plus />
+                {t('Add source')}
+              </Button>
+              <Alert>
+                <AlertTitle>{t('Third-party source risk')}</AlertTitle>
+                <AlertDescription>
+                  {t(
+                    'Third-party sources are run by others. Read the plugin code before installing it.'
+                  )}
+                </AlertDescription>
+              </Alert>
+            </>
+          )}
         </div>
         <DialogFooter>
           <Button variant='outline' onClick={() => props.onOpenChange(false)}>
             {t('Cancel')}
           </Button>
           <Button
-            disabled={invalidRow || saveMutation.isPending}
+            disabled={sourceEditorDisabled || !sourcesQuery.data || invalidRow}
             onClick={() =>
               saveMutation.mutate(
                 draft.map((row) => ({

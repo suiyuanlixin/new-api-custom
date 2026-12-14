@@ -32,7 +32,7 @@ export function SubscriptionsTable() {
   const columns = useSubscriptionsColumns()
   const { refreshTrigger } = useSubscriptions()
 
-  const { data, isLoading } = useQuery({
+  const { data, isError, isFetching, isLoading, refetch } = useQuery({
     queryKey: ['admin-subscription-plans', refreshTrigger],
     queryFn: async () => {
       const result = requireServerSuccess(await getAdminPlans())
@@ -55,6 +55,16 @@ export function SubscriptionsTable() {
       table={table}
       columns={columns}
       isLoading={isLoading}
+      isFetching={isFetching}
+      loadError={
+        isError
+          ? {
+              title: t('Failed to load'),
+              onRetry: () => void refetch(),
+              showExistingData: plans.length > 0,
+            }
+          : undefined
+      }
       emptyTitle={t('No subscription plans yet')}
       emptyDescription={t(
         'Click "Create Plan" to create your first subscription plan'

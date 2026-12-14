@@ -116,7 +116,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 @utility page-title {
-  @apply font-display text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl;
+  @apply font-display text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl;
 }
 
 /* Sections share the page; only controls and overlays need their own surface. */

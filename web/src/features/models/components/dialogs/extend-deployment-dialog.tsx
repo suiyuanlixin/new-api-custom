@@ -23,11 +23,16 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
 import { estimatePrice, extendDeployment, getDeployment } from '../../api'
 import { deploymentsQueryKeys } from '../../lib'
@@ -55,7 +60,14 @@ export function ExtendDeploymentDialog({
     if (open) setHours(1)
   }, [open])
 
-  const { data: detailsRes, isLoading: isLoadingDetails } = useQuery({
+  const {
+    data: detailsRes,
+    error: detailsError,
+    isError: isDetailsError,
+    isFetching: isFetchingDetails,
+    isLoading: isLoadingDetails,
+    refetch: refetchDetails,
+  } = useQuery({
     queryKey: ['deployment-details-for-extend', deploymentId],
     queryFn: async () =>
       requireServerSuccess(
@@ -98,8 +110,11 @@ export function ExtendDeploymentDialog({
 
   const {
     data: priceRes,
+    error: priceError,
+    isError: isPriceError,
     isLoading: isLoadingPrice,
     isFetching: isFetchingPrice,
+    refetch: refetchPrice,
   } = useQuery({
     queryKey: ['deployment-extend-price', deploymentId, hours, priceParams],
     queryFn: async () =>
@@ -137,7 +152,16 @@ export function ExtendDeploymentDialog({
     return `${String(total)} ${String(currency).toUpperCase()}`.trim()
   }, [priceRes])
 
-  const canSubmit = Boolean(deploymentId) && hours > 0 && !isSubmitting
+  const canSubmit =
+    Boolean(deploymentId) &&
+    hours > 0 &&
+    !isSubmitting &&
+    !isLoadingDetails &&
+    !isFetchingDetails &&
+    !isDetailsError &&
+    !isLoadingPrice &&
+    !isFetchingPrice &&
+    !isPriceError
 
   const onSubmit = async () => {
     if (!deploymentId) return
@@ -189,11 +213,20 @@ export function ExtendDeploymentDialog({
         </>
       }
     >
-      {isLoadingDetails ? (
+      {isLoadingDetails && (
         <div className='flex items-center justify-center py-10'>
           <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
         </div>
-      ) : (
+      )}
+      {isDetailsError && (
+        <ErrorState
+          title={t('Failed to load')}
+          description={getServerErrorMessage(detailsError)}
+          onRetry={() => void refetchDetails()}
+          retrying={isFetchingDetails}
+        />
+      )}
+      {!isLoadingDetails && !isDetailsError && (
         <div className='space-y-4'>
           <div className='text-muted-foreground text-sm'>
             {t('Deployment ID')}:{' '}
@@ -231,6 +264,22 @@ export function ExtendDeploymentDialog({
                 !priceParams &&
                 t('Not available')}
             </div>
+            {isPriceError && (
+              <Alert variant='destructive'>
+                <AlertTitle>{t('Failed to load')}</AlertTitle>
+                <AlertDescription className='flex flex-wrap items-center gap-2'>
+                  {getServerErrorMessage(priceError)}
+                  <Button
+                    variant='outline'
+                    size='xs'
+                    onClick={() => void refetchPrice()}
+                    disabled={isFetchingPrice}
+                  >
+                    {t('Retry')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
             {!priceParams ? (
               <div className='text-muted-foreground text-xs'>
                 {t('Unable to estimate price for this deployment.')}

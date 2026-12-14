@@ -22,6 +22,7 @@ import { Users, Loader2 } from 'lucide-react'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -41,7 +42,10 @@ import type {
 } from '@/features/dashboard/types'
 import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useChartPalette } from '@/lib/chart-palette'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
@@ -119,7 +123,14 @@ export function UserCharts(props: UserChartsProps) {
     [onFiltersChange, props.filters]
   )
 
-  const { data: userData, isLoading } = useQuery({
+  const {
+    data: userData,
+    error,
+    isError,
+    isFetching,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['dashboard', 'user-quota', timeRange, uid, team?.team.id],
     queryFn: async () =>
       requireServerSuccess(
@@ -140,6 +151,18 @@ export function UserCharts(props: UserChartsProps) {
       ),
     [userData, isLoading, timeGranularity, t, topUserLimit, palette]
   )
+
+  if (isError) {
+    return (
+      <ErrorState
+        title={t('Failed to load')}
+        description={getServerErrorMessage(error)}
+        onRetry={() => void refetch()}
+        retrying={isFetching}
+        className='min-h-0 px-4 py-3 sm:min-h-0 sm:py-3'
+      />
+    )
+  }
 
   return (
     <div className='space-y-3'>

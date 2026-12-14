@@ -36,10 +36,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -52,7 +61,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
 import { getDeploymentLogs, listDeploymentContainers } from '../../api'
 
@@ -69,6 +81,8 @@ export function ViewLogsDialog({
 }: ViewLogsDialogProps) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const containerInputId = useId()
+  const streamLabelId = useId()
   const [autoScroll, setAutoScroll] = useState(true)
   const [autoRefresh, setAutoRefresh] = useState(false)
   const [stream, setStream] = useState<'stdout' | 'stderr' | 'all'>('stdout')
@@ -76,6 +90,8 @@ export function ViewLogsDialog({
 
   const {
     data: containersData,
+    error: containersError,
+    isError: isContainersError,
     isLoading: isLoadingContainers,
     refetch: refetchContainers,
     isFetching: isFetchingContainers,
@@ -116,6 +132,8 @@ export function ViewLogsDialog({
 
   const {
     data: logsData,
+    error: logsError,
+    isError: isLogsError,
     isLoading: isLoadingLogs,
     refetch: refetchLogs,
     isFetching: isFetchingLogs,
@@ -173,6 +191,8 @@ export function ViewLogsDialog({
   let containerPlaceholder = t('Select')
   if (isLoadingContainers) {
     containerPlaceholder = t('Loading...')
+  } else if (isContainersError) {
+    containerPlaceholder = t('Failed to load')
   } else if (containers.length === 0) {
     containerPlaceholder = t('No containers')
   }
@@ -180,31 +200,68 @@ export function ViewLogsDialog({
   if (isLoadingContainers || isLoadingLogs) {
     logsContent = (
       <div className='flex items-center justify-center py-8'>
-        <Loader2 className='h-6 w-6 animate-spin text-gray-400' />
+        <LoadingState inline message={t('Loading...')} />
       </div>
+    )
+  } else if (isContainersError && containers.length === 0) {
+    logsContent = (
+      <ErrorState
+        title={t('Failed to load')}
+        description={getServerErrorMessage(containersError)}
+        onRetry={() => void refetchContainers()}
+        retrying={isFetchingContainers}
+      />
     )
   } else if (containers.length === 0) {
     logsContent = (
-      <div className='py-8 text-center text-gray-400'>{t('No containers')}</div>
+      <div role='status' className='text-muted-foreground py-8 text-center'>
+        {t('No containers')}
+      </div>
     )
   } else if (!containerId) {
     logsContent = (
-      <div className='py-8 text-center text-gray-400'>
+      <div role='status' className='text-muted-foreground py-8 text-center'>
         {t('Please select a container')}
       </div>
     )
+  } else if (isLogsError && !logsText.trim()) {
+    logsContent = (
+      <ErrorState
+        title={t('Failed to load logs')}
+        description={getServerErrorMessage(logsError)}
+        onRetry={() => void refetchLogs()}
+        retrying={isFetchingLogs}
+      />
+    )
   } else if (!logsText.trim()) {
     logsContent = (
-      <div className='py-8 text-center text-gray-400'>{t('No logs')}</div>
+      <div role='status' className='text-muted-foreground py-8 text-center'>
+        {t('No logs')}
+      </div>
     )
   } else {
     logsContent = (
-      <div className='font-mono text-sm'>
-        {keyedLogLines.map(({ key, line }) => (
-          <div key={key} className='whitespace-pre-wrap text-gray-200'>
-            {line}
-          </div>
-        ))}
+      <div className='space-y-3'>
+        {isContainersError && (
+          <p role='alert' className='text-destructive text-sm'>
+            {t('Failed to load')}
+          </p>
+        )}
+        {isLogsError && (
+          <p role='alert' className='text-destructive text-sm'>
+            {t('Failed to load logs')}
+          </p>
+        )}
+        <div className='font-mono text-sm'>
+          {keyedLogLines.map(({ key, line }) => (
+            <div
+              key={key}
+              className='text-foreground wrap-anywhere whitespace-pre-wrap'
+            >
+              {line}
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -264,8 +321,14 @@ export function ViewLogsDialog({
       </div>
       <div className='mb-3 grid gap-2 sm:grid-cols-2 sm:gap-3'>
         <div className='space-y-1'>
-          <div className='text-muted-foreground text-xs'>{t('Container')}</div>
+          <label
+            htmlFor={containerInputId}
+            className='text-muted-foreground text-xs'
+          >
+            {t('Container')}
+          </label>
           <Combobox
+            id={containerInputId}
             options={containers.flatMap((c) => {
               const id = c?.container_id
               if (typeof id !== 'string' || !id) return []
@@ -288,7 +351,9 @@ export function ViewLogsDialog({
           />
         </div>
         <div className='space-y-1'>
-          <div className='text-muted-foreground text-xs'>{t('Stream')}</div>
+          <span id={streamLabelId} className='text-muted-foreground text-xs'>
+            {t('Stream')}
+          </span>
           <Select
             items={[
               { value: 'stdout', label: 'stdout' },
@@ -304,7 +369,7 @@ export function ViewLogsDialog({
               }
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-labelledby={streamLabelId}>
               <SelectValue placeholder={t('Select')} />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
@@ -319,7 +384,10 @@ export function ViewLogsDialog({
       </div>
       <div
         ref={scrollRef}
-        className='bg-muted flex-1 overflow-auto rounded-md border p-3 sm:p-4'
+        role='region'
+        aria-label={t('Deployment logs')}
+        tabIndex={0}
+        className='bg-muted focus-visible:ring-ring flex-1 overflow-auto rounded-md border p-3 outline-none focus-visible:ring-1 sm:p-4'
         onScroll={(e) => {
           const target = e.target as HTMLDivElement
           const isAtBottom =

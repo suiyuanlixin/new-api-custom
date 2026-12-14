@@ -80,6 +80,7 @@ export function ViewDetailsDialog({
 
   const {
     data: containersRes,
+    isError: isContainersError,
     isLoading: isLoadingContainers,
     refetch: refetchContainers,
     isFetching: isFetchingContainers,
@@ -234,7 +235,9 @@ export function ViewDetailsDialog({
                 <div className='text-muted-foreground text-xs'>
                   {t('Containers')}
                 </div>
-                <div className='mt-1 font-medium'>{containers.length}</div>
+                <div className='mt-1 font-medium'>
+                  {isContainersError ? t('Unavailable') : containers.length}
+                </div>
               </div>
             </div>
 

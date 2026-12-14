@@ -31,6 +31,7 @@ import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Turnstile } from '@/components/turnstile'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -44,7 +45,10 @@ import {
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
-import { createServerError } from '@/lib/server-error-message'
+import {
+  createServerError,
+  getServerErrorMessage,
+} from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import { getCheckinStatus, performCheckin } from '../api'
@@ -82,6 +86,9 @@ export function CheckinCalendarCard({
   /* eslint-disable @tanstack/query/exhaustive-deps */
   const {
     data: checkinData,
+    error,
+    isError,
+    isFetching,
     isLoading,
     refetch,
   } = useQuery({
@@ -335,7 +342,23 @@ export function CheckinCalendarCard({
           </div>
         </div>
 
-        {!collapsed ? (
+        {!collapsed && isError && (
+          <Alert variant='destructive' className='m-4'>
+            <AlertTitle>{t('Failed to load')}</AlertTitle>
+            <AlertDescription className='flex flex-wrap items-center gap-2'>
+              {getServerErrorMessage(error)}
+              <Button
+                variant='outline'
+                size='xs'
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                {t('Retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {!isError && !collapsed && (
           <>
             {/* Stats */}
             <div className='grid grid-cols-3 gap-px border-b'>
@@ -483,7 +506,7 @@ export function CheckinCalendarCard({
               </div>
             </div>
           </>
-        ) : null}
+        )}
       </Card>
     </TooltipProvider>
   )

@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatLogQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -55,7 +57,13 @@ export function CommonLogsStats() {
   const searchParams = route.useSearch()
   const { sensitiveVisible } = useUsageLogsContext()
 
-  const { data: stats, isLoading } = useQuery({
+  const {
+    data: stats,
+    isError,
+    isFetching,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['usage-logs-stats', isAdmin, uid, teamId, searchParams],
     queryFn: async () => {
       const params = buildApiParams({
@@ -95,22 +103,43 @@ export function CommonLogsStats() {
     )
   }
 
+  if (isError) {
+    return (
+      <Alert
+        variant='destructive'
+        className='flex flex-wrap items-center gap-2'
+      >
+        <AlertDescription className='flex flex-wrap items-center gap-2'>
+          {t('Failed to load')}
+          <Button
+            variant='outline'
+            size='xs'
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            {t('Retry')}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <StatBadge
         label={t('Usage')}
         value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
-        accent='bg-sky-500/70'
+        accent='bg-chart-1/70'
       />
       <StatBadge
         label={t('RPM')}
         value={stats?.rpm || 0}
-        accent='bg-rose-500/65'
+        accent='bg-chart-2/70'
       />
       <StatBadge
         label={t('TPM')}
         value={stats?.tpm || 0}
-        accent='bg-slate-400/70'
+        accent='bg-chart-3/70'
       />
     </div>
   )

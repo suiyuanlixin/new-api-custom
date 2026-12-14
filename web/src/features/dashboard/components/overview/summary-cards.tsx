@@ -22,6 +22,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaggerContainer, StaggerItem } from '@/components/page-transition'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
@@ -216,9 +217,31 @@ export function SummaryCards() {
   const healthCfg = HEALTH_CONFIG[healthLevel]
   const runwayDays = getRunwayDays(remainQuota, recentUsage)
 
-  const todayUsageDisplay = formatQuota(recentUsage, t)
+  let todayUsageDisplay = formatQuota(recentUsage, t)
+  if (usageTrendQuery.isLoading) todayUsageDisplay = t('Loading...')
+  if (usageTrendQuery.isError) todayUsageDisplay = t('Failed to load')
+
+  let recentUsageDisplay = formatQuota(recentUsage, t)
+  if (usageTrendQuery.isLoading) recentUsageDisplay = t('Loading...')
+  if (usageTrendQuery.isError) recentUsageDisplay = t('Failed to load')
+
+  let healthLabel = t(healthCfg.labelKey)
+  let healthDotClass = healthCfg.dotClass
+  if (usageTrendQuery.isLoading) {
+    healthLabel = t('Loading...')
+    healthDotClass = 'bg-muted-foreground'
+  }
+  if (usageTrendQuery.isError) {
+    healthLabel = t('Failed to load')
+    healthDotClass = 'bg-destructive'
+  }
+
   let runwayDisplay: string
-  if (runwayDays !== null) {
+  if (usageTrendQuery.isLoading) {
+    runwayDisplay = t('Loading...')
+  } else if (usageTrendQuery.isError) {
+    runwayDisplay = t('Failed to load')
+  } else if (runwayDays !== null) {
     if (runwayDays < 1) {
       runwayDisplay = t('Less than 1 day left')
     } else if (runwayDays > 999) {
@@ -270,6 +293,22 @@ export function SummaryCards() {
               </p>
             </div>
           </div>
+          {usageTrendQuery.isError && (
+            <Alert
+              variant='destructive'
+              className='flex flex-wrap items-center gap-2'
+            >
+              <AlertDescription>{t('Failed to load')}</AlertDescription>
+              <Button
+                variant='outline'
+                size='xs'
+                onClick={() => void usageTrendQuery.refetch()}
+                disabled={usageTrendQuery.isFetching}
+              >
+                {t('Retry')}
+              </Button>
+            </Alert>
+          )}
           <StaggerContainer className='grid grid-cols-3 gap-1.5 sm:gap-3'>
             {items.map((it) => (
               <StaggerItem
@@ -300,11 +339,16 @@ export function SummaryCards() {
               </span>
               <span className='flex items-center gap-1.5'>
                 <span
-                  className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
+                  className={cn('size-1.5 rounded-full', healthDotClass)}
                   aria-hidden='true'
                 />
-                <span className='text-muted-foreground text-[11px] font-medium'>
-                  {t(healthCfg.labelKey)}
+                <span
+                  className={cn(
+                    'text-muted-foreground text-[11px] font-medium',
+                    usageTrendQuery.isError && 'text-destructive'
+                  )}
+                >
+                  {healthLabel}
                 </span>
               </span>
             </div>
@@ -320,7 +364,7 @@ export function SummaryCards() {
                   <span className='truncate'>{t('Last 24h usage')}</span>
                 </div>
                 <div className='text-foreground mt-1.5 truncate text-xs font-semibold tabular-nums'>
-                  {formatQuota(recentUsage, t)}
+                  {recentUsageDisplay}
                 </div>
               </div>
               <div className='editorial-section py-2'>
