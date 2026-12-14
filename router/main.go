@@ -34,6 +34,7 @@ func SetRouter(router *gin.Engine, assets WebAssets) {
 			middleware.RouteTag("web"),
 			middleware.AccessTokenAudit(),
 			func(c *gin.Context) {
+				setPasswordResetPageHeaders(c)
 				c.Redirect(http.StatusMovedPermanently, fmt.Sprintf("%s%s", frontendBaseUrl, c.Request.RequestURI))
 			},
 		)

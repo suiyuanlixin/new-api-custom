@@ -42,7 +42,7 @@ func reserveTeamBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 		if fixedEmbedding || snap.TaskUsageBilling && literalTaskPrice.MatchString(snap.ExprString) {
 			r, err := billingexpr.ComputeTieredQuota(snap, billingexpr.TokenParams{})
 			if err != nil || r.Clamp != nil {
-				return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.invalid_price")), types.ErrorCodeModelPriceError, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+				return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTeamInvalidPrice)), types.ErrorCodeModelPriceError, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 			}
 			ceiling = r.ActualQuotaAfterGroup
 		}
@@ -50,19 +50,19 @@ func reserveTeamBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.NewA
 	// A retry can switch the task tariff or group. Never send a more expensive attempt under the old hold.
 	if existing := info.Billing; existing != nil {
 		if err := existing.ReserveBeforeSubmit(ceiling); err != nil {
-			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_budget", map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTeamInsufficientBudget, map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}
 		return nil
 	}
 	if err := model.ReserveTeamCall(info.TeamID, info.TeamKeyID, common.GetContextKeyString(c, constant.ContextKeyTeamKeyDigest), info.RequestId, info.GetBillingModelName(), ceiling, time.Now()); err != nil {
 		var allowance *model.TeamAllowanceError
 		if errors.As(err, &allowance) {
-			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_member_allowance", map[string]any{"Available": logger.FormatQuota(allowance.Available), "Maximum": logger.FormatQuota(allowance.Required)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTeamInsufficientMemberAllowance, map[string]any{"Available": logger.FormatQuota(allowance.Available), "Maximum": logger.FormatQuota(allowance.Required)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}
 		if errors.Is(err, model.ErrTeamFunds) {
-			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.insufficient_budget", map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+			return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTeamInsufficientBudget, map[string]any{"Maximum": logger.FormatQuota(ceiling)})), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 		}
-		return types.NewErrorWithStatusCode(errors.New(i18n.T(c, "team.reserve_failed")), types.ErrorCodeUpdateDataError, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgTeamReserveFailed)), types.ErrorCodeUpdateDataError, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 	}
 	info.Billing = &teamBilling{team: info.TeamID, request: info.RequestId, ceiling: ceiling}
 	// The escrow is not a price. In particular, a failed tiered evaluation must not bill the escrow.

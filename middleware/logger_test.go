@@ -32,6 +32,11 @@ func TestSetUpLoggerMasksQueryCredentials(t *testing.T) {
 		{"/v1/models?key=bad%ZZ&%ZZ=bad&token=bad;other=true&alt=sse", "/v1/models?alt=sse"},
 		{"/v1/models?key=bad%ZZ", "/v1/models?"},
 		{"/v1/models?alt=sse&api-version=2024-02-01", "/v1/models?alt=sse&api-version=2024-02-01"},
+		{"/api/verification?turnstile=private-code", "/api/verification"},
+		{"/api/verification?email=user%40example.test&turnstile=private-code", "/api/verification"},
+		{"/api/reset_password?email=user%40example.test&turnstile=private-code", "/api/reset_password"},
+		{"/user/reset?email=user%40example.test&token=private-code", "/user/reset"},
+		{"/reset?email=user%40example.test&token=private-code", "/reset"},
 		{"/v1/models", "/v1/models"},
 		{"/%61pi/oauth/test?code=secret&state=secret", "/api/oauth/test"},
 	} {
@@ -72,6 +77,7 @@ func TestAccessAndPanicLogsFollowLogRotation(t *testing.T) {
 	})
 
 	logger.SetupLogger()
+	t.Cleanup(logger.CloseLogFile)
 	router := gin.New()
 	router.Use(PanicRecover())
 	SetUpLogger(router)

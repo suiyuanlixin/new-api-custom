@@ -59,9 +59,8 @@ const logTypeMarker: Record<number, string> = {
     '[&>td:first-child]:border-s-2 [&>td:first-child]:border-s-info',
 }
 
-// Warning marker for logs where a quota conversion saturated (admin-only marker).
-// Takes precedence over the per-type marker since it flags a billing anomaly.
-const quotaSaturationMarker =
+// Both waived and charged no-output failures use the warning edge.
+const warningMarker =
   '[&>td:first-child]:border-s-2 [&>td:first-child]:border-s-warning'
 
 function getColumnVisibilityStorageKey(
@@ -283,12 +282,15 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
           | undefined
         let marker =
           isCommon && logType != null ? (logTypeMarker[logType] ?? '') : ''
-        if (isCommon && isAdmin) {
+        if (isCommon) {
           const other = parseLogOther(
             ((row.original as Record<string, unknown>).other as string) ?? ''
           )
-          if (other?.admin_info?.quota_saturation) {
-            marker = quotaSaturationMarker
+          if (
+            other?.empty_failure ||
+            (isAdmin && other?.admin_info?.quota_saturation)
+          ) {
+            marker = warningMarker
           }
         }
 

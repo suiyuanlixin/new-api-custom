@@ -575,7 +575,7 @@ it.each([320, 375])(
     expect(menu.getByRole('button', { name: 'Change language' })).toBeVisible()
     const theme = menu.getByRole('button', { name: 'Toggle theme' })
     await user.click(theme)
-    const dark = await screen.findByRole('menuitem', { name: 'Dark' })
+    const dark = await screen.findByRole('menuitemradio', { name: 'Dark' })
     await user.keyboard('{ArrowDown}')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await user.keyboard('{Escape}')
@@ -696,10 +696,18 @@ it('offers light, dark and system appearance without reopening the customization
   const user = userEvent.setup()
   await user.click(screen.getAllByRole('button', { name: 'Toggle theme' })[0])
   expect(
-    screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())
+    screen.getAllByRole('menuitemradio').map((item) => item.textContent?.trim())
   ).toEqual(['Light', 'Dark', 'System'])
-  await user.click(screen.getByRole('menuitem', { name: 'Dark' }))
+  await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }))
   await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
+  await waitFor(() =>
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  )
+  await user.click(screen.getAllByRole('button', { name: 'Toggle theme' })[0])
+  expect(
+    screen.getByRole('menuitemradio', { checked: true })
+  ).toHaveTextContent('Dark')
+  await user.keyboard('{Escape}')
   expect(
     screen.queryByRole('button', { name: 'Open theme settings' })
   ).not.toBeInTheDocument()

@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ENUM } from '../constants'
 import type { UsageLog } from '../data/schema'
+import { parseLogOther } from '../lib/format'
 import { TASK_MOBILE_SUMMARY_FIELDS } from '../lib/task-mobile-layout'
 import type { LogCategory } from '../types'
 import { CommonLogMobileCard } from './common-log-mobile-card'
@@ -283,11 +284,11 @@ export function UsageLogsMobileList<TData>({
           row.getVisibleCells().map((cell) => [cell.column.id, cell])
         )
 
-        const logType = (row.original as Record<string, unknown>).type as
-          | number
-          | undefined
-        const marker =
-          logCategory === 'common' && logType != null && logTypeMarker[logType]
+        const log = logCategory === 'common' ? (row.original as UsageLog) : null
+        const other = log ? parseLogOther(log.other) : null
+        const marker = other?.empty_failure
+          ? 'border-s-2 border-s-warning'
+          : log && logTypeMarker[log.type]
 
         return (
           <div
@@ -296,13 +297,15 @@ export function UsageLogsMobileList<TData>({
               logCategory === 'common'
                 ? 'editorial-section min-w-0 py-3.5'
                 : 'border-border/40 border-b border-s-2 border-s-transparent p-3 transition-colors last:border-b-0',
+              marker && 'ps-2.5',
               marker
             )}
           >
-            {logCategory === 'common' && (
+            {log && (
               <CommonLogMobileCard
                 isRoot={isRoot}
-                log={row.original as UsageLog}
+                log={log}
+                other={other}
                 cells={cells}
               />
             )}

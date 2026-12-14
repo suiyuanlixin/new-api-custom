@@ -329,6 +329,62 @@ it('pauses key creation until the member list can be loaded on retry', async () 
   ).toHaveAttribute('placeholder', 'Owner only')
 })
 
+it('imports only the team key and its routing group models into AstrLink', async () => {
+  const { get } = await consoleFixture('keys')
+  const fixtureGet = get.getMockImplementation()
+  get.mockImplementation(async (...args) => {
+    if (args[0] === '/api/teams/9/models') {
+      return { data: { success: true, data: ['team-model'] } }
+    }
+    if (args[0] !== '/api/teams/9/console/keys') return fixtureGet?.(...args)
+    return {
+      data: {
+        success: true,
+        data: {
+          items: [
+            {
+              id: 51,
+              name: 'Studio key',
+              masked: 'tm_A**********z999',
+              enabled: true,
+              can_read: true,
+              can_manage: false,
+              routing_group: 'studio',
+              quota_limit: null,
+              used_quota: 0,
+              created_at: 1733456789,
+              accessed_time: 0,
+            },
+          ],
+          page: 1,
+          page_size: 10,
+          total: 1,
+        },
+      },
+    }
+  })
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { 51: 'sk-demo-studio' } },
+  })
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const user = userEvent.setup()
+  await screen.findByText('Studio key')
+  await user.click(screen.getByRole('button', { name: 'Open menu' }))
+  await user.click(screen.getByRole('menuitem', { name: 'AstrLink' }))
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+  expect(post).toHaveBeenCalledExactlyOnceWith('/api/teams/9/keys', {
+    action: 'read',
+    ids: [51],
+  })
+  expect(get).toHaveBeenCalledWith('/api/teams/9/models', {
+    params: { group: 'studio' },
+  })
+  expect(get.mock.calls.map(([url]) => url)).not.toContain('/api/user/models')
+  const params = new URL(String(open.mock.calls[0][0])).searchParams
+  expect(params.get('api_key')).toBe('sk-demo-studio')
+  expect(params.get('models')).toBe('team-model')
+})
+
 it('shows that a legacy key needs reissue and defaults to owner-only access', async () => {
   const { get } = await consoleFixture('keys')
   const fixtureGet = get.getMockImplementation()

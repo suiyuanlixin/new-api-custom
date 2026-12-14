@@ -661,7 +661,7 @@ func routingProtocolExport(name string) string {
 }
 
 func TestLocalConsoleNamespacesRejectPluginRoutes(t *testing.T) {
-	for _, path := range []string{"/docs", "/channel-status"} {
+	for _, path := range []string{"/docs", "/channel-status", "/teams", "/workspaces", "/tickets", "/manage-tickets"} {
 		_, err := CompilePlugin(routingTestPluginSource("local-page", 0, `["example"]`, `routes: [{method: "GET", path: "`+path+`", type: "query", render: "native"}]`, ""), Options{})
 		require.ErrorContains(t, err, "reserved namespace "+path)
 	}

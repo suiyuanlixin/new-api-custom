@@ -145,6 +145,24 @@ func GetTopUpByTradeNo(tradeNo string) *TopUp {
 	return topUp
 }
 
+// BindStripeTopUpCheckout replaces the provisional number once. The order can
+// already be bound (and paid) if the signed callback won the race.
+func BindStripeTopUpCheckout(pending, tradeNo string) error {
+	if pending == "" || tradeNo == "" {
+		return ErrTopUpNotFound
+	}
+	orders := DB.Model(&TopUp{}).Where("payment_provider = ? AND payment_method = ?", PaymentProviderStripe, PaymentMethodStripe).Session(&gorm.Session{})
+	result := orders.Where("trade_no = ? AND status = ?", pending, common.TopUpStatusPending).UpdateColumn("trade_no", tradeNo)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 1 {
+		return nil
+	}
+	var order TopUp
+	return orders.Select("id").Where("trade_no = ?", tradeNo).Take(&order).Error
+}
+
 func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentProvider string, targetStatus string) error {
 	if tradeNo == "" {
 		return errors.New("payment order number not provided")

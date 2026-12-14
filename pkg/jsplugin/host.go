@@ -46,6 +46,7 @@ var reservedRouteNamespaces = []string{
 	"/dashboard",
 	"/errors",
 	"/keys",
+	"/manage-tickets",
 	"/models",
 	"/playground",
 	"/profile",
@@ -55,9 +56,12 @@ var reservedRouteNamespaces = []string{
 	"/subscriptions",
 	"/system-info",
 	"/task-plugins",
+	"/teams",
+	"/tickets",
 	"/usage-logs",
 	"/users",
 	"/wallet",
+	"/workspaces",
 }
 
 // The settings are read on every use, so values loaded from the environment

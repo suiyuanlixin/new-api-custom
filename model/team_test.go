@@ -240,8 +240,12 @@ func TestTeamWorkspaceAccounting(t *testing.T) {
 			require.NoError(t, SettleTeamCall(id, "survives", 0, true))
 			order := TopUp{UserId: owner.Id, TeamID: id, TradeNo: prefix, Amount: 1, Money: 1, Status: common.TopUpStatusPending, PaymentMethod: PaymentMethodStripe, PaymentProvider: PaymentProviderStripe}
 			require.NoError(t, order.Insert())
-			require.NoError(t, ManualCompleteTopUp(prefix, "127.0.0.1"))
-			require.NoError(t, ManualCompleteTopUp(prefix, "127.0.0.1"))
+			tradeNo := prefix + "checkout"
+			require.NoError(t, BindStripeTopUpCheckout(prefix, tradeNo))
+			require.NoError(t, ManualCompleteTopUp(tradeNo, "127.0.0.1"))
+			require.NoError(t, BindStripeTopUpCheckout(prefix, tradeNo))
+			require.ErrorIs(t, BindStripeTopUpCheckout(prefix, tradeNo+"other"), gorm.ErrRecordNotFound)
+			require.NoError(t, ManualCompleteTopUp(tradeNo, "127.0.0.1"))
 			var credits int64
 			require.NoError(t, db.Model(&TeamEntry{}).Where("team_id=? AND kind=?", id, "topup").Count(&credits).Error)
 			assert.EqualValues(t, 1, credits)

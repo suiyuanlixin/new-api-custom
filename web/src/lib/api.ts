@@ -48,14 +48,18 @@ export async function getSelf() {
   return res.data
 }
 
-export async function getUserModels(teamId?: number): Promise<{
+export async function getUserModels(
+  teamId?: number,
+  group?: string
+): Promise<{
   success: boolean
   message?: string
   data?: string[]
 }> {
-  const res = await api.get(
-    teamId ? `/api/teams/${teamId}/models` : '/api/user/models'
-  )
+  const path = teamId ? `/api/teams/${teamId}/models` : '/api/user/models'
+  const res = group
+    ? await api.get(path, { params: { group } })
+    : await api.get(path)
   return res.data
 }
 

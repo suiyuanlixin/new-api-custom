@@ -17,14 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  getCoreRowModel,
-  useReactTable,
-  type VisibilityState,
-} from '@tanstack/react-table'
+import type { VisibilityState } from '@tanstack/react-table'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+
+import { useDataTable } from '@/components/data-table'
 
 import { usageLogSchema, type UsageLog } from '../../data/schema'
 import { useCommonLogsColumns } from '../columns/common-logs-columns'
@@ -64,11 +62,12 @@ function Fixture(props: {
 }) {
   const columns = useCommonLogsColumns(props.admin ?? true, props.root ?? false)
   const context = useUsageLogsContext()
-  const table = useReactTable({
+  const { table } = useDataTable({
     data: props.logs ?? [log],
     columns,
-    getCoreRowModel: getCoreRowModel(),
-    state: { columnVisibility: props.visibility ?? {} },
+    manualPagination: true,
+    manualFiltering: true,
+    columnVisibility: props.visibility,
   })
   return (
     <>
@@ -381,3 +380,25 @@ it.each([false, true])(
     ).not.toBeInTheDocument()
   }
 )
+
+it('labels a no-output upstream failure apart from other errors', () => {
+  const errorLog = { ...log, type: 5, quota: 0, content: 'status_code=500' }
+  renderLogs({
+    logs: [
+      { ...errorLog, id: 11 },
+      {
+        ...errorLog,
+        id: 12,
+        content: 'status_code=400, Invalid signature',
+        other: JSON.stringify({ empty_failure: true }),
+      },
+    ],
+  })
+  expect(screen.getAllByText('Error')).toHaveLength(1)
+  expect(
+    screen.getByText('No-output failure').closest('.editorial-section')
+  ).toHaveClass('border-s-warning')
+  expect(screen.getByText('Error').closest('.editorial-section')).toHaveClass(
+    'border-s-destructive'
+  )
+})

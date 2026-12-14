@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table'
@@ -58,6 +58,7 @@ import { VisualConditionTree } from './visual-condition-tree'
 type PricingNodeProps = {
   modelName?: string
   imageCount?: boolean
+  showImageRequestHint?: boolean
   node: VisualPricingNode
   source: string
   currency: PricingCurrency
@@ -231,9 +232,8 @@ function PricingRuleCard(
   const hasIssues = props.issues.some((issue) =>
     ids.has(issue.id.split(':')[0])
   )
-  useEffect(() => {
-    if (hasIssues) setOpen(true)
-  }, [hasIssues])
+  // Keep the editor expanded when the last validation issue is fixed.
+  if (hasIssues && !open) setOpen(true)
 
   return (
     <Collapsible
@@ -250,7 +250,7 @@ function PricingRuleCard(
       <div className='flex items-start gap-1 p-3'>
         <CollapsibleTrigger
           aria-label={t('Edit pricing rule {{name}}', { name })}
-          className='flex min-w-0 flex-1 items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2'
+          className='rounded-control flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2'
         >
           <Badge variant='secondary' className='mt-0.5 shrink-0 tabular-nums'>
             {props.number}
@@ -276,6 +276,13 @@ function PricingRuleCard(
                     {formatPricingAmount(tier.fixedPrice, props.currency) ||
                       '—'}
                     /{props.imageCount ? t('image') : t('request')}
+                    {props.showImageRequestHint && (
+                      <span className='text-muted-foreground mt-1 block leading-relaxed wrap-anywhere'>
+                        {t(
+                          'This price applies once per request, even for multiple images. Multiply by image_count to charge per image.'
+                        )}
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <>
@@ -420,6 +427,7 @@ function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
 export function VisualBillingDocumentEditor(props: {
   modelName?: string
   document: VisualBillingDocument
+  showImageRequestHint?: boolean
   currency: PricingCurrency
   issues: VisualBillingIssue[]
   onChange: (document: VisualBillingDocument) => void
@@ -437,6 +445,7 @@ export function VisualBillingDocumentEditor(props: {
       <PricingRuleList
         modelName={props.modelName}
         imageCount={props.document.imageCount}
+        showImageRequestHint={props.showImageRequestHint}
         node={props.document.root}
         prefix=''
         source={props.document.source}

@@ -237,9 +237,14 @@ func moveLegacyLogFields(values map[string]json.RawMessage, scope string, keys .
 // formatForViewer projects a log after loading it, identically for lists and
 // exports. Keep untouched JSON as RawMessage to preserve large integer IDs.
 func (log *Log) formatForViewer(visibility logOtherVisibility) {
+	if log.Type == LogTypeError || log.Type == LogTypeRefund {
+		log.Content = common.PublicErrorText(log.Content)
+	}
 	if log.Other == "" {
 		return
 	}
+	// Apply transport redaction after the role projection, including its early returns.
+	defer func() { log.Other = common.PublicErrorFieldsJSON(log.Other) }()
 	var values map[string]json.RawMessage
 	if err := common.UnmarshalJsonStr(log.Other, &values); err != nil {
 		if visibility != logOtherVisibilityRoot {

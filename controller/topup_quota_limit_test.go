@@ -257,8 +257,14 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 	})
 	hooks := gin.New()
 	hooks.POST("/api/stripe/webhook", StripeWebhook)
-	notify := func(ref string) int {
-		payload := []byte(fmt.Sprintf(`{"type":"checkout.session.completed","data":{"object":{"client_reference_id":%q,"status":"complete","payment_status":"paid"}}}`, ref))
+	notify := func(sessionID, nonce, clientRef string) int {
+		payload, err := common.Marshal(gin.H{"type": "checkout.session.completed", "data": gin.H{"object": gin.H{
+			"id": sessionID, "metadata": gin.H{"new_api_topup": nonce}, "client_reference_id": clientRef,
+			"status": "complete", "payment_status": "paid",
+		}}})
+		if !assert.NoError(t, err) {
+			return 0
+		}
 		signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: setting.StripeWebhookSecret})
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", bytes.NewReader(payload))
@@ -266,13 +272,24 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 		hooks.ServeHTTP(w, req)
 		return w.Code
 	}
-	for _, before := range []bool{false, true} {
-		t.Run(fmt.Sprintf("webhook_before_disconnect=%t", before), func(t *testing.T) {
-			team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Indeterminate checkout"}, "UTC")
+	for _, scenario := range []string{"normal", "callback before disconnect", "callback after disconnect"} {
+		t.Run(scenario, func(t *testing.T) {
+			team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Team checkout"}, "UTC")
 			require.NoError(t, err)
+			sessionID := fmt.Sprintf("cs_fixture_%d", team.ID)
+			created := make(chan string, 1)
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if before {
-					assert.Equal(t, http.StatusOK, notify(r.FormValue("client_reference_id")))
+				nonce := r.FormValue("metadata[new_api_topup]")
+				assert.NotEmpty(t, nonce)
+				assert.Empty(t, r.FormValue("client_reference_id"))
+				assert.True(t, strings.HasSuffix(r.FormValue("success_url"), fmt.Sprintf("/teams/%d/wallet", team.ID)))
+				created <- nonce
+				if scenario == "normal" {
+					_, _ = fmt.Fprintf(w, `{"id":%q,"url":"https://checkout.example.test"}`, sessionID)
+					return
+				}
+				if scenario == "callback before disconnect" {
+					assert.Equal(t, http.StatusOK, notify(sessionID, nonce, ""))
 				}
 				panic(http.ErrAbortHandler) // Accepted request, no response bytes.
 			}))
@@ -285,20 +302,31 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 			c.Set("team_id", team.ID)
 			c.Set("team_group", common.DefaultGroup)
 			stripeAdaptor.RequestPay(c, &StripePayRequest{Amount: 1, PaymentMethod: model.PaymentMethodStripe})
-			require.Contains(t, w.Body.String(), "Failed to start payment")
+			require.Len(t, created, 1)
+			nonce := <-created
+			if scenario == "normal" {
+				require.Contains(t, w.Body.String(), "https://checkout.example.test")
+			} else {
+				require.Contains(t, w.Body.String(), "Failed to start payment")
+			}
 			var order model.TopUp
 			require.NoError(t, db.Where("team_id = ?", team.ID).Take(&order).Error)
-			if !before {
+			assert.NotContains(t, order.TradeNo, nonce)
+			if scenario != "callback before disconnect" {
+				assert.Equal(t, http.StatusBadRequest, notify("", "", order.TradeNo))
+				assert.Equal(t, http.StatusServiceUnavailable, notify("unrelated_session", "", order.TradeNo))
+				require.NoError(t, db.First(&order, order.Id).Error)
 				require.Equal(t, common.TopUpStatusPending, order.Status)
 				require.ErrorIs(t, model.DissolveTeam(team.ID, identity, team.Name, 0), model.ErrTeamDissolutionPendingPayments)
 				require.NoError(t, db.Model(team).Update("balance", common.MaxWalletQuota).Error)
-				require.Equal(t, http.StatusServiceUnavailable, notify(order.TradeNo), "a failed credit must not acknowledge a paid webhook")
+				require.Equal(t, http.StatusServiceUnavailable, notify(sessionID, nonce, ""), "a failed credit must not acknowledge a paid webhook")
 				require.NoError(t, db.Model(team).Update("balance", 0).Error)
 			}
-			require.Equal(t, http.StatusOK, notify(order.TradeNo))
-			require.Equal(t, http.StatusOK, notify(order.TradeNo))
+			require.Equal(t, http.StatusOK, notify(sessionID, nonce, ""))
+			require.Equal(t, http.StatusOK, notify(sessionID, nonce, ""))
 			require.NoError(t, db.First(&order, order.Id).Error)
 			assert.Equal(t, common.TopUpStatusSuccess, order.Status)
+			assert.Equal(t, stripeTradeNo(sessionID), order.TradeNo)
 			var entries []model.TeamEntry
 			require.NoError(t, db.Where("team_id = ?", team.ID).Find(&entries).Error)
 			require.Len(t, entries, 1)
@@ -309,6 +337,43 @@ func TestTeamCheckoutOutcomes(t *testing.T) {
 			assert.Equal(t, 37, balance)
 		})
 	}
+	t.Run("a lost personal checkout response credits only the personal wallet once", func(t *testing.T) {
+		previousLog, previousRedis := model.LOG_DB, common.RedisEnabled
+		model.LOG_DB, common.RedisEnabled = db, false
+		t.Cleanup(func() { model.LOG_DB, common.RedisEnabled = previousLog, previousRedis })
+		require.NoError(t, db.AutoMigrate(&model.Log{}))
+		created := make(chan string, 1)
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			nonce := r.FormValue("metadata[new_api_topup]")
+			assert.NotEmpty(t, nonce)
+			assert.NotEmpty(t, r.Header.Get("Idempotency-Key"))
+			assert.Empty(t, r.FormValue("client_reference_id"))
+			created <- nonce
+			panic(http.ErrAbortHandler)
+		}))
+		t.Cleanup(upstream.Close)
+		stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{URL: stripe.String(upstream.URL), MaxNetworkRetries: stripe.Int64(0)}))
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/billing/stripe/pay", nil)
+		c.Set("id", owner.Id)
+		stripeAdaptor.RequestPay(c, &StripePayRequest{Amount: 1, PaymentMethod: model.PaymentMethodStripe})
+		require.Contains(t, w.Body.String(), "Failed to start payment")
+		require.Len(t, created, 1)
+		nonce := <-created
+		var personal model.TopUp
+		require.NoError(t, db.Where("team_id = 0 AND user_id = ?", owner.Id).Take(&personal).Error)
+		require.Equal(t, common.TopUpStatusPending, personal.Status)
+		for range 2 {
+			require.Equal(t, http.StatusOK, notify("cs_personal", nonce, order.TradeNo))
+		}
+		require.NoError(t, db.First(&personal, personal.Id).Error)
+		assert.Equal(t, common.TopUpStatusSuccess, personal.Status)
+		require.NoError(t, db.Model(&owner).Select("quota").Scan(&balance).Error)
+		assert.Equal(t, 37+int(common.QuotaPerUnit), balance)
+		require.NoError(t, db.First(&order, order.Id).Error)
+		assert.Equal(t, common.TopUpStatusFailed, order.Status)
+	})
 	t.Run("Waffo non-terminal notifications do not close the order", func(t *testing.T) {
 		team, err := model.CreateTeam(owner.Id, model.TeamSettings{Name: "Waffo"}, "UTC")
 		require.NoError(t, err)

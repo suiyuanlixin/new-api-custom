@@ -341,6 +341,7 @@ const SENSITIVE_FORM_FIELDS = [
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'no_charge_empty_failure',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'system_prompt',
@@ -5183,8 +5184,8 @@ export function ChannelMutateDrawer({
                   </Button>
                 )}
               </div>
-              <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
+              <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
                   {isEditing && channelData?.data && (
                     <Badge variant='secondary' className='shrink-0'>
                       {t(
@@ -5219,7 +5220,6 @@ export function ChannelMutateDrawer({
                       responsesWebsocket={responsesWebsocketSupported}
                       sensitiveLocked={sensitiveLocked}
                       disabled={isSubmitting}
-                      className='sm:justify-end'
                       confirmEnablePassthrough={confirmEnablePassthrough}
                     />
                   )}

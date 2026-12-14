@@ -594,7 +594,7 @@ func TokenAuth() func(c *gin.Context) {
 			}
 			isTask := c.FullPath() == "/v1/tasks/:key" && (c.Request.Method == "POST" || c.Request.Method == "GET")
 			if !isTask && (c.Request.Method != "POST" || (c.Request.URL.Path != "/v1/chat/completions" && c.Request.URL.Path != "/v1/embeddings")) {
-				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, "team.unsupported_transport"))
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgTeamUnsupportedTransport))
 				return
 			}
 			k, t, credential, err := model.AuthenticateTeamKey(key)

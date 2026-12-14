@@ -54,7 +54,9 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 				controller.RelayNotFound(c)
 				return
 			}
-			c.Header("Cache-Control", "no-cache")
+			if !setPasswordResetPageHeaders(c) {
+				c.Header("Cache-Control", "no-cache")
+			}
 			preview, logo := siteBrandURLs(c.Request)
 			page := indexHTML
 			if logo != nil {
@@ -65,6 +67,17 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 			c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(page))
 		},
 	)
+}
+
+func setPasswordResetPageHeaders(c *gin.Context) bool {
+	switch c.Request.URL.Path {
+	case "/reset", "/user/reset":
+		c.Header("Cache-Control", "private, no-store")
+		c.Header("Referrer-Policy", "no-referrer")
+		return true
+	default:
+		return false
+	}
 }
 
 // Preview readers need a public image URL before the frontend loads its settings.

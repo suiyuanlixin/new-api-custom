@@ -73,6 +73,23 @@ func SetupLogger() {
 	}
 }
 
+// CloseLogFile releases the last rotated file after the server has stopped.
+func CloseLogFile() {
+	setupLogLock.Lock()
+	defer setupLogLock.Unlock()
+	currentLogPathMu.Lock()
+	file := currentLogFile
+	currentLogFile, currentLogPath = nil, ""
+	currentLogPathMu.Unlock()
+	if file == nil {
+		return
+	}
+	common.LogWriterMu.Lock()
+	defer common.LogWriterMu.Unlock()
+	gin.DefaultWriter, gin.DefaultErrorWriter = os.Stdout, os.Stderr
+	_ = file.Close()
+}
+
 func LogInfo(ctx context.Context, msg string) {
 	logHelper(ctx, loggerINFO, msg)
 }
