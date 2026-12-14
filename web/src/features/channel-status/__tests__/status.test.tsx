@@ -1339,7 +1339,7 @@ it('keeps monitoring available when the optional catalog request fails', async (
   expect(redirect).not.toHaveBeenCalled()
 })
 
-it('lists only explicitly affected routing groups when the same model has different probes', async () => {
+it('omits the affected-groups alert when a probe is down', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -1371,10 +1371,8 @@ it('lists only explicitly affected routing groups when the same model has differ
     },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
-  const alert = await screen.findByRole('alert')
-  expect(within(alert).getByText('Affected groups')).toBeVisible()
-  expect(within(alert).getAllByRole('listitem')).toHaveLength(1)
-  expect(within(alert).getByRole('listitem')).toHaveTextContent(
-    'west: shared-model'
-  )
+  expect(
+    await screen.findByRole('heading', { name: 'Gateway routes' })
+  ).toBeVisible()
+  expect(screen.queryByText('Affected groups')).not.toBeInTheDocument()
 })

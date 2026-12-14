@@ -335,6 +335,9 @@ func migrateDB() error {
 	if err := migrateTokenModelLimitsToText(); err != nil {
 		return err
 	}
+	if err := migrateChannelGroupLength(); err != nil {
+		return err
+	}
 	if err := migrateOptionPrimaryKey(DB); err != nil {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
@@ -638,6 +641,66 @@ func migrateTokenModelLimitsToText() error {
 		}
 		common.SysLog(common.LogText("Successfully migrated %s.%s to text", tableName, columnName))
 	}
+	return nil
+}
+
+const channelGroupColumnLength = 1024
+
+// migrateChannelGroupLength widens existing channel group lists. GORM AutoMigrate
+// does not reliably expand varchar columns across the supported SQL dialects.
+func migrateChannelGroupLength() error {
+	if common.UsingMainDatabase(common.DatabaseTypeSQLite) ||
+		!DB.Migrator().HasTable(&Channel{}) ||
+		!DB.Migrator().HasColumn(&Channel{}, "group") {
+		return nil
+	}
+
+	var column struct {
+		DataType               string  `gorm:"column:data_type"`
+		CharacterMaximumLength int64   `gorm:"column:character_maximum_length"`
+		IsNullable             string  `gorm:"column:is_nullable"`
+		ColumnDefault          *string `gorm:"column:column_default"`
+	}
+	var err error
+	switch {
+	case common.UsingMainDatabase(common.DatabaseTypePostgreSQL):
+		err = DB.Raw(`SELECT data_type, character_maximum_length, is_nullable, column_default
+			FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`,
+			"channels", "group").Scan(&column).Error
+	case common.UsingMainDatabase(common.DatabaseTypeMySQL):
+		err = DB.Raw(`SELECT data_type, character_maximum_length, is_nullable, column_default
+			FROM information_schema.columns
+			WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+			"channels", "group").Scan(&column).Error
+	default:
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("query channels.group column before widening: %w", err)
+	}
+	if column.DataType == "text" || column.CharacterMaximumLength >= channelGroupColumnLength {
+		return nil
+	}
+
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		err = DB.Exec(`ALTER TABLE channels ALTER COLUMN "group" TYPE varchar(1024)`).Error
+	} else {
+		nullability := " NULL"
+		if column.IsNullable == "NO" {
+			nullability = " NOT NULL"
+		}
+		defaultValue := ""
+		if column.ColumnDefault != nil {
+			defaultValue = " DEFAULT '" + strings.ReplaceAll(*column.ColumnDefault, "'", "''") + "'"
+		}
+		alterSQL := "ALTER TABLE channels MODIFY COLUMN `group` VARCHAR(1024)" + nullability + defaultValue
+		err = DB.Exec(alterSQL).Error
+	}
+	if err != nil {
+		return fmt.Errorf("widen channels.group to varchar(%d): %w", channelGroupColumnLength, err)
+	}
+	common.SysLog(common.LogText("Successfully widened channels.group to varchar(%d)", channelGroupColumnLength))
 	return nil
 }
 

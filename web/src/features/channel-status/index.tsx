@@ -63,15 +63,6 @@ export function ChannelStatus() {
     () => buildMonitorBoard(query.data ?? [], catalog.models, catalog.vendors),
     [query.data, catalog.models, catalog.vendors]
   )
-  const affected = new Map<string, string[]>()
-  for (const source of groups) {
-    for (const probe of source.probes ?? []) {
-      if (probe.status !== 0) continue
-      const models = affected.get(probe.routingGroup) ?? []
-      models.push(probe.model)
-      affected.set(probe.routingGroup, models)
-    }
-  }
   const up = board.statusCounts.get('1') ?? 0
   const down = board.statusCounts.get('0') ?? 0
   // Reset during rendering so the trigger and results never use a removed option.
@@ -204,20 +195,6 @@ export function ChannelStatus() {
                     </Card>
                   ))}
                 </div>
-                {affected.size > 0 && (
-                  <Alert variant='destructive'>
-                    <AlertDescription>
-                      <strong>{t('Affected groups')}</strong>
-                      <ul>
-                        {Array.from(affected, ([group, models]) => (
-                          <li key={group}>
-                            {group}: {models.join(', ')}
-                          </li>
-                        ))}
-                      </ul>
-                    </AlertDescription>
-                  </Alert>
-                )}
                 <div className='flex flex-wrap items-center gap-2'>
                   <Select
                     value={activeStatus}
