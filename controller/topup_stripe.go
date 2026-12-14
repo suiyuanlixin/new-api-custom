@@ -232,11 +232,15 @@ func StripeWebhook(c *gin.Context) {
 	case stripe.EventTypeCheckoutSessionCompleted:
 		err = sessionCompleted(ctx, event, tradeNo, callerIp)
 	case stripe.EventTypeCheckoutSessionExpired:
-		sessionExpired(ctx, event, tradeNo)
+		if status := event.GetObjectValue("status"); status != "expired" {
+			logger.LogWarn(ctx, common.LogText("Stripe checkout.expired has unexpected status, ignored trade_no=%s status=%s", tradeNo, status))
+			break
+		}
+		err = closeStripeOrder(ctx, tradeNo, common.TopUpStatusExpired, callerIp)
 	case stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded:
 		err = sessionAsyncPaymentSucceeded(ctx, event, tradeNo, callerIp)
 	case stripe.EventTypeCheckoutSessionAsyncPaymentFailed:
-		sessionAsyncPaymentFailed(ctx, tradeNo, callerIp)
+		err = closeStripeOrder(ctx, tradeNo, common.TopUpStatusFailed, callerIp)
 	default:
 		logger.LogInfo(ctx, common.LogText("Stripe webhook ignored event event_type=%s client_ip=%s", string(event.Type), callerIp))
 	}
@@ -274,28 +278,28 @@ func sessionAsyncPaymentSucceeded(ctx context.Context, event stripe.Event, refer
 	return fulfillOrder(ctx, event, referenceId, customerId, callerIp)
 }
 
-// sessionAsyncPaymentFailed marks orders as failed when delayed payment methods
-// ultimately fail (e.g. bank transfer not received, SEPA rejected).
-func sessionAsyncPaymentFailed(ctx context.Context, referenceId, callerIp string) {
-	logger.LogWarn(ctx, common.LogText("Stripe async payment failed trade_no=%s client_ip=%s", referenceId, callerIp))
+// A failed or expired Checkout Session can belong to either kind of order.
+// Only a confirmed missing subscription permits falling back to a top-up.
+func closeStripeOrder(ctx context.Context, tradeNo, status, callerIP string) error {
+	LockOrder(tradeNo)
+	defer UnlockOrder(tradeNo)
 
-	if len(referenceId) == 0 {
-		logger.LogWarn(ctx, common.LogText("Stripe async payment failed event missing order number client_ip=%s", callerIp))
-		return
+	err := model.ClosePendingSubscriptionOrder(tradeNo, model.PaymentProviderStripe, status)
+	if errors.Is(err, model.ErrSubscriptionOrderNotFound) {
+		err = model.UpdatePendingTopUpStatus(tradeNo, model.PaymentProviderStripe, status)
 	}
-
-	LockOrder(referenceId)
-	defer UnlockOrder(referenceId)
-
-	err := model.UpdatePendingTopUpStatus(referenceId, model.PaymentProviderStripe, common.TopUpStatusFailed)
-	if errors.Is(err, model.ErrTopUpStatusInvalid) || errors.Is(err, model.ErrTopUpNotFound) || errors.Is(err, model.ErrPaymentMethodMismatch) {
-		return
+	switch {
+	case errors.Is(err, model.ErrTopUpStatusInvalid):
+		return nil // A duplicate or late notification cannot change a settled top-up.
+	case errors.Is(err, model.ErrTopUpNotFound), errors.Is(err, model.ErrPaymentMethodMismatch):
+		logger.LogWarn(ctx, common.LogText("Stripe order closure ignored trade_no=%s status=%s client_ip=%s error=%q", tradeNo, status, callerIP, err.Error()))
+		return nil
+	case err != nil:
+		logger.LogError(ctx, common.LogText("Stripe order closure failed trade_no=%s status=%s client_ip=%s error=%q", tradeNo, status, callerIP, err.Error()))
+		return err
 	}
-	if err != nil {
-		logger.LogError(ctx, common.LogText("Stripe failed to mark top-up order as failed trade_no=%s client_ip=%s error=%q", referenceId, callerIp, err.Error()))
-		return
-	}
-	logger.LogInfo(ctx, common.LogText("Stripe top-up order marked as failed trade_no=%s client_ip=%s", referenceId, callerIp))
+	logger.LogInfo(ctx, common.LogText("Stripe order closure processed trade_no=%s status=%s client_ip=%s", tradeNo, status, callerIP))
+	return nil
 }
 
 // fulfillOrder is the shared logic for crediting quota after payment is confirmed.
@@ -331,42 +335,6 @@ func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, c
 	currency := strings.ToUpper(event.GetObjectValue("currency"))
 	logger.LogInfo(ctx, common.LogText("Stripe top-up succeeded trade_no=%s amount_total=%.2f currency=%s event_type=%s client_ip=%s", referenceId, total/100, currency, string(event.Type), callerIp))
 	return nil
-}
-
-func sessionExpired(ctx context.Context, event stripe.Event, referenceId string) {
-	status := event.GetObjectValue("status")
-	if "expired" != status {
-		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired has unexpected status, ignored trade_no=%s status=%s", referenceId, status))
-		return
-	}
-
-	if len(referenceId) == 0 {
-		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired missing order number"))
-		return
-	}
-
-	// Subscription order expiration
-	LockOrder(referenceId)
-	defer UnlockOrder(referenceId)
-	if err := model.ExpireSubscriptionOrder(referenceId, model.PaymentProviderStripe); err == nil {
-		logger.LogInfo(ctx, common.LogText("Stripe subscription order expired trade_no=%s", referenceId))
-		return
-	} else if err != nil && !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
-		logger.LogError(ctx, common.LogText("Stripe subscription order expiry processing failed trade_no=%s error=%q", referenceId, err.Error()))
-		return
-	}
-
-	err := model.UpdatePendingTopUpStatus(referenceId, model.PaymentProviderStripe, common.TopUpStatusExpired)
-	if errors.Is(err, model.ErrTopUpNotFound) {
-		logger.LogWarn(ctx, common.LogText("Stripe top-up order not found, cannot mark as expired trade_no=%s", referenceId))
-		return
-	}
-	if err != nil {
-		logger.LogError(ctx, common.LogText("Stripe top-up order expiry processing failed trade_no=%s error=%q", referenceId, err.Error()))
-		return
-	}
-
-	logger.LogInfo(ctx, common.LogText("Stripe top-up order expired trade_no=%s", referenceId))
 }
 
 // The order key binds one local order to one server-created Checkout Session
@@ -419,7 +387,10 @@ func createStripeCheckoutSession(params *stripe.CheckoutSessionParams, customerI
 			params.CustomerEmail = stripe.String(email)
 		}
 
-		params.CustomerCreation = stripe.String(string(stripe.CheckoutSessionCustomerCreationAlways))
+		// Subscription Checkout creates a customer automatically.
+		if stripe.StringValue(params.Mode) == string(stripe.CheckoutSessionModePayment) {
+			params.CustomerCreation = stripe.String(string(stripe.CheckoutSessionCustomerCreationAlways))
+		}
 	} else {
 		params.Customer = stripe.String(customerId)
 	}
