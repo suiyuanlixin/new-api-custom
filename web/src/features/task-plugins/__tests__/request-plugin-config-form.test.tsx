@@ -182,7 +182,7 @@ async function openEditor(
         instance={instance}
         plugins={[imagePlugin, filterPlugin, moderationPlugin]}
         instanceCounts={{}}
-        groups={[]}
+        groups={['default', 'vip']}
         models={[]}
         saving={false}
         onOpenChange={() => {}}
@@ -414,6 +414,24 @@ test('a new moderation instance defaults to local rules', async () => {
   expect(
     within(dialog).getByRole('combobox', { name: 'Mode' })
   ).toHaveTextContent('Local rules')
+})
+
+test('an instance can exclude selected groups and saves them with its scope', async () => {
+  const { user, dialog, onSave } = await openEditor('Content moderation')
+  const excludedGroups = within(dialog).getByPlaceholderText(
+    'Select groups to exclude'
+  )
+
+  await user.click(excludedGroups)
+  await user.click(await screen.findByRole('option', { name: 'vip' }))
+  await user.keyboard('{Escape}')
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  expect(onSave.mock.calls[0][0]).toMatchObject({
+    global: true,
+    groups: [],
+    excluded_groups: ['vip'],
+  })
 })
 
 test('a plugin that may be skipped says so instead of asking whether failures refuse requests', async () => {

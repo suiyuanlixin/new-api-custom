@@ -212,6 +212,9 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
     return props.instance.groups.length > 0 ? 'groups' : 'channels'
   })
   const [groups, setGroups] = useState(props.instance?.groups ?? [])
+  const [excludedGroups, setExcludedGroups] = useState(
+    props.instance?.excluded_groups ?? []
+  )
   const [models, setModels] = useState(props.instance?.models ?? [])
   const [modelScope, setModelScope] = useState<ModelScope>(
     models.length > 0 ? 'chosen' : 'all'
@@ -285,6 +288,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
       enabled,
       global: scope === 'all',
       groups: scope === 'groups' ? groups : [],
+      excluded_groups: excludedGroups,
       models: modelScope === 'chosen' ? models : [],
       config,
     }
@@ -524,6 +528,25 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
                 placeholder={t('Select groups')}
               />
             )}
+            <Field className='max-w-lg'>
+              <FieldLabel htmlFor={`${formId}-excluded-groups`}>
+                {t('Excluded groups')}
+              </FieldLabel>
+              <FieldDescription>
+                {t('Requests from these groups will skip this plugin.')}
+              </FieldDescription>
+              <MultiSelect
+                id={`${formId}-excluded-groups`}
+                options={props.groups.map((group) => ({
+                  value: group,
+                  label: group,
+                }))}
+                selected={excludedGroups}
+                onChange={setExcludedGroups}
+                disabled={props.saving}
+                placeholder={t('Select groups to exclude')}
+              />
+            </Field>
             {showAllErrors && groupsMissing && (
               <FieldError>{t('Pick at least one group')}</FieldError>
             )}

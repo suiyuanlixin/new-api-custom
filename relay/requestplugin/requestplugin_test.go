@@ -1676,6 +1676,25 @@ func TestPlanScopeModels(t *testing.T) {
 	assert.Equal(t, []string{"any"}, ids("GPT-4O"))
 }
 
+func TestPlanScopeExcludesConfiguredGroups(t *testing.T) {
+	setupPlugins(t, `[
+		{"id":"all-except-vip","name":"Global","plugin":"rp-stages","enabled":true,"global":true,"excluded_groups":["vip"]},
+		{"id":"vip-except-blocked","name":"VIP","plugin":"rp-stages","enabled":true,"groups":["vip"],"excluded_groups":["blocked"]}
+	]`)
+	plan := NewPlan()
+	require.NotNil(t, plan)
+	ids := func(group string) []string {
+		var scoped []string
+		for _, instance := range plan.scope(StageRequest, group, "gpt-4o", 0, nil) {
+			scoped = append(scoped, instance.ID)
+		}
+		return scoped
+	}
+	assert.Equal(t, []string{"vip-except-blocked"}, ids("vip"))
+	assert.Equal(t, []string{"all-except-vip"}, ids("default"))
+	assert.Equal(t, []string{"all-except-vip"}, ids("blocked"))
+}
+
 // scopedPlugin declares a scope: requests for gpt-4o or claude sent through
 // OpenAI (1) or Azure (3) channels.
 const scopedPlugin = `export const meta = {apiVersion: 1, key: "rp-scoped", name: "Scoped", version: "1.0.0", author: {name: "Test"},

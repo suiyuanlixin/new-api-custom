@@ -218,6 +218,9 @@ func (p *Plan) scope(stage, group, model string, channelType int, bound []string
 		if slices.Contains(scoped, instance) {
 			return
 		}
+		if slices.Contains(instance.ExcludedGroups, group) {
+			return
+		}
 		if plugin := p.plugins[instance.Plugin]; plugin == nil && stage != StageIngress || plugin != nil && !slices.Contains(plugin.TransformHooks(), stage) {
 			return
 		}

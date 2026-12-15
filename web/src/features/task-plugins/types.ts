@@ -150,6 +150,7 @@ export type RequestPluginInstance = {
   enabled: boolean
   global: boolean
   groups: string[]
+  excluded_groups?: string[]
   models: string[]
   config: Record<string, unknown>
   /** Set when the instance runs where its plugin's scope says. */

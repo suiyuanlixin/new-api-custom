@@ -16,7 +16,8 @@ const InstancesOption = "request_plugin_setting.instances"
 // on every request, group instances on the requests of their groups, and a
 // channel runs the instances its request_plugins setting lists. Models
 // narrows any of them to requests for those models; empty means every
-// model. Whether a failure stops the request is the plugin's meta.optional;
+// model. ExcludedGroups skips matching requests regardless of the other
+// scopes. Whether a failure stops the request is the plugin's meta.optional;
 // the required member of older saved lists is dropped on load.
 //
 // A plugin scope instance runs where its plugin's meta.scope says instead,
@@ -25,14 +26,15 @@ const InstancesOption = "request_plugin_setting.instances"
 // update that narrows its scope applies at once, and one that widens it
 // reaches the new requests once an administrator confirms it again.
 type Instance struct {
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Plugin  string          `json:"plugin"`
-	Enabled bool            `json:"enabled"`
-	Global  bool            `json:"global"`
-	Groups  []string        `json:"groups"`
-	Models  []string        `json:"models"`
-	Config  json.RawMessage `json:"config"`
+	ID             string          `json:"id"`
+	Name           string          `json:"name"`
+	Plugin         string          `json:"plugin"`
+	Enabled        bool            `json:"enabled"`
+	Global         bool            `json:"global"`
+	Groups         []string        `json:"groups"`
+	ExcludedGroups []string        `json:"excluded_groups"`
+	Models         []string        `json:"models"`
+	Config         json.RawMessage `json:"config"`
 	// PluginScope is the confirmed scope of a plugin scope instance; nil for
 	// an instance placed by hand.
 	PluginScope *Scope `json:"plugin_scope,omitempty"`
