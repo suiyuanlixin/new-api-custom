@@ -283,8 +283,13 @@ func (r *Realtime) ClientEvent(eventType string, message []byte) (patched []byte
 	}
 	call := r.call
 	call.Stage, call.Format, call.Body = StageIngress, string(types.RelayFormatOpenAIResponses), view
+	call.RequestID = common.NewRequestId()
 	outcome := r.plan.Run(r.ctx, call)
 	r.add(auditSteps(outcome), outcome.Record)
+	if err := recordContentModeration(r.c, call, outcome.Body, outcome); err != nil {
+		r.toClient(realtimeError(err, gjson.GetBytes(message, "event_id").Str))
+		return nil, true
+	}
 	apiErr := settle(r.c, outcome)
 	if apiErr == nil && !bytes.Equal(outcome.Body, view) {
 		var err error

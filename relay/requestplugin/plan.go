@@ -5,6 +5,7 @@ package requestplugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -91,6 +92,11 @@ type Plan struct {
 	unavailable map[string]string
 	// submission is set on a task submission.
 	submission *submission
+	// clientBody and clientFormat preserve the post-ingress client request for
+	// a later auto-group retry whose moderation instance was not in scope yet.
+	clientBody   []byte
+	clientFormat string
+	clientPath   string
 	// media is the attachment text the request's hooks read.
 	media requestMedia
 	// scopes holds, by instance id, the scopes that must all hold a request
@@ -269,6 +275,9 @@ func (call Call) channelType() int {
 // Call is one stage run.
 type Call struct {
 	Stage string
+	// RequestID overrides the HTTP request ID for subrequests such as Realtime
+	// events, each of which may independently produce a moderation violation.
+	RequestID string
 	// Late runs the ingress hooks of an attempt's instances that were not in
 	// scope at the request's ingress, a channel's or a group settled at
 	// channel selection, on the attempt's upstream body.
@@ -298,7 +307,8 @@ type Call struct {
 	Body []byte
 	// Headers are the header.patch effects earlier outbound steps of this
 	// attempt queued.
-	Headers []requestpatch.Effect
+	Headers      []requestpatch.Effect
+	pluginFilter string
 	// Summary is the request stage summary.
 	Summary *jsplugin.TransformSummary
 	// form is set when Body is the text fields of a multipart form body.
@@ -317,6 +327,9 @@ type Rejection struct {
 	Instance string `json:"instance"`
 	Code     string `json:"code"`
 	Message  string `json:"message"`
+	plugin   *jsplugin.LoadedPlugin
+	findings []jsplugin.TransformFinding
+	config   json.RawMessage
 }
 
 type Failure struct {
@@ -350,6 +363,9 @@ type Outcome struct {
 func (p *Plan) Run(ctx context.Context, call Call) Outcome {
 	outcome := Outcome{Body: call.Body, Headers: call.Headers}
 	for _, instance := range p.scope(call.Stage, call.Group, call.Model, call.channelType(), call.Bound) {
+		if call.pluginFilter != "" && instance.Plugin != call.pluginFilter {
+			continue
+		}
 		if call.Stage == StageIngress {
 			if call.Late && p.ingressRan[instance.ID] {
 				continue
@@ -410,7 +426,7 @@ func (p *Plan) Run(ctx context.Context, call Call) Outcome {
 			outcome.Steps = append(outcome.Steps, step)
 			next.record.Rejected = &relaycommon.RequestPluginRejected{Code: next.reject.Code}
 			outcome.Record = append(outcome.Record, next.record)
-			outcome.Rejected = &Rejection{Instance: instance.ID, Code: next.reject.Code, Message: next.reject.Message}
+			outcome.Rejected = &Rejection{Instance: instance.ID, Code: next.reject.Code, Message: next.reject.Message, plugin: plugin, findings: next.findings, config: instance.Config}
 			return outcome
 		}
 		step.Action, step.Effects = "continue", next.effects

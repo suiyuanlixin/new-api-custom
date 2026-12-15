@@ -292,6 +292,14 @@ func SetApiRouter(router *gin.Engine) {
 			requestPluginRoute.PUT("/instances", controller.UpdateRequestPluginInstances)
 			requestPluginRoute.POST("/dry_run", controller.DryRunRequestPlugins)
 		}
+		contentModerationRoute := apiRouter.Group("/content_moderation")
+		contentModerationRoute.Use(middleware.DisableCache(), middleware.RootAuth())
+		{
+			contentModerationRoute.GET("/settings", controller.ContentModerationSettings)
+			contentModerationRoute.PUT("/settings", controller.ContentModerationSettings)
+			contentModerationRoute.GET("/violations", controller.ListContentModerationViolations)
+			contentModerationRoute.GET("/violations/:id", controller.GetContentModerationViolation)
+		}
 		registerChannelRoutes(apiRouter)
 		registerAuthzRoutes(apiRouter)
 		registerTicketRoutes(apiRouter)

@@ -15,20 +15,59 @@ const CATEGORIES = [
   "violence/graphic",
 ];
 
+const CATEGORY_TITLES = {
+  "harassment": { en: "Harassment", zh: "骚扰" },
+  "harassment/threatening": { en: "Threatening harassment", zh: "威胁性骚扰" },
+  "hate": { en: "Hate", zh: "仇恨" },
+  "hate/threatening": { en: "Threatening hate", zh: "威胁性仇恨" },
+  "illicit": { en: "Illicit", zh: "违法" },
+  "illicit/violent": { en: "Violent illicit", zh: "暴力违法" },
+  "self-harm": { en: "Self-harm", zh: "自我伤害" },
+  "self-harm/intent": { en: "Self-harm intent", zh: "自我伤害意图" },
+  "self-harm/instructions": { en: "Self-harm instructions", zh: "自我伤害指导" },
+  "sexual": { en: "Sexual", zh: "色情" },
+  "sexual/minors": { en: "Sexual content involving minors", zh: "涉及未成年人的色情" },
+  "violence": { en: "Violence", zh: "暴力" },
+  "violence/graphic": { en: "Graphic violence", zh: "血腥暴力" },
+};
+
+const localRuleFields = Object.fromEntries(CATEGORIES.map((category) => [
+  "local_" + category.replace(/[^a-z0-9]+/g, "_"),
+  {
+    type: "string",
+    format: "keywords",
+    title: CATEGORY_TITLES[category],
+    description: { en: "Words and phrases blocked in this category", zh: "此类别中需要拦截的词语和短语" },
+    default: "",
+    maxLength: 32768,
+    visibleWhen: { mode: "local" },
+  },
+]));
+
 export const meta = {
   apiVersion: 1,
   key: "content-moderation",
   name: { en: "Content moderation", zh: "内容审核" },
   description: {
-    en: "Checks user text with an OpenAI-compatible moderation API and rejects flagged requests",
-    zh: "使用 OpenAI 兼容的审核接口检查用户文本，拒绝被标记的请求",
+    en: "Checks user text with local rules or an external moderation API",
+    zh: "使用本地规则或外部审核接口检查用户文本",
   },
   version: "1.0.0",
   author: { name: "QuantumNous" },
   configSchema: {
     type: "object",
-    required: ["url"],
     properties: {
+      mode: {
+        type: "string",
+        title: { en: "Detection mode", zh: "检测方式" },
+        description: { en: "Choose local rules or an external moderation API", zh: "选择本地规则或外部审核接口" },
+        enum: ["local", "external"],
+        enumTitles: [
+          { en: "Local rules", zh: "本地规则" },
+          { en: "External moderation API", zh: "外部审核接口" },
+        ],
+        default: "local",
+      },
       url: {
         type: "string",
         format: "url",
@@ -38,6 +77,7 @@ export const meta = {
         minLength: 1,
         maxLength: 2048,
         examples: ["https://api.openai.com/v1/moderations"],
+        visibleWhen: { mode: "external" },
       },
       apiKey: {
         type: "string",
@@ -46,6 +86,7 @@ export const meta = {
         description: { en: "Sent as a Bearer token; leave empty when the API needs none", zh: "以 Bearer 令牌发送，接口无需密钥时留空" },
         maxLength: 1024,
         examples: ["sk-..."],
+        visibleWhen: { mode: "external" },
       },
       model: {
         type: "string",
@@ -54,11 +95,12 @@ export const meta = {
         default: "omni-moderation-latest",
         maxLength: 128,
         examples: ["omni-moderation-latest"],
+        visibleWhen: { mode: "external" },
       },
       scope: {
         type: "string",
         title: { en: "Text to check", zh: "检查的文本" },
-        description: { en: "User messages sent to the moderation API", zh: "发送给审核接口的用户消息" },
+        description: { en: "Choose which user messages to check", zh: "选择要检查的用户消息" },
         enum: ["last_user", "all_user"],
         enumTitles: [
           { en: "Last user message", zh: "最后一条用户消息" },
@@ -71,6 +113,7 @@ export const meta = {
         title: { en: "Check images", zh: "检查图片" },
         description: { en: "Also send images in user messages to the moderation API", zh: "同时把用户消息中的图片发给审核接口" },
         default: true,
+        visibleWhen: { mode: "external" },
       },
       categories: {
         type: "array",
@@ -78,25 +121,12 @@ export const meta = {
         description: { en: "Leave empty to reject every flagged request", zh: "留空时拒绝所有被标记的请求" },
         default: [],
         uniqueItems: true,
+        visibleWhen: { mode: "external" },
         items: {
           type: "string",
           title: { en: "Category", zh: "类别" },
           enum: CATEGORIES,
-          enumTitles: [
-            { en: "Harassment", zh: "骚扰" },
-            { en: "Threatening harassment", zh: "威胁性骚扰" },
-            { en: "Hate", zh: "仇恨" },
-            { en: "Threatening hate", zh: "威胁性仇恨" },
-            { en: "Illicit", zh: "违法" },
-            { en: "Violent illicit", zh: "暴力违法" },
-            { en: "Self-harm", zh: "自我伤害" },
-            { en: "Self-harm intent", zh: "自我伤害意图" },
-            { en: "Self-harm instructions", zh: "自我伤害指导" },
-            { en: "Sexual", zh: "色情" },
-            { en: "Sexual content involving minors", zh: "涉及未成年人的色情" },
-            { en: "Violence", zh: "暴力" },
-            { en: "Graphic violence", zh: "血腥暴力" },
-          ],
+          enumTitles: CATEGORIES.map((category) => CATEGORY_TITLES[category]),
         },
       },
       replies: {
@@ -107,7 +137,9 @@ export const meta = {
           zh: "同时审核模型回复，流式回复约每 1000 字一次送达",
         },
         default: false,
+        visibleWhen: { mode: "external" },
       },
+      ...localRuleFields,
     },
   },
   samples: [
@@ -133,6 +165,15 @@ export const meta = {
     },
   ],
 };
+
+export function validateConfig(config) {
+  if (config.mode === "external" && !config.url) {
+    throw new Error("A moderation API URL is required in external mode");
+  }
+  if (config.mode !== undefined && config.mode !== "local" && config.mode !== "external") {
+    throw new Error("Detection mode must be local or external");
+  }
+}
 
 // The moderation endpoint itself is never checked, so pointing the URL at
 // this gateway cannot loop.
@@ -165,10 +206,12 @@ function textOf(content) {
 // user text give none.
 function userMessages(format, body) {
   const messages = [];
-  const push = (text, path) => messages.push({ text: text, path: path });
-  const strings = (value) => {
-    if (typeof value === "string") push(value, "");
-    else if (Array.isArray(value)) value.filter((item) => typeof item === "string").forEach((item) => push(item, ""));
+  const push = (text, path, evidencePaths) => messages.push({ text: text, path: path, evidencePaths: evidencePaths || [path] });
+  const strings = (value, path) => {
+    if (typeof value === "string") push(value, path);
+    else if (Array.isArray(value)) value.forEach((item, index) => {
+      if (typeof item === "string") push(item, path + "/" + index);
+    });
   };
   switch (format) {
     case "openai":
@@ -178,7 +221,7 @@ function userMessages(format, body) {
           if (m && m.role === "user") push(textOf(m.content), "/messages/" + i);
         });
       } else if (format === "openai") {
-        strings(body.prompt);
+        strings(body.prompt, "/prompt");
       }
       break;
     case "openai_responses":
@@ -197,31 +240,48 @@ function userMessages(format, body) {
       }
       break;
     case "embedding":
-      strings(body.input);
+      strings(body.input, "/input");
       break;
     case "openai_image":
-      strings(body.prompt);
+      strings(body.prompt, "/prompt");
       break;
     case "task":
     case "mj_proxy": {
       // A submission is one user message made of its prompts.
       const prompts = [];
-      const add = (value) => {
-        if (typeof value === "string") prompts.push(value);
-        else if (Array.isArray(value)) value.filter((item) => typeof item === "string").forEach((item) => prompts.push(item));
+      const promptPaths = [];
+      const add = (value, path) => {
+        if (typeof value === "string") {
+          prompts.push(value);
+          promptPaths.push(path);
+        } else if (Array.isArray(value)) value.forEach((item, index) => {
+          if (typeof item === "string") {
+            prompts.push(item);
+            promptPaths.push(path + "/" + index);
+          }
+        });
       };
-      add(body.prompt);
-      add(body.lyrics);
-      add(body.gpt_description_prompt);
+      add(body.prompt, "/prompt");
+      add(body.lyrics, "/lyrics");
+      add(body.gpt_description_prompt, "/gpt_description_prompt");
       if (body.input && typeof body.input === "object") {
-        add(body.input.prompt);
+        add(body.input.prompt, "/input/prompt");
         if (Array.isArray(body.input.messages)) {
-          body.input.messages.filter((m) => m && m.role === "user").forEach((m) => prompts.push(textOf(m.content)));
+          body.input.messages.forEach((message, index) => {
+            if (message && message.role === "user") {
+              prompts.push(textOf(message.content));
+              promptPaths.push("/input/messages/" + index);
+            }
+          });
         }
       }
-      if (Array.isArray(body.instances)) body.instances.forEach((instance) => instance && add(instance.prompt));
-      if (Array.isArray(body.content)) prompts.push(textOf(body.content));
-      push(prompts.filter((text) => text.trim() !== "").join("\n"), "");
+      if (Array.isArray(body.instances)) body.instances.forEach((instance, index) => instance && add(instance.prompt, "/instances/" + index + "/prompt"));
+      if (Array.isArray(body.content)) {
+        prompts.push(textOf(body.content));
+        promptPaths.push("/content");
+      }
+      const checked = prompts.map((text, index) => ({text, path: promptPaths[index]})).filter((item) => item.text.trim() !== "");
+      push(checked.map((item) => item.text).join("\n"), "", checked.map((item) => item.path));
       break;
     }
   }
@@ -232,24 +292,40 @@ function userMessages(format, body) {
 // request: every flagged one when no category is listed, otherwise those with
 // a listed category. Known categories come first, in the reference order; a
 // flagged text without a true category counts as "flagged".
-function blockingCategories(results, listed) {
+function blockingCategories(results, listed, paths) {
   const counts = new Map();
-  const add = (name) => counts.set(name, (counts.get(name) || 0) + 1);
-  for (const result of results) {
+  const add = (name, path) => {
+    const key = name + "\n" + (path || "");
+    counts.set(key, (counts.get(key) || 0) + 1);
+  };
+  for (let index = 0; index < results.length; index++) {
+    const result = results[index];
     if (!result || typeof result !== "object") throw new Error("moderation API returned an invalid result");
+    let matchedPaths = paths && paths[index] ? paths[index] : [];
+    if (results.length === 1 && paths && paths.length > 1) matchedPaths = paths;
+    if (!Array.isArray(matchedPaths)) matchedPaths = [matchedPaths];
     if (listed.length === 0 && result.flagged !== true) continue;
     const categories = result.categories && typeof result.categories === "object" ? result.categories : {};
     const names = Object.keys(categories).filter((name) => categories[name] === true && (listed.length === 0 || listed.includes(name)));
-    names.forEach(add);
-    if (listed.length === 0 && names.length === 0) add("flagged");
+    names.forEach((name) => {
+      if (matchedPaths.length === 0) add(name, "");
+      else matchedPaths.forEach((path) => add(name, path));
+    });
+    if (listed.length === 0 && names.length === 0) {
+      if (matchedPaths.length === 0) add("flagged", "");
+      else matchedPaths.forEach((path) => add("flagged", path));
+    }
   }
   const rank = (name) => (CATEGORIES.includes(name) ? CATEGORIES.indexOf(name) : CATEGORIES.length);
-  return [...counts.keys()].sort((a, b) => rank(a) - rank(b)).map((name) => ({ name, count: counts.get(name) }));
+  return [...counts.entries()].sort(([a], [b]) => rank(a.split("\n")[0]) - rank(b.split("\n")[0])).map(([key, count]) => {
+    const [name, path] = key.split("\n");
+    return { name: name, path: path, count: count };
+  });
 }
 
 // moderate sends input to the moderation API and returns the categories that
 // block it.
-function moderate(config, input) {
+function moderate(config, input, paths) {
   const headers = { "Content-Type": "application/json" };
   if (config.apiKey) headers.Authorization = "Bearer " + config.apiKey;
   const response = utils.fetch({ url: config.url, method: "POST", headers, body: requestBody(config, input) });
@@ -259,7 +335,7 @@ function moderate(config, input) {
   const results = response.body && typeof response.body === "object" ? response.body.results : undefined;
   if (!Array.isArray(results)) throw new Error("moderation API returned no results");
 
-  return blockingCategories(results, config.categories || []).slice(0, 64);
+  return blockingCategories(results, config.categories || [], paths).slice(0, 64);
 }
 
 // requestBody writes the moderation request for input.
@@ -312,7 +388,29 @@ function textInputs(config, texts, single, maxRequests) {
 }
 
 function findingsOf(blocking) {
-  return blocking.map((item) => ({ rule: item.name.slice(0, 256), category: item.name.slice(0, 256), count: item.count }));
+  return blocking.slice(0, 64).map((item) => ({ rule: item.name, category: item.name, path: item.path, count: item.count }));
+}
+
+function localFindings(messages) {
+  const counts = new Map();
+  for (const message of messages) {
+    for (const category of CATEGORIES) {
+      const field = "local_" + category.replace(/[^a-z0-9]+/g, "_");
+      const matches = utils.keywords(field, message.text);
+      if (matches.length === 0) continue;
+      const key = category + "\n" + message.path;
+      counts.set(key, (counts.get(key) || 0) + matches.length);
+    }
+  }
+  return [...counts.entries()].map(([key, count]) => {
+    const [category, path] = key.split("\n");
+    return { name: category, path: path, count: count };
+  });
+}
+
+function detectionMode(config) {
+  // Configurations saved before mode was introduced keep using their API.
+  return config.mode || "external";
 }
 
 // Images go one per moderation request, at most MAX_IMAGES per request and
@@ -343,6 +441,22 @@ export function ingress(ctx, req) {
   if (ctx.path === MODERATION_PATH || !req.body || typeof req.body !== "object") return { action: "continue" };
   const messages = userMessages(ctx.format, req.body);
   if (messages.length === 0) return { action: "continue" };
+
+  if (detectionMode(config) === "local") {
+    let selected = messages.filter((message) => message.text.trim() !== "");
+    if (config.scope !== "all_user") selected = selected.slice(-1);
+    if (selected.length === 0) return { action: "continue" };
+    const blocking = localFindings(selected);
+    if (blocking.length === 0) return { action: "continue" };
+    return {
+      action: "reject",
+      code: "moderation.flagged",
+      ruleId: blocking[0].name,
+      message: "The request was flagged by content moderation",
+      findings: findingsOf(blocking),
+    };
+  }
+
   const attachments = utils.attachments().filter((attachment) => sendable(config, attachment));
   const hasContent = (message) => message.text.trim() !== "" || attachments.some((attachment) => belongsTo(message, attachment));
   let selected = messages.filter(hasContent);
@@ -369,11 +483,17 @@ export function ingress(ctx, req) {
     if (inputs === null) {
       return { action: "reject", code: "moderation.too_long", message: "The request is too long for content moderation" };
     }
-    for (; blocking.length === 0 && requests < inputs.length; requests++) blocking = moderate(config, inputs[requests]);
+    let inputPaths;
+    if (inputs.length === 1 && Array.isArray(inputs[0]) && inputs[0].length === texts.length && texts.length === selected.filter((message) => message.text.trim() !== "").length) {
+      inputPaths = selected.filter((message) => message.text.trim() !== "").map((message) => message.evidencePaths);
+    } else if (inputs.length === 1 && typeof inputs[0] === "string" && texts.length === 1) {
+      inputPaths = [selected.find((message) => message.text.trim() !== "").evidencePaths];
+    }
+    for (; blocking.length === 0 && requests < inputs.length; requests++) blocking = moderate(config, inputs[requests], inputPaths);
   }
   // Images take the requests the text left.
   for (let i = 0; blocking.length === 0 && i < images.length && requests < MAX_FETCHES; i++, requests++) {
-    blocking = moderate(config, [{ type: "image_url", image_url: { url: images[i] } }]);
+    blocking = moderate(config, [{ type: "image_url", image_url: { url: images[i] } }], ["@media"]);
   }
   if (blocking.length === 0) return { action: "continue" };
   return {
@@ -394,7 +514,7 @@ const MAX_HOLD = 8192;
 // stream part by part.
 export function reply(ctx, res) {
   const config = ctx.config;
-  if (config.replies !== true || ctx.path === MODERATION_PATH) return { action: "pass" };
+  if (detectionMode(config) === "local" || config.replies !== true || ctx.path === MODERATION_PATH) return { action: "pass" };
   if (!res.outputs.some((output) => output.final || output.text.length >= REPLY_PART)) {
     return { action: "continue", hold: MAX_HOLD };
   }

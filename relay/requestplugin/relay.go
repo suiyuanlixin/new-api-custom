@@ -76,6 +76,12 @@ func (p *Plan) ingress(c *gin.Context, format types.RelayFormat, model string) (
 	group := requestGroup(c)
 	p.capture(c, group, model, 0, nil)
 	if len(p.scope(StageIngress, group, model, 0, nil)) == 0 {
+		if p.submission == nil && p.plugins["content-moderation"] != nil && service.ContentModerationEnabled() {
+			read := readStageBody(c)
+			p.clientBody = bytes.Clone(read.body)
+			p.clientFormat = string(format)
+			p.clientPath = c.Request.URL.Path
+		}
 		return false, nil, nil, nil
 	}
 	read := readStageBody(c)
@@ -91,6 +97,15 @@ func (p *Plan) ingress(c *gin.Context, format types.RelayFormat, model string) (
 		Body:   read.body,
 		form:   read.form,
 	})
+	moderationCall := Call{Stage: StageIngress, Format: string(format), Path: c.Request.URL.Path, Model: model, Group: group}
+	if err := recordContentModeration(c, moderationCall, outcome.Body, outcome); err != nil {
+		return false, auditSteps(outcome), outcome.Record, err
+	}
+	if p.submission == nil {
+		p.clientBody = bytes.Clone(outcome.Body)
+		p.clientFormat = string(format)
+		p.clientPath = c.Request.URL.Path
+	}
 	steps := auditSteps(outcome)
 	if apiErr := settle(c, outcome); apiErr != nil {
 		return false, steps, outcome.Record, apiErr
@@ -148,6 +163,9 @@ func TaskAttempt(c *gin.Context, info *relaycommon.RelayInfo) (bool, *types.NewA
 	read := readStageBody(c)
 	call.Body, call.form = read.body, read.form
 	outcome := plan.Run(c.Request.Context(), call)
+	if err := recordContentModeration(c, call, outcome.Body, outcome); err != nil {
+		return changed, err
+	}
 	info.RequestPluginSteps = append(info.RequestPluginSteps, auditSteps(outcome)...)
 	info.RequestPluginRecord = append(info.RequestPluginRecord, outcome.Record...)
 	if apiErr := settle(c, outcome); apiErr != nil {
@@ -356,6 +374,9 @@ func Outbound(c *gin.Context, info *relaycommon.RelayInfo, body []byte) ([]byte,
 		return body, nil
 	}
 	call := attemptCall(c, info)
+	if err := lateModerationIngress(c, info, plan, call); err != nil {
+		return nil, err
+	}
 	call.Body = body
 	// Egress runs on the body the param override leaves.
 	for _, attempt := range attemptStages[:2] {
@@ -403,6 +424,9 @@ func PassThrough(c *gin.Context, info *relaycommon.RelayInfo, storage common.Bod
 		return nil
 	}
 	call := attemptCall(c, info)
+	if err := lateModerationIngress(c, info, plan, call); err != nil {
+		return err
+	}
 	for _, attempt := range attemptStages {
 		call.Stage, call.Late = attempt.stage, attempt.late
 		if attempt.stage == StageEgress && storage != nil && jsonRequest(c) && len(plan.scope(StageEgress, call.Group, call.Model, call.channelType(), call.Bound)) > 0 {

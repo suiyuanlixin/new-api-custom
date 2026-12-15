@@ -138,13 +138,21 @@ const moderationPlugin: TaskPluginOption = {
   transform: true,
   configSchema: {
     type: 'object',
-    required: ['url'],
+    required: ['mode', 'url'],
     properties: {
+      mode: {
+        type: 'string',
+        title: 'Mode',
+        enum: ['local', 'external'],
+        enumTitles: ['Local rules', 'External moderation API'],
+        default: 'local',
+      },
       url: {
         type: 'string',
         title: 'Moderation endpoint',
         format: 'url',
         default: 'https://api.openai.com/v1/moderations',
+        visibleWhen: { mode: ['external'] },
       },
       apiKey: { type: 'string', title: 'API key', format: 'password' },
     },
@@ -161,14 +169,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function openEditor(pluginName: string) {
+async function openEditor(
+  pluginName: string,
+  instance: RequestPluginInstance | null = null
+) {
   const user = userEvent.setup()
   const onSave = vi.fn<(instance: RequestPluginInstance) => void>()
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RequestPluginInstanceEditor
         open
-        instance={null}
+        instance={instance}
         plugins={[imagePlugin, filterPlugin, moderationPlugin]}
         instanceCounts={{}}
         groups={[]}
@@ -179,12 +190,14 @@ async function openEditor(pluginName: string) {
       />
     </QueryClientProvider>
   )
-  const picker = await screen.findByRole('dialog', {
-    name: 'Add request processing',
-  })
-  await user.click(
-    within(picker).getByRole('button', { name: new RegExp(pluginName) })
-  )
+  if (instance === null) {
+    const picker = await screen.findByRole('dialog', {
+      name: 'Add request processing',
+    })
+    await user.click(
+      within(picker).getByRole('button', { name: new RegExp(pluginName) })
+    )
+  }
   const dialog = screen.getByRole('dialog')
   return { user, dialog, onSave }
 }
@@ -346,6 +359,7 @@ test('a required rule field left empty is marked on its row once a save is tried
 
 test('an address without http:// or https:// shows its error and blocks the save', async () => {
   const { user, dialog, onSave } = await openEditor('Content moderation')
+  await chooseMode(user, dialog, 'External moderation API')
   const url = within(dialog).getByRole('textbox', {
     name: 'Moderation endpoint',
   })
@@ -361,6 +375,7 @@ test('an address without http:// or https:// shows its error and blocks the save
 
 test('a key field hides what is typed until the toggle shows it', async () => {
   const { user, dialog } = await openEditor('Content moderation')
+  await chooseMode(user, dialog, 'External moderation API')
   const key = within(dialog).getByLabelText('API key')
   expect(key).toHaveAttribute('type', 'password')
 
@@ -368,6 +383,37 @@ test('a key field hides what is typed until the toggle shows it', async () => {
     within(dialog).getByRole('button', { name: 'Show password' })
   )
   expect(key).toHaveAttribute('type', 'text')
+})
+
+test('editing a legacy moderation instance without a mode preserves external moderation', async () => {
+  const existing: RequestPluginInstance = {
+    id: 'rp_moderation1',
+    name: 'Legacy moderation',
+    plugin: 'content-moderation',
+    enabled: true,
+    global: true,
+    groups: [],
+    models: [],
+    config: { url: 'https://api.example.com/v1/moderations' },
+  }
+  const { user, dialog, onSave } = await openEditor(
+    'Content moderation',
+    existing
+  )
+  expect(
+    within(dialog).getByRole('combobox', { name: 'Mode' })
+  ).toHaveTextContent('External moderation API')
+
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  expect(onSave.mock.calls[0][0].config).toMatchObject({ mode: 'external' })
+})
+
+test('a new moderation instance defaults to local rules', async () => {
+  const { dialog } = await openEditor('Content moderation')
+  expect(
+    within(dialog).getByRole('combobox', { name: 'Mode' })
+  ).toHaveTextContent('Local rules')
 })
 
 test('a plugin that may be skipped says so instead of asking whether failures refuse requests', async () => {

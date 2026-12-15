@@ -138,6 +138,17 @@ func (r *Registry) GetIgnoringMasterSwitch(key string) (*LoadedPlugin, bool) {
 	return plugin, ok
 }
 
+// IsFactoryPlugin reports whether plugin is the registered factory version
+// of key. An uploaded plugin override with the same key does not pass.
+func (r *Registry) IsFactoryPlugin(key string, plugin *LoadedPlugin) bool {
+	if r == nil || plugin == nil {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.factory[key] == plugin
+}
+
 func (r *Registry) PluginsByChannelType(channelType int) []*LoadedPlugin {
 	return r.Generation().PluginsByChannelType(channelType)
 }

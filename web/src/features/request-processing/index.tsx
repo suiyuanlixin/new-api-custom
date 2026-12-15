@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getEnabledModels, getGroups } from '@/features/channels/api'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
 import {
@@ -60,6 +61,8 @@ import {
   requireServerSuccess,
 } from '@/lib/server-error-message'
 
+import { ContentModerationSection } from './components/content-moderation-section'
+
 /**
  * The request processing page: the instances in the order they run. Every
  * change saves the whole list at once.
@@ -67,6 +70,7 @@ import {
 export function RequestProcessing() {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
+  const [activeSection, setActiveSection] = useState('instances')
   const [editing, setEditing] = useState<RequestPluginInstance | 'new' | null>(
     null
   )
@@ -313,33 +317,52 @@ export function RequestProcessing() {
         <SectionPageLayout.Title>
           {t('Request processing')}
         </SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
-          <NodeSyncIndicator topics={['options']} />
-          <Button
-            variant='outline'
-            disabled={!instancesQuery.isSuccess}
-            onClick={() => setDryRunOpen(true)}
-          >
-            <Play aria-hidden='true' />
-            {t('Dry run')}
-          </Button>
-          <Button
-            disabled={!instancesQuery.isSuccess || busy}
-            onClick={() => openEditor('new')}
-          >
-            <Plus aria-hidden='true' />
-            {t('Add')}
-          </Button>
-        </SectionPageLayout.Actions>
+        {activeSection === 'instances' && (
+          <SectionPageLayout.Actions>
+            <NodeSyncIndicator topics={['options']} />
+            <Button
+              variant='outline'
+              disabled={!instancesQuery.isSuccess}
+              onClick={() => setDryRunOpen(true)}
+            >
+              <Play aria-hidden='true' />
+              {t('Dry run')}
+            </Button>
+            <Button
+              disabled={!instancesQuery.isSuccess || busy}
+              onClick={() => openEditor('new')}
+            >
+              <Plus aria-hidden='true' />
+              {t('Add')}
+            </Button>
+          </SectionPageLayout.Actions>
+        )}
         <SectionPageLayout.Content>
-          <div className='space-y-4'>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."
-              )}
-            </p>
-            {content}
-          </div>
+          <Tabs
+            value={activeSection}
+            onValueChange={(value) => setActiveSection(value)}
+            className='min-h-0'
+          >
+            <TabsList aria-label={t('Request processing sections')}>
+              <TabsTrigger value='instances'>{t('Instances')}</TabsTrigger>
+              <TabsTrigger value='moderation'>
+                {t('Violation records')}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value='instances' className='min-h-0'>
+              <div className='space-y-4'>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."
+                  )}
+                </p>
+                {content}
+              </div>
+            </TabsContent>
+            <TabsContent value='moderation' className='min-h-0'>
+              <ContentModerationSection />
+            </TabsContent>
+          </Tabs>
         </SectionPageLayout.Content>
       </SectionPageLayout>
       <RequestPluginInstanceEditor

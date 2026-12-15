@@ -1866,6 +1866,26 @@ func storedBody(t *testing.T, c *gin.Context) []byte {
 	return body
 }
 
+func TestModerationEvidenceKeepsOnlyLocalMatches(t *testing.T) {
+	config, err := common.Marshal(map[string]string{
+		"mode":           "local",
+		"local_violence": "bomb\nviolent phrase",
+	})
+	require.NoError(t, err)
+	body := []byte(`{"messages":[{"role":"user","content":"A BOMB is mentioned in a long sentence."}]}`)
+	findings := []jsplugin.TransformFinding{{Rule: "violence", Category: "violence", Path: "/messages/0", Count: 1}}
+	assert.Equal(t, "bomb", moderationEvidence(body, "openai", findings, config))
+	assert.Empty(t, moderationEvidence(body, "openai", []jsplugin.TransformFinding{{Category: "violence", Path: "@media"}}, config))
+
+	task := []byte(`{"prompt":"A bomb in the sky","negative_prompt":"leave out gore"}`)
+	assert.Equal(t, "bomb", moderationEvidence(task, "task", []jsplugin.TransformFinding{{Category: "violence"}}, config))
+
+	externalConfig, err := common.Marshal(map[string]string{"mode": "external"})
+	require.NoError(t, err)
+	longTask := []byte(`{"input":{"messages":[{"role":"system","content":"internal system instructions"},{"role":"user","content":"A bomb in the sky"}]}}`)
+	assert.Empty(t, moderationEvidence(longTask, "task", []jsplugin.TransformFinding{{Category: "violence"}}, externalConfig))
+}
+
 func TestFormBodyIngress(t *testing.T) {
 	setupPlugins(t, `[]`)
 	registerFormPlugin(t)

@@ -384,6 +384,7 @@ func migrateDB() error {
 		&SupportTicket{},
 		&SupportTicketMessage{},
 		&SupportTicketAttachment{},
+		&ModerationViolation{},
 	)
 	if err != nil {
 		return err

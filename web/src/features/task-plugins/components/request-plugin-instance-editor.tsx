@@ -217,13 +217,19 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
     models.length > 0 ? 'chosen' : 'all'
   )
   const plugin = props.plugins.find((item) => item.key === pluginKey)
-  const [draft, setDraft] = useState(() =>
-    toRequestPluginConfigDraft(
-      plugin?.configSchema,
+  const [draft, setDraft] = useState(() => {
+    const config =
       props.instance?.config ??
-        requestPluginConfigDefaults(plugin?.configSchema)
-    )
-  )
+      requestPluginConfigDefaults(plugin?.configSchema)
+    const next = toRequestPluginConfigDraft(plugin?.configSchema, config)
+    if (
+      props.instance?.plugin === 'content-moderation' &&
+      config.mode === undefined
+    ) {
+      next.mode = 'external'
+    }
+    return next
+  })
   // Problems show as the admin edits; the rest show once a save is tried.
   const [showAllErrors, setShowAllErrors] = useState(false)
   // An instance whose plugin is gone keeps its saved settings untouched.

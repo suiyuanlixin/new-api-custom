@@ -257,6 +257,15 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == ContentModerationEnabledOption && value != "true" && value != "false" {
+		return common.NewMessage("Invalid parameters")
+	}
+	if key == ContentModerationBanThresholdOption {
+		threshold, err := strconv.Atoi(value)
+		if err != nil || threshold < 0 || threshold > 100000 {
+			return common.NewMessage("Invalid parameters")
+		}
+	}
 	if key == "AutoGroupEnabled" && value != "true" && value != "false" {
 		return common.NewMessage("Invalid parameters")
 	}

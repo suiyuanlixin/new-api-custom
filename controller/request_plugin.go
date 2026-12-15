@@ -93,7 +93,9 @@ func normalizeRequestPluginInstances(instances []request_plugin_setting.Instance
 	normalized := make([]request_plugin_setting.Instance, 0, len(instances))
 	ids := make(map[string]bool, len(instances))
 	savedScopes := map[string]*request_plugin_setting.Scope{}
+	savedConfigs := map[string]json.RawMessage{}
 	for _, saved := range request_plugin_setting.GetInstances() {
+		savedConfigs[saved.ID] = saved.Config
 		if saved.PluginScope != nil {
 			savedScopes[saved.ID] = saved.PluginScope
 		}
@@ -144,6 +146,25 @@ func normalizeRequestPluginInstances(instances []request_plugin_setting.Instance
 		instance.Models = models
 		if len(instance.Config) == 0 || string(instance.Config) == "null" {
 			instance.Config = json.RawMessage("{}")
+		}
+		if instance.Plugin == "content-moderation" && instance.ID != "" {
+			var currentConfig map[string]json.RawMessage
+			if err := common.Unmarshal(instance.Config, &currentConfig); err != nil {
+				return nil, common.NewMessage("Invalid request plugin config")
+			}
+			var previousConfig map[string]json.RawMessage
+			if err := common.Unmarshal(savedConfigs[instance.ID], &previousConfig); err == nil {
+				_, hasMode := currentConfig["mode"]
+				_, previouslyHadMode := previousConfig["mode"]
+				if !hasMode && !previouslyHadMode {
+					currentConfig["mode"] = json.RawMessage(`"external"`)
+					encoded, err := common.Marshal(currentConfig)
+					if err != nil {
+						return nil, err
+					}
+					instance.Config = encoded
+				}
+			}
 		}
 		// Request processing does not follow the plugin master switch.
 		plugin, ok := jsplugin.DefaultRegistry.GetIgnoringMasterSwitch(instance.Plugin)
