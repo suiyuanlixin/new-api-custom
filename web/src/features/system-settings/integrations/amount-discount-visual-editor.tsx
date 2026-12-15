@@ -60,7 +60,9 @@ export function AmountDiscountVisualEditor({
         discountRate:
           typeof rate === 'number' ? rate : Number.parseFloat(String(rate)),
       }))
-      .filter((item) => !isNaN(item.amount) && !isNaN(item.discountRate))
+      .filter(
+        (item) => !Number.isNaN(item.amount) && !Number.isNaN(item.discountRate)
+      )
       .sort((a, b) => a.amount - b.amount)
   }, [value])
 
@@ -110,7 +112,7 @@ export function AmountDiscountVisualEditor({
 
   const formatPercentage = (rate: number) => {
     if (rate >= 1) return '0%'
-    const discount = Math.round((1 - rate) * 100)
+    const discount = Math.round((1 - rate) * 1000) / 10
     return `${discount}%`
   }
 
@@ -163,7 +165,7 @@ export function AmountDiscountVisualEditor({
                 header: t('Discount Rate'),
                 cell: (discount) => (
                   <code className='bg-muted rounded px-1.5 py-0.5 text-sm'>
-                    {discount.discountRate.toFixed(2)}
+                    {discount.discountRate.toFixed(3)}
                   </code>
                 ),
               },
@@ -247,7 +249,7 @@ export function AmountDiscountVisualEditor({
                     {t('Discount Rate:')}{' '}
                   </span>
                   <code className='bg-muted rounded px-1.5 py-0.5 text-xs'>
-                    {discount.discountRate.toFixed(2)}
+                    {discount.discountRate.toFixed(3)}
                   </code>
                 </div>
               </div>
