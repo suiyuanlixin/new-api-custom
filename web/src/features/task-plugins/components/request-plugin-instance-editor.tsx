@@ -86,6 +86,7 @@ type RequestPluginInstanceEditorProps = {
  * plugin follows the scope its plugin suggests.
  */
 type InstanceScope = 'plugin' | 'all' | 'groups' | 'channels'
+type GroupMode = 'include' | 'exclude'
 
 const PLUGIN_SCOPE = {
   value: 'plugin',
@@ -105,7 +106,6 @@ const SCOPES = [
     value: 'groups',
     icon: Users,
     title: 'Chosen groups',
-    hint: 'Only requests from the groups you pick',
   },
   {
     value: 'channels',
@@ -133,6 +133,21 @@ const MODEL_SCOPES = [
   },
 ] as const
 
+const GROUP_MODES = [
+  {
+    value: 'include',
+    icon: Users,
+    title: 'Apply to selected groups',
+    hint: 'Run only for requests from the selected groups',
+  },
+  {
+    value: 'exclude',
+    icon: Users,
+    title: 'Exclude selected groups',
+    hint: 'Run for requests from every group except the selected groups',
+  },
+] as const
+
 /** The scope cards of the editor: an icon, a title and a hint each. */
 function ScopeCards<Value extends string>(props: {
   id: string
@@ -143,7 +158,7 @@ function ScopeCards<Value extends string>(props: {
     value: Value
     icon: typeof Globe
     title: string
-    hint: string
+    hint?: string
   }[]
   disabled: boolean
   className: string
@@ -170,9 +185,11 @@ function ScopeCards<Value extends string>(props: {
                 />
                 {t(item.title)}
               </span>
-              <FieldDescription className='text-xs'>
-                {t(item.hint)}
-              </FieldDescription>
+              {item.hint && (
+                <FieldDescription className='text-xs'>
+                  {t(item.hint)}
+                </FieldDescription>
+              )}
             </div>
             <RadioGroupItem
               id={`${props.id}-${item.value}`}
@@ -205,16 +222,30 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
   const [name, setName] = useState(props.instance?.name ?? '')
   const [renaming, setRenaming] = useState(false)
   const [enabled, setEnabled] = useState(props.instance?.enabled ?? true)
+  const savedInstance = props.instance
+  const savedGroups = savedInstance?.groups ?? []
+  const savedExcludedGroups = savedInstance?.excluded_groups ?? []
+  const initialGroupMode: GroupMode =
+    savedInstance?.global && savedExcludedGroups.length > 0
+      ? 'exclude'
+      : 'include'
+  const initialGroups =
+    initialGroupMode === 'exclude' ? savedExcludedGroups : savedGroups
+  let initialScope: InstanceScope = 'all'
+  if (savedInstance?.plugin_scope) {
+    initialScope = 'plugin'
+  } else if (
+    initialGroupMode === 'exclude' ||
+    (!savedInstance?.global && savedGroups.length > 0)
+  ) {
+    initialScope = 'groups'
+  } else if (savedInstance && !savedInstance.global) {
+    initialScope = 'channels'
+  }
   // A new instance takes its place once a plugin is picked.
-  const [scope, setScope] = useState<InstanceScope>(() => {
-    if (props.instance?.plugin_scope) return 'plugin'
-    if (!props.instance || props.instance.global) return 'all'
-    return props.instance.groups.length > 0 ? 'groups' : 'channels'
-  })
-  const [groups, setGroups] = useState(props.instance?.groups ?? [])
-  const [excludedGroups, setExcludedGroups] = useState(
-    props.instance?.excluded_groups ?? []
-  )
+  const [scope, setScope] = useState<InstanceScope>(initialScope)
+  const [groups, setGroups] = useState(initialGroups)
+  const [groupMode, setGroupMode] = useState<GroupMode>(initialGroupMode)
   const [models, setModels] = useState(props.instance?.models ?? [])
   const [modelScope, setModelScope] = useState<ModelScope>(
     models.length > 0 ? 'chosen' : 'all'
@@ -281,25 +312,36 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
   const buildInstance = (
     config: Record<string, unknown>
   ): RequestPluginInstance => {
+    const selectsGroups = scope === 'groups'
     const instance: RequestPluginInstance = {
       id: props.instance?.id ?? '',
       name: name.trim() || pluginName,
       plugin: pluginKey,
       enabled,
-      global: scope === 'all',
-      groups: scope === 'groups' ? groups : [],
-      excluded_groups: excludedGroups,
-      models: modelScope === 'chosen' ? models : [],
+      global: scope === 'all' || (selectsGroups && groupMode === 'exclude'),
+      groups: selectsGroups && groupMode === 'include' ? groups : [],
+      excluded_groups: selectsGroups && groupMode === 'exclude' ? groups : [],
+      models: !followsPlugin && modelScope === 'chosen' ? models : [],
       config,
     }
-    if (!followsPlugin) return instance
-    return {
-      ...instance,
-      global: false,
-      groups: [],
-      models: [],
-      plugin_scope: confirmedScope,
+    if (followsPlugin) instance.plugin_scope = confirmedScope
+
+    // Older instances can combine exclusions with any scope. Retain their
+    // exact scope when an administrator only edits other settings.
+    const groupsUnchanged =
+      groupMode === initialGroupMode &&
+      groups.length === initialGroups.length &&
+      groups.every((group) => initialGroups.includes(group))
+    if (
+      savedInstance &&
+      scope === initialScope &&
+      (!selectsGroups || groupsUnchanged)
+    ) {
+      instance.global = savedInstance.global
+      instance.groups = savedGroups
+      instance.excluded_groups = savedExcludedGroups
     }
+    return instance
   }
 
   const submit = () => {
@@ -516,37 +558,31 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
               </div>
             )}
             {scope === 'groups' && (
-              <MultiSelect
-                id={`${formId}-groups`}
-                options={props.groups.map((group) => ({
-                  value: group,
-                  label: group,
-                }))}
-                selected={groups}
-                onChange={setGroups}
-                disabled={props.saving}
-                placeholder={t('Select groups')}
-              />
+              <div className='space-y-3 rounded-xl border p-3'>
+                <ScopeCards<GroupMode>
+                  id={`${formId}-group-mode`}
+                  label={t('Group behavior')}
+                  value={groupMode}
+                  options={GROUP_MODES}
+                  disabled={props.saving}
+                  className='grid gap-2 sm:grid-cols-2'
+                  onValueChange={setGroupMode}
+                />
+                <MultiSelect
+                  id={`${formId}-groups`}
+                  options={[...new Set([...props.groups, ...groups])].map(
+                    (group) => ({
+                      value: group,
+                      label: group,
+                    })
+                  )}
+                  selected={groups}
+                  onChange={setGroups}
+                  disabled={props.saving}
+                  placeholder={t('Select groups')}
+                />
+              </div>
             )}
-            <Field className='max-w-lg'>
-              <FieldLabel htmlFor={`${formId}-excluded-groups`}>
-                {t('Excluded groups')}
-              </FieldLabel>
-              <FieldDescription>
-                {t('Requests from these groups will skip this plugin.')}
-              </FieldDescription>
-              <MultiSelect
-                id={`${formId}-excluded-groups`}
-                options={props.groups.map((group) => ({
-                  value: group,
-                  label: group,
-                }))}
-                selected={excludedGroups}
-                onChange={setExcludedGroups}
-                disabled={props.saving}
-                placeholder={t('Select groups to exclude')}
-              />
-            </Field>
             {showAllErrors && groupsMissing && (
               <FieldError>{t('Pick at least one group')}</FieldError>
             )}

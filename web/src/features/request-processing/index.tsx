@@ -173,6 +173,7 @@ export function RequestProcessing() {
               else if (instance.groups.length) {
                 scope = instance.groups.join(', ')
               }
+              const excludedGroups = instance.excluded_groups ?? []
               const needsReview = pluginScopeNeedsReview(instance, plugin)
               return (
                 <TableRow key={instance.id || index}>
@@ -251,6 +252,11 @@ export function RequestProcessing() {
                       </div>
                     ) : (
                       scope
+                    )}
+                    {excludedGroups.length > 0 && (
+                      <span className='text-muted-foreground block text-xs'>
+                        {t('Excluded groups')} {excludedGroups.join(', ')}
+                      </span>
                     )}
                     {/* Servers before the model filter send no list. */}
                     {!instance.plugin_scope &&

@@ -418,11 +418,13 @@ test('a new moderation instance defaults to local rules', async () => {
 
 test('an instance can exclude selected groups and saves them with its scope', async () => {
   const { user, dialog, onSave } = await openEditor('Content moderation')
-  const excludedGroups = within(dialog).getByPlaceholderText(
-    'Select groups to exclude'
+  await user.click(within(dialog).getByRole('radio', { name: /Chosen groups/ }))
+  await user.click(
+    within(dialog).getByRole('radio', { name: /Exclude selected groups/ })
   )
+  const selectedGroups = within(dialog).getByPlaceholderText('Select groups')
 
-  await user.click(excludedGroups)
+  await user.click(selectedGroups)
   await user.click(await screen.findByRole('option', { name: 'vip' }))
   await user.keyboard('{Escape}')
   await user.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -433,6 +435,61 @@ test('an instance can exclude selected groups and saves them with its scope', as
     excluded_groups: ['vip'],
   })
 })
+
+test('an instance applies to selected groups without saving excluded groups', async () => {
+  const { user, dialog, onSave } = await openEditor('Content moderation')
+  await user.click(within(dialog).getByRole('radio', { name: /Chosen groups/ }))
+  await user.click(
+    within(dialog).getByRole('radio', { name: /Exclude selected groups/ })
+  )
+  const selectedGroups = within(dialog).getByPlaceholderText('Select groups')
+
+  await user.click(selectedGroups)
+  await user.click(await screen.findByRole('option', { name: 'vip' }))
+  await user.keyboard('{Escape}')
+  await user.click(
+    within(dialog).getByRole('radio', { name: /Apply to selected groups/ })
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  expect(onSave.mock.calls[0][0]).toMatchObject({
+    global: false,
+    groups: ['vip'],
+    excluded_groups: [],
+  })
+})
+
+test.each([
+  { global: true, groups: [], excluded_groups: ['vip'], mode: 'Exclude' },
+  {
+    global: false,
+    groups: ['vip'],
+    excluded_groups: ['default'],
+    mode: 'Apply',
+  },
+  { global: false, groups: [], excluded_groups: ['vip'], mode: null },
+])(
+  'saving an existing instance preserves its group scope (%j)',
+  async ({ mode, ...savedScope }) => {
+    const { user, dialog, onSave } = await openEditor('Content moderation', {
+      id: 'rp_moderation1',
+      name: 'Content moderation',
+      plugin: 'content-moderation',
+      enabled: true,
+      models: [],
+      config: { mode: 'local' },
+      ...savedScope,
+    })
+
+    const selectedMode = mode ? new RegExp(`^${mode}`) : /Channels that add it/
+    expect(
+      within(dialog).getByRole('radio', { name: selectedMode })
+    ).toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining(savedScope))
+  }
+)
 
 test('a plugin that may be skipped says so instead of asking whether failures refuse requests', async () => {
   const { dialog } = await openEditor('Image compress')

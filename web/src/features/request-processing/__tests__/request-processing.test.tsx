@@ -239,6 +239,14 @@ test('the page shows its title and each instance in order with its scope and plu
   ).not.toBeChecked()
 })
 
+test('the scope column identifies excluded groups on a global instance', async () => {
+  instances[0].excluded_groups = ['vip']
+  renderInstances()
+
+  const row = await screen.findByRole('row', { name: /Block secrets/ })
+  expect(row).toHaveTextContent(/Excluded groups.*vip/)
+})
+
 test('moving an instance down saves the whole list in the new order', async () => {
   const put = mockSave()
   const user = userEvent.setup()
@@ -400,6 +408,7 @@ test('scope and config values reach the saved list', async () => {
     enabled: true,
     global: false,
     groups: ['vip'],
+    excluded_groups: [],
     models: [],
     config: {
       message: 'Custom refusal',
