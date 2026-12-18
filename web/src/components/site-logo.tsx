@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_LOGO } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 interface SiteLogoProps {
@@ -32,13 +33,18 @@ export function SiteLogo({
   size = 'wordmark',
   className,
 }: SiteLogoProps) {
+  let dimensions = 'h-wordmark w-auto'
+  if (size === 'masthead') {
+    dimensions = src === DEFAULT_LOGO ? 'size-7' : 'h-masthead-icon w-auto'
+  }
+
   return (
     <img
       src={src}
       alt={alt}
       className={cn(
-        'block w-auto max-w-[4em] shrink-0 object-contain scheme-light dark:scheme-dark',
-        size === 'masthead' ? 'h-masthead-icon' : 'h-wordmark',
+        'block max-w-[4em] shrink-0 object-contain scheme-light dark:scheme-dark',
+        dimensions,
         className
       )}
     />

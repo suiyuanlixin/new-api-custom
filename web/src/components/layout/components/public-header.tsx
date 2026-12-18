@@ -46,7 +46,6 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
-import { DEFAULT_LOGO } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -157,9 +156,6 @@ export function PublicHeader(props: PublicHeaderProps) {
       alt=''
       loading={loading}
       logoLoaded={logoLoaded}
-      className={
-        systemLogo === DEFAULT_LOGO ? '-translate-y-[0.5px]' : undefined
-      }
     />
   )
   if (customLogo) {
@@ -170,7 +166,7 @@ export function PublicHeader(props: PublicHeaderProps) {
     )
   }
   if (loading) {
-    logoContent = <Skeleton className='h-masthead-icon aspect-[2.26]' />
+    logoContent = <Skeleton className='size-7 shrink-0' />
   }
 
   let authContent = (
@@ -234,12 +230,12 @@ export function PublicHeader(props: PublicHeaderProps) {
     }
   }, [props.scrollContainerRef])
 
+  if (mobileOpen && (isDesktop || !hasMobileMenu)) {
+    setMobileOpen(false)
+  }
+
   useEffect(() => {
     if (!mobileOpen) return
-    if (isDesktop || !hasMobileMenu) {
-      setMobileOpen(false)
-      return
-    }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
@@ -252,7 +248,7 @@ export function PublicHeader(props: PublicHeaderProps) {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
     }
-  }, [hasMobileMenu, isDesktop, mobileOpen])
+  }, [mobileOpen])
 
   useEffect(() => {
     if (!authPromptTarget) return

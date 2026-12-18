@@ -265,6 +265,20 @@ it('omits empty management groups for non-admin accounts', async () => {
   ).toBeNull()
 })
 
+it('keeps a 28px square for the default masthead logo while loading and after it appears', async () => {
+  useSystemConfigStore.getState().setLoading(true)
+  await renderConsole(true)
+  const home = within(screen.getByRole('banner')).getByRole('link', {
+    name: 'New API',
+  })
+  expect(home.querySelector('[data-slot=skeleton]')).toHaveClass('size-7')
+
+  act(() => useSystemConfigStore.getState().setLoading(false))
+  const logo = within(home).getByAltText('')
+  expect(logo).toHaveClass('size-7', 'object-contain')
+  expect(logo).not.toHaveClass('h-masthead-icon')
+})
+
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {
   await renderConsole()
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()

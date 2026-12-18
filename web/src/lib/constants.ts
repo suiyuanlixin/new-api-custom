@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import defaultLogoUrl from '../../site-brand/or-logo.svg?url'
+
 /**
  * Application-wide constants
  */
@@ -27,7 +29,7 @@ export const FOOTER_YEAR_PATTERN = /^[1-9][0-9]{3}$/
 
 // Separate the built-in option from administrator-created auto/Auto groups.
 export const AUTO_GROUP = '@Auto'
-export const DEFAULT_LOGO = '/or-logo.svg'
+export const DEFAULT_LOGO = defaultLogoUrl
 
 // LocalStorage Keys
 export const STORAGE_KEYS = {

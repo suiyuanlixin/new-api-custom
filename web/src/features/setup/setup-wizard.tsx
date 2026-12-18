@@ -292,7 +292,7 @@ export function SetupWizard() {
       </div>
       <header className='flex min-w-0 flex-col items-start gap-3 py-2'>
         {systemConfigLoading ? (
-          <Skeleton className='font-display h-wordmark aspect-[2.26] text-2xl' />
+          <Skeleton className='font-display h-wordmark aspect-square text-2xl' />
         ) : (
           <SiteLogo
             src={logo}

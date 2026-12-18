@@ -40,7 +40,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           className='font-display ring-ring flex w-fit max-w-full min-w-0 items-center gap-2 text-lg font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:outline-none'
         >
           {loading ? (
-            <Skeleton className='h-wordmark aspect-[2.26] shrink-0' />
+            <Skeleton className='h-wordmark aspect-square shrink-0' />
           ) : (
             <SiteLogo src={logo} alt='' />
           )}
