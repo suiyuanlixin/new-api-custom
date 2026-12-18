@@ -917,7 +917,7 @@ it.each([390, 720])(
 )
 
 it.each([320, 390, 1280])(
-  'keeps the 24px avatar inside compact masthead controls without squeezing the brand at %ipx',
+  'keeps the account icon on the trigger and shows text-only account details at %ipx',
   async (width) => {
     mockMobileViewport(width)
     await renderConsole()
@@ -925,14 +925,10 @@ it.each([320, 390, 1280])(
     for (const trigger of within(header).getAllByRole('button', {
       name: 'Alice',
     })) {
-      expect(trigger).toHaveClass('size-8', 'p-0')
-      expect(trigger).not.toHaveClass('mx-0.5')
-      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass(
-        'size-masthead-icon'
-      )
-      expect(trigger.querySelector('[data-slot=avatar-fallback]')).toHaveClass(
-        'text-[11px]'
-      )
+      expect(trigger).toHaveClass('size-8')
+      expect(trigger).toHaveTextContent(/^$/)
+      expect(trigger.querySelector('svg')).toHaveClass('size-4.5')
+      expect(trigger.querySelector('[data-slot=avatar]')).toBeNull()
     }
     const brand = header.querySelector('nav > a[aria-label]')
     expect(brand).toHaveClass('max-lg:flex-1', 'overflow-hidden')
@@ -945,6 +941,11 @@ it.each([320, 390, 1280])(
     expect(
       await screen.findByRole('menuitem', { name: 'Profile' })
     ).toBeVisible()
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByText('Alice')).toBeVisible()
+    expect(within(menu).getByText('Super Admin')).toBeVisible()
+    expect(menu.querySelector('[data-slot=avatar]')).toBeNull()
+    expect(menu.querySelector('svg:not([role=menuitem] svg)')).toBeNull()
   }
 )
 

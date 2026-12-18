@@ -268,9 +268,13 @@ it.each([false, true])(
   }
 )
 
-it('retains the user avatar and model badge in the mobile summary', () => {
+it('labels the user action without initials and keeps the mobile model badge', () => {
   renderLogs()
-  expect(screen.getByText('P')).toBeVisible()
+  expect(screen.getByText('User')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'User: production-admin' })
+  ).toBeVisible()
+  expect(screen.queryByText('P')).not.toBeInTheDocument()
   const modelButton = screen.getByRole('button', { name: `Model: ${longName}` })
   expect(modelButton.querySelector('[data-slot="status-badge"]')).not.toBeNull()
 })

@@ -68,14 +68,6 @@ function categoryClasses(material: string): Record<SemanticColor, string> {
 
 export const colorToBgClass = categoryClasses('bg-category-swatch')
 export const colorToTextClass = categoryClasses('text-category-ink')
-export const avatarColorMap = categoryClasses(
-  'bg-category-swatch/10 text-category-ink'
-)
-
-export function getAvatarColorClass(name: string): string {
-  return avatarColorMap[stringToColor(name)]
-}
-
 export function getBgColorClass(color?: string): string {
   return color && Object.hasOwn(colorToBgClass, color)
     ? colorToBgClass[color as SemanticColor]
@@ -139,7 +131,7 @@ const TAG_COLORS = [
 
 /**
  * Convert string to a stable semantic color
- * Used for model tags, group badges, user avatars, etc.
+ * Used for model tags, group badges, etc.
  * Same string always returns the same color
  *
  * @param str - Input string (model name, group name, username, etc.)

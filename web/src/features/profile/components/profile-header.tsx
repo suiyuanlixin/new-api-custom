@@ -20,11 +20,9 @@ import { Activity, BarChart3, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatCompactNumber, formatQuota } from '@/lib/format'
 import { getRoleLabel } from '@/lib/roles'
 
@@ -46,20 +44,16 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   if (loading) {
     return (
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardContent className='p-4 sm:p-5'>
-          <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left'>
-            <Skeleton className='size-12 rounded-full sm:size-16' />
-            <div className='space-y-3'>
-              <div className='flex flex-col items-center gap-2 sm:flex-row sm:justify-start'>
-                <Skeleton className='h-8 w-48' />
-                <Skeleton className='h-5 w-16' />
-              </div>
-              <div className='flex flex-col items-center gap-1 sm:flex-row sm:justify-start sm:gap-4'>
-                <Skeleton className='h-4 w-24' />
-                <Skeleton className='h-4 w-40' />
-                <Skeleton className='h-4 w-20' />
-              </div>
-            </div>
+        <CardContent className='space-y-1.5 p-3 sm:space-y-3 sm:p-5'>
+          <div className='flex items-center gap-2'>
+            <Skeleton className='h-7.5 w-40 sm:h-9.5' />
+            <Skeleton className='h-5 w-16' />
+            <Skeleton className='h-5 w-20' />
+          </div>
+          <div className='flex gap-2 sm:gap-4'>
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-4 w-40' />
+            <Skeleton className='h-4 w-20' />
           </div>
         </CardContent>
         <div className='border-t'>
@@ -80,9 +74,6 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   if (!profile) return null
 
   const displayName = getDisplayName(profile)
-  const avatarName = profile.username || displayName
-  const avatarFallback = getUserAvatarFallback(avatarName)
-  const avatarFallbackStyle = getUserAvatarStyle(avatarName)
   const roleLabel = getRoleLabel(profile.role)
   const stats: {
     label: string
@@ -116,50 +107,31 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
   return (
     <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-      <CardContent className='p-3 sm:p-5'>
-        <div className='flex items-center gap-3 text-left sm:gap-4'>
-          <Avatar className='ring-background h-12 w-12 text-sm ring-2 sm:h-16 sm:w-16 sm:text-lg sm:ring-4'>
-            <AvatarFallback
-              className='font-semibold text-white'
-              style={avatarFallbackStyle}
-            >
-              {avatarFallback}
-            </AvatarFallback>
-          </Avatar>
+      <CardContent className='min-w-0 space-y-1.5 p-3 text-left sm:space-y-3 sm:p-5'>
+        <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <h1 className='page-title'>{displayName}</h1>
+          <StatusBadge label={roleLabel} variant='neutral' copyable={false} />
+          <StatusBadge
+            label={`${t('User ID')} ${profile.id}`}
+            variant='info'
+            copyText={String(profile.id)}
+          />
+        </div>
 
-          <div className='min-w-0 flex-1 space-y-1.5 sm:space-y-3'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <h1 className='truncate text-xl font-semibold tracking-tight sm:text-2xl'>
-                {displayName}
-              </h1>
-              <StatusBadge
-                label={roleLabel}
-                variant='neutral'
-                copyable={false}
-              />
-              <StatusBadge
-                label={`${t('User ID')} ${profile.id}`}
-                variant='info'
-                copyText={String(profile.id)}
-              />
-            </div>
-
-            <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:gap-x-4 sm:text-sm'>
-              <span className='truncate'>@{profile.username}</span>
-              {profile.email && (
-                <>
-                  <span>•</span>
-                  <span className='truncate'>{profile.email}</span>
-                </>
-              )}
-              {profile.group && (
-                <>
-                  <span>•</span>
-                  <span className='truncate'>{profile.group}</span>
-                </>
-              )}
-            </div>
-          </div>
+        <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:gap-x-4 sm:text-sm'>
+          <span className='truncate'>@{profile.username}</span>
+          {profile.email && (
+            <>
+              <span>•</span>
+              <span className='truncate'>{profile.email}</span>
+            </>
+          )}
+          {profile.group && (
+            <>
+              <span>•</span>
+              <span className='truncate'>{profile.group}</span>
+            </>
+          )}
         </div>
       </CardContent>
       <div className='border-t'>

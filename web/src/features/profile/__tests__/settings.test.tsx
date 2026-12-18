@@ -26,6 +26,7 @@ import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
 import { updateUserSettings } from '../api'
+import { ProfileHeader } from '../components/profile-header'
 import { NotificationTab } from '../components/tabs/notification-tab'
 import type { UserProfile } from '../types'
 
@@ -60,6 +61,21 @@ const settings = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+it('shows the profile identity without reserving an avatar while loading or loaded', () => {
+  const { container, rerender } = render(
+    <ProfileHeader profile={null} loading />
+  )
+  expect(
+    container.querySelector('[data-slot=skeleton].rounded-full')
+  ).toBeNull()
+  rerender(<ProfileHeader profile={profile} loading={false} />)
+  const title = screen.getByRole('heading', { level: 1, name: 'Alice' })
+  expect(title).toBeVisible()
+  expect(title).toHaveClass('page-title')
+  expect(screen.getByText('@alice')).toBeVisible()
+  expect(container.querySelector('[data-slot=avatar]')).toBeNull()
+})
 
 describe('conversation collection permission', () => {
   function renderCollection(setting?: string) {

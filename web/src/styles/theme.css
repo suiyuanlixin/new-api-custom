@@ -29,7 +29,7 @@ For commercial licensing, please contact support@quantumnous.com
   /* Match the visible ink of the wordmark, including its curved letter overshoot. */
   --spacing-wordmark: 1.12cap;
 
-  /* Shared height of the masthead logo, profile avatar, and menu icon. */
+  /* Shared height of custom masthead logos and the menu icon. */
   --spacing-masthead-icon: calc(var(--spacing) * 6);
 
   --color-background: var(--background);
