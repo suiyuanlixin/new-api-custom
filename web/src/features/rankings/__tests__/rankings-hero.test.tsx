@@ -34,8 +34,13 @@ describe('rankings header', () => {
 
     const periods = screen.getByRole('tablist', { name: 'Period' })
     expect(periods).toHaveClass('w-fit', 'max-w-full', 'flex-wrap')
-    expect(periods).toHaveClass('group-data-horizontal/tabs:h-auto')
-    expect(periods).toHaveClass('border-b')
+    expect(periods).toHaveClass(
+      'group-data-horizontal/tabs:min-h-8',
+      'group-data-horizontal/tabs:border-b'
+    )
+    expect(within(periods).getByRole('tab', { selected: true })).toHaveClass(
+      'editorial-choice'
+    )
     expect(periods).toHaveAttribute('data-variant', 'line')
     expect(within(periods).getAllByRole('tab')).toHaveLength(4)
     expect(

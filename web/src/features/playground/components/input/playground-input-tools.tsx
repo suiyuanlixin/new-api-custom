@@ -94,7 +94,7 @@ export function PlaygroundInputTools({
 
   return (
     <>
-      <PromptInputTools className='bg-background/70 border-border/60 rounded-lg border p-1 shadow-xs'>
+      <PromptInputTools className='gap-1'>
         <Tooltip>
           <DropdownMenu>
             <TooltipTrigger
@@ -103,7 +103,7 @@ export function PlaygroundInputTools({
                   render={
                     <PromptInputButton
                       aria-label={t('Attach')}
-                      className='text-muted-foreground hover:text-foreground hover:bg-muted/70 font-medium'
+                      className='text-muted-foreground hover:text-foreground'
                       disabled={disabled}
                       variant='ghost'
                     />
@@ -135,7 +135,7 @@ export function PlaygroundInputTools({
             render={
               <PromptInputButton
                 aria-label={t('Search')}
-                className='text-muted-foreground hover:text-foreground hover:bg-muted/70 font-medium'
+                className='text-muted-foreground hover:text-foreground'
                 disabled={disabled}
                 onClick={handleSearchAction}
                 variant='ghost'

@@ -170,6 +170,8 @@
 - 移动导航紧贴顶栏下缘按内容高度展开，窄屏单列、宽屏双列，超过剩余视口高度时只滚动目录。收起后链接不可聚焦，Esc 或点遮罩收起应回到触发按钮。
 - 表单焦点使用中性的 `ring` 令牌，不随主题强调色变化。搜索只加深底线，普通字段加细描边，组合控件只在外层提示一次；保留校验错误色和系统高对比度焦点。
 - 直接复用 `Card`、`StaticDataTable`、`Button`、`Badge`、`StatusBadge`、`Avatar` 等组件，不在调用处用 `className` 改外形。`Button` 默认 `shape='control'`；只有真正的首屏入口用 `entry`，单独包住头像或徽标的触发器用 `marker`，紧凑选项用 `row`，与版面连成一行用 `flush`。`variant` 只决定强调色，不决定圆角。
+- 主操作用 `Button` 默认实底，次要文字操作用 `variant='outline'` 的细底线，辅助图标用 `ghost`。切换内容用 `Tabs`，切换选项用 `ToggleGroup`，独立选择按钮用 `variant='choice'` 并提供对应的 `aria-pressed`、`aria-checked` 或 `aria-current`。选中线与键盘焦点各自独立。
+- 筛选栏复用 `DataTableToolbar`，自定义筛选栏用 `editorial-toolbar` 统一字段底线。整行展开标题用 `CollapsibleTrigger variant='section'`。
 - 控件和选项由主题令牌统一调节；“无圆角”会让两者变方，但不改变头像、开关、标记或入口的识别形状。焦点环、骨架屏与它们代表的元素轮廓一致。不要新增页面级半径或用 `!important` 覆盖；变更类别先改共享组件及回归用例。
 - `bun run lint` 的 `editorial/component-shape` 检查共享组件上的直接圆角类和内联半径；它不会把组件内部的状态点或子元素误当成外框。
 - 状态颜色按含义使用 `success`（正常）、`warning`（待处理、警告）、`destructive`（错误、危险）和 `info`（提示、处理中），不要直接套用基础色阶或图表调色板。品牌标识和分类图表不承担状态含义。深浅模式只调墨色明度，不改变状态含义；同时保留文字、符号或可访问名称。

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -59,9 +59,22 @@ describe('dialog viewport layout', () => {
     expect(body).toHaveClass('min-h-0', 'overflow-y-auto')
     expect(body).not.toHaveClass('max-h-[calc(100vh-14rem)]')
     const footer = dialog.querySelector('[data-slot=dialog-footer]')
-    expect(footer).toHaveClass('flex-shrink-0')
+    expect(footer).toHaveClass('flex-shrink-0', 'border-rule')
+    expect(screen.getByRole('heading', { name: 'System updates' })).toHaveClass(
+      'font-display',
+      'font-semibold'
+    )
     expect(body?.contains(footer)).toBe(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    const user = userEvent.setup()
+    const confirm = screen.getByRole('button', { name: 'Check again' })
+    await waitFor(() => expect(confirm).toHaveFocus())
+    await user.tab()
+    expect(
+      screen.getByRole('button', { name: 'Ignore this version' })
+    ).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(confirm).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 

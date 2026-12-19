@@ -100,9 +100,10 @@ function getStripGrid(container: HTMLElement) {
   return grid
 }
 
-function hasMaxWidthClass(element: Element | null) {
+// Check the strip and its row, not the popup's viewport constraint.
+function hasMaxWidthClass(element: Element, row: Element) {
   let current: Element | null = element
-  while (current) {
+  while (current && current !== row.parentElement) {
     if (
       [...current.classList].some((className) => className.startsWith('max-w-'))
     ) {
@@ -141,7 +142,7 @@ describe('API key group card layout', () => {
         (className) => className === 'h-4'
       )
     ).toBe(true)
-    expect(hasMaxWidthClass(strip)).toBe(false)
+    expect(hasMaxWidthClass(strip, trigger)).toBe(false)
   })
 
   test('keeps dropdown options single-row with a centered ratio bubble', () => {
@@ -155,7 +156,11 @@ describe('API key group card layout', () => {
       'shrink-0',
       'self-center'
     )
-    expect(hasMaxWidthClass(getStripGrid(option))).toBe(false)
+    expect(hasMaxWidthClass(getStripGrid(option), option)).toBe(false)
+    expect(option.closest('[data-slot="popover-content"]')).toHaveClass(
+      'w-[var(--anchor-width)]',
+      'max-w-(--available-width)'
+    )
     expect(option.querySelector('button')).toBeNull()
     expect([...option.querySelectorAll('[tabindex]')]).toHaveLength(0)
   })

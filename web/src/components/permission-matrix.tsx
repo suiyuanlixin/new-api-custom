@@ -73,7 +73,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
   const idPrefix = useId()
   if (!('groups' in props)) {
     return (
-      <div className='divide-y rounded-md border'>
+      <div className='border-rule divide-rule divide-y border-y'>
         {props.resources.map((resource) => (
           <PermissionResourceRow
             key={resource.resource}
@@ -89,7 +89,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
     )
   }
   return (
-    <div className='divide-y rounded-md border'>
+    <div className='border-rule divide-rule divide-y border-y'>
       {props.groups.map((group) => {
         const label = t(group.labelKey)
         const cells = group.resources.flatMap((resource) =>
@@ -175,9 +175,11 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
         <Tooltip>
           <TooltipTrigger
             render={
-              <button
+              <Button
                 type='button'
-                className='text-muted-foreground hover:text-foreground inline-flex'
+                variant='ghost'
+                size='icon-xs'
+                className='text-muted-foreground'
                 aria-label={t('Details')}
               />
             }
@@ -218,11 +220,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
                   },
                 })
               }}
-              className={cn(
-                'h-auto min-h-7 max-w-full font-normal whitespace-normal',
-                pressed &&
-                  'border-primary bg-primary/10! text-primary hover:bg-primary/15'
-              )}
+              className='h-auto min-h-7 max-w-full font-normal whitespace-normal'
             >
               {pressed && <Check aria-hidden='true' />}
               {t(option.label_key)}

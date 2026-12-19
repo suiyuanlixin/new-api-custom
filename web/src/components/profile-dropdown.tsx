@@ -62,7 +62,7 @@ export function ProfileDropdown() {
         >
           <UserRound aria-hidden className='size-4.5' />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
+        <DropdownMenuContent align='end' className='w-56'>
           <div className='flex min-w-0 flex-col gap-0.5 p-1.5'>
             <p className='text-foreground truncate text-sm font-medium'>
               {displayName}

@@ -1517,7 +1517,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
       <ModelHeader model={props.model} />
 
       <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='grid w-full grid-cols-2 gap-1 p-1 group-data-horizontal/tabs:h-auto'>
+        <TabsList className='grid w-full grid-cols-2 gap-1'>
           {TAB_VALUES.map((value) => {
             const Icon = TAB_META[value].icon
             return (

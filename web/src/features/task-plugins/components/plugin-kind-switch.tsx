@@ -37,8 +37,7 @@ type PluginKindSwitchProps = {
 /** Keep the active category visible without boxing each label. */
 export const SEGMENTED_SWITCH_CLASS =
   'border-rule h-8 max-w-full shrink-0 overflow-x-auto rounded-none border-b'
-export const SEGMENTED_SWITCH_ITEM_CLASS =
-  'text-muted-foreground hover:bg-surface-hover hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-transparent aria-pressed:text-foreground h-full gap-1.5 rounded-none border-b-2 border-transparent px-2.5'
+export const SEGMENTED_SWITCH_ITEM_CLASS = 'h-full gap-1.5 px-2.5'
 
 /** Task / Provider / Request processing, each with its plugin count. */
 export function PluginKindSwitch(props: PluginKindSwitchProps) {
@@ -64,7 +63,7 @@ export function PluginKindSwitch(props: PluginKindSwitchProps) {
           className={SEGMENTED_SWITCH_ITEM_CLASS}
         >
           {t(PLUGIN_KIND_LABELS[kind])}{' '}
-          <span className='bg-foreground/[0.06] group-aria-pressed/toggle:bg-primary/10 group-aria-pressed/toggle:text-primary rounded-row min-w-5 px-1.5 text-center text-xs tabular-nums'>
+          <span className='text-muted-foreground text-xs tabular-nums'>
             {formatNumber(props.counts[kind], locale)}
           </span>
         </ToggleGroupItem>

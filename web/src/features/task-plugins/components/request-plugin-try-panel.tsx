@@ -561,7 +561,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
     reply?: string
     instance: string
   }>()
-  const image = useMemo(drawSampleImage, [])
+  const image = useMemo(() => drawSampleImage(), [])
   const checksReplies = Boolean(props.plugin.transform_hooks?.includes('reply'))
   const genericReply = t(
     'Yes, the soft colors and wide frame suit a phone wallpaper. I sent the full answer to alex@example.com; call +14155550123 if you would like a different crop.'
@@ -675,7 +675,6 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
           type='button'
           size='sm'
           variant='outline'
-          className='bg-background'
           disabled={!props.instance || mutation.isPending}
           onClick={start}
         >
@@ -708,10 +707,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
             }))}
             onValueChange={(value) => value && setFormat(value)}
           >
-            <SelectTrigger
-              className='bg-background w-full'
-              aria-label={t('Request format')}
-            >
+            <SelectTrigger className='w-full' aria-label={t('Request format')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -766,7 +762,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                   key={item.id}
                   value={item.id}
                   size='sm'
-                  className='bg-background data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary px-3'
+                  className='px-3'
                 >
                   {item.name}
                 </ToggleGroupItem>

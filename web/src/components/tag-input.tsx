@@ -75,25 +75,29 @@ export function TagInput({
   return (
     <div
       className={cn(
-        'border-input focus-within:border-ring focus-within:ring-ring flex min-h-9 w-full flex-wrap items-center gap-2 rounded-control border bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none focus-within:ring-1 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+        'border-input border-b-rule bg-paper focus-within:border-ring focus-within:ring-ring flex min-h-9 w-full flex-wrap items-center gap-2 rounded-control border px-3 py-2 text-base transition-colors focus-within:ring-1 has-disabled:cursor-not-allowed has-disabled:opacity-50 md:text-sm',
         className
       )}
       onClick={() => inputRef.current?.focus()}
     >
       {value.map((tag) => (
-        <Badge key={tag} variant='secondary' className='gap-1 pr-1'>
-          {tag}
+        <Badge
+          key={tag}
+          variant='secondary'
+          className='h-6 max-w-full gap-1 pr-0'
+        >
+          <span className='truncate'>{tag}</span>
           {!disabled && (
             <Button
               type='button'
               variant='ghost'
-              size='icon-sm'
-              aria-label='Remove tag'
+              size='icon-xs'
+              shape='marker'
+              aria-label={t('Remove {{value}}', { value: tag })}
               onClick={(e) => {
                 e.stopPropagation()
                 removeTag(tag)
               }}
-              className='hover:bg-secondary-foreground/20 size-auto p-0'
             >
               <X className='h-3 w-3' aria-hidden='true' />
             </Button>

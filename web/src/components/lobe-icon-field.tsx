@@ -51,7 +51,8 @@ export function LobeIconField(props: {
           <Button
             type='button'
             size='sm'
-            variant={!usesCustom ? 'secondary' : 'outline'}
+            variant='choice'
+            shape='flush'
             aria-pressed={!usesCustom}
             onClick={() => {
               setCustom(false)
@@ -63,7 +64,8 @@ export function LobeIconField(props: {
           <Button
             type='button'
             size='sm'
-            variant={usesCustom ? 'secondary' : 'outline'}
+            variant='choice'
+            shape='flush'
             aria-pressed={usesCustom}
             onClick={() => setCustom(true)}
           >
@@ -95,7 +97,7 @@ export function LobeIconField(props: {
           )}
         </div>
       )}
-      <div className='bg-muted/40 flex items-center gap-3 rounded-lg border p-3'>
+      <div className='border-rule flex items-center gap-3 border-t py-3'>
         <span className='flex size-9 shrink-0 items-center justify-center'>
           {getLobeIcon(effectiveIcon, 28)}
         </span>

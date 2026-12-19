@@ -479,7 +479,8 @@ it('searches monitor names and both group labels, then resets combined status fi
 
   const reset = screen.getByRole('button', { name: 'Reset filters' })
   expect(reset).toHaveClass(
-    'border-border',
+    'editorial-action',
+    'bg-transparent',
     'h-8',
     'rounded-control',
     'text-sm'
@@ -726,7 +727,15 @@ it('puts the page title, search, and refresh controls in the catalog-style heade
   const header = title.closest('header')
   if (!header) throw new Error('Missing channel status header')
   expect(within(header).getByRole('button', { name: 'Refresh' })).toBeEnabled()
-  expect(within(header).getByText('Refreshes every 60 seconds')).toBeVisible()
+  const interval = within(header).getByText('Refreshes every 60 seconds')
+  expect(interval).toBeVisible()
+  expect(interval).toHaveAttribute('data-variant', 'outline')
+  expect(interval).toHaveClass(
+    'w-52',
+    'min-h-7',
+    'max-w-full',
+    'whitespace-normal'
+  )
   const search = within(header).getByRole('textbox', {
     name: 'Search monitors or groups',
   })

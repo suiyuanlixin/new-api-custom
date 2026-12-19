@@ -1156,17 +1156,8 @@ export function CodexUsageDialog({
         <Collapsible
           open={showResetCredits}
           onOpenChange={handleResetCreditsOpenChange}
-          className='border'
         >
-          <CollapsibleTrigger
-            render={
-              <button
-                type='button'
-                className='hover:bg-muted/40 flex w-full items-start justify-between gap-3 p-3 text-left transition-colors'
-                aria-expanded={showResetCredits}
-              />
-            }
-          >
+          <CollapsibleTrigger variant='section' className='items-start'>
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
                 <div className='text-sm font-semibold'>
@@ -1188,7 +1179,7 @@ export function CodexUsageDialog({
               <ChevronDown className='text-muted-foreground mt-0.5 shrink-0' />
             )}
           </CollapsibleTrigger>
-          <CollapsibleContent className='border-t'>
+          <CollapsibleContent>
             <ResetCreditsPanel
               payload={resetCreditsPayload}
               response={resetCreditsResponse}
@@ -1249,20 +1240,8 @@ export function CodexUsageDialog({
           </div>
         ) : null}
 
-        <Collapsible
-          open={showRawJson}
-          onOpenChange={setShowRawJson}
-          className='border'
-        >
-          <CollapsibleTrigger
-            render={
-              <button
-                type='button'
-                className='hover:bg-muted/40 flex w-full items-center justify-between gap-2 p-3 transition-colors'
-                aria-expanded={showRawJson}
-              />
-            }
-          >
+        <Collapsible open={showRawJson} onOpenChange={setShowRawJson}>
+          <CollapsibleTrigger variant='section'>
             <div className='text-sm font-medium'>{t('Raw JSON')}</div>
             {showRawJson ? (
               <ChevronUp className='text-muted-foreground h-4 w-4' />

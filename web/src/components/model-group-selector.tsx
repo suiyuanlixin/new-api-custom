@@ -132,13 +132,7 @@ const ModelTriggerButton = React.forwardRef<
       size='sm'
       disabled={isDisabled}
       className={cn(
-        'flex h-8 items-center gap-2 border px-3 font-medium',
-        'justify-center p-0 sm:w-auto sm:justify-start sm:px-3',
-        'w-8',
-        'bg-background text-foreground',
-        'hover:bg-accent transition-colors',
-        'focus:!ring-0 focus:!outline-none',
-        'shadow-none',
+        'h-8 w-8 gap-2 p-0 sm:w-auto sm:justify-start sm:px-2',
         triggerClassName
       )}
       {...props}
@@ -184,13 +178,7 @@ const GroupTriggerButton = React.forwardRef<
       size='sm'
       disabled={isDisabled}
       className={cn(
-        'flex h-8 items-center gap-2 border px-3 font-medium',
-        'justify-center p-0 sm:w-auto sm:justify-start sm:px-3',
-        'w-8',
-        'bg-background text-foreground',
-        'hover:bg-accent transition-colors',
-        'focus:!ring-0 focus:!outline-none',
-        'shadow-none',
+        'h-8 w-8 gap-2 p-0 sm:w-auto sm:justify-start sm:px-2',
         triggerClassName
       )}
       {...props}
@@ -434,10 +422,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
             'z-40 w-[90vw] max-w-[20em] p-0 sm:w-[20em]',
             popupClassName
           )}
-          align='start'
-          side='bottom'
-          sideOffset={4}
-          collisionPadding={8}
         >
           {renderModelCommandContent()}
         </PopoverContent>
@@ -607,13 +591,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
             />
           }
         />
-        <PopoverContent
-          className='z-50 w-[90vw] max-w-[14em] p-0 sm:w-[14em]'
-          align='start'
-          side='bottom'
-          sideOffset={4}
-          collisionPadding={8}
-        >
+        <PopoverContent className='z-50 w-[90vw] max-w-[14em] p-0 sm:w-[14em]'>
           {renderGroupCommandContent()}
         </PopoverContent>
       </Popover>
@@ -729,12 +707,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
   const renderTrigger = () => (
     <Button
       aria-expanded={open}
-      className={cn(
-        'h-8 max-w-[15rem] justify-start gap-2 border px-2.5 font-medium shadow-none',
-        'bg-background/80 hover:bg-accent/70 text-foreground',
-        'focus:!ring-0 focus:!outline-none',
-        className
-      )}
+      className={cn('h-8 max-w-[15rem] justify-start gap-2 px-2.5', className)}
       disabled={disabled}
       role='combobox'
       size='sm'
@@ -772,13 +745,11 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           const isSelected = selectedGroup === group.value
 
           return (
-            <button
-              className={cn(
-                'flex min-w-0 items-center justify-between gap-2 rounded-row px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
-                isSelected
-                  ? 'bg-primary/10 text-foreground'
-                  : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
-              )}
+            <Button
+              variant='ghost'
+              shape='row'
+              aria-pressed={isSelected}
+              className='text-muted-foreground aria-pressed:bg-surface-inset aria-pressed:text-foreground h-auto min-w-0 justify-between gap-2 px-2.5 py-2 text-start text-xs'
               key={group.value}
               onClick={() => handleGroupChange(group.value)}
               ref={isSelected ? selectedGroupOptionRef : undefined}
@@ -793,7 +764,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
                   isSelected ? 'opacity-100' : 'opacity-0'
                 )}
               />
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -908,9 +879,6 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           'z-50 w-[34rem] max-w-[calc(100vw-2rem)] p-0',
           modelGroupSelectorLayoutClasses.desktopPanel
         )}
-        collisionPadding={8}
-        side='top'
-        sideOffset={8}
       >
         {renderContent()}
       </PopoverContent>

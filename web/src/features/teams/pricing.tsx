@@ -16,14 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Label } from '@/components/ui/label'
+import { SelectField } from '@/components/ui/select'
 import { useStatus } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
@@ -33,6 +34,8 @@ import { TeamOperation } from './members'
 
 export function TeamPricing() {
   const { t } = useTranslation()
+  const teamId = useId()
+  const groupId = useId()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState(0)
   const [group, setGroup] = useState('')
@@ -54,43 +57,44 @@ export function TeamPricing() {
         {query.isPending && <LoadingState />}
         {!query.isError && query.data && (
           <div className='grid gap-3'>
-            <label>
-              {t('Team')}
-              <NativeSelect
+            <div className='grid min-w-0 gap-1.5'>
+              <Label htmlFor={teamId}>{t('Team')}</Label>
+              <SelectField
+                id={teamId}
+                className='w-full'
+                items={[
+                  { value: 0, label: t('Select team') },
+                  ...query.data.teams.map((team) => ({
+                    value: team.id,
+                    label: `${team.name} (#${team.id})`,
+                  })),
+                ]}
                 value={selected}
-                onChange={(e) => {
-                  const id = Number(e.target.value)
+                onValueChange={(id) => {
                   setSelected(id)
                   setGroup(
-                    query.data.teams.find((v) => v.id === id)?.pricing_group ??
-                      ''
+                    query.data.teams.find((team) => team.id === id)
+                      ?.pricing_group ?? ''
                   )
                 }}
-              >
-                <NativeSelectOption value={0}>
-                  {t('Select team')}
-                </NativeSelectOption>
-                {query.data.teams.map((v) => (
-                  <NativeSelectOption key={v.id} value={v.id}>
-                    {v.name} (#{v.id})
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-            <label>
-              {t('Pricing group')}
-              <NativeSelect
+              />
+            </div>
+            <div className='grid min-w-0 gap-1.5'>
+              <Label htmlFor={groupId}>{t('Pricing group')}</Label>
+              <SelectField
+                id={groupId}
+                className='w-full'
+                items={[
+                  { value: '', label: '—' },
+                  ...Object.keys(query.data.groups).map((value) => ({
+                    value,
+                    label: value,
+                  })),
+                ]}
                 value={group}
-                onChange={(e) => setGroup(e.target.value)}
-              >
-                <NativeSelectOption value=''>—</NativeSelectOption>
-                {Object.keys(query.data.groups).map((g) => (
-                  <NativeSelectOption key={g} value={g}>
-                    {g}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
+                onValueChange={setGroup}
+              />
+            </div>
             <TeamOperation
               label={t('Save changes')}
               description={`${query.data.teams.find((v) => v.id === selected)?.name} · ${group}`}

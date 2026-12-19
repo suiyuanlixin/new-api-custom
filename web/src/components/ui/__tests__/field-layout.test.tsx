@@ -20,8 +20,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
+import { TagInput } from '@/components/tag-input'
+
 import { Badge } from '../badge'
 import { Button } from '../button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../collapsible'
 import { Combobox } from '../combobox'
 import { FormItem } from '../form'
 import { Input } from '../input'
@@ -50,6 +57,11 @@ it('reserves the pill for the entry action, not routine primary and secondary ac
   const entry = screen.getByRole('button', { name: 'Open dashboard' })
   expect(entry).toHaveAttribute('href', '/dashboard')
   expect(entry).toHaveClass('rounded-full')
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('bg-primary')
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass(
+    'editorial-action',
+    'bg-transparent'
+  )
   expect(screen.getByText('Active')).toHaveClass('rounded-full')
   for (const control of [
     screen.getByRole('button', { name: 'Save' }),
@@ -61,7 +73,7 @@ it('reserves the pill for the entry action, not routine primary and secondary ac
   }
 })
 
-it('carries the compact control corners through tab strips and the opened select', async () => {
+it('marks the selected tab on the baseline while keeping the select a standalone control', async () => {
   const user = userEvent.setup()
   render(
     <>
@@ -88,12 +100,19 @@ it('carries the compact control corners through tab strips and the opened select
       </Select>
     </>
   )
-  await user.click(screen.getByRole('tab', { name: 'Mine' }))
+  await user.tab()
+  expect(screen.getByRole('tab', { name: 'All' })).toHaveFocus()
+  await user.keyboard('{ArrowRight}{Enter}')
+  expect(screen.getByRole('tab', { name: 'Mine', selected: true })).toHaveClass(
+    'editorial-choice'
+  )
+  expect(screen.getByRole('tab', { name: 'Mine' })).not.toHaveClass(
+    'outline-none'
+  )
   const trigger = screen.getByRole('combobox', { name: 'Result' })
   await user.click(trigger)
   const option = await screen.findByRole('option', { name: 'Success' })
-  expect(screen.getByRole('tablist')).toHaveClass('rounded-control')
-  expect(screen.getByRole('tab', { selected: true })).toHaveClass('rounded-row')
+  expect(screen.getByRole('tablist')).toHaveClass('border-rule', 'rounded-none')
   expect(trigger).toHaveClass('rounded-control')
   expect(option.closest('[data-slot=select-content]')).toHaveClass(
     'rounded-control'
@@ -101,6 +120,90 @@ it('carries the compact control corners through tab strips and the opened select
   expect(option).toHaveClass('rounded-row')
   await user.click(option)
   expect(trigger).toHaveTextContent('Success')
+})
+
+it('uses vertical arrow navigation for a vertical tab list', async () => {
+  const user = userEvent.setup()
+  render(
+    <Tabs orientation='vertical' defaultValue='one'>
+      <TabsList aria-label='Options'>
+        <TabsTrigger value='one'>One</TabsTrigger>
+        <TabsTrigger value='two'>Two</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
+  await user.tab()
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(screen.getByRole('tab', { name: 'Two', selected: true })).toHaveFocus()
+  expect(screen.getByRole('tablist')).toHaveAttribute(
+    'aria-orientation',
+    'vertical'
+  )
+})
+
+it('shows one focus indicator for a tag input and keeps tag removal keyboard accessible', async () => {
+  const user = userEvent.setup()
+  const changes: string[][] = []
+  render(
+    <TagInput
+      value={['fast', 'vision']}
+      onChange={(tags) => changes.push(tags)}
+    />
+  )
+  expect(screen.getByRole('textbox').parentElement).toHaveClass(
+    'border-b-rule',
+    'focus-within:ring-1'
+  )
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Remove fast' })).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(changes).toEqual([['vision']])
+})
+
+it('opens a section with the keyboard and leaves the trigger in the tab order', async () => {
+  const user = userEvent.setup()
+  render(
+    <Collapsible>
+      <CollapsibleTrigger variant='section'>
+        Advanced settings
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Input aria-label='Path' />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+  const trigger = screen.getByRole('button', {
+    name: 'Advanced settings',
+    expanded: false,
+  })
+  await user.tab()
+  expect(trigger).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await user.tab()
+  expect(screen.getByRole('textbox', { name: 'Path' })).toHaveFocus()
+  await user.tab({ shift: true })
+  await user.keyboard(' ')
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(trigger).toHaveFocus()
+})
+
+it('keeps keyboard focus on a choice as the pressed state changes', async () => {
+  const user = userEvent.setup()
+  render(<Toggle>Show details</Toggle>)
+  const toggle = screen.getByRole('button', {
+    name: 'Show details',
+    pressed: false,
+  })
+  await user.tab()
+  expect(toggle).toHaveFocus()
+  await user.keyboard(' ')
+  expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  expect(toggle).toHaveClass('editorial-choice', 'focus-visible:outline-2')
+  expect(toggle).not.toHaveClass('outline-none')
+  await user.keyboard('{Enter}')
+  expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  expect(toggle).toHaveFocus()
 })
 
 it('does not animate toolbar action dimensions when a density preference is applied', () => {
@@ -111,7 +214,9 @@ it('does not animate toolbar action dimensions when a density preference is appl
     </>
   )
   for (const action of screen.getAllByRole('button')) {
+    expect(action).not.toHaveClass('outline-none')
     expect(action).not.toHaveClass('transition-all')
+    expect(action).not.toHaveClass('active:not-aria-[haspopup]:translate-y-px')
   }
 })
 

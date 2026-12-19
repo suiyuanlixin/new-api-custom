@@ -36,7 +36,61 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import type { Member, TeamOverview } from '../api'
 import { TeamConsole } from '../console'
+import { TeamPricing } from '../pricing'
 import { Workspaces, WorkspaceSwitcher } from '../workspaces'
+
+it('opens team and pricing group lists in the dialog and shows the selected team group', async () => {
+  const user = userEvent.setup()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const status = { team_workspaces_enabled: true }
+  client.setQueryData(['status'], status)
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 2, role: 100, username: 'site-root' })
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/status') return { data: { success: true, data: status } }
+    if (url !== '/api/teams/pricing') throw new Error('Unexpected request')
+    return {
+      data: {
+        success: true,
+        data: {
+          teams: [{ id: 7, name: 'Editors', pricing_group: 'staff' }],
+          groups: { staff: 1, default: 1 },
+        },
+      },
+    }
+  })
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <TeamPricing />
+      </QueryClientProvider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Team pricing' }))
+    const team = await screen.findByRole('combobox', { name: 'Team' })
+    const save = screen.getByRole('button', { name: 'Save changes' })
+    expect(save).toBeDisabled()
+    await user.click(team)
+    await user.click(
+      await screen.findByRole('option', { name: 'Editors (#7)' })
+    )
+    const group = screen.getByRole('combobox', { name: 'Pricing group' })
+    expect(group).toHaveTextContent('staff')
+    expect(save).toBeEnabled()
+    await user.click(group)
+    await user.click(await screen.findByRole('option', { name: 'default' }))
+    expect(group).toHaveTextContent('default')
+    await user.click(team)
+    await user.click(await screen.findByRole('option', { name: 'Select team' }))
+    expect(save).toBeDisabled()
+  } finally {
+    get.mockRestore()
+    client.clear()
+    useAuthStore.getState().auth.reset()
+  }
+})
 
 async function consoleFixture(
   section: string,

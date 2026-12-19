@@ -16,22 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Main } from '@/components/layout'
+import { useTranslation } from 'react-i18next'
+
+import { GroupBadge } from '@/components/group-badge'
+import { SectionPageLayout } from '@/components/layout'
 import {
   CardStaggerContainer,
   CardStaggerItem,
 } from '@/components/page-transition'
+import { StatusBadge } from '@/components/status-badge'
+import { Separator } from '@/components/ui/separator'
 import { useStatus } from '@/hooks/use-status'
+import { getRoleLabel } from '@/lib/roles'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { LanguagePreferencesCard } from './components/language-preferences-card'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSettingsCard } from './components/profile-settings-card'
 import { useProfile } from './hooks'
+import { getDisplayName } from './lib'
 
 export function Profile() {
+  const { t } = useTranslation()
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
+  const group = profile?.group?.trim()
 
   const checkinEnabled = status?.checkin_enabled === true
   const turnstileEnabled = !!(
@@ -43,8 +52,48 @@ export function Profile() {
   const quotaRemindThreshold = status?.quota_remind_threshold ?? 0
 
   return (
-    <Main>
-      <div className='min-h-0 flex-1 px-0 pb-3 sm:pb-6'>
+    <SectionPageLayout>
+      <SectionPageLayout.Title>
+        {profile ? getDisplayName(profile) : t('Profile')}
+      </SectionPageLayout.Title>
+      {profile && (
+        <SectionPageLayout.Actions>
+          <div
+            role='group'
+            aria-label={t('Profile')}
+            className='text-muted-foreground flex min-w-0 items-center gap-2 text-sm sm:gap-3'
+          >
+            <span className='text-foreground shrink-0 font-medium'>
+              {getRoleLabel(profile.role)}
+            </span>
+            {group && (
+              <>
+                <Separator
+                  orientation='vertical'
+                  className='bg-rule h-3.5 data-vertical:self-center'
+                />
+                <GroupBadge
+                  type='text'
+                  group={group}
+                  label={`${t('Group')} ${group}`}
+                  className='text-muted-foreground font-normal'
+                />
+              </>
+            )}
+            <Separator
+              orientation='vertical'
+              className='bg-rule h-3.5 data-vertical:self-center'
+            />
+            <StatusBadge
+              type='text'
+              label={`${t('User ID')} ${profile.id}`}
+              copyText={String(profile.id)}
+              className='hover:text-foreground h-7 shrink-0 flex-row-reverse gap-1.5 text-sm font-normal hover:bg-transparent'
+            />
+          </div>
+        </SectionPageLayout.Actions>
+      )}
+      <SectionPageLayout.Content>
         <CardStaggerContainer className='flex w-full min-w-0 flex-col gap-4'>
           <CardStaggerItem>
             <ProfileHeader profile={profile} loading={loading} />
@@ -78,7 +127,7 @@ export function Profile() {
             </div>
           </CardStaggerItem>
         </CardStaggerContainer>
-      </div>
-    </Main>
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
   )
 }

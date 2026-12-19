@@ -23,7 +23,7 @@ import {
   Ticket,
   WalletCards,
 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -40,7 +40,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { getCurrencyDisplay } from '@/lib/currency'
-import { cn } from '@/lib/utils'
 
 import {
   formatCurrency,
@@ -122,17 +121,18 @@ export function RechargeFormCard({
   enableWaffoPancakeTopup,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
-  const [localAmount, setLocalAmount] = useState(topupAmount.toString())
-
-  useEffect(() => {
-    // Empty string must survive, otherwise the field can never be cleared
-    setLocalAmount((prev) =>
-      prev === '' && topupAmount === 0 ? prev : topupAmount.toString()
-    )
-  }, [topupAmount])
+  const [draft, setDraft] = useState({
+    amount: topupAmount,
+    text: String(topupAmount),
+  })
+  if (draft.amount !== topupAmount) {
+    // Keep a cleared field empty when its numeric value becomes zero.
+    const cleared = draft.text === '' && topupAmount === 0
+    setDraft({ amount: topupAmount, text: cleared ? '' : String(topupAmount) })
+  }
 
   const handleAmountChange = (value: string) => {
-    setLocalAmount(value)
+    setDraft({ amount: topupAmount, text: value })
     const numValue = Number.parseInt(value) || 0
     if (numValue >= 0) {
       onTopupAmountChange(numValue)
@@ -258,13 +258,10 @@ export function RechargeFormCard({
                       return (
                         <Button
                           key={preset.value}
-                          variant='outline'
-                          className={cn(
-                            'flex min-h-16 flex-col items-start px-3 py-2.5 text-left whitespace-normal sm:min-h-[72px] sm:p-4',
-                            selectedPreset === preset.value
-                              ? 'border-foreground bg-foreground/5 dark:border-foreground dark:bg-foreground/10'
-                              : 'border-muted'
-                          )}
+                          variant='choice'
+                          shape='flush'
+                          aria-pressed={selectedPreset === preset.value}
+                          className='border-b-rule h-auto min-h-16 flex-col items-start px-2 py-2.5 text-start whitespace-normal sm:min-h-[72px] sm:px-3'
                           onClick={() => onSelectPreset(preset)}
                         >
                           <div className='flex w-full items-center justify-between'>
@@ -318,7 +315,7 @@ export function RechargeFormCard({
                   <Input
                     id='topup-amount'
                     type='number'
-                    value={localAmount}
+                    value={draft.text}
                     onChange={(e) => handleAmountChange(e.target.value)}
                     min={minTopup}
                     placeholder={t('Minimum {{amount}}', { amount: minTopup })}
@@ -372,7 +369,8 @@ export function RechargeFormCard({
                               ? `${method.name}. ${disabledReason}`
                               : method.name
                           }
-                          className='min-h-14 min-w-0 justify-start gap-2 px-3 py-2 text-left'
+                          shape='flush'
+                          className='h-auto min-h-14 min-w-0 justify-start gap-2 px-2 py-2 text-start'
                         >
                           {paymentLoading === method.type ? (
                             <Loader2 className='h-4 w-4 animate-spin' />
@@ -470,7 +468,8 @@ export function RechargeFormCard({
                                 ? `${method.name}. ${disabledReason}`
                                 : method.name
                             }
-                            className='min-h-14 min-w-0 justify-start gap-2 px-3 py-2 text-left'
+                            shape='flush'
+                            className='h-auto min-h-14 min-w-0 justify-start gap-2 px-2 py-2 text-start'
                           >
                             {methodIcon}
                             <span className='flex min-w-0 flex-col items-start gap-0.5'>

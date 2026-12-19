@@ -835,16 +835,8 @@ export function AdvancedCustomEditorDialog({
                     return next
                   })
                 }
-                className='border'
               >
-                <CollapsibleTrigger
-                  render={
-                    <button
-                      type='button'
-                      className='hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3'
-                    />
-                  }
-                >
+                <CollapsibleTrigger variant='section' className='min-h-11'>
                   {expandedRouteGroups.has(routeGroup.incomingPath) ? (
                     <ChevronDown
                       className='size-4 shrink-0'
@@ -877,7 +869,7 @@ export function AdvancedCustomEditorDialog({
                     {routeGroup.routeRows.length} {t('Routes')}
                   </Badge>
                 </CollapsibleTrigger>
-                <CollapsibleContent className='border-t'>
+                <CollapsibleContent>
                   <RouteGroupEditor
                     group={routeGroup}
                     usedIncomingPaths={usedIncomingPaths}
@@ -1729,12 +1721,7 @@ function PassThroughHelpPopover() {
       >
         <Info className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
-      <PopoverContent
-        align='start'
-        side='bottom'
-        sideOffset={8}
-        className='w-[min(22rem,calc(100vw-2rem))] p-3'
-      >
+      <PopoverContent className='w-[min(22rem,calc(100vw-2rem))] p-3'>
         <PopoverHeader className='gap-1'>
           <PopoverTitle>{t('Pass-through')}</PopoverTitle>
           <PopoverDescription className='text-xs leading-relaxed'>
@@ -1764,12 +1751,7 @@ function ModelRuleHelpPopover() {
       >
         <Info className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
-      <PopoverContent
-        align='start'
-        side='bottom'
-        sideOffset={8}
-        className='w-[min(22rem,calc(100vw-2rem))] gap-3 p-3'
-      >
+      <PopoverContent className='w-[min(22rem,calc(100vw-2rem))] gap-3 p-3'>
         <PopoverHeader className='gap-1'>
           <PopoverTitle>{t('Client model matching')}</PopoverTitle>
           <PopoverDescription className='text-xs leading-relaxed'>

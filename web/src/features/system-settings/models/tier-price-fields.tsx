@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -146,9 +146,11 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
       : Number(props.prices[variable.key] ?? 0) > 0
   )
   const [mediaOpen, setMediaOpen] = useState(hasMediaPricing)
-  useEffect(() => {
+  const [hadMediaPricing, setHadMediaPricing] = useState(hasMediaPricing)
+  if (hasMediaPricing !== hadMediaPricing) {
+    setHadMediaPricing(hasMediaPricing)
     if (hasMediaPricing) setMediaOpen(true)
-  }, [hasMediaPricing])
+  }
   const renderPriceVariable = (variable: {
     key: VisualPrice['variable']
     label: string
@@ -275,7 +277,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
                     key={mode}
                     value={mode}
                     aria-label={t(option.label)}
-                    className='aria-pressed:border-primary aria-pressed:bg-accent h-auto min-h-14 min-w-0 flex-col items-start gap-1 px-3 py-2 text-left whitespace-normal'
+                    className='h-auto min-h-14 min-w-0 flex-col items-start gap-1 px-3 py-2 text-left whitespace-normal'
                   >
                     <span className='text-xs font-medium'>
                       {t(option.label)}
@@ -318,6 +320,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
           variant='ghost'
           size='sm'
           className='h-7 px-2 text-xs'
+          aria-expanded={mediaOpen}
           onClick={() => setMediaOpen((prev) => !prev)}
         >
           <ChevronDown

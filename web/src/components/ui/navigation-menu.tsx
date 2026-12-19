@@ -23,6 +23,8 @@ import { cva } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 
+import { useDropdownPosition } from './portal-container'
+
 function NavigationMenu({
   align = 'start',
   className,
@@ -118,24 +120,18 @@ function NavigationMenuContent({
 
 function NavigationMenuPositioner({
   className,
-  side = 'bottom',
-  sideOffset = 8,
-  align = 'start',
-  alignOffset = 0,
   ...props
 }: NavigationMenuPrimitive.Positioner.Props) {
+  const { container, positionerProps, popupProps } = useDropdownPosition(props)
   return (
-    <NavigationMenuPrimitive.Portal>
+    <NavigationMenuPrimitive.Portal container={container}>
       <NavigationMenuPrimitive.Positioner
-        side={side}
-        sideOffset={sideOffset}
-        align={align}
-        alignOffset={alignOffset}
+        {...positionerProps}
         className={cn(
           'isolate z-50 h-(--positioner-height) w-(--positioner-width) max-w-(--available-width) transition-[top,left,right,bottom] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] data-instant:transition-none data-[side=bottom]:before:top-[-10px] data-[side=bottom]:before:right-0 data-[side=bottom]:before:left-0',
           className
         )}
-        {...props}
+        {...popupProps}
       >
         <NavigationMenuPrimitive.Popup className='data-[ending-style]:easing-[ease] xs:w-(--popup-width) bg-popover text-popover-foreground ring-rule rounded-control relative h-(--popup-height) w-(--popup-width) origin-(--transform-origin) shadow ring-1 transition-[opacity,transform,width,height,scale,translate] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] outline-none data-ending-style:scale-90 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-90 data-starting-style:opacity-0'>
           <NavigationMenuPrimitive.Viewport className='relative size-full overflow-hidden' />

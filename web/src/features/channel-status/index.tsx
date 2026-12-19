@@ -25,7 +25,6 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -118,9 +117,8 @@ export function ChannelStatus() {
         description={t(
           'Service availability and 24-hour uptime from Uptime Kuma'
         )}
-      >
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <Badge variant='outline'>{t('Refreshes every 60 seconds')}</Badge>
+        notice={t('Refreshes every 60 seconds')}
+        action={
           <Button
             variant='outline'
             size='sm'
@@ -133,7 +131,8 @@ export function ChannelStatus() {
             />
             {t('Refresh')}
           </Button>
-        </div>
+        }
+      >
         {groups.length > 0 && (
           <SearchBar
             value={search}

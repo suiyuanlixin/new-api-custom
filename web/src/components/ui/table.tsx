@@ -55,7 +55,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot='table-header'
-      className={cn('bg-surface-inset [&_tr]:border-b', className)}
+      className={cn('border-rule bg-paper border-b [&_tr]:border-b', className)}
       {...props}
     />
   )
@@ -79,7 +79,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot='table-footer'
       className={cn(
-        'bg-surface-inset border-t font-medium [&>tr]:last:border-b-0',
+        'border-rule bg-paper border-t font-semibold [&>tr]:last:border-b-0',
         className
       )}
       {...props}
@@ -105,7 +105,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot='table-head'
       className={cn(
-        'text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'text-foreground h-10 px-2 text-start align-middle font-semibold whitespace-nowrap [&:has([role=checkbox])]:pr-0',
         className
       )}
       {...props}

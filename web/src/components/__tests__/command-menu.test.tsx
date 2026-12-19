@@ -155,7 +155,9 @@ test('keeps the active result on a ruled row when navigating search by keyboard'
   const input = within(dialog).getByRole('combobox')
   const options = within(dialog).getAllByRole('option')
   expect(dialog).toHaveClass('rounded-control')
-  expect(input.closest('[data-slot=input-group]')).toHaveClass('rounded-none')
+  expect(input.closest('[data-slot=input-group]')).toHaveClass(
+    'editorial-field'
+  )
   const first = within(dialog).getByRole('option', { selected: true })
   await userEvent.keyboard('{ArrowDown}')
   const next = within(dialog).getByRole('option', { selected: true })

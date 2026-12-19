@@ -46,7 +46,7 @@ export function DataTableMobileFilterPanel(
       open={open}
       onOpenChange={setOpen}
       className={cn(
-        'editorial-section flex min-w-0 flex-col py-2.5',
+        'editorial-section editorial-toolbar flex min-w-0 flex-col py-2.5',
         open && (props.compact ? 'gap-2.5' : 'gap-2'),
         props.className
       )}

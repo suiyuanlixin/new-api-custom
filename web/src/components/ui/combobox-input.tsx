@@ -18,10 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, ChevronsUpDown } from 'lucide-react'
 import * as React from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 export type ComboboxInputOption = {
@@ -73,19 +73,8 @@ export function ComboboxInput({
   const [searchValue, setSearchValue] = React.useState('')
   const [searchChanged, setSearchChanged] = React.useState(false)
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1)
-  const containerRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const listRef = React.useRef<HTMLUListElement>(null)
-  const dropdownRef = React.useRef<HTMLDivElement>(null)
-  // The dropdown is portaled so scrolling ancestors cannot clip it. It goes
-  // into the enclosing dialog when there is one, which keeps a modal parent
-  // from treating option clicks as outside presses.
-  const [dropdown, setDropdown] = React.useState<{
-    container: HTMLElement
-    top: number
-    left: number
-    width: number
-  } | null>(null)
   const pointerFocusRef = React.useRef(false)
   const selectedOption = React.useMemo(
     () => options.find((option) => option.value === value),
@@ -108,54 +97,6 @@ export function ComboboxInput({
     setHighlightedIndex(-1)
   }, [filteredOptions])
 
-  // Handle click outside to close
-  React.useEffect(() => {
-    if (!open) return
-
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        !dropdownRef.current?.contains(target)
-      ) {
-        setOpen(false)
-        setSearchValue('')
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [open])
-
-  // Position the portaled dropdown under the input and follow scroll/resize.
-  React.useEffect(() => {
-    if (!open) {
-      setDropdown(null)
-      return
-    }
-    const input = inputRef.current
-    if (!input) return
-    const container =
-      input.closest<HTMLElement>('[role="dialog"]') ?? document.body
-    const measure = () => {
-      const rect = input.getBoundingClientRect()
-      setDropdown({
-        container,
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-      })
-    }
-    measure()
-    window.addEventListener('scroll', measure, true)
-    window.addEventListener('resize', measure)
-    return () => {
-      window.removeEventListener('scroll', measure, true)
-      window.removeEventListener('resize', measure)
-    }
-  }, [open])
-
   const handleSelect = (selectedValue: string) => {
     onValueChange(selectedValue)
     setOpen(false)
@@ -177,6 +118,7 @@ export function ComboboxInput({
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
+        if (!filteredOptions.length) break
         setHighlightedIndex((prev) =>
           prev < filteredOptions.length - 1 ? prev + 1 : 0
         )
@@ -223,7 +165,7 @@ export function ComboboxInput({
     (filteredOptions.length > 0 || (allowCustomValue && searchValue.trim()))
 
   return (
-    <div ref={containerRef} className='relative'>
+    <div className='relative'>
       <Input
         ref={inputRef}
         id={id}
@@ -238,7 +180,9 @@ export function ComboboxInput({
           showDropdown && filteredOptions.length > 0 ? listId : undefined
         }
         aria-activedescendant={
-          showDropdown && highlightedIndex >= 0
+          showDropdown &&
+          highlightedIndex >= 0 &&
+          filteredOptions[highlightedIndex]
             ? `${listId}-${highlightedIndex}`
             : undefined
         }
@@ -284,74 +228,73 @@ export function ComboboxInput({
       />
       <ChevronsUpDown className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
 
-      {showDropdown &&
-        dropdown &&
-        createPortal(
-          <div
-            ref={dropdownRef}
-            style={{
-              position: 'fixed',
-              top: dropdown.top,
-              left: dropdown.left,
-              width: dropdown.width,
-            }}
-            className={cn(
-              'bg-popover text-popover-foreground z-100 rounded-control border shadow-sm',
-              popupClassName
-            )}
-          >
-            {filteredOptions.length > 0 ? (
-              <ul
-                ref={listRef}
-                id={listId}
-                role='listbox'
-                className='max-h-[200px] overflow-y-auto p-1'
-              >
-                {filteredOptions.map((option, index) => (
-                  <li
-                    key={option.value}
-                    id={`${listId}-${index}`}
-                    role='option'
-                    aria-selected={value === option.value}
-                    data-highlighted={index === highlightedIndex}
+      <Popover
+        open={!!showDropdown}
+        modal={false}
+        onOpenChange={(next, details) => {
+          if (next || details.event.target === inputRef.current) return
+          setOpen(false)
+          setSearchValue('')
+        }}
+      >
+        <PopoverContent
+          anchor={inputRef}
+          role='presentation'
+          initialFocus={false}
+          finalFocus={false}
+          className={cn('w-(--anchor-width) p-0', popupClassName)}
+        >
+          {filteredOptions.length > 0 ? (
+            <ul
+              ref={listRef}
+              id={listId}
+              role='listbox'
+              className='max-h-[min(200px,var(--available-height))] overflow-y-auto overscroll-contain p-1'
+            >
+              {filteredOptions.map((option, index) => (
+                <li
+                  key={option.value}
+                  id={`${listId}-${index}`}
+                  role='option'
+                  aria-selected={value === option.value}
+                  data-highlighted={index === highlightedIndex}
+                  className={cn(
+                    'relative flex cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-sm select-none',
+                    index === highlightedIndex &&
+                      'bg-surface-hover text-foreground',
+                    value === option.value && 'font-medium'
+                  )}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onMouseDown={(e) => {
+                    e.preventDefault() // Prevent blur
+                    handleSelect(option.value)
+                  }}
+                >
+                  <Check
                     className={cn(
-                      'relative flex cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-sm select-none',
-                      index === highlightedIndex &&
-                        'bg-surface-hover text-foreground',
-                      value === option.value && 'font-medium'
+                      'size-4 shrink-0',
+                      value === option.value ? 'opacity-100' : 'opacity-0'
                     )}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onMouseDown={(e) => {
-                      e.preventDefault() // Prevent blur
-                      handleSelect(option.value)
-                    }}
-                  >
-                    <Check
-                      className={cn(
-                        'size-4 shrink-0',
-                        value === option.value ? 'opacity-100' : 'opacity-0'
-                      )}
-                    />
-                    {option.icon && <span aria-hidden>{option.icon}</span>}
-                    <span className='truncate'>{option.label}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className='px-2 py-6 text-center text-sm'>
-                {t(emptyText)}
-                {allowCustomValue && searchValue.trim() && (
-                  <div className='text-muted-foreground mt-1 text-xs'>
-                    {t('Press Enter to use "{{value}}"', {
-                      value: searchValue.trim(),
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>,
-          dropdown.container
-        )}
+                  />
+                  {option.icon && <span aria-hidden>{option.icon}</span>}
+                  <span className='truncate'>{option.label}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className='px-2 py-6 text-center text-sm'>
+              {t(emptyText)}
+              {allowCustomValue && searchValue.trim() && (
+                <div className='text-muted-foreground mt-1 text-xs'>
+                  {t('Press Enter to use "{{value}}"', {
+                    value: searchValue.trim(),
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }

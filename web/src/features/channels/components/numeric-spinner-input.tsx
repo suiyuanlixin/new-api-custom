@@ -18,7 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Minus, Plus } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
@@ -45,6 +47,7 @@ export function NumericSpinnerInput({
   className,
   label,
 }: NumericSpinnerInputProps) {
+  const { t } = useTranslation()
   const [localValue, setLocalValue] = useState(String(value ?? 0))
   const [editing, setEditing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -142,28 +145,20 @@ export function NumericSpinnerInput({
       )}
       <div
         onBlur={handleControlBlur}
-        className={cn(
-          'group/spinner border-input inline-flex h-7 items-center gap-0 rounded-md border transition-colors',
-          !disabled && 'hover:bg-muted/60',
-          editing && 'border-ring bg-muted/60 ring-ring ring-1'
-        )}
+        className='border-rule focus-within:border-ring inline-flex h-7 items-center border-b transition-colors focus-within:shadow-[inset_0_-1px_var(--ring)]'
       >
-        <button
+        <Button
           type='button'
-          tabIndex={-1}
-          aria-label='Decrement'
+          variant='ghost'
+          shape='flush'
+          size='icon-xs'
+          aria-label={t('Subtract')}
           onClick={handleDecrement}
           disabled={disabled || atMin}
-          className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-l-md transition-colors',
-            !disabled &&
-              !atMin &&
-              'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
-            (disabled || atMin) && 'group-hover/spinner:opacity-30'
-          )}
+          className='text-muted-foreground h-full'
         >
           <Minus className='size-3' />
-        </button>
+        </Button>
 
         {editing ? (
           <input
@@ -178,37 +173,33 @@ export function NumericSpinnerInput({
             autoFocus
           />
         ) : (
-          <button
+          <Button
             data-slot='numeric-spinner-value'
             type='button'
+            variant='ghost'
+            shape='flush'
+            size='sm'
             onClick={handleStartEdit}
             disabled={disabled}
             title={localValue}
-            className={cn(
-              'h-7 min-w-8 max-w-16 cursor-text truncate px-1 text-center numeric-value text-sm',
-              disabled && 'cursor-default opacity-50'
-            )}
+            className='numeric-value h-full max-w-16 min-w-8 cursor-text px-1 text-sm'
           >
-            {localValue}
-          </button>
+            <span className='truncate'>{localValue}</span>
+          </Button>
         )}
 
-        <button
+        <Button
           type='button'
-          tabIndex={-1}
-          aria-label='Increment'
+          variant='ghost'
+          shape='flush'
+          size='icon-xs'
+          aria-label={t('Add')}
           onClick={handleIncrement}
           disabled={disabled || atMax}
-          className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-r-md transition-colors',
-            !disabled &&
-              !atMax &&
-              'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
-            (disabled || atMax) && 'group-hover/spinner:opacity-30'
-          )}
+          className='text-muted-foreground h-full'
         >
           <Plus className='size-3' />
-        </button>
+        </Button>
       </div>
     </div>
   )

@@ -29,6 +29,13 @@ import {
   DrawerTitle,
 } from '../drawer'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '../popover'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -111,6 +118,42 @@ afterEach(() => {
 })
 
 describe('popups inside a drawer', () => {
+  it('keeps filters and action menus interactive inside the drawer', async () => {
+    const user = userEvent.setup()
+    const apply = vi.fn()
+    render(
+      <FilterDrawer>
+        <Popover>
+          <PopoverTrigger>More filters</PopoverTrigger>
+          <PopoverContent>Advanced filters</PopoverContent>
+        </Popover>
+        <DropdownMenu>
+          <DropdownMenuTrigger>More actions</DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem onClick={apply}>Apply</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </FilterDrawer>
+    )
+    const drawer = screen.getByRole('dialog', { name: 'Filters' })
+    await user.click(
+      within(drawer).getByRole('button', { name: 'More filters' })
+    )
+    const filters = screen.getByText('Advanced filters')
+    expect(drawer).toContainElement(filters)
+    expect(filters).toHaveAttribute('data-side', 'bottom')
+    expect(filters).toHaveAttribute('data-align', 'start')
+    await user.keyboard('{Escape}')
+    await user.click(
+      within(drawer).getByRole('button', { name: 'More actions' })
+    )
+    const menu = await within(drawer).findByRole('menu')
+    expect(menu).toHaveAttribute('data-align', 'end')
+    await user.click(within(menu).getByRole('menuitem', { name: 'Apply' }))
+    expect(apply).toHaveBeenCalledOnce()
+    expect(drawer).toBeVisible()
+  })
+
   it('renders combobox options inside the drawer dialog and clicking one applies it without closing the drawer', async () => {
     const change = vi.fn()
     render(
@@ -151,6 +194,48 @@ describe('popups inside a drawer', () => {
 })
 
 describe('popups outside a drawer', () => {
+  it('keeps selected items below the field rather than centering the menu over it', async () => {
+    const user = userEvent.setup()
+    render(<ProviderSelect onValueChange={vi.fn()} />)
+    const trigger = screen.getByRole('combobox', { name: 'Provider' })
+    await user.click(trigger)
+    const popup = screen
+      .getByRole('listbox')
+      .closest('[data-slot=select-content]')
+    expect(popup).toHaveAttribute('data-side', 'bottom')
+    expect(popup).toHaveAttribute('data-align', 'start')
+    expect(popup).toHaveAttribute('data-align-trigger', 'false')
+    expect(
+      screen.getByRole('option', { name: 'OpenAI', selected: true })
+    ).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(trigger).toHaveFocus()
+  })
+
+  it('escapes a clipping field container on narrow screens', async () => {
+    const original = window.matchMedia
+    const match = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) => ({
+        ...original(query),
+        matches: query === '(max-width: 640px)',
+      }))
+    try {
+      const view = render(
+        <div className='overflow-hidden'>
+          <ProviderSelect onValueChange={vi.fn()} />
+        </div>
+      )
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('combobox', { name: 'Provider' }))
+      expect(view.container).not.toContainElement(
+        await screen.findByRole('listbox')
+      )
+    } finally {
+      match.mockRestore()
+    }
+  })
+
   it('portals combobox options to document.body outside the component subtree', async () => {
     const view = render(<ProviderCombobox onValueChange={vi.fn()} />)
     const user = userEvent.setup()

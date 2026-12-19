@@ -409,11 +409,20 @@ test('editing a legacy moderation instance without a mode preserves external mod
   expect(onSave.mock.calls[0][0].config).toMatchObject({ mode: 'external' })
 })
 
-test('a new moderation instance defaults to local rules', async () => {
-  const { dialog } = await openEditor('Content moderation')
-  expect(
-    within(dialog).getByRole('combobox', { name: 'Mode' })
-  ).toHaveTextContent('Local rules')
+test('moderation defaults to local rules and opens its mode list below the field', async () => {
+  const { user, dialog } = await openEditor('Content moderation')
+  const trigger = within(dialog).getByRole('combobox', { name: 'Mode' })
+  expect(trigger).toHaveTextContent('Local rules')
+  await user.click(trigger)
+  const popup = (await screen.findByRole('listbox')).closest(
+    '[data-slot=select-content]'
+  )
+  expect(popup).toHaveAttribute('data-align-trigger', 'false')
+  expect(popup).toHaveAttribute('data-side', 'bottom')
+  expect(popup).toHaveAttribute('data-align', 'start')
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(dialog).toBeVisible()
 })
 
 test('an instance can exclude selected groups and saves them with its scope', async () => {

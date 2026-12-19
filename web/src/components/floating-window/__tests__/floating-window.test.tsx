@@ -138,7 +138,7 @@ test('a stored position outside the viewport is clamped back inside on mount', (
   ).toHaveStyle({ left: `${window.innerWidth - 300 - 8}px`, top: '8px' })
 })
 
-test('collapses to a pill that keeps the title and reopens, and the close control reports to the caller', async () => {
+test('collapses to a compact title bar that keeps the title and reopens, and the close control reports to the caller', async () => {
   const user = userEvent.setup()
   const onClose = vi.fn()
   renderWindow({ onClose })
@@ -147,6 +147,9 @@ test('collapses to a pill that keeps the title and reopens, and the close contro
     screen.queryByRole('complementary', { name: 'Scratch pad' })
   ).not.toBeInTheDocument()
   expect(screen.getByText('Scratch pad')).toBeVisible()
+  const bar = screen.getByTitle('Drag to move')
+  expect(bar).toHaveClass('border-rule', 'rounded-control')
+  expect(bar).not.toHaveClass('rounded-full')
   expect(screen.queryByText('body')).not.toBeInTheDocument()
   expect(screen.queryByText('Drag to resize')).not.toBeInTheDocument()
 

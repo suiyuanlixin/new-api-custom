@@ -178,35 +178,7 @@ it.each([
 ])(
   'translates recharge presets and minimum amount without changing precision at price ratio $priceRatio',
   async ({ priceRatio, paid, saved, full }) => {
-    render(
-      <I18nextProvider i18n={i18n}>
-        <RechargeFormCard
-          topupInfo={{
-            enable_online_topup: true,
-            enable_stripe_topup: false,
-            pay_methods: [],
-            min_topup: 1,
-            stripe_min_topup: 1,
-            amount_options: [100, 20],
-            discount: {},
-          }}
-          presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
-          selectedPreset={null}
-          topupAmount={1}
-          paymentAmount={priceRatio}
-          priceRatio={priceRatio}
-          calculating={false}
-          paymentLoading={null}
-          redemptionCode=''
-          redeeming={false}
-          onSelectPreset={vi.fn()}
-          onTopupAmountChange={vi.fn()}
-          onPaymentMethodSelect={vi.fn()}
-          onRedemptionCodeChange={vi.fn()}
-          onRedeem={vi.fn()}
-        />
-      </I18nextProvider>
-    )
+    render(rechargeForm(priceRatio, 1))
     expect(screen.getByRole('button', { name: /^Ⓟ100 / })).toHaveTextContent(
       `Ⓟ100优惠 20%支付 ${paid} • 节省 ${saved}`
     )
@@ -224,6 +196,58 @@ it.each([
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
   }
 )
+
+function rechargeForm(
+  priceRatio: number,
+  amount: number,
+  onSelectPreset = vi.fn()
+) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <RechargeFormCard
+        topupInfo={{
+          enable_online_topup: true,
+          enable_stripe_topup: false,
+          pay_methods: [],
+          min_topup: 1,
+          stripe_min_topup: 1,
+          amount_options: [100, 20],
+          discount: {},
+        }}
+        presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
+        selectedPreset={amount === 100 ? 100 : null}
+        topupAmount={amount}
+        paymentAmount={priceRatio}
+        priceRatio={priceRatio}
+        calculating={false}
+        paymentLoading={null}
+        redemptionCode=''
+        redeeming={false}
+        onSelectPreset={onSelectPreset}
+        onTopupAmountChange={vi.fn()}
+        onPaymentMethodSelect={vi.fn()}
+        onRedemptionCodeChange={vi.fn()}
+        onRedeem={vi.fn()}
+      />
+    </I18nextProvider>
+  )
+}
+
+it('keeps cleared amounts empty and marks the chosen preset when its value arrives', async () => {
+  const user = userEvent.setup()
+  const select = vi.fn()
+  const { rerender } = render(rechargeForm(1, 1, select))
+  const input = screen.getByRole('spinbutton')
+  await user.clear(input)
+  rerender(rechargeForm(1, 0, select))
+  expect(input).toHaveValue(null)
+  const preset = screen.getByRole('button', { name: /100/, pressed: false })
+  await user.click(preset)
+  expect(select).toHaveBeenCalledWith({ value: 100, discount: 0.8 })
+  rerender(rechargeForm(1, 100, select))
+  expect(input).toHaveValue(100)
+  expect(preset).toHaveAttribute('aria-pressed', 'true')
+})
 
 it.each([true, false])(
   'places the optional purchase row before the keyboard-accessible redemption form: %s',

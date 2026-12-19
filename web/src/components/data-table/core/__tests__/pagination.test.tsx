@@ -16,27 +16,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  getCoreRowModel,
-  getPaginationRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
+import { useDataTable } from '../../hooks/use-data-table'
 import { DataTablePagination } from '../pagination'
 
 const rows = [{ id: 1 }, { id: 2 }, { id: 3 }]
 const emptyRows: { id: number }[] = []
 
 function Fixture(props: { empty?: boolean; compact?: boolean }) {
-  const table = useReactTable({
+  const { table } = useDataTable({
     data: props.empty ? emptyRows : rows,
     columns: [{ accessorKey: 'id' }],
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
+    initialPagination: { pageIndex: 0, pageSize: 2 },
   })
   return <DataTablePagination table={table} compact={props.compact} />
 }
@@ -64,4 +58,15 @@ it('shows a valid empty page with navigation disabled', () => {
 it('keeps page size selection available in the default layout', () => {
   render(<Fixture />)
   expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeVisible()
+})
+
+it('moves the current-page indicator when a page number is activated', async () => {
+  const user = userEvent.setup()
+  render(<Fixture />)
+  const first = screen.getByRole('button', { name: /Go to page 1/ })
+  const next = screen.getByRole('button', { name: /Go to page 2/ })
+  expect(first).toHaveAttribute('aria-current', 'page')
+  await user.click(next)
+  expect(next).toHaveAttribute('aria-current', 'page')
+  expect(first).not.toHaveAttribute('aria-current')
 })

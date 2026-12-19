@@ -46,6 +46,7 @@ import type { Channel } from '../../types'
 import { ChannelsPrimaryButtons } from '../channels-primary-buttons'
 import { ChannelsProvider } from '../channels-provider'
 import { ChannelsTable } from '../channels-table'
+import { NumericSpinnerInput } from '../numeric-spinner-input'
 
 const initial: PriorityOrder = {
   revision: 'initial',
@@ -736,6 +737,33 @@ test('the compact more-actions button opens by keyboard and restores focus on Es
   expect(more).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('the priority stepper supports keyboard adjustment and commits on leaving the control', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  const onCommit = vi.fn()
+  render(
+    <>
+      <NumericSpinnerInput value={10} onChange={onChange} onCommit={onCommit} />
+      <button type='button'>Next field</button>
+    </>
+  )
+  const subtract = screen.getByRole('button', { name: 'Subtract' })
+  const add = screen.getByRole('button', { name: 'Add' })
+  await user.tab()
+  expect(subtract).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(onChange).toHaveBeenCalledWith(9)
+  await user.tab()
+  expect(screen.getByRole('button', { name: '9' })).toHaveFocus()
+  await user.tab()
+  expect(add).toHaveFocus()
+  await user.keyboard(' ')
+  expect(onChange).toHaveBeenLastCalledWith(10)
+  expect(onCommit).not.toHaveBeenCalled()
+  await user.tab()
+  expect(onCommit).toHaveBeenCalledOnce()
+})
+
 test('sorting a table column updates the header selection and remains active in card view', async () => {
   await mount('table', false)
   const user = userEvent.setup()
@@ -750,7 +778,18 @@ test('sorting a table column updates the header selection and remains active in 
     header.getByRole('combobox', { name: 'Sort channels by' })
   ).toHaveTextContent('Name')
   expect(header.getByRole('button', { name: 'Ascending' })).toBeEnabled()
-  await user.click(screen.getByRole('button', { name: 'Card view' }))
+  const cards = screen.getByRole('button', {
+    name: 'Card view',
+    pressed: false,
+  })
+  expect(cards).toHaveClass('editorial-choice')
+  await user.click(cards)
+  expect(
+    screen.getByRole('button', { name: 'Card view', pressed: true })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Table view', pressed: false })
+  ).toBeVisible()
   expect(
     header.getByRole('combobox', { name: 'Sort channels by' })
   ).toHaveTextContent('Name')

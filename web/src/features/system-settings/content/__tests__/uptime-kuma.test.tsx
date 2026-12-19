@@ -92,12 +92,11 @@ it.each([
   const visibility = dialog.getByRole('combobox', {
     name: 'Status page visibility',
   })
-  expect(visibility).toHaveDisplayValue(initial)
+  expect(visibility).toHaveTextContent(initial)
   if (select) {
-    await user.selectOptions(
-      visibility,
-      within(visibility).getByRole('option', { name: select })
-    )
+    await user.click(visibility)
+    await user.click(await screen.findByRole('option', { name: select }))
+    expect(visibility).toHaveTextContent(select)
   }
   const category = dialog.getByRole('textbox', { name: 'Category Name' })
   await user.clear(category)

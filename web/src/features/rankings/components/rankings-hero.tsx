@@ -63,13 +63,13 @@ export function RankingsHero(props: RankingsHeroProps) {
         <TabsList
           variant='line'
           aria-label={t('Period')}
-          className='border-rule max-w-full flex-wrap justify-start gap-1 border-b p-0 group-data-horizontal/tabs:h-auto'
+          className='max-w-full flex-wrap gap-1'
         >
           {PERIODS.map((period) => (
             <TabsTrigger
               key={period.id}
               value={period.id}
-              className='min-h-8 px-3 group-data-horizontal/tabs:after:bottom-0'
+              className='min-h-8 px-3'
             >
               {t(period.labelKey)}
             </TabsTrigger>

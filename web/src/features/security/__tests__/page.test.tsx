@@ -199,10 +199,9 @@ describe('security page migration', () => {
       const page = screen
         .getByRole('main')
         .querySelector('[data-slot=console-page]')
-      const content =
-        path === '/profile'
-          ? page?.firstElementChild?.firstElementChild
-          : page?.children[1]?.firstElementChild
+      const content = page?.querySelector(
+        '[data-slot=page-masthead] + div'
+      )?.firstElementChild
       expect(content).toHaveClass('w-full')
       expect(content).not.toHaveClass('max-w-7xl')
     }

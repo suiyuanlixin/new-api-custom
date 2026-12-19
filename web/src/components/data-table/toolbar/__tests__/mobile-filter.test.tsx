@@ -277,6 +277,13 @@ it('retains mobile search and filter values after expanding and resets them whil
   const user = userEvent.setup()
   render(<Fixture collapsibleOnMobile />)
 
+  expect(screen.getByPlaceholderText('Search channels')).toHaveClass(
+    'editorial-field'
+  )
+  expect(screen.getByRole('button', { name: /^Status/ })).toHaveAttribute(
+    'data-filtered',
+    'true'
+  )
   await user.type(screen.getByPlaceholderText('Search channels'), 'production')
   await user.type(screen.getByRole('textbox', { name: 'Model' }), 'gpt')
   await user.click(screen.getByRole('button', { name: 'Collapse' }))
@@ -295,7 +302,10 @@ it('retains mobile search and filter values after expanding and resets them whil
 
   expect(screen.getByPlaceholderText('Search channels')).toHaveValue('')
   expect(screen.getByRole('textbox', { name: 'Model' })).toHaveValue('')
-  expect(screen.getByRole('button', { name: 'Status' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Status' })).not.toHaveAttribute(
+    'data-filtered',
+    'true'
+  )
   expect(
     screen.queryByRole('button', { name: 'Reset' })
   ).not.toBeInTheDocument()

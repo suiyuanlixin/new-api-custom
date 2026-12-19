@@ -406,15 +406,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
 
   return (
     <Collapsible open={props.open} onOpenChange={props.onOpenChange}>
-      <CollapsibleTrigger
-        render={
-          <button
-            type='button'
-            className='hover:bg-muted/40 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors'
-            aria-expanded={props.open}
-          />
-        }
-      >
+      <CollapsibleTrigger variant='section'>
         <span className='flex min-w-0 items-center gap-2'>
           <span className='break-words whitespace-normal'>
             {taskEnumLabel(

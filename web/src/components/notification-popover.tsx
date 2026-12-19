@@ -298,7 +298,6 @@ export function NotificationPopover({
 
       <PopoverContent
         align='end'
-        sideOffset={8}
         className='no-scrollbar max-h-(--available-height) w-[min(26rem,calc(100vw-1rem))] gap-3 overflow-y-auto overscroll-contain p-3'
       >
         <PopoverHeader className='border-rule shrink-0 gap-1 border-b px-1 pb-2'>

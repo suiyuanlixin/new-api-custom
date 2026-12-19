@@ -31,7 +31,7 @@ type PricingHeaderProps = {
   description?: string
   action?: ReactNode
 } & (
-  | { children: ReactNode; loading?: false }
+  | { children: ReactNode; notice?: string; loading?: false }
   | { loading: true }
   | {
       loading?: false
@@ -44,39 +44,32 @@ type PricingHeaderProps = {
 
 export function PricingHeader(props: PricingHeaderProps) {
   const { t } = useTranslation()
-  let actions: ReactNode
+  let notice: string | undefined
+  let controls: ReactNode
   if ('children' in props) {
-    actions = props.children
+    notice = props.notice
+    controls = props.children
   } else if (props.loading) {
-    actions = (
+    controls = (
       <>
-        <Skeleton aria-hidden='true' className='h-7.5 w-56 max-w-full' />
+        <Skeleton aria-hidden='true' className='h-7 w-52 max-w-full' />
         <Skeleton aria-hidden='true' className='rounded-control h-11 w-full' />
       </>
     )
   } else {
-    actions = (
-      <>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <Badge
-            variant='outline'
-            className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
-          >
-            {t('This site currently has {{count}} models enabled', {
-              count: props.count,
-            })}
-          </Badge>
-          {props.action}
-        </div>
-        <SearchBar
-          value={props.searchInput}
-          onChange={props.onSearchChange}
-          onClear={props.onClearSearch}
-          placeholder={t('Search model name, provider, endpoint, or tag...')}
-        />
-      </>
+    notice = t('This site currently has {{count}} models enabled', {
+      count: props.count,
+    })
+    controls = (
+      <SearchBar
+        value={props.searchInput}
+        onChange={props.onSearchChange}
+        onClear={props.onClearSearch}
+        placeholder={t('Search model name, provider, endpoint, or tag...')}
+      />
     )
   }
+  const hasActions = notice != null || controls != null
   return (
     <header aria-busy={props.loading || undefined} className='mb-4'>
       <Card
@@ -86,8 +79,7 @@ export function PricingHeader(props: PricingHeaderProps) {
         <div
           className={cn(
             'grid min-w-0 items-center gap-5 lg:gap-8',
-            actions != null &&
-              'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
+            hasActions && 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
           )}
         >
           <div className='min-w-0 space-y-3'>
@@ -101,8 +93,21 @@ export function PricingHeader(props: PricingHeaderProps) {
                 )}
             </p>
           </div>
-          {actions != null && (
-            <div className='min-w-0 space-y-3'>{actions}</div>
+          {hasActions && (
+            <div className='min-w-0 space-y-3'>
+              {notice != null && (
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <Badge
+                    variant='outline'
+                    className='text-muted-foreground h-auto min-h-7 w-52 max-w-full px-2 py-1 text-center leading-4 wrap-anywhere whitespace-normal tabular-nums'
+                  >
+                    {notice}
+                  </Badge>
+                  {props.action}
+                </div>
+              )}
+              {controls}
+            </div>
           )}
         </div>
       </Card>

@@ -70,7 +70,7 @@ export function DataTableViewModeToggle(props: DataTableViewModeToggleProps) {
       role='group'
       aria-label={t('View mode')}
       className={cn(
-        'bg-surface-inset inline-flex h-8 items-center rounded-control border p-0.5',
+        'border-rule inline-flex h-8 items-stretch border-b',
         props.className
       )}
     >
@@ -82,14 +82,14 @@ export function DataTableViewModeToggle(props: DataTableViewModeToggleProps) {
             <TooltipTrigger
               render={
                 <Button
-                  shape='row'
+                  shape='flush'
                   type='button'
-                  variant={isActive ? 'default' : 'ghost'}
-                  size='icon-sm'
+                  variant='choice'
+                  size='icon'
                   onClick={() => props.onChange(segment.value)}
                   aria-label={segment.tooltip}
                   aria-pressed={isActive}
-                  className='h-full w-7'
+                  className='h-full'
                 >
                   <Icon className='size-3.5' />
                 </Button>

@@ -18,11 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Column } from '@tanstack/react-table'
 import { defaultFilter } from 'cmdk'
-import { Check as CheckIcon, PlusCircle as PlusCircledIcon } from 'lucide-react'
+import { Check as CheckIcon, ChevronDown } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -38,7 +37,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -91,43 +89,45 @@ function DataTableFacetedFilterInner<TData, TValue>(
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant='outline' size='sm' className='h-8 border-dashed' />
+          <Button
+            variant='outline'
+            shape='flush'
+            data-filtered={selectedValues.size > 0 || undefined}
+            className='group/filter max-w-full gap-1.5 px-1.5 font-normal data-filtered:font-semibold'
+          />
         }
       >
-        <PlusCircledIcon className='size-4' />
-        {props.title}
+        <span className='truncate'>{props.title}</span>
         {selectedValues?.size > 0 && (
           <>
-            <Separator orientation='vertical' className='mx-2 h-4' />
-            <Badge variant='secondary' className='px-1 font-normal lg:hidden'>
+            <span className='text-muted-foreground tabular-nums lg:hidden'>
               {formatNumber(selectedValues.size)}
-            </Badge>
+            </span>
             <div className='hidden min-w-0 gap-1 lg:flex'>
               {selectedValues.size > 2 ? (
-                <Badge variant='secondary' className='px-1 font-normal'>
+                <span className='text-muted-foreground font-normal'>
                   {formatNumber(selectedValues.size)} {t('selected')}
-                </Badge>
+                </span>
               ) : (
                 props.options
                   .filter((option) => selectedValues.has(option.value))
                   .map((option) => (
-                    <Badge
-                      variant='secondary'
+                    <span
                       key={option.value}
-                      className='min-w-0 px-1 font-normal'
+                      className='text-muted-foreground max-w-40 truncate font-normal'
+                      title={getOptionLabel(option.label)}
                     >
-                      <span
-                        className='max-w-40 truncate'
-                        title={getOptionLabel(option.label)}
-                      >
-                        {getOptionLabel(option.label)}
-                      </span>
-                    </Badge>
+                      {getOptionLabel(option.label)}
+                    </span>
                   ))
               )}
             </div>
           </>
         )}
+        <ChevronDown
+          aria-hidden
+          className='text-muted-foreground size-3.5 group-aria-expanded/filter:rotate-180'
+        />
       </PopoverTrigger>
       <PopoverContent className='max-w-[360px] min-w-[200px] p-0' align='start'>
         <Command filter={filterByVisibleLabel}>

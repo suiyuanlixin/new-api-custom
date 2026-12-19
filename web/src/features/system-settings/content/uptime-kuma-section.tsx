@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -49,7 +49,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SelectField } from '@/components/ui/select'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSection } from '../components/settings-section'
@@ -124,7 +124,9 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
   })
 
   const bindings = useFieldArray({ control: form.control, name: 'bindings' })
-  useEffect(() => {
+  const [loadedData, setLoadedData] = useState<string | null>(null)
+  if (loadedData !== data) {
+    setLoadedData(data)
     try {
       const parsed = JSON.parse(data || '[]')
       if (Array.isArray(parsed)) {
@@ -138,7 +140,7 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
     } catch {
       setGroups([])
     }
-  }, [data])
+  }
 
   const handleAdd = () => {
     setEditingGroup(null)
@@ -440,17 +442,21 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
                 <FormItem>
                   <FormLabel>{t('Status page visibility')}</FormLabel>
                   <FormControl>
-                    <NativeSelect className='w-full' {...field}>
-                      <NativeSelectOption value='hidden'>
-                        {t('Not shown')}
-                      </NativeSelectOption>
-                      <NativeSelectOption value='signed-in'>
-                        {t('Signed-in users only')}
-                      </NativeSelectOption>
-                      <NativeSelectOption value='public'>
-                        {t('Include visitors')}
-                      </NativeSelectOption>
-                    </NativeSelect>
+                    <SelectField
+                      className='w-full'
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      items={[
+                        { value: 'hidden', label: t('Not shown') },
+                        {
+                          value: 'signed-in',
+                          label: t('Signed-in users only'),
+                        },
+                        { value: 'public', label: t('Include visitors') },
+                      ]}
+                    />
                   </FormControl>
                   <FormDescription>
                     {t(

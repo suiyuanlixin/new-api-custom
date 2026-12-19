@@ -109,7 +109,7 @@ function PlaygroundParameterContent({
         return (
           <div
             className={cn(
-              'border-border/70 bg-background/60 grid gap-2 rounded-lg border p-3 transition-opacity',
+              'editorial-section grid gap-2 pt-3 transition-opacity',
               (!enabled || disabled) && 'opacity-55'
             )}
             key={control.key}
@@ -246,9 +246,6 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
       <PopoverContent
         align='start'
         className='w-[22rem] max-w-[calc(100vw-2rem)] gap-3 p-3'
-        collisionPadding={8}
-        side='top'
-        sideOffset={8}
       >
         <div className='space-y-1 px-1'>
           <div className='text-sm font-semibold'>{t('Parameter settings')}</div>

@@ -109,10 +109,7 @@ export function ChannelSortControl(props: {
         }}
         items={options}
       >
-        <SelectTrigger
-          aria-label={t('Sort channels by')}
-          className='bg-background min-w-24'
-        >
+        <SelectTrigger aria-label={t('Sort channels by')} className='min-w-24'>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -188,8 +185,8 @@ export function ChannelPriorityModeToggle(props: {
         >
           <Button
             type='button'
-            variant='outline'
-            className='text-muted-foreground aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15'
+            variant='choice'
+            shape='flush'
             aria-pressed={props.active}
             disabled={!!props.reason}
             onClick={() => {

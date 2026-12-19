@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { VChart } from '@visactor/react-vchart'
 import { PieChart as PieChartIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { useThemeCustomization } from '@/context/theme-customization-provider'
 import {
@@ -67,10 +68,6 @@ export function ModelCharts(props: ModelChartsProps) {
   )
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
 
-  useEffect(() => {
-    if (props.defaultChartTab) setActiveTab(props.defaultChartTab)
-  }, [props.defaultChartTab])
-
   const chartData = useMemo(
     () =>
       processChartData(
@@ -111,18 +108,18 @@ export function ModelCharts(props: ModelChartsProps) {
 
         <div className='border-rule inline-flex h-7 w-full overflow-x-auto border-b sm:h-8 sm:w-auto'>
           {MODEL_ANALYTICS_CHART_OPTIONS.map((tab) => (
-            <button
+            <Button
               key={tab.value}
               type='button'
+              variant='choice'
+              shape='flush'
+              size='sm'
+              aria-pressed={activeTab === tab.value}
               onClick={() => setActiveTab(tab.value)}
-              className={`shrink-0 border-b-2 border-transparent px-3 text-xs font-medium transition-colors ${
-                activeTab === tab.value
-                  ? 'border-foreground text-foreground'
-                  : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
-              }`}
+              className='h-full px-3 text-xs'
             >
               {t(tab.labelKey)}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

@@ -18,13 +18,28 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Collapsible as CollapsiblePrimitive } from '@base-ui/react/collapsible'
 
+import { cn } from '@/lib/utils'
+
 function Collapsible({ ...props }: CollapsiblePrimitive.Root.Props) {
   return <CollapsiblePrimitive.Root data-slot='collapsible' {...props} />
 }
 
-function CollapsibleTrigger({ ...props }: CollapsiblePrimitive.Trigger.Props) {
+function CollapsibleTrigger({
+  className,
+  variant = 'default',
+  ...props
+}: CollapsiblePrimitive.Trigger.Props & { variant?: 'default' | 'section' }) {
+  const sectionClass = variant === 'section' && 'editorial-disclosure'
   return (
-    <CollapsiblePrimitive.Trigger data-slot='collapsible-trigger' {...props} />
+    <CollapsiblePrimitive.Trigger
+      data-slot='collapsible-trigger'
+      className={
+        typeof className === 'function'
+          ? (state) => cn(sectionClass, className(state))
+          : cn(sectionClass, className)
+      }
+      {...props}
+    />
   )
 }
 

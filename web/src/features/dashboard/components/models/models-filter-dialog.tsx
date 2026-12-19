@@ -48,7 +48,6 @@ import type {
 } from '@/features/dashboard/types'
 import { useTeamWorkspace } from '@/features/teams/workspace'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 interface ModelsFilterProps {
@@ -214,13 +213,11 @@ export function ModelsFilter(props: ModelsFilterProps) {
                   key={range.days}
                   type='button'
                   size='sm'
-                  variant={selectedRange === range.days ? 'default' : 'outline'}
+                  variant='choice'
+                  shape='flush'
+                  aria-pressed={selectedRange === range.days}
                   onClick={() => handleQuickRange(range.days)}
-                  className={cn(
-                    'flex-1',
-                    selectedRange === range.days &&
-                      'ring-ring ring-2 ring-offset-2'
-                  )}
+                  className='flex-1'
                 >
                   {t(range.label)}
                 </Button>

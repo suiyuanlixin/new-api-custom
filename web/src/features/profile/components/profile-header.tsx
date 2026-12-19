@@ -19,14 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { Activity, BarChart3, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { StatusBadge } from '@/components/status-badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCompactNumber, formatQuota } from '@/lib/format'
-import { getRoleLabel } from '@/lib/roles'
 
-import { getDisplayName } from '../lib'
 import type { UserProfile } from '../types'
 
 // ============================================================================
@@ -44,28 +41,14 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   if (loading) {
     return (
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardContent className='space-y-1.5 p-3 sm:space-y-3 sm:p-5'>
-          <div className='flex items-center gap-2'>
-            <Skeleton className='h-7.5 w-40 sm:h-9.5' />
-            <Skeleton className='h-5 w-16' />
-            <Skeleton className='h-5 w-20' />
-          </div>
-          <div className='flex gap-2 sm:gap-4'>
-            <Skeleton className='h-4 w-24' />
-            <Skeleton className='h-4 w-40' />
-            <Skeleton className='h-4 w-20' />
-          </div>
-        </CardContent>
-        <div className='border-t'>
-          <div className='divide-border/60 grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
-            {['balance', 'usage', 'requests'].map((key) => (
-              <div key={key} className='px-4 py-3.5 sm:px-5 sm:py-4'>
-                <Skeleton className='h-3.5 w-20' />
-                <Skeleton className='mt-2 h-7 w-28' />
-                <Skeleton className='mt-1.5 h-3.5 w-24' />
-              </div>
-            ))}
-          </div>
+        <div className='divide-border/60 grid grid-cols-3 divide-x'>
+          {['balance', 'usage', 'requests'].map((key) => (
+            <div key={key} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
+              <Skeleton className='h-3.5 w-20 max-w-full' />
+              <Skeleton className='mt-2 h-7 w-28 max-w-full' />
+              <Skeleton className='mt-1.5 hidden h-3.5 w-24 md:block' />
+            </div>
+          ))}
         </div>
       </Card>
     )
@@ -73,8 +56,6 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
   if (!profile) return null
 
-  const displayName = getDisplayName(profile)
-  const roleLabel = getRoleLabel(profile.role)
   const stats: {
     label: string
     value: string
@@ -107,55 +88,31 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
   return (
     <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-      <CardContent className='min-w-0 space-y-1.5 p-3 text-left sm:space-y-3 sm:p-5'>
-        <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <h1 className='page-title'>{displayName}</h1>
-          <StatusBadge label={roleLabel} variant='neutral' copyable={false} />
-          <StatusBadge
-            label={`${t('User ID')} ${profile.id}`}
-            variant='info'
-            copyText={String(profile.id)}
-          />
-        </div>
-
-        <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:gap-x-4 sm:text-sm'>
-          <span className='truncate'>@{profile.username}</span>
-          {profile.email && (
-            <>
-              <span>•</span>
-              <span className='truncate'>{profile.email}</span>
-            </>
-          )}
-          {profile.group && (
-            <>
-              <span>•</span>
-              <span className='truncate'>{profile.group}</span>
-            </>
-          )}
-        </div>
-      </CardContent>
-      <div className='border-t'>
-        <div className='divide-border/60 grid grid-cols-3 divide-x'>
-          {stats.map((item) => (
-            <div key={item.label} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
-              <div className='flex items-center gap-2'>
-                <IconBadge tone={item.tone} size='stat'>
-                  <item.icon />
-                </IconBadge>
-                <div className='text-muted-foreground truncate text-xs font-medium tracking-wider uppercase'>
-                  {item.label}
-                </div>
-              </div>
-
-              <div className='text-foreground numeric-value mt-1.5 truncate text-lg font-bold sm:mt-2 sm:text-2xl'>
-                {item.value}
-              </div>
-              <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
-                {item.description}
+      {profile.email && (
+        <CardContent className='text-muted-foreground truncate border-b px-3 py-3 text-xs sm:px-5 sm:text-sm'>
+          {profile.email}
+        </CardContent>
+      )}
+      <div className='divide-border/60 grid grid-cols-3 divide-x'>
+        {stats.map((item) => (
+          <div key={item.label} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
+            <div className='flex items-center gap-2'>
+              <IconBadge tone={item.tone} size='stat'>
+                <item.icon />
+              </IconBadge>
+              <div className='text-muted-foreground truncate text-xs font-medium tracking-wider uppercase'>
+                {item.label}
               </div>
             </div>
-          ))}
-        </div>
+
+            <div className='text-foreground numeric-value mt-1.5 truncate text-lg font-bold sm:mt-2 sm:text-2xl'>
+              {item.value}
+            </div>
+            <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+              {item.description}
+            </div>
+          </div>
+        ))}
       </div>
     </Card>
   )

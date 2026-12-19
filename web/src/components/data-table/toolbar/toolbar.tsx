@@ -149,18 +149,8 @@ export type DataTableToolbarProps<TData> = {
 }
 
 /**
- * Unified data-table filter panel — Ant Design Pro inspired.
- *
- * Layout (single flex-wrap row):
- * - Filters (search input + additional inputs + filter chips + expandable
- *   inputs) flow horizontally and wrap as needed.
- * - The action cluster (Reset / Search / View / Expand) hugs the right
- *   edge via `ms-auto`. When filters fill a row, the cluster naturally
- *   wraps to the next line — still right-aligned — matching the
- *   collapsed/expanded states from the user's reference design.
- *
- * No background panel, no row separators — relies on whitespace and the
- * adjacent table border for visual hierarchy.
+ * Filters flow across the available width. When leftActions is provided,
+ * reserve a separate row for actions and allow both clusters to wrap.
  */
 export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const { t } = useTranslation()
@@ -263,7 +253,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       onChange={handleSearchChange}
       onCompositionStart={handleSearchCompositionStart}
       onCompositionEnd={handleSearchCompositionEnd}
-      className='w-full sm:w-[200px] lg:w-[240px]'
+      className='editorial-field w-full sm:w-[200px] lg:w-[240px]'
     />
   )
 
@@ -295,13 +285,13 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     props.onReset?.()
   }
 
-  // Reset: outline text-only for form mode (always visible, disabled when
+  // Reset: plain text for form mode (always visible, disabled when
   // nothing to reset); ghost text + X for filter-as-you-type mode (only
   // visible when active filters exist).
   let resetButton: ReactNode = null
   if (hasSearch) {
     resetButton = (
-      <Button variant='outline' onClick={handleReset} disabled={!isFiltered}>
+      <Button variant='ghost' onClick={handleReset} disabled={!isFiltered}>
         {t('Reset')}
       </Button>
     )
@@ -386,7 +376,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     return (
       <div
         className={cn(
-          'editorial-section flex flex-col gap-2 py-2.5',
+          'editorial-section editorial-toolbar flex flex-col gap-2 py-2.5',
           props.className
         )}
       >
@@ -394,7 +384,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
           {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {expandToggle}
           </div>
         </div>
@@ -405,9 +395,9 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
           </div>
         )}
 
-        <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
+        <div className='border-rule flex flex-wrap items-center gap-2 border-t pt-2 sm:gap-3'>
           {props.leftActions}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {props.preActions}
             {resetButton}
             {searchButton}
@@ -422,7 +412,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   return (
     <div
       className={cn(
-        'editorial-section flex flex-wrap items-center gap-2 py-2.5 sm:gap-3',
+        'editorial-section editorial-toolbar flex flex-wrap items-center gap-2 py-2.5 sm:gap-3',
         props.className
       )}
     >
@@ -431,7 +421,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       {filterChips}
       {expanded && hasExpandable && props.expandable}
 
-      <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+      <div className='ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
         {props.preActions}
         {resetButton}
         {searchButton}

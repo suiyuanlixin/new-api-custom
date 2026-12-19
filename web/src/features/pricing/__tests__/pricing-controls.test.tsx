@@ -333,17 +333,23 @@ describe('pricing controls', () => {
 
     rerender(
       <PricingHeader
-        count={42}
+        count={73}
         searchInput=''
         onSearchChange={vi.fn()}
         onClearSearch={vi.fn()}
       />
     )
     expect(container.querySelector('header')).not.toHaveAttribute('aria-busy')
+    const count = screen.getByText('This site currently has 73 models enabled')
+    expect(count).toHaveAttribute('data-variant', 'outline')
+    expect(count).toHaveClass(
+      'w-52',
+      'min-h-7',
+      'max-w-full',
+      'whitespace-normal'
+    )
     expect(screen.getByRole('textbox')).toBeVisible()
-    expect(
-      screen.getByText('This site currently has 42 models enabled')
-    ).toBeVisible()
+    expect(count).toBeVisible()
   })
 
   it('loads the catalog in the current header layout and keeps the requested table columns', () => {

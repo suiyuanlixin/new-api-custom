@@ -74,7 +74,7 @@ export function DataTablePagination<TData>({
         </span>
         <div className='flex items-center gap-2'>
           <Button
-            variant='outline'
+            variant='ghost'
             size='icon'
             className='size-11'
             aria-label={t('Go to previous page')}
@@ -87,7 +87,7 @@ export function DataTablePagination<TData>({
             {currentPage} / {Math.max(1, totalPages)}
           </span>
           <Button
-            variant='outline'
+            variant='ghost'
             size='icon'
             className='size-11'
             aria-label={t('Go to next page')}
@@ -129,11 +129,11 @@ export function DataTablePagination<TData>({
           >
             <SelectTrigger
               aria-label={t('Rows per page')}
-              className='text-foreground h-8 w-[64px] font-medium tabular-nums sm:w-[70px]'
+              className='editorial-field text-foreground h-8 w-[64px] font-medium tabular-nums sm:w-[70px]'
             >
               <SelectValue placeholder={pageSize} />
             </SelectTrigger>
-            <SelectContent side='top' alignItemWithTrigger={false}>
+            <SelectContent>
               <SelectGroup>
                 {PAGE_SIZE_OPTIONS.map((pageSize) => (
                   <SelectItem key={pageSize} value={`${pageSize}`}>
@@ -147,8 +147,9 @@ export function DataTablePagination<TData>({
 
         <div className='flex min-w-0 shrink-0 items-center gap-1 @lg/pagination:gap-1.5 @xl/pagination:gap-2'>
           <Button
-            variant='outline'
-            className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0 @max-lg/pagination:hidden'
+            variant='ghost'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground @max-lg/pagination:hidden'
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
@@ -156,8 +157,9 @@ export function DataTablePagination<TData>({
             <DoubleArrowLeftIcon className='h-4 w-4' />
           </Button>
           <Button
-            variant='outline'
-            className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0'
+            variant='ghost'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground'
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
@@ -173,13 +175,10 @@ export function DataTablePagination<TData>({
                 </span>
               ) : (
                 <Button
-                  variant={currentPage === pageNumber ? 'default' : 'outline'}
-                  className={cn(
-                    'h-8 min-w-8 px-2 tabular-nums',
-                    currentPage === pageNumber
-                      ? 'font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
+                  variant='choice'
+                  shape='flush'
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
+                  className='min-w-8 px-2 tabular-nums aria-[current=page]:font-semibold'
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}
                 >
                   <span className='sr-only'>
@@ -192,8 +191,9 @@ export function DataTablePagination<TData>({
           ))}
 
           <Button
-            variant='outline'
-            className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0'
+            variant='ghost'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground'
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
@@ -201,8 +201,9 @@ export function DataTablePagination<TData>({
             <ChevronRightIcon className='h-4 w-4' />
           </Button>
           <Button
-            variant='outline'
-            className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0 @max-lg/pagination:hidden'
+            variant='ghost'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground @max-lg/pagination:hidden'
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >

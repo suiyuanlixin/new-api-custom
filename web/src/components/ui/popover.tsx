@@ -19,6 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import * as React from 'react'
 
+import {
+  useDropdownPosition,
+  type DropdownPositionProps,
+} from '@/components/ui/portal-container'
 import { cn } from '@/lib/utils'
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
@@ -31,44 +35,22 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 
 function PopoverContent({
   className,
-  align = 'center',
-  alignOffset = 0,
-  side = 'bottom',
-  sideOffset = 4,
-  collisionPadding,
-  collisionBoundary,
-  collisionAvoidance,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    | 'align'
-    | 'alignOffset'
-    | 'side'
-    | 'sideOffset'
-    | 'collisionPadding'
-    | 'collisionBoundary'
-    | 'collisionAvoidance'
-  >) {
+}: PopoverPrimitive.Popup.Props & DropdownPositionProps) {
+  const { container, positionerProps, popupProps } = useDropdownPosition(props)
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
-        collisionBoundary={collisionBoundary}
-        collisionAvoidance={collisionAvoidance}
+        {...positionerProps}
         className='isolate z-50'
       >
         <PopoverPrimitive.Popup
           data-slot='popover-content'
           className={cn(
-            'bg-popover text-popover-foreground ring-rule data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-control p-2.5 text-sm shadow-sm ring-1 outline-hidden duration-100',
+            'bg-popover text-popover-foreground ring-rule data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 z-50 flex max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) flex-col overflow-y-auto overscroll-contain gap-2.5 rounded-control p-2.5 text-sm ring-1 outline-hidden motion-reduce:animate-none duration-100',
             className
           )}
-          {...props}
+          {...popupProps}
         />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
@@ -79,7 +61,10 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot='popover-header'
-      className={cn('flex flex-col gap-0.5 text-sm', className)}
+      className={cn(
+        'border-rule flex flex-col gap-1 border-b pb-2 text-sm',
+        className
+      )}
       {...props}
     />
   )
@@ -89,7 +74,10 @@ function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
   return (
     <PopoverPrimitive.Title
       data-slot='popover-title'
-      className={cn('font-medium', className)}
+      className={cn(
+        'font-display text-base font-semibold leading-tight',
+        className
+      )}
       {...props}
     />
   )

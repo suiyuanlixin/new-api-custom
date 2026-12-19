@@ -529,7 +529,7 @@ const sidebarMenuButtonVariants = cva(
       variant: {
         default: 'hover:bg-surface-hover hover:text-sidebar-foreground',
         outline:
-          'bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-surface-hover hover:text-sidebar-foreground hover:shadow-[0_0_0_1px_var(--muted)]',
+          'border-b border-b-rule hover:bg-surface-hover hover:text-sidebar-foreground',
       },
       size: {
         default: 'h-8 text-sm',

@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { VChart } from '@visactor/react-vchart'
 import { AreaChart, BarChart3, WalletCards } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { useThemeCustomization } from '@/context/theme-customization-provider'
 import {
@@ -69,10 +70,6 @@ export function ConsumptionDistributionChart(
   )
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
 
-  useEffect(() => {
-    if (props.defaultChartType) setChartType(props.defaultChartType)
-  }, [props.defaultChartType])
-
   const chartData = useMemo(
     () =>
       processChartData(
@@ -112,19 +109,19 @@ export function ConsumptionDistributionChart(
           {CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((item) => {
             const Icon = CHART_TYPE_ICONS[item.value]
             return (
-              <button
+              <Button
                 key={item.value}
                 type='button'
+                variant='choice'
+                shape='flush'
+                size='sm'
+                aria-pressed={chartType === item.value}
                 onClick={() => setChartType(item.value)}
-                className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-xs font-medium transition-colors ${
-                  chartType === item.value
-                    ? 'border-foreground text-foreground'
-                    : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
-                }`}
+                className='h-full px-3 text-xs'
               >
                 <Icon className='size-3.5' />
                 {t(item.labelKey)}
-              </button>
+              </Button>
             )
           })}
         </div>

@@ -53,13 +53,13 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-  'group/item flex w-full flex-wrap items-center border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted',
+  'group/item flex w-full flex-wrap items-center text-sm transition-colors duration-100 focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 [a]:hover:bg-surface-hover',
   {
     variants: {
       variant: {
-        default: 'border-transparent',
-        outline: 'border-border',
-        muted: 'border-transparent bg-muted/50',
+        default: '',
+        outline: 'border-rule border-y',
+        muted: 'bg-surface-inset',
       },
       size: {
         default: 'gap-2.5 px-3 py-2.5',

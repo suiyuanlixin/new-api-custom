@@ -17,12 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Monitor, Sun, MoonStar } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/context/theme-provider'
-import { cn } from '@/lib/utils'
 
 export function ThemeQuickSwitcher() {
   const { t } = useTranslation()
@@ -40,91 +38,40 @@ export function ThemeQuickSwitcher() {
         <div
           role='radiogroup'
           aria-labelledby='theme-switcher-label'
-          className='border-rule bg-surface-inset rounded-control inline-flex w-auto items-center gap-1.5 border px-1.5 py-1'
+          className='border-rule inline-flex items-center gap-1 border-b'
         >
           <Button
-            shape='row'
-            variant='ghost'
-            size='icon'
+            shape='flush'
+            variant='choice'
+            size='icon-sm'
             role='radio'
             aria-label={t('System')}
             aria-checked={theme === 'system'}
             onClick={() => setTheme('system')}
-            className={cn(
-              'relative size-7',
-              theme === 'system' && 'text-accent-foreground'
-            )}
           >
-            {theme === 'system' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-card ring-rule rounded-row absolute inset-0 ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
-            )}
-            <Monitor className='relative z-10 size-[0.95rem]' />
+            <Monitor className='size-4' />
           </Button>
           <Button
-            shape='row'
-            variant='ghost'
-            size='icon'
+            shape='flush'
+            variant='choice'
+            size='icon-sm'
             role='radio'
             aria-label={t('Light')}
             aria-checked={theme === 'light'}
             onClick={() => setTheme('light')}
-            className={cn(
-              'relative size-7',
-              theme === 'light' && 'text-accent-foreground'
-            )}
           >
-            {theme === 'light' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-card ring-rule rounded-row absolute inset-0 ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
-            )}
-            <Sun className='relative z-10 size-[0.95rem]' />
+            <Sun className='size-4' />
           </Button>
           <Button
-            shape='row'
-            variant='ghost'
-            size='icon'
+            shape='flush'
+            variant='choice'
+            size='icon-sm'
             role='radio'
             aria-label={t('Dark')}
             aria-checked={theme === 'dark'}
             onClick={() => setTheme('dark')}
-            className={cn(
-              'relative size-7',
-              theme === 'dark' && 'text-accent-foreground'
-            )}
           >
-            {theme === 'dark' && (
-              <motion.span
-                layoutId='theme-switcher-active'
-                className='bg-card ring-rule rounded-row absolute inset-0 ring-1'
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 30,
-                  mass: 0.2,
-                }}
-                animate={{ rotate: 360 }}
-              />
-            )}
-            <MoonStar className='relative z-10 size-[0.95rem]' />
+            <MoonStar className='size-4' />
           </Button>
         </div>
       </div>

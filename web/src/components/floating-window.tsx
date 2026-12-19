@@ -222,12 +222,15 @@ export function FloatingWindow(props: FloatingWindowProps) {
     size: { width: number; height: number }
   } | null>(null)
 
-  useEffect(() => {
-    if (props.expandRequest === undefined) return
-    setState((previous) =>
-      previous.collapsed ? { ...previous, collapsed: false } : previous
-    )
-  }, [props.expandRequest])
+  const [previousExpandRequest, setPreviousExpandRequest] = useState(
+    props.expandRequest
+  )
+  if (previousExpandRequest !== props.expandRequest) {
+    setPreviousExpandRequest(props.expandRequest)
+    if (props.expandRequest !== undefined && state.collapsed) {
+      setState({ ...state, collapsed: false })
+    }
+  }
 
   useEffect(() => {
     if (!props.storageKey) return
@@ -374,7 +377,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
         {...dragHandleProps}
         style={style}
         className={cn(
-          'bg-background border-border z-50 flex cursor-move touch-none items-center gap-2 rounded-full border py-1 pr-1 pl-3 shadow-lg select-none',
+          'bg-popover text-popover-foreground border-rule border-t-foreground z-50 flex max-w-[calc(100vw-1rem)] cursor-move touch-none items-center gap-2 rounded-control border border-t-2 py-1 pr-1 pl-3 select-none',
           props.className
         )}
       >
@@ -382,7 +385,9 @@ export function FloatingWindow(props: FloatingWindowProps) {
           className='text-muted-foreground size-3.5 shrink-0'
           aria-hidden='true'
         />
-        <span className='text-sm font-semibold'>{props.title}</span>
+        <span className='font-display truncate text-sm font-semibold'>
+          {props.title}
+        </span>
         {props.badge}
         <Button
           type='button'
@@ -420,19 +425,22 @@ export function FloatingWindow(props: FloatingWindowProps) {
         maxHeight: `calc(100vh - ${VIEWPORT_MARGIN * 2}px)`,
       }}
       className={cn(
-        'bg-background border-border z-50 flex flex-col overflow-hidden rounded-control border shadow-xl',
+        'bg-popover text-popover-foreground border-rule border-t-foreground z-50 flex flex-col overflow-hidden rounded-control border border-t-2',
         props.className
       )}
     >
       <header
         {...dragHandleProps}
-        className='border-border/70 flex cursor-move touch-none items-center gap-2 border-b px-4 py-3 select-none'
+        className='border-rule flex cursor-move touch-none items-center gap-2 border-b px-4 py-3 select-none'
       >
         <GripHorizontal
           className='text-muted-foreground size-3.5 shrink-0'
           aria-hidden='true'
         />
-        <h3 id={`${id}-title`} className='text-sm font-semibold'>
+        <h3
+          id={`${id}-title`}
+          className='font-display truncate text-base font-semibold'
+        >
           {props.title}
         </h3>
         {props.badge}
@@ -463,11 +471,11 @@ export function FloatingWindow(props: FloatingWindowProps) {
         {props.children}
       </div>
       {props.footer && (
-        <footer className='border-border/70 border-t px-4 py-3'>
+        <footer className='border-rule border-t px-4 py-3'>
           {props.footer}
         </footer>
       )}
-      <div className='border-border/50 bg-muted/30 text-muted-foreground flex h-8 shrink-0 items-center justify-end border-t pr-9 pl-4 text-xs select-none'>
+      <div className='border-rule text-muted-foreground flex h-8 shrink-0 items-center justify-end border-t pr-9 pl-4 text-xs select-none'>
         {t('Drag to resize')}
       </div>
       {RESIZE_DIRECTIONS.map((direction) => (

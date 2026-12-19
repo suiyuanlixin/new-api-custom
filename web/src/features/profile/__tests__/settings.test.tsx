@@ -25,8 +25,9 @@ import { PrivacyCard } from '@/features/security/components/privacy-card'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
+import { Profile } from '..'
 import { updateUserSettings } from '../api'
-import { ProfileHeader } from '../components/profile-header'
+import { CheckinCalendarCard } from '../components/checkin-calendar-card'
 import { NotificationTab } from '../components/tabs/notification-tab'
 import type { UserProfile } from '../types'
 
@@ -62,19 +63,72 @@ const settings = {
 
 afterEach(() => vi.restoreAllMocks())
 
-it('shows the profile identity without reserving an avatar while loading or loaded', () => {
-  const { container, rerender } = render(
-    <ProfileHeader profile={null} loading />
+function renderProfile(data: UserProfile) {
+  const client = new QueryClient()
+  client.setQueryData(['status'], { checkin_enabled: false })
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <Profile />
+    </QueryClientProvider>
   )
+}
+
+it('keeps the profile title separate from account details in the standard page actions', async () => {
+  const { container } = renderProfile(profile)
   expect(
     container.querySelector('[data-slot=skeleton].rounded-full')
   ).toBeNull()
-  rerender(<ProfileHeader profile={profile} loading={false} />)
-  const title = screen.getByRole('heading', { level: 1, name: 'Alice' })
+  const title = await screen.findByRole('heading', { level: 1, name: 'Alice' })
+  expect(title.closest('[data-slot=page-masthead]')).not.toBeNull()
+  expect(title.closest('[data-slot=card]')).toBeNull()
   expect(title).toBeVisible()
   expect(title).toHaveClass('page-title')
-  expect(screen.getByText('@alice')).toBeVisible()
+  expect(screen.queryByText('@alice')).not.toBeInTheDocument()
+  const identity = screen.getByRole('group', { name: 'Profile' })
+  expect(identity).toContainElement(screen.getByText('Group default'))
+  expect(title.closest('[data-slot=page-masthead]')).toContainElement(identity)
+  expect(identity.closest('[data-slot=page-actions]')).not.toBeNull()
+  expect(title).not.toContainElement(identity)
+  expect(identity).toContainElement(
+    screen.getByRole('button', { name: 'Copy User ID 1' })
+  )
+  expect(identity).toContainElement(screen.getByText('User'))
   expect(container.querySelector('[data-slot=avatar]')).toBeNull()
+})
+
+it('keeps the email visible and omits the group badge when no group is assigned', async () => {
+  renderProfile({ ...profile, email: 'alice@example.com', group: '' })
+  expect(await screen.findByText('alice@example.com')).toBeVisible()
+  const identity = screen.getByRole('group', { name: 'Profile' })
+  expect(identity).toHaveTextContent('User ID 1')
+  expect(identity).not.toHaveTextContent('Group')
+})
+
+it('starts checked-in days collapsed and lets the user expand the calendar', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: { stats: { checked_in_today: true, records: [] } },
+    },
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CheckinCalendarCard
+        checkinEnabled
+        turnstileEnabled={false}
+        turnstileSiteKey=''
+      />
+    </QueryClientProvider>
+  )
+  const header = await screen.findByRole('button', {
+    name: /Daily Check-in/,
+    expanded: false,
+  })
+  fireEvent.click(header)
+  expect(header).toHaveAttribute('aria-expanded', 'true')
 })
 
 describe('conversation collection permission', () => {

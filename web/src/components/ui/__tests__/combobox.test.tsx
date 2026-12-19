@@ -49,6 +49,62 @@ function Fixture() {
 }
 
 describe('searchable single selection', () => {
+  it.each([true, false])(
+    'anchors the list to the field and restores focus when allowing custom values: %s',
+    async (allowCustomValue) => {
+      const user = userEvent.setup()
+      const change = vi.fn()
+      render(
+        <Dialog open title='Filters'>
+          <Combobox
+            aria-label='Provider'
+            openOnFocus={false}
+            options={options}
+            allowCustomValue={allowCustomValue}
+            onValueChange={change}
+          />
+        </Dialog>
+      )
+      const input = screen.getByRole('combobox', { name: 'Provider' })
+      await user.click(input)
+      const list = await screen.findByRole('listbox')
+      const popup = list.closest('[data-side]')
+      expect(popup).toHaveAttribute('data-side', 'bottom')
+      expect(popup).toHaveAttribute('data-align', 'start')
+      expect(input).toHaveFocus()
+      await user.type(input, 'gem')
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(change).toHaveBeenLastCalledWith('gemini')
+      expect(input).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible()
+    }
+  )
+
+  it('dismisses a custom list on an outside press without requiring blur', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <Combobox
+          aria-label='Provider'
+          options={options}
+          allowCustomValue
+          onValueChange={vi.fn()}
+        />
+        <button type='button' onMouseDown={(event) => event.preventDefault()}>
+          Outside
+        </button>
+      </>
+    )
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    await user.click(input)
+    await user.click(input)
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('other{ArrowDown}')
+    expect(input).not.toHaveAttribute('aria-activedescendant')
+    await user.click(screen.getByRole('button', { name: 'Outside' }))
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('composes the disclosure with a native button and opens the list on activation', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

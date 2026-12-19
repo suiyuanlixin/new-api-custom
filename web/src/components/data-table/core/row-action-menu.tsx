@@ -45,7 +45,7 @@ export function DataTableRowActionMenu(props: DataTableRowActionMenuProps) {
             <Button
               variant='ghost'
               size='icon'
-              className='data-popup-open:bg-muted'
+              className='data-popup-open:bg-surface-hover'
             >
               <MoreHorizontal aria-hidden='true' />
             </Button>

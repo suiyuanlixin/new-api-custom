@@ -119,6 +119,76 @@ For commercial licensing, please contact support@quantumnous.com
   @apply font-display text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl;
 }
 
+/* A straight rule independent of the theme's control radius. */
+@utility editorial-action {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-inline: 0;
+    inset-block-end: -1px;
+    border-block-end: 1px solid var(--action-rule, var(--rule));
+  }
+
+  &:is(
+      :hover,
+      [aria-expanded='true'],
+      [aria-pressed='true'],
+      [data-popup-open],
+      [data-filtered]
+    )::after {
+    border-color: currentColor;
+  }
+}
+
+/* Use the same ink line for tabs, view switches and page numbers. Keep it
+ * inside the target so scrolling lists never crop the active indicator. */
+@utility editorial-choice {
+  position: relative;
+  color: var(--muted-foreground);
+
+  &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-inline: 0;
+    inset-block-end: 0;
+    border-block-end: 2px solid transparent;
+  }
+
+  :where(
+      [data-slot='tabs-list'],
+      [data-slot='toggle-group']
+    )[data-orientation='vertical']
+    > &::after {
+    inset-block: 0;
+    inset-inline: 0 auto;
+    border-block-end: 0;
+    border-inline-start: 2px solid transparent;
+  }
+
+  @media (hover: hover) {
+    &:where(:not(:disabled, [aria-disabled='true'])):hover::after {
+      border-color: var(--rule);
+    }
+  }
+
+  &:is(
+    [aria-selected='true'],
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [aria-current='page'],
+    [data-pressed]
+  ) {
+    color: var(--foreground);
+    &::after {
+      border-color: currentColor;
+    }
+  }
+}
+
 /* Sections share the page; only controls and overlays need their own surface. */
 @layer components {
   /* Keep the three strokes continuous as the menu button turns into a close icon. */
@@ -234,6 +304,42 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
+/* Keep ordinary form fields framed. Search and filter fields share a single
+ * baseline, including filters supplied through toolbar slots. */
+@layer utilities {
+  .editorial-disclosure,
+  [data-slot='drawer-section'] > [data-slot='collapsible-trigger'] {
+    @apply border-rule hover:border-foreground aria-expanded:border-foreground hover:bg-surface-hover focus-visible:outline-ring flex min-h-10 w-full items-center justify-between gap-3 border-b py-2 text-start text-sm whitespace-normal transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2;
+    border-radius: 0;
+  }
+
+  .editorial-field[data-slot],
+  .editorial-toolbar
+    :is(
+      [data-slot='input'],
+      [data-slot='input-group'],
+      [data-slot='select-trigger'],
+      [data-slot='combobox-chips']
+    ) {
+    border-radius: 0;
+    border-width: 0 0 1px;
+    border-color: var(--rule);
+    background-color: transparent;
+
+    &:not(:disabled):hover {
+      border-color: var(--foreground);
+    }
+    &:is(:focus-within, [aria-expanded='true']) {
+      border-color: var(--ring);
+      box-shadow: inset 0 -1px var(--ring);
+    }
+    &:is([aria-invalid='true'], :has([aria-invalid='true'])) {
+      border-color: var(--destructive);
+      box-shadow: inset 0 -1px var(--destructive);
+    }
+  }
+}
+
 /* Shiki dual themes: token colors follow dark theme (pre background stays `bg-background` on the block) */
 @layer components {
   .shiki span {
@@ -295,8 +401,14 @@ For commercial licensing, please contact support@quantumnous.com
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
-  /* Native fields without a component focus treatment must not fall back to the UA's blue halo. */
-  :where(input, textarea, select, [contenteditable='true']):focus-visible {
+  /* Native controls without their own focus treatment use the same ink. */
+  :where(
+    button,
+    input,
+    textarea,
+    select,
+    [contenteditable='true']
+  ):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
@@ -788,12 +900,8 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Micro-interactions — Vercel-style subtle hover/active feedback */
+/* Keep the table still while rows are pressed or selected. */
 @media (prefers-reduced-motion: no-preference) {
-  :is(button, [role='button']):not(:disabled):active {
-    transform: scale(0.98);
-  }
-
   [data-slot='table'] tr {
     transition: background-color 120ms ease;
   }

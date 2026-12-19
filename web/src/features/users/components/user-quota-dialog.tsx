@@ -27,7 +27,6 @@ import { Label } from '@/components/ui/label'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
-import { cn } from '@/lib/utils'
 
 import { adjustUserQuota } from '../api'
 import type { QuotaAdjustMode } from '../types'
@@ -139,12 +138,10 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
               <Button
                 key={m}
                 type='button'
-                variant='outline'
+                variant='choice'
+                shape='flush'
                 size='sm'
-                className={cn(
-                  mode === m &&
-                    'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                )}
+                aria-pressed={mode === m}
                 onClick={() => {
                   setMode(m)
                   setAmount('')

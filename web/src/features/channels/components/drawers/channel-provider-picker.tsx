@@ -70,6 +70,7 @@ type ChannelProviderPickerProps = {
 
 export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
   const { t, i18n } = useTranslation()
+  const language = i18n.language
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [search, setSearch] = useState('')
   const [selectedFilter, setSelectedFilter] = useState('all')
@@ -125,10 +126,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
             label: plugin.name,
             target: { kind: 'plugin', key: plugin.key },
             plugin,
-            description: resolveLocalizedText(
-              plugin.description,
-              i18n.language
-            ),
+            description: resolveLocalizedText(plugin.description, language),
             searchText: `${plugin.name} ${plugin.key} ${pluginAliases.get(plugin.key) ?? ''}`,
           })
         }
@@ -152,10 +150,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         )
         const extensionSummary = extensions
           .map((plugin) =>
-            [
-              plugin.name,
-              resolveLocalizedText(plugin.description, i18n.language),
-            ]
+            [plugin.name, resolveLocalizedText(plugin.description, language)]
               .filter(Boolean)
               .join(' · ')
           )
@@ -182,7 +177,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
     )
   }, [
     filter,
-    i18n.language,
+    language,
     keyword,
     props.isCreating,
     props.canBindPlugin,
@@ -286,7 +281,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   }
                   disabled={props.disabled}
                   onSelect={() => props.onSelect(option.target)}
-                  className='aria-selected:border-primary/50 aria-selected:bg-surface-hover rounded-row min-h-24 flex-col items-stretch justify-between gap-2.5 border p-3 md:min-h-32 [&>svg]:hidden'
+                  className='border-rule aria-selected:border-foreground min-h-24 flex-col items-stretch justify-between gap-2.5 border-b px-2 py-3 md:min-h-32 [&>svg]:hidden'
                 >
                   {option.target.kind === 'builtin' &&
                     option.target.type === CHANNEL_TYPE_ADVANCED_CUSTOM && (
@@ -411,7 +406,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   onSelect={() =>
                     props.onSelect({ kind: 'builtin', type: customType })
                   }
-                  className='aria-selected:border-primary/50 aria-selected:bg-surface-hover rounded-row min-h-24 gap-2.5 border p-3 md:min-h-32 [&>svg]:hidden'
+                  className='border-rule aria-selected:border-foreground min-h-24 gap-2.5 border-b px-2 py-3 md:min-h-32 [&>svg]:hidden'
                 >
                   <span className='shrink-0'>
                     <ChannelTypeLogo type={customType} size={20} />

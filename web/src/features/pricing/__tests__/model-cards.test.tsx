@@ -282,8 +282,13 @@ describe('model cards', () => {
     expect(header).toContainElement(details)
     const copy = screen.getByRole('button', { name: 'Copy model name' })
     expect(details.parentElement).toHaveClass('gap-2')
-    expect(copy).toHaveClass('size-8', 'border-border')
-    expect(details).toHaveClass('size-8', 'border-border')
+    for (const action of [copy, details]) {
+      expect(action).toHaveClass(
+        'size-8',
+        'border-transparent',
+        'focus-visible:outline-2'
+      )
+    }
     expect(details.querySelector('svg')).toHaveClass('size-4')
     expect(
       heading

@@ -222,7 +222,7 @@ export function ApiKeyGroupCombobox({
             data-auto-group-effect={isAutoSelected ? 'trigger' : undefined}
             disabled={disabled}
             className={cn(
-              'border-input bg-card hover:bg-surface-hover hover:text-foreground active:bg-background data-popup-open:border-ring data-popup-open:bg-background data-popup-open:ring-ring relative h-auto min-h-14 w-full justify-between gap-2 px-3 py-2 text-start shadow-none transition-[background-color,border-color,box-shadow] duration-150 data-popup-open:ring-1 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
+              'border-input bg-paper hover:bg-surface-hover after:hidden data-popup-open:border-ring data-popup-open:ring-ring relative h-auto min-h-14 w-full justify-between gap-2 px-3 py-2 text-start data-popup-open:ring-1 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
               groupCards && 'min-h-12 gap-3 sm:min-h-14 sm:px-3 sm:py-2.5',
               size === 'compact' &&
                 'min-h-9 gap-2 px-2.5 py-1.5 sm:min-h-9 sm:gap-2 sm:px-2.5 sm:py-1.5',
@@ -266,7 +266,7 @@ export function ApiKeyGroupCombobox({
       </PopoverTrigger>
       <PopoverContent
         className={cn(
-          'data-closed:zoom-out-100 data-open:zoom-in-100 data-[side=bottom]:slide-in-from-top-0 data-[side=left]:slide-in-from-right-0 data-[side=right]:slide-in-from-left-0 data-[side=top]:slide-in-from-bottom-0 w-[var(--anchor-width)] overflow-hidden p-0 shadow-lg data-closed:duration-75 data-open:duration-100',
+          'w-[var(--anchor-width)] overflow-hidden p-0',
           popupClassName
         )}
         onWheel={(event) => event.stopPropagation()}

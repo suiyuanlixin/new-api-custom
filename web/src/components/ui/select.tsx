@@ -28,8 +28,10 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import * as React from 'react'
 
-import { usePortalContainer } from '@/components/ui/portal-container'
-import { useMediaQuery } from '@/hooks'
+import {
+  useDropdownPosition,
+  type DropdownPositionProps,
+} from '@/components/ui/portal-container'
 import { cn } from '@/lib/utils'
 
 const Select = SelectPrimitive.Root
@@ -67,7 +69,7 @@ function SelectTrigger({
       data-slot='select-trigger'
       data-size={size}
       className={cn(
-        "border-input focus-visible:border-ring focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground hover:bg-surface-hover dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 flex w-fit items-center justify-between gap-1.5 rounded-control border bg-card pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "border-input border-b-rule focus-visible:border-ring focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground hover:border-b-foreground aria-expanded:border-b-foreground dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 flex w-fit items-center justify-between gap-1.5 rounded-control border bg-paper pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         size === 'sm' ? 'h-7' : 'h-8',
         className
       )}
@@ -90,53 +92,73 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  side = 'bottom',
-  sideOffset = 4,
-  align = 'center',
-  alignOffset = 0,
-  alignItemWithTrigger = true,
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
-  Pick<
-    SelectPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
-  const isMobile = useMediaQuery('(max-width: 640px)')
-  const container = usePortalContainer()
-
-  const content = (
-    <SelectPrimitive.Positioner
-      side={side}
-      sideOffset={sideOffset}
-      align={align}
-      alignOffset={alignOffset}
-      alignItemWithTrigger={alignItemWithTrigger}
-      className='isolate z-50'
-    >
-      <SelectPrimitive.Popup
-        data-slot='select-content'
-        data-align-trigger={alignItemWithTrigger}
-        className={cn(
-          'bg-popover text-popover-foreground ring-rule data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-control shadow-sm ring-1 duration-100 data-[align-trigger=true]:animate-none',
-          className
-        )}
-        {...props}
-      >
-        <SelectScrollUpButton />
-        <SelectPrimitive.List>{children}</SelectPrimitive.List>
-        <SelectScrollDownButton />
-      </SelectPrimitive.Popup>
-    </SelectPrimitive.Positioner>
-  )
-
-  if (isMobile) {
-    return content
-  }
-
+  DropdownPositionProps &
+  Pick<SelectPrimitive.Positioner.Props, 'alignItemWithTrigger'>) {
+  const { container, positionerProps, popupProps } = useDropdownPosition(props)
   return (
     <SelectPrimitive.Portal container={container}>
-      {content}
+      <SelectPrimitive.Positioner
+        {...positionerProps}
+        alignItemWithTrigger={alignItemWithTrigger}
+        className='isolate z-50'
+      >
+        <SelectPrimitive.Popup
+          data-slot='select-content'
+          data-align-trigger={alignItemWithTrigger}
+          className={cn(
+            'bg-popover text-popover-foreground ring-rule data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 max-w-(--available-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-control ring-1 motion-reduce:animate-none duration-100 data-[align-trigger=true]:animate-none',
+            className
+          )}
+          {...popupProps}
+        >
+          <SelectScrollUpButton />
+          <SelectPrimitive.List className='max-h-(--available-height) overflow-y-auto overscroll-contain'>
+            {children}
+          </SelectPrimitive.List>
+          <SelectScrollDownButton />
+        </SelectPrimitive.Popup>
+      </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
+  )
+}
+
+/** Controlled, flat options. Forward form labels, refs and focus events to the trigger. */
+function SelectField<Value extends string | number>({
+  items,
+  value,
+  onValueChange,
+  ...triggerProps
+}: Omit<React.ComponentProps<typeof SelectTrigger>, 'children' | 'value'> & {
+  items: readonly { value: Value; label: string }[]
+  value: Value
+  onValueChange: (value: Value) => void
+}) {
+  return (
+    <Select<Value>
+      items={items}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next)
+      }}
+    >
+      <SelectTrigger {...triggerProps}>
+        <SelectValue className='min-w-0 truncate' />
+      </SelectTrigger>
+      <SelectContent className='w-max min-w-(--anchor-width)'>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              <span className='wrap-anywhere whitespace-normal'>
+                {item.label}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -162,14 +184,14 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot='select-item'
       className={cn(
-        "focus:bg-surface-hover focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground relative flex w-full cursor-default items-center gap-1.5 rounded-row py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "focus:bg-surface-hover focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground relative flex w-full cursor-default items-center gap-1.5 rounded-row py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
     >
       <SelectPrimitive.ItemText
         data-slot='select-item-text'
-        className='flex flex-1 shrink-0 gap-2 whitespace-nowrap'
+        className='flex min-w-0 flex-1 gap-2 whitespace-nowrap'
       >
         {children}
       </SelectPrimitive.ItemText>
@@ -240,6 +262,7 @@ function SelectScrollDownButton({
 export {
   Select,
   SelectContent,
+  SelectField,
   SelectGroup,
   SelectItem,
   SelectLabel,

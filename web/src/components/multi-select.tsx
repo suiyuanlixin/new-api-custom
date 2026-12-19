@@ -23,6 +23,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { Button } from '@/components/ui/button'
 import {
   Combobox,
   ComboboxChip,
@@ -374,7 +375,10 @@ export function MultiSelect(props: MultiSelectProps) {
                   )
                 })}
                 {hiddenCount > 0 && (
-                  <button
+                  <Button
+                    variant='link'
+                    shape='flush'
+                    size='xs'
                     type='button'
                     onClick={(event) => {
                       event.preventDefault()
@@ -382,16 +386,20 @@ export function MultiSelect(props: MultiSelectProps) {
                       setExpanded(true)
                     }}
                     onPointerDown={(event) => event.stopPropagation()}
+                    aria-expanded={false}
                     title={t('Show All')}
-                    className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-full px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                    className='px-1.5'
                   >
                     {t('+{{count}} more', { count: hiddenCount })}
-                  </button>
+                  </Button>
                 )}
                 {expanded &&
                   typeof props.maxVisibleChips === 'number' &&
                   values.length > props.maxVisibleChips && (
-                    <button
+                    <Button
+                      variant='link'
+                      shape='flush'
+                      size='xs'
                       type='button'
                       onClick={(event) => {
                         event.preventDefault()
@@ -399,11 +407,12 @@ export function MultiSelect(props: MultiSelectProps) {
                         setExpanded(false)
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
+                      aria-expanded
                       title={t('Collapse')}
-                      className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-full px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                      className='px-1.5'
                     >
                       {t('Collapse')}
-                    </button>
+                    </Button>
                   )}
               </>
             )
