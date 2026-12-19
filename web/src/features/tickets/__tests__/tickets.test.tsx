@@ -31,10 +31,12 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { SectionPageLayout } from '@/components/layout'
 import { api } from '@/lib/http-client'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -188,19 +190,17 @@ it.each(['list', 'thread'] as const)(
     const pending = new Promise<void>((resolve) => {
       finish = resolve
     })
-    const request = vi
-      .spyOn(api, 'request')
-      .mockReturnValueOnce(
-        pending.then(() => ({
-          data: {
-            success: true,
-            data:
-              view === 'list'
-                ? { total: 1, items: [refreshed] }
-                : { ticket: refreshed, messages: [] },
-          },
-        }))
-      )
+    const request = vi.spyOn(api, 'request').mockReturnValueOnce(
+      pending.then(() => ({
+        data: {
+          success: true,
+          data:
+            view === 'list'
+              ? { total: 1, items: [refreshed] }
+              : { ticket: refreshed, messages: [] },
+        },
+      }))
+    )
     function ManagementView() {
       const client = useTicketClient('admin')
       return view === 'list' ? (
@@ -227,3 +227,213 @@ it.each(['list', 'thread'] as const)(
     ).toBeInTheDocument()
   }
 )
+
+const deletionTickets: Ticket[] = [7, 8].map((id) => ({
+  id,
+  title: `Issue ${id}`,
+  user_id: 2,
+  username: 'owner',
+  status: 'awaiting_staff',
+  created_at: 1,
+  updated_at: 1,
+  message_count: 1,
+}))
+
+async function renderDeletionView(
+  scope: 'admin' | 'self' | number,
+  detail = false
+) {
+  const fixture = ticketFixture()
+  useAuthStore
+    .getState()
+    .auth.setUser({ id: 23, role: 10, username: 'support' })
+  function View() {
+    const client = useTicketClient(scope)
+    return detail ? (
+      <TicketDetail client={client} id={7} />
+    ) : (
+      <SectionPageLayout fixedContent>
+        <SectionPageLayout.Content>
+          <TicketList client={client} onCreate={() => {}} />
+        </SectionPageLayout.Content>
+      </SectionPageLayout>
+    )
+  }
+  const router = createRouter({
+    routeTree: createRootRoute({ component: View }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  await router.load()
+  render(<RouterProvider router={router} />, { wrapper: fixture.Wrapper })
+  await screen.findByText(detail ? /#7.*Issue 7/ : 'Issue 7')
+  return fixture
+}
+
+it('confirms a row deletion, preserves it on failure, and clears only deleted ticket caches on retry', async () => {
+  let items = [...deletionTickets]
+  let fail = true
+  const request = vi
+    .spyOn(api, 'request')
+    .mockImplementation(async (config) => {
+      if (config.method === 'delete') {
+        if (fail) throw new Error('temporarily unavailable')
+        items = items.filter((ticket) => ticket.id !== 7)
+        return { data: { success: true, data: 1 } }
+      }
+      return { data: { success: true, data: { total: items.length, items } } }
+    })
+  const { cache } = await renderDeletionView('admin')
+  cache.setQueryData(['tickets', 23, 'self', 'thread', 7], { private: true })
+  cache.setQueryData(
+    ['tickets', 23, 'admin', 'image', 7, 1],
+    new Blob(['deleted'])
+  )
+  cache.setQueryData(['tickets', 23, 'admin', 'thread', 8], { preserved: true })
+  const action = screen.getByRole('button', { name: 'Delete Issue 7' })
+  fireEvent.click(action)
+  let dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('Issue 7')
+  expect(dialog).toHaveTextContent('This cannot be undone.')
+  expect(
+    request.mock.calls.filter(([config]) => config.method === 'delete')
+  ).toHaveLength(0)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  fireEvent.click(action)
+  dialog = await screen.findByRole('alertdialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeEnabled()
+  )
+  expect(screen.getByText('Issue 7', { selector: 'a' })).toBeInTheDocument()
+  fail = false
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  )
+  expect(request).toHaveBeenCalledWith(
+    expect.objectContaining({ url: '/api/tickets/admin/7', method: 'delete' })
+  )
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: 'Issue 7' })
+    ).not.toBeInTheDocument()
+  )
+  expect(screen.getByRole('link', { name: 'Issue 8' })).toBeInTheDocument()
+  expect(
+    cache.getQueryData(['tickets', 23, 'self', 'thread', 7])
+  ).toBeUndefined()
+  expect(
+    cache.getQueryData(['tickets', 23, 'admin', 'image', 7, 1])
+  ).toBeUndefined()
+  expect(cache.getQueryData(['tickets', 23, 'admin', 'thread', 8])).toEqual({
+    preserved: true,
+  })
+})
+
+it('selects the current page, clears selection when paging, and deletes the confirmed IDs together', async () => {
+  let deleted = false
+  const request = vi
+    .spyOn(api, 'request')
+    .mockImplementation(async (config) => {
+      if (config.method === 'post') {
+        deleted = true
+        return { data: { success: true, data: 2 } }
+      }
+      const items =
+        (config.params as { p?: number } | undefined)?.p === 2
+          ? [{ ...deletionTickets[0], id: 27, title: 'Issue 27' }]
+          : deletionTickets
+      return {
+        data: {
+          success: true,
+          data: { total: deleted ? 0 : 21, items: deleted ? [] : items },
+        },
+      }
+    })
+  await renderDeletionView('admin')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+  expect(
+    screen.getByRole('button', { name: 'Delete selected' })
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+  await screen.findByText('Issue 27')
+  expect(
+    screen.queryByRole('button', { name: 'Delete selected' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('checkbox', { name: 'Select Issue 27' })
+  ).not.toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Go to previous page' }))
+  await screen.findByText('Issue 7')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('Issue 7')
+  expect(dialog).toHaveTextContent('Issue 8')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/tickets/admin/batch/delete',
+        method: 'post',
+        data: { ids: [7, 8] },
+      })
+    )
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Delete selected' })
+  ).not.toBeInTheDocument()
+})
+
+it.each(['self', 12] as const)(
+  'does not expose delete actions or selection in the %s workspace',
+  async (scope) => {
+    vi.spyOn(api, 'request').mockResolvedValue({
+      data: { success: true, data: { total: 2, items: deletionTickets } },
+    })
+    await renderDeletionView(scope)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Delete/ })
+    ).not.toBeInTheDocument()
+  }
+)
+
+it('can delete a closed ticket from its details and returns to the management list', async () => {
+  const request = vi
+    .spyOn(api, 'request')
+    .mockImplementation(async (config) => ({
+      data: {
+        success: true,
+        data:
+          config.method === 'delete'
+            ? 1
+            : {
+                ticket: { ...deletionTickets[0], status: 'closed' },
+                messages: [],
+              },
+      },
+    }))
+  await renderDeletionView('admin', true)
+  expect(
+    screen.queryByRole('button', { name: 'Close ticket' })
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }))
+  const dialog = await screen.findByRole('alertdialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({ url: '/api/tickets/admin/7', method: 'delete' })
+    )
+  )
+  await waitFor(() =>
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/manage-tickets',
+      search: { ticket: undefined },
+    })
+  )
+})

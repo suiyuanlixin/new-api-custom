@@ -21,6 +21,8 @@ func registerTicketRoutes(api *gin.RouterGroup) {
 	personal.GET("/:id/attachments/:attachment", self.Screenshot)
 	admin := tickets.Group("/admin", middleware.AdminAuth())
 	staff := controller.TicketAPI{Staff: true}
+	handlePermissionRoute(admin, http.MethodDelete, "/:id", authz.TicketManage, staff.Delete)
+	handlePermissionRoute(admin, http.MethodPost, "/batch/delete", authz.TicketManage, staff.Delete)
 	handlePermissionRoute(admin, http.MethodGet, "", authz.TicketManage, staff.List)
 	handlePermissionRoute(admin, http.MethodGet, "/:id", authz.TicketManage, staff.Detail)
 	handlePermissionRoute(admin, http.MethodPost, "/:id/replies", authz.TicketManage, staff.Reply)

@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   ArrowLeft,
   Image as ImageIcon,
@@ -39,6 +41,7 @@ import { getServerErrorStatus } from '@/lib/server-error-message'
 
 import { ticketQueryOptions, type TicketClient, type TicketThread } from './api'
 import { TicketComposer } from './ticket-composer'
+import { TicketDeleteDialog } from './ticket-delete-dialog'
 import { TicketStatusBadge } from './ticket-list'
 
 function Screenshot(props: {
@@ -62,6 +65,8 @@ function Screenshot(props: {
   useEffect(() => {
     if (!blob) return
     const objectUrl = URL.createObjectURL(blob)
+    // Synchronize the browser-owned URL, which is revoked when its blob changes.
+    // eslint-disable-next-line react/set-state-in-effect
     setUrl(objectUrl)
     return () => URL.revokeObjectURL(objectUrl)
   }, [blob])
@@ -103,6 +108,8 @@ export function TicketDetail({
   id: number
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [deleting, setDeleting] = useState(false)
   const [closing, setClosing] = useState(false)
   const [attachment, setAttachment] = useState<number>()
   const admin = client.scope === 'admin'
@@ -144,12 +151,32 @@ export function TicketDetail({
       <SectionPageLayout.Title>
         {ticket ? `#${id} · ${ticket.title}` : t('Ticket details')}
       </SectionPageLayout.Title>
-      {ticket && ticket.status !== 'closed' && (
+      {ticket && (admin || ticket.status !== 'closed') && (
         <SectionPageLayout.Actions>
-          <Button variant='outline' size='sm' onClick={() => setClosing(true)}>
-            <LockKeyhole />
-            {t('Close ticket')}
-          </Button>
+          {ticket.status !== 'closed' && (
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setClosing(true)}
+            >
+              <LockKeyhole />
+              {t('Close ticket')}
+            </Button>
+          )}
+          {admin && (
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() => setDeleting(true)}
+            >
+              <HugeiconsIcon
+                icon={Delete02Icon}
+                aria-hidden='true'
+                data-icon='inline-start'
+              />
+              {t('Delete ticket')}
+            </Button>
+          )}
         </SectionPageLayout.Actions>
       )}
       <SectionPageLayout.Content>
@@ -245,6 +272,16 @@ export function TicketDetail({
               />
             )}
           </div>
+        )}
+        {admin && deleting && ticket && (
+          <TicketDeleteDialog
+            client={client}
+            tickets={[ticket]}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => {
+              void navigate({ ...client.route, search: { ticket: undefined } })
+            }}
+          />
         )}
         {closing && (
           <ConfirmDialog

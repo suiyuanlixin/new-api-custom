@@ -21,7 +21,7 @@ func init() {
 		Actions: []ActionDefinition{{
 			Action:         ActionManage,
 			LabelKey:       "Manage tickets",
-			DescriptionKey: "View, reply to, and close all users' support tickets.",
+			DescriptionKey: "View, reply to, close, and delete all users' support tickets.",
 		}},
 	})
 }

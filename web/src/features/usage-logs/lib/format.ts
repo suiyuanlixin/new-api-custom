@@ -517,6 +517,7 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'channel.status_update_batch':
     'Batch updated channel status ({{count}}/{{total}} changed)',
   'channel.delete': 'Deleted channel {{name}} (ID: {{id}})',
+  'ticket.delete': 'Deleted {{count}} support ticket(s)',
   'channel.delete_batch': 'Batch deleted {{count}} channels',
   'channel.delete_disabled': 'Deleted all disabled channels ({{count}})',
   'channel.key_view': 'Viewed channel key {{name}} (ID: {{id}})',

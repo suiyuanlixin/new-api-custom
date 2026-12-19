@@ -16,22 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type {
   ColumnDef,
   ColumnFiltersState,
   PaginationState,
+  RowSelectionState,
 } from '@tanstack/react-table'
 import { MessagesSquare } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { DataTablePage, useDataTable } from '@/components/data-table'
+import {
+  DataTablePage,
+  DataTableBulkActions,
+  useDataTable,
+} from '@/components/data-table'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatTimestamp } from '@/lib/format'
 
 import {
@@ -41,6 +49,7 @@ import {
   type TicketPage,
   type TicketStatus,
 } from './api'
+import { TicketDeleteDialog } from './ticket-delete-dialog'
 
 const statusLabels = {
   awaiting_staff: 'Awaiting support reply',
@@ -72,6 +81,8 @@ export function TicketList({
 }) {
   const { t } = useTranslation()
   const admin = client.scope === 'admin'
+  const [selection, setSelection] = useState<RowSelectionState>({})
+  const [deleting, setDeleting] = useState<Ticket[] | null>(null)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<ColumnFiltersState>(
     admin ? [{ id: 'status', value: ['awaiting_staff'] }] : []
@@ -102,6 +113,36 @@ export function TicketList({
     query.isSuccess && query.isFetchedAfterMount ? query.data : undefined
   const columns = useMemo<ColumnDef<Ticket>[]>(
     () => [
+      ...(admin
+        ? [
+            {
+              id: 'select',
+              enableHiding: false,
+              enableSorting: false,
+              header: ({ table }) => (
+                <Checkbox
+                  checked={table.getIsAllPageRowsSelected()}
+                  indeterminate={table.getIsSomePageRowsSelected()}
+                  onCheckedChange={(checked) =>
+                    table.toggleAllPageRowsSelected(Boolean(checked))
+                  }
+                  aria-label={t('Select all')}
+                />
+              ),
+              cell: ({ row }) => (
+                <Checkbox
+                  checked={row.getIsSelected()}
+                  onCheckedChange={(checked) =>
+                    row.toggleSelected(Boolean(checked))
+                  }
+                  aria-label={t('Select {{name}}', {
+                    name: row.original.title,
+                  })}
+                />
+              ),
+            } satisfies ColumnDef<Ticket>,
+          ]
+        : []),
       {
         accessorKey: 'id',
         header: t('Ticket number'),
@@ -130,6 +171,32 @@ export function TicketList({
         meta: { mobileBadge: true },
         cell: ({ row }) => <TicketStatusBadge status={row.original.status} />,
       },
+      ...(admin
+        ? [
+            {
+              id: 'actions',
+              header: t('Actions'),
+              enableHiding: false,
+              cell: ({ row }) => (
+                <Button
+                  variant='destructive'
+                  size='sm'
+                  onClick={() => setDeleting([row.original])}
+                  aria-label={t('Delete {{name}}', {
+                    name: row.original.title,
+                  })}
+                >
+                  <HugeiconsIcon
+                    icon={Delete02Icon}
+                    aria-hidden='true'
+                    data-icon='inline-start'
+                  />
+                  {t('Delete')}
+                </Button>
+              ),
+            } satisfies ColumnDef<Ticket>,
+          ]
+        : []),
       {
         accessorKey: 'updated_at',
         header: t('Last updated'),
@@ -140,20 +207,29 @@ export function TicketList({
   )
   const { table } = useDataTable({
     columns,
+    getRowId: (ticket) => String(ticket.id),
+    enableRowSelection: admin,
+    rowSelection: selection,
+    onRowSelectionChange: setSelection,
     data: page?.items ?? [],
     manualPagination: true,
     manualFiltering: true,
     enableSorting: false,
     pagination,
     totalCount: page?.total ?? 0,
-    onPaginationChange: setPagination,
+    onPaginationChange: (value) => {
+      setSelection({})
+      setPagination(value)
+    },
     globalFilter: search,
     onGlobalFilterChange: (value) => {
+      setSelection({})
       setSearch(value)
       setPagination((p) => ({ ...p, pageIndex: 0 }))
     },
     columnFilters: filters,
     onColumnFiltersChange: (value) => {
+      setSelection({})
       setFilters(value)
       setPagination((p) => ({ ...p, pageIndex: 0 }))
     },
@@ -172,28 +248,81 @@ export function TicketList({
     )
   }
   return (
-    <DataTablePage
-      table={table}
-      columns={columns}
-      isLoading={!page}
-      isFetching={query.isFetching}
-      emptyTitle={t('No matching tickets')}
-      emptyDescription={t('Try a different status or search term.')}
-      toolbarProps={{
-        searchPlaceholder: t('Search ticket number or title'),
-        searchDebounceMs: 300,
-        filters: [
-          {
-            columnId: 'status',
-            title: t('Status'),
-            singleSelect: true,
-            options: Object.entries(statusLabels).map(([value, label]) => ({
-              value,
-              label: t(label),
-            })),
-          },
-        ],
-      }}
-    />
+    <>
+      <DataTablePage
+        showMobileBulkActions
+        mobileProps={{ enableRowSelection: admin }}
+        bulkActions={
+          admin &&
+          page && (
+            <DataTableBulkActions
+              table={table}
+              entityName={t('Support tickets')}
+            >
+              <Button
+                variant='destructive'
+                size='sm'
+                onClick={() =>
+                  setDeleting(
+                    table.getSelectedRowModel().rows.map((row) => row.original)
+                  )
+                }
+              >
+                <HugeiconsIcon
+                  icon={Delete02Icon}
+                  aria-hidden='true'
+                  data-icon='inline-start'
+                />
+                {t('Delete selected')}
+              </Button>
+            </DataTableBulkActions>
+          )
+        }
+        table={table}
+        columns={columns}
+        isLoading={!page}
+        isFetching={query.isFetching}
+        emptyTitle={t('No matching tickets')}
+        emptyDescription={t('Try a different status or search term.')}
+        toolbarProps={{
+          searchPlaceholder: t('Search ticket number or title'),
+          searchDebounceMs: 300,
+          filters: [
+            {
+              columnId: 'status',
+              title: t('Status'),
+              singleSelect: true,
+              options: Object.entries(statusLabels).map(([value, label]) => ({
+                value,
+                label: t(label),
+              })),
+            },
+          ],
+        }}
+      />
+      {admin && deleting && (
+        <TicketDeleteDialog
+          client={client}
+          tickets={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null)
+            setSelection({})
+            setPagination((p) => ({
+              ...p,
+              pageIndex: Math.min(
+                p.pageIndex,
+                Math.max(
+                  0,
+                  Math.ceil(
+                    ((page?.total ?? 0) - deleting.length) / p.pageSize
+                  ) - 1
+                )
+              ),
+            }))
+          }}
+        />
+      )}
+    </>
   )
 }

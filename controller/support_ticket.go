@@ -288,3 +288,33 @@ func (h TicketAPI) Close(c *gin.Context) {
 	}
 	common.ApiSuccess(c, nil)
 }
+
+// Delete is mounted only on routes protected by the live ticket:manage grant.
+func (h TicketAPI) Delete(c *gin.Context) {
+	var ids []int
+	if c.Param("id") != "" {
+		id := ticketID(c, "id")
+		if id == 0 {
+			return
+		}
+		ids = []int{id}
+	} else {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		raw, err := io.ReadAll(c.Request.Body)
+		var input struct {
+			IDs []int `json:"ids"`
+		}
+		if err != nil || common.Unmarshal(raw, &input) != nil || len(input.IDs) == 0 || len(input.IDs) > 100 {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Select between 1 and 100 tickets to delete."))
+			return
+		}
+		ids = input.IDs
+	}
+	count, err := h.viewer(c).Delete(ids)
+	if err != nil {
+		ticketError(c, err)
+		return
+	}
+	recordManageAudit(c, "ticket.delete", map[string]any{"ids": ids, "count": count})
+	common.ApiSuccess(c, count)
+}

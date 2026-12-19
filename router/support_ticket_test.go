@@ -276,4 +276,94 @@ func TestSupportTickets(t *testing.T) {
 	assert.Equal(t, model.TicketClosed, final.Ticket.Status)
 	assert.Equal(t, len(final.Messages), final.Ticket.MessageCount)
 	require.ErrorIs(t, v.Reply(second.ID, &model.SupportTicketMessage{Body: "too late"}), model.ErrTicketClosed)
+
+	// Both endpoints require a live management grant, including every item in a batch.
+	batch := func(actor, raw string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/tickets/admin/batch/delete", strings.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		if accounts[actor] != "" {
+			req.Header.Set("Authorization", "Bearer "+accounts[actor])
+		}
+		result := httptest.NewRecorder()
+		engine.ServeHTTP(result, req)
+		require.Equal(t, want, result.Code, "%.200s", result.Body.String())
+		return result
+	}
+	rawIDs := func(ids ...int) string {
+		t.Helper()
+		data, err := common.Marshal(map[string]any{"ids": ids})
+		require.NoError(t, err)
+		return string(data)
+	}
+	for _, actor := range []string{"", "owner", "staff", "ticket:manage", "profile:read"} {
+		status := 403
+		if actor == "" {
+			status = 401
+		}
+		call(actor, "DELETE", work, nil, status)
+		batch(actor, rawIDs(ticket.ID), status)
+	}
+	// No personal deletion route, including an owner trying to remove their own ticket.
+	call("owner", "DELETE", mine, nil, 404)
+	require.NoError(t, authz.SetUserPermissions(ids["staff"], authz.PermissionsMap{authz.ResourceTicket: {authz.ActionManage: true}}))
+	for _, raw := range []string{`{}`, `{"ids":[]}`, `{"ids":[0]}`, `{"ids":[-1]}`, `{"ids":[1.5]}`, `{"ids":["1"]}`, `{"ids":[1]}{}`, "{", strings.Repeat(" ", 4097), rawIDs(make([]int, 101)...)} {
+		batch("staff", raw, 400)
+	}
+	// A missing ID rolls back the parent deletion as well as all messages and screenshots.
+	batch("staff", rawIDs(ticket.ID, 99999999), 404)
+	call("owner", "GET", mine+attachment, nil, 200)
+	call("staff", "DELETE", "admin/invalid", nil, 404)
+	// A failure while deleting children must restore the conversation as well.
+	require.NoError(t, db.Callback().Delete().Before("gorm:delete").Register("ticket_test_child_delete", func(tx *gorm.DB) {
+		if tx.Statement.Table == "support_ticket_attachments" {
+			tx.AddError(errors.New("attachment delete failed"))
+		}
+	}))
+	call("staff", "DELETE", work, nil, 500)
+	require.NoError(t, db.Callback().Delete().Remove("ticket_test_child_delete"))
+	call("owner", "GET", mine+attachment, nil, 200)
+	assert.Equal(t, int64(1), ticketResponse[int64](t, call("staff", "DELETE", work, nil, 200)))
+	for _, actor := range []string{"owner", "root"} {
+		prefix := "self/"
+		if actor == "root" {
+			prefix = "admin/"
+		}
+		deleted := fmt.Sprintf("%s%d", prefix, ticket.ID)
+		call(actor, "GET", deleted, nil, 404)
+		call(actor, "GET", deleted+attachment, nil, 404)
+		call(actor, "POST", deleted+"/replies", nil, 404)
+	}
+	assert.Equal(t, int64(2), ticketResponse[int64](t, batch("root", rawIDs(second.ID, other.ID, second.ID), 200)))
+	for _, entity := range []any{&model.SupportTicket{}, &model.SupportTicketMessage{}, &model.SupportTicketAttachment{}} {
+		var count int64
+		require.NoError(t, db.Model(entity).Count(&count).Error)
+		assert.Zero(t, count, "%T has orphaned data", entity)
+	}
+	call("staff", "DELETE", work, nil, 404)
+	// Site management also covers team tickets; team/personal viewers cannot delete.
+	teamTicket, err := (model.TicketViewer{UserID: ids["owner"]}).Create("owner", "Team conversation", &model.SupportTicketMessage{Body: "team details", Attachments: []model.SupportTicketAttachment{{MimeType: "image/png", Data: p.Bytes()}}})
+	require.NoError(t, err)
+	require.NoError(t, db.Model(teamTicket).Update("team_id", 42).Error)
+	_, err = (model.TicketViewer{UserID: ids["owner"], TeamID: 42}).Delete([]int{teamTicket.ID})
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	call("staff", "DELETE", fmt.Sprintf("admin/%d", teamTicket.ID), nil, 200)
+	// Replies racing deletion either finish first and are erased, or see a missing parent.
+	racing := ticketResponse[model.SupportTicket](t, call("owner", "POST", "self", &ticketForm{title: "Racing deletion", body: "original", files: []ticketTestFile{shot}}, 200))
+	start = make(chan struct{})
+	var deleteErr error
+	wg.Go(func() {
+		<-start
+		replyErr = v.Reply(racing.ID, &model.SupportTicketMessage{Body: "racing reply", Attachments: []model.SupportTicketAttachment{{MimeType: "image/png", Data: p.Bytes()}}})
+	})
+	wg.Go(func() { <-start; _, deleteErr = (model.TicketViewer{Staff: true}).Delete([]int{racing.ID}) })
+	close(start)
+	wg.Wait()
+	require.NoError(t, deleteErr)
+	require.True(t, replyErr == nil || errors.Is(replyErr, gorm.ErrRecordNotFound), "%v", replyErr)
+	for _, entity := range []any{&model.SupportTicket{}, &model.SupportTicketMessage{}, &model.SupportTicketAttachment{}} {
+		var count int64
+		require.NoError(t, db.Model(entity).Count(&count).Error)
+		assert.Zero(t, count, "%T has orphaned data after concurrent deletion", entity)
+	}
 }

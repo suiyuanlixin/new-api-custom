@@ -227,3 +227,40 @@ func (v TicketViewer) Close(id int) error {
 	// Idempotent for an already closed ticket, indistinguishable from missing for a non-owner.
 	return v.tickets(DB).Select("id").First(&SupportTicket{}, id).Error
 }
+
+// Delete removes the conversation and private screenshots together. Deleting the
+// parent first serializes with Reply on SQLite as well as MySQL and PostgreSQL.
+func (v TicketViewer) Delete(ids []int) (int64, error) {
+	if !v.Staff {
+		return 0, gorm.ErrRecordNotFound
+	}
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	if len(ids) == 0 || len(ids) > 100 || ids[0] < 1 {
+		return 0, common.NewMessage("Select between 1 and 100 tickets to delete.")
+	}
+	var count int64
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Where("id IN ?", ids).Delete(&SupportTicket{})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != int64(len(ids)) {
+			return gorm.ErrRecordNotFound
+		}
+		messages := tx.Model(&SupportTicketMessage{}).Select("id").Where("ticket_id IN ?", ids)
+		if err := tx.Where("message_id IN (?)", messages).Delete(&SupportTicketAttachment{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("ticket_id IN ?", ids).Delete(&SupportTicketMessage{}).Error; err != nil {
+			return err
+		}
+		count = result.RowsAffected
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}

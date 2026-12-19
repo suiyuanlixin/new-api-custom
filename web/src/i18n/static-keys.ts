@@ -772,7 +772,9 @@ export const STATIC_I18N_KEYS = [
   // Support ticket states, form validation, and server-provided permission and error messages.
   'Support tickets',
   'Manage tickets',
-  "View, reply to, and close all users' support tickets.",
+  "View, reply to, close, and delete all users' support tickets.",
+  'Select between 1 and 100 tickets to delete.',
+  'Deleted {{count}} support ticket(s)',
   'Awaiting support reply',
   'Awaiting user reply',
   'Closed',
