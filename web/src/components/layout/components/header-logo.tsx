@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { SiteLogo } from '@/components/site-logo'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 interface HeaderLogoProps {
@@ -38,6 +39,8 @@ export function HeaderLogo({
   logoLoaded,
   className,
 }: HeaderLogoProps) {
+  if (loading) return <Skeleton className='size-7 shrink-0' />
+
   return (
     <SiteLogo
       size='masthead'
@@ -45,7 +48,7 @@ export function HeaderLogo({
       alt={alt}
       className={cn(
         'transition-opacity duration-200',
-        !loading && logoLoaded ? 'opacity-100' : 'opacity-0',
+        logoLoaded ? 'opacity-100' : 'opacity-0',
         className
       )}
     />

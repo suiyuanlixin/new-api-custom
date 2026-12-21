@@ -33,9 +33,11 @@ export function SiteLogo({
   size = 'wordmark',
   className,
 }: SiteLogoProps) {
-  let dimensions = 'h-wordmark w-auto'
+  let dimensions = 'h-wordmark w-auto max-w-[4em]'
   if (size === 'masthead') {
-    dimensions = src === DEFAULT_LOGO ? 'size-7' : 'h-masthead-icon w-auto'
+    // Keep the public header's width cap even beside smaller auth page text.
+    dimensions =
+      src === DEFAULT_LOGO ? 'size-7' : 'h-masthead-icon w-auto max-w-[5rem]'
   }
 
   return (
@@ -43,7 +45,7 @@ export function SiteLogo({
       src={src}
       alt={alt}
       className={cn(
-        'block max-w-[4em] shrink-0 object-contain scheme-light dark:scheme-dark',
+        'block shrink-0 object-contain scheme-light dark:scheme-dark',
         dimensions,
         className
       )}

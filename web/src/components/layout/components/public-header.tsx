@@ -158,15 +158,12 @@ export function PublicHeader(props: PublicHeaderProps) {
       logoLoaded={logoLoaded}
     />
   )
-  if (customLogo) {
+  if (customLogo && !loading) {
     logoContent = (
       <span className='h-masthead-icon flex max-w-[4em] shrink-0 items-center [&>*]:h-full [&>*]:max-w-full'>
         {customLogo}
       </span>
     )
-  }
-  if (loading) {
-    logoContent = <Skeleton className='size-7 shrink-0' />
   }
 
   let authContent = (

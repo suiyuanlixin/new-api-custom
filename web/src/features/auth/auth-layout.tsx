@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { SiteLogo } from '@/components/site-logo'
+import { HeaderLogo } from '@/components/layout/components/header-logo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -29,7 +29,7 @@ type AuthLayoutProps = {
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation()
-  const { systemName, logo, loading } = useSystemConfig()
+  const { systemName, logo, loading, logoLoaded } = useSystemConfig()
 
   return (
     <div className='page-gutter flex min-h-svh flex-col'>
@@ -39,11 +39,12 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           aria-label={loading ? t('Home') : undefined}
           className='font-display ring-ring flex w-fit max-w-full min-w-0 items-center gap-2 text-lg font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:outline-none'
         >
-          {loading ? (
-            <Skeleton className='h-wordmark aspect-square shrink-0' />
-          ) : (
-            <SiteLogo src={logo} alt='' />
-          )}
+          <HeaderLogo
+            src={logo}
+            alt=''
+            loading={loading}
+            logoLoaded={logoLoaded}
+          />
           {loading ? (
             <Skeleton className='h-6 w-24' />
           ) : (
