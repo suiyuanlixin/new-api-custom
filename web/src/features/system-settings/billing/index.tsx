@@ -55,6 +55,7 @@ const defaultBillingSettings: BillingSettings = {
   TopupGroupRatio: '',
   GroupRatio: '',
   UserUsableGroups: '',
+  GroupTags: '{}',
   GroupGroupRatio: '',
   UserGroupRatio: '{}',
   AutoGroups: '',

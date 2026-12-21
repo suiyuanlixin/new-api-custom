@@ -66,7 +66,7 @@ export async function getUserModels(
 export async function getUserGroups(teamId?: number): Promise<{
   success: boolean
   message?: string
-  data?: Record<string, { desc: string; ratio: number | string }>
+  data?: Record<string, { desc: string; ratio: number | string; tag?: string }>
 }> {
   const res = await api.get(
     teamId ? `/api/teams/${teamId}/groups` : '/api/user/self/groups'

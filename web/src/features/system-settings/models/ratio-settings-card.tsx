@@ -137,6 +137,22 @@ const createGroupSchema = (t: Translate) =>
     GroupRatio: createJsonStringField(t),
     TopupGroupRatio: createJsonStringField(t),
     UserUsableGroups: createJsonStringField(t),
+    GroupTags: createJsonStringField(t, {
+      predicate: (parsed) =>
+        !!parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        Object.entries(parsed).every(
+          ([group, tag]) =>
+            group.trim() !== '' &&
+            group.trim() === group &&
+            group !== AUTO_GROUP &&
+            typeof tag === 'string' &&
+            [...tag].length <= 24
+        ),
+      predicateMessage:
+        'Group tags require billing group names and tags of at most 24 characters',
+    }),
     GroupGroupRatio: createJsonStringField(t),
     UserGroupRatio: createJsonStringField(t, {
       predicate: (parsed) => {
@@ -279,6 +295,7 @@ export function RatioSettingsCard({
     GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
     TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
     UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
+    GroupTags: normalizeJsonString(groupDefaults.GroupTags),
     GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
     UserGroupRatio: normalizeJsonString(groupDefaults.UserGroupRatio ?? '{}'),
     AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
@@ -322,6 +339,7 @@ export function RatioSettingsCard({
       GroupRatio: formatJsonForTextarea(groupDefaults.GroupRatio),
       TopupGroupRatio: formatJsonForTextarea(groupDefaults.TopupGroupRatio),
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
+      GroupTags: formatJsonForTextarea(groupDefaults.GroupTags),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       UserGroupRatio: formatJsonForTextarea(
         groupDefaults.UserGroupRatio ?? '{}'
@@ -375,6 +393,7 @@ export function RatioSettingsCard({
       GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
       TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
       UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
+      GroupTags: normalizeJsonString(groupDefaults.GroupTags),
       GroupGroupRatio: normalizeJsonString(groupDefaults.GroupGroupRatio),
       UserGroupRatio: normalizeJsonString(groupDefaults.UserGroupRatio ?? '{}'),
       AutoGroups: normalizeJsonString(groupDefaults.AutoGroups),
@@ -392,6 +411,7 @@ export function RatioSettingsCard({
       GroupRatio: formatJsonForTextarea(groupDefaults.GroupRatio),
       TopupGroupRatio: formatJsonForTextarea(groupDefaults.TopupGroupRatio),
       UserUsableGroups: formatJsonForTextarea(groupDefaults.UserUsableGroups),
+      GroupTags: formatJsonForTextarea(groupDefaults.GroupTags),
       GroupGroupRatio: formatJsonForTextarea(groupDefaults.GroupGroupRatio),
       UserGroupRatio: formatJsonForTextarea(
         groupDefaults.UserGroupRatio ?? '{}'
@@ -459,6 +479,7 @@ export function RatioSettingsCard({
         GroupRatio: normalizeJsonString(values.GroupRatio),
         TopupGroupRatio: normalizeJsonString(values.TopupGroupRatio),
         UserUsableGroups: normalizeJsonString(values.UserUsableGroups),
+        GroupTags: normalizeJsonString(values.GroupTags),
         GroupGroupRatio: normalizeJsonString(values.GroupGroupRatio),
         UserGroupRatio: normalizeJsonString(values.UserGroupRatio ?? '{}'),
         AutoGroups: normalizeJsonString(values.AutoGroups),

@@ -21,6 +21,8 @@ import { describe, expect, test } from 'vitest'
 
 import zh from '@/i18n/locales/zh.json'
 
+import type { ApiKeyGroupOption } from '../api-key-group-combobox'
+
 let shouldReduceMotion = false
 const reducedMotionMediaQuery = window.matchMedia('(prefers-reduced-motion)')
 Object.defineProperty(reducedMotionMediaQuery, 'matches', {
@@ -69,7 +71,10 @@ const options = [
   { value: 'vip', label: 'vip', desc: 'Priority group', ratio: 3 },
 ]
 
-function Harness(props: { initialValue: string; groups?: typeof options }) {
+function Harness(props: {
+  initialValue: string
+  groups?: ApiKeyGroupOption[]
+}) {
   const [value, setValue] = useState(props.initialValue)
 
   return (
@@ -344,5 +349,55 @@ describe('API key group combobox Auto effect', () => {
     expect(
       trigger.querySelector('[data-auto-group-flow-border]')
     ).not.toBeNull()
+  })
+})
+
+describe('API key group combobox group tags', () => {
+  const taggedGroups: ApiKeyGroupOption[] = [
+    { value: 'default', label: 'default', desc: 'User group', ratio: 1 },
+    {
+      value: 'vip',
+      label: 'vip',
+      desc: 'Priority group',
+      ratio: 3,
+      tag: 'Ultra Fast',
+    },
+  ]
+
+  test('shows the tag beside the group name in the selected card and the dropdown', () => {
+    render(<Harness initialValue='vip' groups={taggedGroups} />)
+
+    const trigger = getTrigger()
+    expect(
+      within(trigger).getByText('Ultra Fast').closest('[data-slot="badge"]')
+    ).not.toBeNull()
+
+    fireEvent.click(trigger)
+    expect(
+      within(getCommandItem('Priority group'))
+        .getByText('Ultra Fast')
+        .closest('[data-slot="badge"]')
+    ).not.toBeNull()
+    expect(
+      getCommandItem('User group').querySelector('[data-slot="badge"]')
+    ).toBeNull()
+  })
+
+  test('finds a group by its tag and leaves an untagged group out of that search', () => {
+    render(<Harness initialValue='default' groups={taggedGroups} />)
+
+    fireEvent.click(getTrigger())
+    const search = screen.getByPlaceholderText('Search...')
+    fireEvent.change(search, { target: { value: 'ultra' } })
+    expect([
+      ...document.querySelectorAll('[data-slot="command-item"]'),
+    ]).toHaveLength(1)
+    expect(getCommandItem('Priority group')).toHaveTextContent('Ultra Fast')
+
+    fireEvent.change(search, { target: { value: 'user group' } })
+    expect([
+      ...document.querySelectorAll('[data-slot="command-item"]'),
+    ]).toHaveLength(1)
+    expect(getCommandItem('User group')).not.toHaveTextContent('Ultra Fast')
   })
 })

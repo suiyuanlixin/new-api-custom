@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils'
 
 import {
   ApiKeyGroupCombobox,
+  GroupTagBadge,
   type ApiKeyGroupOption,
 } from './api-key-group-combobox'
 import { GroupRatioBadge } from './auto-group-visuals'
@@ -71,6 +72,10 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
           option.value !== AUTO_GROUP && !displayedGroups.includes(option.value)
       ),
     [props.options, displayedGroups]
+  )
+  const optionsByValue = useMemo(
+    () => new Map(props.options.map((option) => [option.value, option])),
+    [props.options]
   )
 
   const handleAdd = (group: string) => {
@@ -155,12 +160,8 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
                 onMove={handleMove}
                 onRemove={handleRemove}
               >
-                <GroupRatioBadge
-                  ratio={
-                    props.options.find((option) => option.value === group)
-                      ?.ratio
-                  }
-                />
+                <GroupTagBadge tag={optionsByValue.get(group)?.tag} />
+                <GroupRatioBadge ratio={optionsByValue.get(group)?.ratio} />
               </AutoGroupOrderItem>
             ))}
           </Reorder.Group>

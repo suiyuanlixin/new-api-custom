@@ -69,6 +69,7 @@ export function useUpdateOption() {
         if (
           [
             'UserGroupRatio',
+            'GroupTags',
             'AutoGroupEnabled',
             'AutoGroupDescription',
             'AutoGroups',

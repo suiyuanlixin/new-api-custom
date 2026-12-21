@@ -39,6 +39,7 @@ func GetUserGroups(c *gin.Context) {
 		userGroup, _ = model.GetUserGroup(userID, false)
 	}
 	userUsableGroups := service.GetUserUsableGroups(userGroup)
+	groupTags := setting.GetGroupTagsCopy()
 	for groupName := range ratio_setting.GetGroupRatioCopy() {
 		if groupName == common.AutoGroup {
 			continue
@@ -48,6 +49,7 @@ func GetUserGroups(c *gin.Context) {
 			usableGroups[groupName] = map[string]any{
 				"ratio": service.GetUserGroupRatio(userID, userGroup, groupName),
 				"desc":  desc,
+				"tag":   groupTags[groupName],
 			}
 		}
 	}
