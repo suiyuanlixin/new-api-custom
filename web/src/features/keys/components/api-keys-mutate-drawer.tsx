@@ -241,6 +241,7 @@ export function WorkspaceKeyDrawer({
           label: key === AUTO_GROUP ? 'Auto' : key,
           desc: description,
           ratio: info.ratio,
+          tag: info.tag,
         }
       }),
     [groupsData, t]

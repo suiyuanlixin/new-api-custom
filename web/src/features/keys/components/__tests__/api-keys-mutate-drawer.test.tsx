@@ -82,7 +82,7 @@ function installApiFixtures(
             data: {
               '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
               default: { desc: 'Standard access', ratio: 1 },
-              vip: { desc: 'vip', ratio: 2 },
+              vip: { desc: 'vip', ratio: 2, tag: 'Fast' },
             },
           },
         }
@@ -130,7 +130,7 @@ async function renderCreateDrawer(uptimeEnabled = true): Promise<void> {
       data: {
         '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
         default: { desc: 'Standard access', ratio: 1 },
-        vip: { desc: 'vip', ratio: 2 },
+        vip: { desc: 'vip', ratio: 2, tag: 'Fast' },
       },
     },
     { updatedAt: freshAt }
@@ -228,6 +228,29 @@ afterEach(() => {
 })
 
 describe('API keys mutate drawer Auto group integration', () => {
+  test('shows the administrator tag beside the group name when choosing a group', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+
+    fireEvent.click(getControlByLabel('Group'))
+    const groupOptions = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="command-item"]'),
+    ]
+    const tagged = groupOptions.find(
+      (candidate) => candidate.getAttribute('aria-label') === 'vip'
+    )
+    const untagged = groupOptions.find(
+      (candidate) => candidate.getAttribute('aria-label') === 'default'
+    )
+    if (!tagged || !untagged) {
+      throw new Error('Expected the vip and default group options')
+    }
+    expect(
+      within(tagged).getByText('Fast').closest('[data-slot="badge"]')
+    ).not.toBeNull()
+    expect(untagged.querySelector('[data-slot="badge"]')).toBeNull()
+  })
+
   test('inherits the root Auto order and sends an empty override for every batch-created key', async () => {
     const createdPayloads: Array<Record<string, unknown>> = []
     installApiFixtures(createdPayloads)

@@ -38,6 +38,7 @@ const defaults = {
   GroupRatio: '{"default":1,"vip":0.8}',
   TopupGroupRatio: '{"vip":1.2}',
   UserUsableGroups: '{"default":"Standard access","vip":"Premium access"}',
+  GroupTags: '{"vip":"Fast"}',
   GroupGroupRatio: '{}',
   UserGroupRatio: '{}',
   AutoGroups: '["default","vip"]',
@@ -52,6 +53,7 @@ const schema = z.object({
   GroupRatio: z.string(),
   TopupGroupRatio: z.string(),
   UserUsableGroups: z.string(),
+  GroupTags: z.string(),
   GroupGroupRatio: z.string(),
   UserGroupRatio: z.string().optional(),
   AutoGroups: z.string(),
@@ -234,6 +236,99 @@ describe('group settings workspace', () => {
     ).toEqual(['group_1', 'default', 'vip'])
     expect(screen.getAllByRole('spinbutton', { name: 'Ratio' })[2]).toHaveValue(
       0.6
+    )
+  })
+
+  it('edits and clears group tags without changing the other group settings', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
+    render(<Fixture onSave={onSave} />)
+
+    const tags = screen.getAllByRole<HTMLInputElement>('textbox', {
+      name: 'Group tag',
+    })
+    expect(tags.map((input) => input.value)).toEqual(['', 'Fast'])
+    await user.type(tags[0], 'Fast')
+    await user.clear(tags[1])
+    await user.type(tags[1], 'Ultra Fast')
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    const saved = onSave.mock.calls[0][0]
+    expect(JSON.parse(saved.GroupTags)).toEqual({
+      default: 'Fast',
+      vip: 'Ultra Fast',
+    })
+    expect(JSON.parse(saved.GroupRatio)).toEqual({ default: 1, vip: 0.8 })
+    expect(JSON.parse(saved.UserUsableGroups)).toEqual({
+      default: 'Standard access',
+      vip: 'Premium access',
+    })
+
+    await user.clear(
+      screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Group tag' })[1]
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(onSave.mock.calls[1][0].GroupTags)).toEqual({
+      default: 'Fast',
+    })
+  })
+
+  it('ignores a tag left for a group that no longer exists and does not recreate the group', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: z.infer<typeof schema>) => {})
+    render(
+      <Fixture
+        onSave={onSave}
+        initial={{
+          GroupRatio: '{"default":1}',
+          TopupGroupRatio: '{}',
+          UserUsableGroups: '{"default":"Standard access"}',
+          GroupTags: '{"default":"Fast","ghost":"Orphan"}',
+        }}
+      />
+    )
+
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>('textbox', { name: 'Group name' })
+        .map((input) => input.value)
+    ).toEqual(['default'])
+    expect(screen.getByRole('textbox', { name: 'Group tag' })).toHaveValue(
+      'Fast'
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    const saved = onSave.mock.calls[0][0]
+    expect(JSON.parse(saved.GroupRatio)).toEqual({ default: 1 })
+    expect(JSON.parse(saved.UserUsableGroups)).toEqual({
+      default: 'Standard access',
+    })
+    expect(JSON.parse(saved.GroupTags)).toMatchObject({ default: 'Fast' })
+  })
+
+  it('finds a group by its tag', async () => {
+    const user = userEvent.setup()
+    render(<Fixture />)
+
+    await user.type(
+      screen.getByRole('textbox', {
+        name: 'Search groups by name or description',
+      }),
+      'fast'
+    )
+    expect(screen.getAllByRole('textbox', { name: 'Group name' })).toHaveLength(
+      1
+    )
+    expect(screen.getByRole('textbox', { name: 'Group name' })).toHaveValue(
+      'vip'
     )
   })
 
@@ -440,6 +535,7 @@ describe('group settings workspace', () => {
           GroupRatio: '{}',
           TopupGroupRatio: '{}',
           UserUsableGroups: '{}',
+          GroupTags: '{}',
           AutoGroups: '[]',
         }}
       />

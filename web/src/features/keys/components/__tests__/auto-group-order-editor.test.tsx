@@ -139,6 +139,34 @@ function CustomEmptyHarness() {
   )
 }
 
+function TaggedHarness(props: { mode?: 'inherit' | 'custom' }) {
+  const [groups, setGroups] = useState(['vip', 'default'])
+  const [mode, setMode] = useState<'inherit' | 'custom'>(props.mode ?? 'custom')
+  const taggedOptions = [
+    { value: '@Auto', label: '@Auto' },
+    { value: 'vip', label: 'vip', ratio: 2, tag: 'Fast' },
+    { value: 'default', label: 'default', ratio: 1 },
+  ]
+
+  return (
+    <I18nextProvider i18n={i18n}>
+      <AutoGroupOrderEditor
+        value={groups}
+        mode={mode}
+        options={taggedOptions}
+        globalOptions={taggedOptions.filter(
+          (option) => option.value !== '@Auto'
+        )}
+        maxCount={5}
+        onChange={(value) => {
+          setGroups(value.groups)
+          setMode(value.mode)
+        }}
+      />
+    </I18nextProvider>
+  )
+}
+
 function findButton(container: HTMLElement, label: string): HTMLButtonElement {
   return within(container).getByRole('button', { name: label })
 }
@@ -154,6 +182,43 @@ function getCommandItem(label: string): HTMLElement {
 }
 
 describe('Auto group order editor', () => {
+  test('shows the group tag on its list row and leaves untagged rows plain', () => {
+    const { container } = render(<TaggedHarness />)
+
+    const taggedRow = findButton(container, 'Remove vip').closest('li')
+    const plainRow = findButton(container, 'Remove default').closest('li')
+    expect(taggedRow).not.toBeNull()
+    expect(plainRow).not.toBeNull()
+    expect(
+      within(taggedRow as HTMLElement)
+        .getByText('Fast')
+        .closest('[data-slot="badge"]')
+    ).not.toBeNull()
+    expect(
+      (plainRow as HTMLElement).querySelector('[data-slot="badge"]')
+    ).toBeNull()
+  })
+
+  test('shows the group tag on inherited rows and keeps it after reordering', () => {
+    const { container } = render(<TaggedHarness mode='inherit' />)
+
+    expect(container).toHaveTextContent(
+      'Using the complete global Auto order (2 groups)'
+    )
+    expect(
+      within(
+        findButton(container, 'Remove vip').closest('li') as HTMLElement
+      ).getByText('Fast')
+    ).toBeInTheDocument()
+
+    fireEvent.click(findButton(container, 'Move vip down'))
+    expect(
+      within(
+        findButton(container, 'Remove vip').closest('li') as HTMLElement
+      ).getByText('Fast')
+    ).toBeInTheDocument()
+  })
+
   test('enforces the limit and exposes accessible reorder controls', () => {
     const { container } = render(<Harness />)
 

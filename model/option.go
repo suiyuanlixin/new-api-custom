@@ -169,6 +169,7 @@ func InitOptionMap() {
 	common.OptionMap["GroupGroupRatio"] = ratio_setting.GroupGroupRatio2JSONString()
 	common.OptionMap[ratio_setting.UserGroupRatioOption] = ratio_setting.UserGroupRatio2JSONString()
 	common.OptionMap["UserUsableGroups"] = setting.UserUsableGroups2JSONString()
+	common.OptionMap["GroupTags"] = setting.GroupTags2JSONString()
 	common.OptionMap["CompletionRatio"] = ratio_setting.CompletionRatio2JSONString()
 	common.OptionMap["ImageRatio"] = ratio_setting.ImageRatio2JSONString()
 	common.OptionMap["AudioRatio"] = ratio_setting.AudioRatio2JSONString()
@@ -274,6 +275,10 @@ func validateOptionValue(key string, value string) error {
 	}
 	if key == ratio_setting.UserGroupRatioOption {
 		_, err := ratio_setting.ParseUserGroupRatios(value)
+		return err
+	}
+	if key == "GroupTags" {
+		_, err := setting.ParseGroupTags(value)
 		return err
 	}
 	if key == legacyAccessTokenRetireAtKey {
@@ -758,6 +763,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = ratio_setting.UpdateUserGroupRatioByJSONString(value)
 	case "UserUsableGroups":
 		err = setting.UpdateUserUsableGroupsByJSONString(value)
+	case "GroupTags":
+		err = setting.UpdateGroupTagsByJSONString(value)
 	case "CompletionRatio":
 		err = ratio_setting.UpdateCompletionRatioByJSONString(value)
 	case "ModelPrice":

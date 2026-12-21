@@ -70,6 +70,7 @@ type GroupFormValues = {
   GroupRatio: string
   TopupGroupRatio: string
   UserUsableGroups: string
+  GroupTags: string
   GroupGroupRatio: string
   UserGroupRatio?: string
   AutoGroups: string
@@ -174,6 +175,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             groupRatio={values.GroupRatio ?? ''}
             topupGroupRatio={values.TopupGroupRatio ?? ''}
             userUsableGroups={values.UserUsableGroups ?? ''}
+            groupTags={values.GroupTags ?? ''}
             groupGroupRatio={values.GroupGroupRatio ?? ''}
             userGroupRatio={values.UserGroupRatio ?? '{}'}
             autoGroups={values.AutoGroups ?? ''}
@@ -390,6 +392,32 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                   <FormDescription>
                     {t(
                       'JSON map of group → description exposed when users create API keys.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='GroupTags'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Group tags')}</FormLabel>
+                  <FormControl>
+                    <JsonCodeEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      textareaRef={field.ref}
+                      heightClassName='h-40 min-h-40 max-h-40'
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'JSON map of group → short tag shown beside the group name when users pick a group for an API key.'
                     )}
                   </FormDescription>
                   <FormMessage />

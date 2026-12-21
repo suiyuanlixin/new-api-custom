@@ -20,6 +20,7 @@ import { Check, ChevronsUpDown } from 'lucide-react'
 import { Fragment, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -55,7 +56,21 @@ export type ApiKeyGroupOption = {
   label: string
   desc?: string
   ratio?: number | string
+  /** Optional short label an administrator attached to the group. */
+  tag?: string
   section?: number
+}
+
+/** The administrator's label for a group, as the same ink block everywhere it is shown. */
+export function GroupTagBadge(props: { tag?: string }) {
+  const tag = props.tag?.trim()
+  if (!tag) return null
+
+  return (
+    <Badge className='h-4 max-w-32 shrink-0 px-1.5 text-[11px]'>
+      <span className='truncate'>{tag}</span>
+    </Badge>
+  )
 }
 
 function GroupCardText({
@@ -71,12 +86,13 @@ function GroupCardText({
 }) {
   const desc = card ? option?.desc?.trim() : option?.desc
   return (
-    <span className='min-w-0 flex-1'>
-      <span className='block truncate font-medium'>{label}</span>
+    <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5'>
+      <span className='truncate font-medium'>{label}</span>
+      <GroupTagBadge tag={option?.tag} />
       {desc && (!card || (desc !== label && desc !== option?.value)) && (
         <span
           className={cn(
-            'text-muted-foreground block truncate text-xs',
+            'text-muted-foreground block w-full min-w-0 truncate text-xs',
             trigger && !card && 'text-[11px] sm:text-xs'
           )}
         >
@@ -196,6 +212,7 @@ export function ApiKeyGroupCombobox({
         option.value.toLowerCase().includes(search) ||
         option.label.toLowerCase().includes(search) ||
         option.desc?.toLowerCase().includes(search) ||
+        option.tag?.toLowerCase().includes(search) ||
         ratioText.includes(search)
       )
     })
