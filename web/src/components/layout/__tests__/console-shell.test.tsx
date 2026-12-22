@@ -265,7 +265,7 @@ it('omits empty management groups for non-admin accounts', async () => {
   ).toBeNull()
 })
 
-it('keeps a 28px square for the default masthead logo while loading and after it appears', async () => {
+it('pairs the compact site name with a stable 28px masthead logo', async () => {
   useSystemConfigStore.getState().setLoading(true)
   await renderConsole(true)
   const home = within(screen.getByRole('banner')).getByRole('link', {
@@ -277,6 +277,12 @@ it('keeps a 28px square for the default masthead logo while loading and after it
   const logo = within(home).getByAltText('')
   expect(logo).toHaveClass('size-7', 'object-contain')
   expect(logo).not.toHaveClass('h-masthead-icon')
+  expect(within(home).getByText('New API')).toHaveClass(
+    'font-display',
+    'text-sm',
+    'tracking-tight',
+    'truncate'
+  )
 })
 
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {

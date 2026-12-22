@@ -160,7 +160,7 @@ export function PublicHeader(props: PublicHeaderProps) {
   )
   if (customLogo && !loading) {
     logoContent = (
-      <span className='h-masthead-icon flex max-w-[4em] shrink-0 items-center [&>*]:h-full [&>*]:max-w-full'>
+      <span className='h-masthead-icon flex max-w-[5rem] shrink-0 items-center [&>*]:h-full [&>*]:max-w-full'>
         {customLogo}
       </span>
     )
@@ -352,11 +352,11 @@ export function PublicHeader(props: PublicHeaderProps) {
             <Link
               to={homeUrl}
               aria-label={displaySiteName}
-              className='font-display focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-2 overflow-hidden text-[1.25rem] leading-none font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:flex-1 lg:flex-none lg:gap-3'
+              className='focus-visible:outline-ring flex min-h-9 min-w-0 items-center gap-2.5 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:flex-1 max-[24rem]:gap-2 lg:flex-none'
             >
               {logoContent}
               <span
-                className='max-w-48 min-w-0 truncate'
+                className='font-display max-w-48 min-w-0 truncate text-sm font-semibold tracking-tight'
                 title={displaySiteName}
               >
                 {loading ? <Skeleton className='h-4 w-16' /> : displaySiteName}
