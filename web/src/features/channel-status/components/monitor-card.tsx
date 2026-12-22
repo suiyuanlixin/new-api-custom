@@ -46,9 +46,10 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
 
-// Switch both rows together so a full timestamp never leaves just one label stacked.
 const metricRowClassName =
-  'col-start-1 grid min-h-11 min-w-0 content-center gap-x-2 gap-y-0.5 px-2 py-2 wrap-anywhere first:border-b @min-[16rem]:px-2.5 @min-[24rem]:grid-cols-[minmax(min-content,1fr)_auto] @min-[24rem]:items-center @min-[24rem]:px-3'
+  'col-start-1 grid min-h-10 min-w-0 content-center gap-x-1 gap-y-0.5 p-2 wrap-anywhere first:border-b @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center @min-[21rem]:gap-x-2 @min-[21rem]:px-3'
+const metricValueClassName =
+  'font-mono tabular-nums text-sm font-semibold @min-[19rem]:text-end'
 
 const MonitorDetails = memo(function MonitorDetails(props: {
   monitor: UptimeMonitor
@@ -78,11 +79,11 @@ const MonitorDetails = memo(function MonitorDetails(props: {
     <>
       <dl className='bg-muted/20 grid grid-cols-[minmax(0,3fr)_minmax(min-content,2fr)] grid-rows-2 rounded-lg border text-xs'>
         <div className={metricRowClassName}>
-          <dt className='text-muted-foreground flex items-center gap-1.5'>
+          <dt className='text-muted-foreground flex items-center gap-1'>
             <Zap className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Probe response time')}</span>
           </dt>
-          <dd className='font-mono text-sm font-semibold tabular-nums @min-[24rem]:text-end'>
+          <dd className={metricValueClassName}>
             {hasPing ? (
               <>
                 {formatNumber(latest.ping, locale)}{' '}
@@ -96,26 +97,31 @@ const MonitorDetails = memo(function MonitorDetails(props: {
           </dd>
         </div>
         <div className={metricRowClassName}>
-          <dt className='text-muted-foreground flex items-center gap-1.5'>
+          <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
           </dt>
-          <dd className='font-mono text-xs leading-5 font-medium text-balance tabular-nums @min-[24rem]:text-end'>
+          <dd className={metricValueClassName}>
             {hasTime ? (
               <time dateTime={latest.time}>
-                {new Date(latest.time).toLocaleTimeString(locale)}
+                {new Date(latest.time).toLocaleTimeString(locale, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hourCycle: 'h23',
+                })}
               </time>
             ) : (
               '—'
             )}
           </dd>
         </div>
-        <div className='col-start-2 row-span-2 row-start-1 flex flex-col items-center justify-center gap-2 border-s px-1 py-3 text-center @min-[18rem]:px-2'>
-          <dt className='text-muted-foreground flex flex-col items-center justify-center gap-1 text-balance wrap-anywhere @min-[16rem]:flex-row @min-[18rem]:gap-1.5'>
+        <div className='col-start-2 row-span-2 row-start-1 grid grid-rows-subgrid items-center justify-items-start border-s px-2 text-start @min-[16rem]:min-w-28 @min-[19rem]:px-3 @min-[24rem]:px-4'>
+          <dt className='text-muted-foreground flex items-center gap-1 leading-snug text-balance wrap-anywhere'>
             <Activity className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('24h uptime')}</span>
           </dt>
-          <dd className='font-mono text-base leading-none font-semibold whitespace-nowrap tabular-nums @min-[16rem]:text-xl @min-[22rem]:text-2xl'>
+          <dd className='self-start font-mono text-base leading-none font-semibold whitespace-nowrap tabular-nums @min-[16rem]:text-xl @min-[22rem]:text-2xl'>
             {hasUptime ? percent.format(monitor.uptime) : '—'}
           </dd>
         </div>

@@ -706,41 +706,35 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   expect(screen.getByRole('list')).not.toHaveClass('2xl:grid-cols-4')
 })
 
-it('aligns the two probe rows together and centers uptime across both rows', () => {
-  const time = '2026-12-22T15:35:23Z'
+it('pairs latency with a time-only reading and left-aligns uptime across both rows', () => {
+  const time = new Date(2026, 11, 22, 7, 5, 3).toISOString()
+  const monitor = {
+    ...groupedMonitors[0],
+    uptime: 1,
+    heartbeats: [{ status: 1, ping: 16049, time }],
+  }
   render(
-    <MonitorGroupCard
-      group={{
-        name: 'Primary',
-        monitors: [
-          {
-            ...groupedMonitors[0],
-            uptime: 1,
-            heartbeats: [{ status: 1, ping: 16049, time }],
-          },
-        ],
-      }}
-    />,
+    <MonitorGroupCard group={{ name: 'Primary', monitors: [monitor] }} />,
     { wrapper: Wrapper }
   )
 
   const [ping, checked, uptime] = screen.getAllByRole('definition')
   expect(ping).toHaveTextContent('16,049 ms')
   expect(checked.querySelector('time')).toHaveAttribute('datetime', time)
-  expect(checked).toHaveTextContent(new Date(time).toLocaleTimeString('en'))
+  expect(checked).toHaveTextContent(/^07:05:03$/)
   for (const value of [ping, checked]) {
-    expect(value.parentElement).toHaveClass(
-      'col-start-1',
-      '@min-[24rem]:grid-cols-[minmax(min-content,1fr)_auto]'
+    expect(value).toHaveClass(
+      'text-sm',
+      'font-semibold',
+      '@min-[19rem]:text-end'
     )
-    expect(value).toHaveClass('@min-[24rem]:text-end')
   }
   expect(uptime).toHaveTextContent('100.00%')
   expect(uptime).toHaveClass('whitespace-nowrap')
   expect(uptime.parentElement).toHaveClass(
     'row-span-2',
-    'items-center',
-    'justify-center'
+    'grid-rows-subgrid',
+    'justify-items-start'
   )
 })
 
