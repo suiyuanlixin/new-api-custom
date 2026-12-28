@@ -18,15 +18,43 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
 
+import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
-export function SectionPageHeader(props: {
+export type SectionPageHeaderProps = {
+  variant?: 'default' | 'hero'
   title: ReactNode
   actions?: ReactNode
   description?: ReactNode
   breadcrumb?: ReactNode
   stackActionsOnMobile?: boolean
-}) {
+}
+
+export function SectionPageHeader(props: SectionPageHeaderProps) {
+  if (props.variant === 'hero') {
+    return (
+      <section data-slot='page-header' className='min-w-0'>
+        <Card
+          data-card-hover='false'
+          className='rounded-hero gap-4 p-4 md:p-6 lg:flex-row lg:items-center lg:justify-between'
+        >
+          <div className='min-w-0 space-y-2'>
+            {props.breadcrumb}
+            <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
+              {props.title}
+            </h1>
+            {props.description != null && (
+              <div className='text-muted-foreground max-w-2xl text-sm leading-6 text-pretty'>
+                {props.description}
+              </div>
+            )}
+          </div>
+          {props.actions}
+        </Card>
+      </section>
+    )
+  }
+
   return (
     <div
       data-slot='page-header'

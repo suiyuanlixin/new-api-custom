@@ -30,7 +30,10 @@ import { cn } from '@/lib/utils'
 
 import { Main } from './main'
 import { PageFooterProvider } from './page-footer'
-import { SectionPageHeader } from './section-page-header'
+import {
+  SectionPageHeader,
+  type SectionPageHeaderProps,
+} from './section-page-header'
 
 type SlotProps = { children?: ReactNode }
 
@@ -61,6 +64,7 @@ SectionPageLayoutBreadcrumb.displayName = 'SectionPageLayout.Breadcrumb'
 
 export type SectionPageLayoutProps = {
   children: ReactNode
+  headerVariant?: SectionPageHeaderProps['variant']
   /** Constrain embedded editors only. Lists use document scrolling. */
   fixedContent?: boolean
   stackActionsOnMobile?: boolean
@@ -145,6 +149,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
         className={cn('gap-3 md:gap-4', props.fixedContent && 'flex-none')}
       >
         <SectionPageHeader
+          variant={props.headerVariant}
           title={title}
           description={description}
           actions={actions}

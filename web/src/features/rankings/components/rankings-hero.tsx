@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { Card } from '@/components/ui/card'
+import { SectionPageHeader } from '@/components/layout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import type { RankingPeriod } from '../types'
@@ -38,22 +38,13 @@ export function RankingsHero(props: RankingsHeroProps) {
   ] as const
 
   return (
-    <section className='min-w-0'>
-      <Card
-        data-card-hover='false'
-        className='rounded-hero gap-4 p-4 md:p-6 lg:flex-row lg:items-center lg:justify-between'
-      >
-        <header className='min-w-0 space-y-2'>
-          <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
-            {t('Rankings')}
-          </h1>
-          <p className='text-muted-foreground max-w-2xl text-sm leading-6 text-pretty'>
-            {t(
-              'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
-            )}
-          </p>
-        </header>
-
+    <SectionPageHeader
+      variant='hero'
+      title={t('Rankings')}
+      description={t(
+        'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
+      )}
+      actions={
         <Tabs
           className='min-w-0 lg:max-w-[52%] lg:shrink-0'
           value={props.period}
@@ -76,7 +67,7 @@ export function RankingsHero(props: RankingsHeroProps) {
             ))}
           </TabsList>
         </Tabs>
-      </Card>
-    </section>
+      }
+    />
   )
 }

@@ -80,7 +80,7 @@ export function HeartbeatHistory(props: {
           (_, index) => (
             <span
               key={`empty-${index}`}
-              className='bg-muted h-6 rounded-full'
+              className='bg-foreground/10 h-6 rounded-full'
               aria-hidden='true'
             />
           )

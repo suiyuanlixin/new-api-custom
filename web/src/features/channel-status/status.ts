@@ -58,6 +58,10 @@ const STATUSES: Record<
   },
 }
 
+export function monitorStatusFilter(status: number) {
+  return Object.hasOwn(STATUSES, status) ? String(status) : 'unknown'
+}
+
 export function getMonitorStatus(status: number) {
   return (
     STATUSES[status] ?? {

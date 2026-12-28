@@ -37,13 +37,13 @@ import type {
   UptimeMonitorGroup,
 } from '@/features/dashboard/types'
 import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
-import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
+import type { MonitorCatalogModel } from '../grouping'
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
 
@@ -52,7 +52,7 @@ const uptimeTone = {
   good: 'bg-tone-green',
   warning: 'bg-tone-orange',
   critical: 'bg-tone-red',
-  unknown: 'bg-muted',
+  unknown: 'bg-card',
 }
 
 const metricRowClassName =
@@ -105,7 +105,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className={cn(metricRowClassName, 'bg-muted')}>
+        <div className={cn(metricRowClassName, 'bg-card')}>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
@@ -150,8 +150,9 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   group: UptimeMonitorGroup
   categoryName?: string
-  catalogModels?: Pick<PricingModel, 'model_name' | 'icon' | 'vendor_icon'>[]
-  vendors?: PricingVendor[]
+  sourceLabel?: string
+  catalog?: ReadonlyMap<string, MonitorCatalogModel>
+  vendorIcon?: string
   selectedModel?: string | null
   onModelChange?: (value: string | null) => void
 }) {
@@ -175,15 +176,11 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
   models.sort((left, right) => compareCatalogNames(left.label, right.label))
   const status = selected && getMonitorStatus(selected.monitor.status)
 
-  const catalogModel = props.catalogModels?.find(
-    (model) => model.model_name === selected?.monitor.name
-  )
-  const vendor =
-    props.vendors?.find((item) => item.name === props.categoryName) ??
-    props.vendors?.find((item) => item.name === props.group.name)
-  // Preserve the exact configured variant and props used by the model catalog.
-  const iconKey =
-    catalogModel?.icon || catalogModel?.vendor_icon || vendor?.icon
+  const model = selected && props.catalog?.get(selected.monitor.name)
+  const iconKey = model?.icon || model?.vendor_icon || props.vendorIcon
+  const countLabel = t('{{count}} monitors', {
+    count: props.group.monitors.length,
+  })
   const initial =
     (props.categoryName || props.group.name).trim().charAt(0).toUpperCase() ||
     '?'
@@ -192,14 +189,17 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     <Card
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
-      className='rounded-business min-w-0 gap-3'
+      size='sm'
+      data-card-hover='false'
+      className='rounded-tile bg-muted h-full min-w-0 shadow-none'
     >
       <CatalogCardHeader
-        heading='h4'
         title={props.group.name || t('Ungrouped')}
-        subtitle={t('{{count}} monitors', {
-          count: props.group.monitors.length,
-        })}
+        subtitle={
+          props.sourceLabel
+            ? `${countLabel} · ${props.sourceLabel}`
+            : countLabel
+        }
         icon={iconKey ? getLobeIcon(iconKey, 28) : null}
         initial={initial}
       >
@@ -220,7 +220,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
       <CardContent className='@container flex flex-col gap-3'>
         {selected ? (
           <>
-            <h5
+            <h4
               aria-label={selected.label}
               className='w-full min-w-0 wrap-anywhere'
             >
@@ -231,7 +231,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
               >
                 <SelectTrigger
                   aria-label={t('Select Model')}
-                  className='w-full min-w-0 data-[size=default]:h-9'
+                  className='bg-card w-full min-w-0 data-[size=default]:h-9'
                 >
                   <SelectValue className='min-w-0'>
                     <span className='truncate' title={selected.label}>
@@ -259,7 +259,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </h5>
+            </h4>
             <MonitorDetails monitor={selected.monitor} />
           </>
         ) : (

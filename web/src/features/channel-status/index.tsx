@@ -23,7 +23,7 @@ import {
   RotateCw,
   Search,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChannelStatusIcon } from '@/assets/custom/icon-channel-status'
@@ -34,7 +34,6 @@ import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import {
   InputGroup,
   InputGroupAddon,
@@ -56,7 +55,7 @@ import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { MonitorGroups } from './components/monitor-groups'
-import { getUptimeMonitorGroups } from './grouping'
+import { buildMonitorBoard } from './grouping'
 
 export function ChannelStatus() {
   const { t, i18n } = useTranslation()
@@ -66,18 +65,14 @@ export function ChannelStatus() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const groups = query.data ?? []
-  const monitors = groups.flatMap((category) =>
-    getUptimeMonitorGroups(category).flatMap((group) => group.monitors)
+  const board = useMemo(
+    () => buildMonitorBoard(query.data ?? [], catalog.models, catalog.vendors),
+    [query.data, catalog.models, catalog.vendors]
   )
-  const up = monitors.filter((monitor) => monitor.status === 1).length
-  const down = monitors.filter((monitor) => monitor.status === 0).length
-  const availableStatuses = new Set(
-    monitors.map((monitor) =>
-      [0, 1, 2, 3].includes(monitor.status) ? String(monitor.status) : 'unknown'
-    )
-  )
+  const up = board.statusCounts.get('1') ?? 0
+  const down = board.statusCounts.get('0') ?? 0
   // Reset during rendering so the trigger and results never use a removed option.
-  const activeStatus = availableStatuses.has(status) ? status : 'all'
+  const activeStatus = board.statusCounts.has(status) ? status : 'all'
   if (status !== activeStatus) setStatus(activeStatus)
   const options = [
     { value: 'all', label: t('All statuses') },
@@ -87,13 +82,15 @@ export function ChannelStatus() {
     { value: '3', label: t('Maintenance') },
     { value: 'unknown', label: t('Unknown') },
   ].filter(
-    (option) => option.value === 'all' || availableStatuses.has(option.value)
+    (option) => option.value === 'all' || board.statusCounts.has(option.value)
   )
   const summary = [
     {
       title: t('Total monitors'),
-      value: monitors.length,
-      description: t('Across {{count}} categories', { count: groups.length }),
+      value: board.total,
+      description: t('Across {{count}} categories', {
+        count: board.sections.length,
+      }),
       icon: ChannelStatusIcon,
       iconTone: 'primary' as const,
       tile: 'bg-tone-blue',
@@ -116,7 +113,7 @@ export function ChannelStatus() {
     },
     {
       title: t('Other statuses'),
-      value: monitors.length - up - down,
+      value: board.total - up - down,
       description: t('Pending, maintenance, or unknown'),
       icon: CircleHelp,
       iconTone: 'warning' as const,
@@ -125,46 +122,39 @@ export function ChannelStatus() {
   ]
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>
-        <span className='flex items-center gap-2'>
-          <IconBadge tone='primary' size='title'>
-            <ChannelStatusIcon />
-          </IconBadge>
-          {t('Channel status')}
-        </span>
-      </SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RotateCw
-            className={cn('size-4', query.isFetching && 'animate-spin')}
-            aria-hidden='true'
-          />
-          {t('Refresh')}
-        </Button>
-      </SectionPageLayout.Actions>
+    <SectionPageLayout headerVariant='hero'>
+      <SectionPageLayout.Title>{t('Channel status')}</SectionPageLayout.Title>
       <SectionPageLayout.Description>
-        <div className='text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs'>
-          <p>{t('Service availability and 24-hour uptime from Uptime Kuma')}</p>
-          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <span>{t('Refreshes every 60 seconds')}</span>
+        {t('Service availability and 24-hour uptime from Uptime Kuma')}
+      </SectionPageLayout.Description>
+      <SectionPageLayout.Actions>
+        <div className='bg-muted rounded-tile flex min-w-0 flex-wrap items-center justify-between gap-3 p-2 ps-3 lg:max-w-[52%] lg:shrink-0'>
+          <div className='text-muted-foreground min-w-0 space-y-0.5 text-xs leading-5 wrap-anywhere'>
+            <p>{t('Refreshes every 60 seconds')}</p>
             {query.dataUpdatedAt > 0 && (
-              <span>
+              <p className='tabular-nums'>
                 {t('Data fetched at {{time}}', {
                   time: new Date(query.dataUpdatedAt).toLocaleTimeString(
                     locale
                   ),
                 })}
-              </span>
+              </p>
             )}
           </div>
+          <Button
+            variant='outline'
+            className='bg-card rounded-inset'
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RotateCw
+              className={cn('size-4', query.isFetching && 'animate-spin')}
+              aria-hidden='true'
+            />
+            {t('Refresh')}
+          </Button>
         </div>
-      </SectionPageLayout.Description>
+      </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='flex flex-col gap-3 md:gap-4'>
           {query.isPending && (
@@ -229,8 +219,8 @@ export function ChannelStatus() {
                         <Search aria-hidden='true' />
                       </InputGroupAddon>
                       <InputGroupInput
-                        aria-label={t('Search monitors or groups')}
-                        placeholder={t('Search monitors or groups')}
+                        aria-label={t('Search vendors, groups, or monitors')}
+                        placeholder={t('Search vendors, groups, or monitors')}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                       />
@@ -269,9 +259,7 @@ export function ChannelStatus() {
                     )}
                   </div>
                   <MonitorGroups
-                    groups={groups}
-                    catalogModels={catalog.models}
-                    vendors={catalog.vendors}
+                    board={board}
                     search={search}
                     status={activeStatus}
                     onReset={() => {
