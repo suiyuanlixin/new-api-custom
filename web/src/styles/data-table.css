@@ -41,7 +41,7 @@ For commercial licensing, please contact support@quantumnous.com
   background: transparent;
 }
 
-[data-page-table] > :is(thead, tbody) > tr {
+:is([data-page-table], [data-scroll-table]) > :is(thead, tbody) > tr {
   clip-path: inset(
     0 var(--table-crop-right, 0px) 0 var(--table-crop-left, 0px) round
       calc(var(--radius) * var(--row-scale))

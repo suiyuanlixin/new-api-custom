@@ -140,7 +140,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
   const rowActions = (row: RequestPluginConfigRow, index: number) => {
     const rowName = `${itemTitle} ${index + 1}`
     return (
-      <div className='flex items-center'>
+      <div className='flex items-center gap-1'>
         <Button
           type='button'
           variant='ghost'

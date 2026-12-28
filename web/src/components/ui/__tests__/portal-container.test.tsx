@@ -133,6 +133,14 @@ describe('popups inside a drawer', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
     const option = await within(dialog).findByRole('option', { name: 'Google' })
     expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(option.parentElement).toHaveClass('grid', 'gap-1')
+    await user.hover(option)
+    const current = within(dialog).getByRole('option', {
+      name: 'OpenAI',
+      selected: true,
+    })
+    expect(current).toHaveClass('aria-selected:bg-accent')
+    expect(option).toHaveAttribute('data-highlighted')
     expect(
       option.closest('[data-slot=select-content],[data-slot=combobox-content]')
     ).toHaveClass('rounded-tile')
@@ -155,6 +163,14 @@ describe('popups inside a drawer', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
     const option = await within(dialog).findByRole('option', { name: 'Google' })
     expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(option.parentElement).toHaveClass('grid', 'gap-1')
+    await user.hover(option)
+    const current = within(dialog).getByRole('option', {
+      name: 'OpenAI',
+      selected: true,
+    })
+    expect(current).toHaveClass('aria-selected:bg-accent')
+    expect(option).toHaveAttribute('data-highlighted')
     expect(
       option.closest('[data-slot=select-content],[data-slot=combobox-content]')
     ).toHaveClass('rounded-tile')
@@ -176,7 +192,12 @@ describe('popups outside a drawer', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Row options' }))
     const menu = await screen.findByRole('menu')
-    expect(menu).toHaveClass('rounded-tile', '[&_[role^=menuitem]]:min-h-8')
+    expect(menu).toHaveClass(
+      'grid',
+      'gap-1',
+      'rounded-tile',
+      '[&_[role^=menuitem]]:min-h-8'
+    )
     await user.keyboard('{ArrowDown}{Enter}')
     expect(choose).toHaveBeenCalledOnce()
   })
@@ -196,7 +217,11 @@ describe('popups outside a drawer', () => {
     })
     const item = await screen.findByRole('menuitem', { name: 'Open' })
     expect(item).toHaveClass('min-h-9', 'rounded-control')
-    expect(item.closest('[role=menu]')).toHaveClass('rounded-tile')
+    expect(item.closest('[role=menu]')).toHaveClass(
+      'grid',
+      'gap-1',
+      'rounded-tile'
+    )
     expect(item.closest('[role=menu]')).not.toHaveClass('dark')
   })
   it('portals combobox options to document.body outside the component subtree', async () => {

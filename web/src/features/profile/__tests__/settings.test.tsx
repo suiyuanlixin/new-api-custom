@@ -26,6 +26,7 @@ import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
 import { updateUserSettings } from '../api'
+import { CheckinCalendarCard } from '../components/checkin-calendar-card'
 import { ProfileHeader } from '../components/profile-header'
 import { NotificationTab } from '../components/tabs/notification-tab'
 import type { UserProfile } from '../types'
@@ -61,6 +62,29 @@ const settings = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+it('separates the current day from adjacent hover targets on mobile', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { stats: { records: [] } } },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CheckinCalendarCard
+        checkinEnabled
+        turnstileEnabled={false}
+        turnstileSiteKey=''
+      />
+    </QueryClientProvider>
+  )
+  const date = await screen.findByRole('button', { name: '15' })
+  const days = date.closest('.grid-cols-7')
+  expect(days).toContainElement(screen.getByRole('button', { name: '16' }))
+  expect(days).toHaveClass('gap-1')
+  expect(days).not.toHaveClass('gap-0.5')
+})
 
 it('retains the three-column account summary when replacing profile placeholders', () => {
   const { container, rerender } = render(

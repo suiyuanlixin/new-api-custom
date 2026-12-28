@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 
 import {
   popupSurface,
+  popupList,
   popupAnimation,
   popupItem,
   popupChoice,
@@ -81,6 +82,7 @@ function ContextMenuContent({
           className={cn(
             popupSurface,
             popupAnimation,
+            popupList,
             'z-50 min-w-36 overflow-x-hidden overflow-y-auto overscroll-contain p-1 data-closed:overflow-hidden',
             className
           )}
@@ -91,9 +93,16 @@ function ContextMenuContent({
   )
 }
 
-function ContextMenuGroup({ ...props }: ContextMenuPrimitive.Group.Props) {
+function ContextMenuGroup({
+  className,
+  ...props
+}: ContextMenuPrimitive.Group.Props) {
   return (
-    <ContextMenuPrimitive.Group data-slot='context-menu-group' {...props} />
+    <ContextMenuPrimitive.Group
+      data-slot='context-menu-group'
+      className={cn(popupList, className)}
+      {...props}
+    />
   )
 }
 
@@ -222,11 +231,13 @@ function ContextMenuCheckboxItem({
 }
 
 function ContextMenuRadioGroup({
+  className,
   ...props
 }: ContextMenuPrimitive.RadioGroup.Props) {
   return (
     <ContextMenuPrimitive.RadioGroup
       data-slot='context-menu-radio-group'
+      className={cn(popupList, className)}
       {...props}
     />
   )
@@ -269,7 +280,7 @@ function ContextMenuSeparator({
   return (
     <ContextMenuPrimitive.Separator
       data-slot='context-menu-separator'
-      className={cn('h-2', className)}
+      className={cn('h-0', className)}
       {...props}
     />
   )

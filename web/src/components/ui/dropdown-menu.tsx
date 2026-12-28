@@ -29,6 +29,7 @@ import {
 } from './dropdown-menu-events'
 import {
   popupSurface,
+  popupList,
   popupAnimation,
   popupItem,
   popupChoice,
@@ -73,6 +74,7 @@ function DropdownMenuContent({
           className={cn(
             popupSurface,
             popupAnimation,
+            popupList,
             'z-50 min-w-36 overflow-x-hidden overflow-y-auto overscroll-contain p-1 data-closed:overflow-hidden',
             compact && '[&_[role^=menuitem]]:min-h-8',
             className
@@ -84,8 +86,14 @@ function DropdownMenuContent({
   )
 }
 
-function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
-  return <MenuPrimitive.Group data-slot='dropdown-menu-group' {...props} />
+function DropdownMenuGroup({ className, ...props }: MenuPrimitive.Group.Props) {
+  return (
+    <MenuPrimitive.Group
+      data-slot='dropdown-menu-group'
+      className={cn(popupList, className)}
+      {...props}
+    />
+  )
 }
 
 function DropdownMenuLabel({
@@ -233,10 +241,14 @@ function DropdownMenuCheckboxItem({
   )
 }
 
-function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
+function DropdownMenuRadioGroup({
+  className,
+  ...props
+}: MenuPrimitive.RadioGroup.Props) {
   return (
     <MenuPrimitive.RadioGroup
       data-slot='dropdown-menu-radio-group'
+      className={cn(popupList, className)}
       {...props}
     />
   )
@@ -282,7 +294,7 @@ function DropdownMenuSeparator({
   return (
     <MenuPrimitive.Separator
       data-slot='dropdown-menu-separator'
-      className={cn('h-2', className)}
+      className={cn('h-0', className)}
       {...props}
     />
   )

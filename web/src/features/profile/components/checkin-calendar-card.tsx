@@ -399,7 +399,7 @@ export function CheckinCalendarCard({
                 </div>
 
                 {/* Calendar grid */}
-                <div className='grid grid-cols-7 gap-0.5 sm:gap-1'>
+                <div className='grid grid-cols-7 gap-1'>
                   {/* Week day headers */}
                   {weekDays.map((day) => (
                     <div

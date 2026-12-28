@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils'
 
 import {
   popupSurface,
+  popupList,
   popupAnimation,
   popupOffset,
   popupItem,
@@ -322,6 +323,7 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
     <ComboboxPrimitive.List
       data-slot='combobox-list'
       className={cn(
+        popupList,
         'no-scrollbar max-h-[min(calc(--spacing(72)---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 overflow-y-auto overscroll-contain p-1 data-empty:p-0',
         className
       )}
@@ -362,7 +364,7 @@ function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
   return (
     <ComboboxPrimitive.Group
       data-slot='combobox-group'
-      className={cn(className)}
+      className={cn(popupList, className)}
       {...props}
     />
   )
@@ -407,7 +409,7 @@ function ComboboxSeparator({
   return (
     <ComboboxPrimitive.Separator
       data-slot='combobox-separator'
-      className={cn('h-2', className)}
+      className={cn('h-0', className)}
       {...props}
     />
   )

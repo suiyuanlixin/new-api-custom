@@ -260,17 +260,45 @@ it('uses standalone cards on a transparent grid until table mode is selected', a
 function Fixture() {
   const table = useReactTable({
     columns: [{ accessorKey: 'name' }, { accessorKey: 'actions' }],
-    data: [{ name: 'Example', actions: 'Edit' }],
+    data: [
+      { name: 'Example', actions: 'Edit' },
+      { name: 'Another', actions: 'Details' },
+    ],
+    initialState: { rowSelection: { 0: true, 1: true } },
     getCoreRowModel: getCoreRowModel(),
   })
   return (
     <DataTableView
       table={table}
       splitHeader
+      tableBodyClassName='[&>tr]:h-14'
       pinnedColumns={[{ columnId: 'actions', side: 'right' }]}
     />
   )
 }
+
+it('separates adjacent selected rows in a scrollable table without overriding its row height', () => {
+  render(<Fixture />)
+  const table = screen.getByRole('table')
+  expect(table).toHaveClass('border-separate', 'border-spacing-y-1')
+  const viewport = table.closest<HTMLElement>('.overflow-auto')
+  assert.isNotNull(viewport)
+  Object.defineProperties(viewport, {
+    clientWidth: { value: 360 },
+    scrollWidth: { value: 852 },
+    scrollLeft: { value: 180 },
+  })
+  fireEvent.scroll(viewport)
+  expect(table.style.getPropertyValue('--table-crop-left')).toBe('180px')
+  expect(table.style.getPropertyValue('--table-crop-right')).toBe('312px')
+  expect(table.querySelector('tbody')).toHaveClass('[&>tr]:h-14')
+  for (const name of ['Example', 'Another']) {
+    expect(screen.getByRole('cell', { name }).closest('tr')).toHaveAttribute(
+      'data-state',
+      'selected'
+    )
+  }
+})
 
 it('pins actions above scrolling rows without painting a separate strip over row states', () => {
   render(<Fixture />)

@@ -106,6 +106,15 @@ beforeEach(() => {
   })
 })
 
+test('keeps a visible gap between stacked quick option tiles on narrow screens', () => {
+  render(<QuickOptionsHarness confirm={() => Promise.resolve(true)} />)
+  const rows = screen
+    .getByRole('switch', HEADERS_SWITCH)
+    .closest('[data-slot=field-group]')
+  expect(rows).toContainElement(screen.getByRole('switch', BODY_SWITCH))
+  expect(rows).toHaveClass('gap-y-1', 'gap-x-6')
+})
+
 describe('header passthrough quick option', () => {
   test('is checked when the header override contains the wildcard rule', () => {
     render(

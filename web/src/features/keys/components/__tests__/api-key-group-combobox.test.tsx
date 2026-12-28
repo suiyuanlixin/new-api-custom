@@ -162,6 +162,9 @@ describe('API key group combobox', () => {
     fireEvent.click(trigger)
     const choices = [...document.querySelectorAll('[data-slot=command-item]')]
     expect(choices[0]).not.toHaveAttribute('data-auto-group-effect')
+    expect(choices[0].closest('[data-slot=command-group]')).toHaveClass(
+      '[&_[cmdk-group-items]]:gap-1'
+    )
     expect(choices[0]).toHaveTextContent('Global automatic routing')
     for (const description of [
       'Ordinary lower-case group',

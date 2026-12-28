@@ -334,7 +334,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
             ([category, categoryModels], categoryIndex) => (
               <CommandGroup
                 key={category}
-                className={renderOption ? 'px-1 py-0' : undefined}
+                className={
+                  renderOption
+                    ? 'px-1 py-0 [&_[cmdk-group-items]]:gap-2'
+                    : undefined
+                }
               >
                 {categoryIndex > 0 && (
                   <div className='h-2' aria-hidden='true' />
@@ -357,12 +361,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                     data-current={selectedModel === model.value || undefined}
                     onSelect={handleModelChange}
                     className={cn(
-                      'mb-0.5 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
+                      'flex items-center justify-between rounded-lg px-2 py-1.5 text-xs',
                       'transition-all duration-200',
                       'hover:bg-accent',
                       'data-[selected=true]:bg-accent',
                       renderOption &&
-                        'bg-muted mb-2 block rounded-tile p-0 data-current:bg-accent data-[selected=true]:bg-secondary [&>svg]:hidden'
+                        'bg-muted block rounded-tile p-0 data-current:bg-accent data-[selected=true]:bg-secondary [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (
@@ -527,7 +531,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
                 value={group.value}
                 onSelect={handleGroupChange}
                 className={cn(
-                  'mb-0.5 flex items-center justify-between rounded-lg px-2 py-2 text-xs',
+                  'flex items-center justify-between rounded-lg px-2 py-2 text-xs',
                   'transition-all duration-200',
                   'hover:bg-accent',
                   'data-[selected=true]:bg-accent'

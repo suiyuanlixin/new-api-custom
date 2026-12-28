@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 
 import {
   popupSurface,
+  popupList,
   popupItem,
   popupChoice,
   popupOffset,
@@ -371,7 +372,12 @@ export function ComboboxInput({
             )}
           >
             {filteredOptions.length > 0 ? (
-              <ul ref={listRef} id={listId} role='listbox' className='p-1'>
+              <ul
+                ref={listRef}
+                id={listId}
+                role='listbox'
+                className={cn(popupList, 'p-1')}
+              >
                 {filteredOptions.map((option, index) => (
                   <li
                     key={option.value}
@@ -384,7 +390,7 @@ export function ComboboxInput({
                     className={cn(
                       popupItem,
                       popupChoice,
-                      'aria-selected:bg-accent aria-selected:text-accent-foreground aria-selected:font-medium'
+                      'aria-selected:font-medium'
                     )}
                     onMouseEnter={() => {
                       if (!option.disabled) setHighlightedIndex(index)

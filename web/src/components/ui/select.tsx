@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 
 import {
   popupSurface,
+  popupList,
   popupAnimation,
   popupOffset,
   popupItem,
@@ -46,7 +47,7 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
       data-slot='select-group'
-      className={cn('scroll-my-1', className)}
+      className={cn(popupList, 'scroll-my-1', className)}
       {...props}
     />
   )
@@ -132,7 +133,9 @@ function SelectContent({
         {...props}
       >
         <SelectScrollUpButton />
-        <SelectPrimitive.List>{children}</SelectPrimitive.List>
+        <SelectPrimitive.List className={popupList}>
+          {children}
+        </SelectPrimitive.List>
         <SelectScrollDownButton />
       </SelectPrimitive.Popup>
     </SelectPrimitive.Positioner>
@@ -202,7 +205,7 @@ function SelectSeparator({
   return (
     <SelectPrimitive.Separator
       data-slot='select-separator'
-      className={cn('pointer-events-none h-2', className)}
+      className={cn('pointer-events-none h-0', className)}
       {...props}
     />
   )

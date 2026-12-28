@@ -56,6 +56,7 @@ describe('searchable single selection', () => {
       .click(screen.getByRole('combobox', { name: 'Provider' }))
     const option = screen.getByRole('option', { name: 'Google' })
     expect(option).toHaveClass('rounded-control', 'min-h-9', 'wrap-anywhere')
+    expect(option.parentElement).toHaveClass('grid', 'gap-1')
     expect(option.closest('[data-slot=combobox-content]')).toHaveClass(
       'rounded-tile',
       'max-w-(--available-width)'
@@ -74,6 +75,7 @@ describe('searchable single selection', () => {
     const input = screen.getByRole('combobox', { name: 'Provider' })
     await userEvent.setup().click(input)
     fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByRole('listbox')).toHaveClass('grid', 'gap-1')
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
     expect(input).toHaveAttribute('aria-expanded', 'true')
     expect(change).not.toHaveBeenCalled()

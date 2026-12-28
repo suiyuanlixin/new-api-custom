@@ -47,6 +47,7 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>['variant']
 }) {
   const defaultClassNames = getDefaultClassNames()
+  const singleDate = props.mode === 'single'
 
   return (
     <DayPicker
@@ -109,12 +110,20 @@ function Calendar({
           defaultClassNames.caption_label
         ),
         month_grid: 'w-full border-collapse',
-        weekdays: cn('flex', defaultClassNames.weekdays),
+        weekdays: cn(
+          'flex',
+          singleDate && 'gap-x-1',
+          defaultClassNames.weekdays
+        ),
         weekday: cn(
           'flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none',
           defaultClassNames.weekday
         ),
-        week: cn('mt-2 flex w-full', defaultClassNames.week),
+        week: cn(
+          'mt-2 flex w-full',
+          singleDate && 'gap-x-1',
+          defaultClassNames.week
+        ),
         week_number_header: cn(
           'w-(--cell-size) select-none',
           defaultClassNames.week_number_header
@@ -140,7 +149,8 @@ function Calendar({
           defaultClassNames.range_end
         ),
         today: cn(
-          'rounded-(--cell-radius) bg-muted text-foreground data-[selected=true]:rounded-none',
+          'rounded-(--cell-radius) bg-muted text-foreground',
+          !singleDate && 'data-[selected=true]:rounded-none',
           defaultClassNames.today
         ),
         outside: cn(
@@ -232,6 +242,7 @@ function CalendarDayButton({
 
   return (
     <Button
+      ref={ref}
       variant='ghost'
       size='icon'
       data-day={day.date.toLocaleDateString(locale?.code)}

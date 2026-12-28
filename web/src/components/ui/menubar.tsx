@@ -45,7 +45,7 @@ function Menubar({ className, ...props }: MenubarPrimitive.Props) {
     <MenubarPrimitive
       data-slot='menubar'
       className={cn(
-        'flex h-8 items-center gap-0.5 rounded-control bg-muted p-0.5',
+        'flex h-8 items-center gap-1 rounded-control bg-muted p-0.5',
         className
       )}
       {...props}
@@ -120,16 +120,9 @@ function MenubarLabel(props: React.ComponentProps<typeof DropdownMenuLabel>) {
 }
 
 function MenubarSeparator({
-  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuSeparator>) {
-  return (
-    <DropdownMenuSeparator
-      data-slot='menubar-separator'
-      className={cn('h-2', className)}
-      {...props}
-    />
-  )
+  return <DropdownMenuSeparator data-slot='menubar-separator' {...props} />
 }
 
 function MenubarShortcut({

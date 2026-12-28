@@ -140,31 +140,31 @@ function SplitHeaderTableView<TData>({
         props.tableContainerClassName
       )}
     >
-      <div
-        className={cn(
-          'min-h-0 flex-1 overflow-auto',
+      <Table
+        fixedHeader
+        containerClassName={cn(
+          'min-h-0 flex-1',
           '**:data-[slot=table-header]:[--table-header-bg:var(--table-header)]',
           '**:data-[slot=table-header]:bg-(--table-header-bg)',
           props.splitHeaderScrollClassName,
           props.bodyContainerClassName
         )}
+        className={cn(
+          'border-separate border-spacing-x-0 border-spacing-y-1',
+          props.tableClassName
+        )}
+        style={tableSizing.style}
       >
-        <Table
-          withContainer={false}
-          className={props.tableClassName}
-          style={tableSizing.style}
-        >
-          {tableSizing.colgroup}
-          <DataTableHeader
-            table={props.table}
-            applyHeaderSize={props.applyHeaderSize}
-            className={cn('sticky top-0 z-20', props.tableHeaderClassName)}
-            rowClassName={props.tableHeaderRowClassName}
-            getColumnClassName={getColumnClassName}
-          />
-          {renderTableBody(props, rows, colSpan, getColumnClassName)}
-        </Table>
-      </div>
+        {tableSizing.colgroup}
+        <DataTableHeader
+          table={props.table}
+          applyHeaderSize={props.applyHeaderSize}
+          className={cn('sticky top-0 z-20', props.tableHeaderClassName)}
+          rowClassName={props.tableHeaderRowClassName}
+          getColumnClassName={getColumnClassName}
+        />
+        {renderTableBody(props, rows, colSpan, getColumnClassName)}
+      </Table>
     </div>
   )
 }

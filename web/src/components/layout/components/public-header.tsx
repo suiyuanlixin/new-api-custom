@@ -310,7 +310,7 @@ export function PublicHeader(props: PublicHeaderProps) {
               aria-hidden={compact || undefined}
               inert={compact}
               className={cn(
-                'flex w-max items-center justify-self-center gap-0.5',
+                'flex w-max items-center justify-self-center gap-1',
                 compact && 'invisible absolute pointer-events-none'
               )}
             >

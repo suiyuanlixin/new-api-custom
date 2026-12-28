@@ -227,7 +227,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       <h3 id={`${id}-title`} className='mb-1 text-sm font-semibold'>
         {t('Quick options')}
       </h3>
-      <FieldGroup className='grid gap-x-6 gap-y-0 @sm:grid-cols-2'>
+      <FieldGroup className='grid gap-x-6 gap-y-1 @sm:grid-cols-2'>
         {options.map((option) => (
           <SettingsSwitchField
             key={option.key}

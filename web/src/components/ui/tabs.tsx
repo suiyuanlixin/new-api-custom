@@ -44,7 +44,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-muted',
+        default: 'gap-1 bg-muted',
         line: 'gap-1 bg-muted',
         panel:
           'bg-card rounded-panel shadow-panel w-full min-w-0 flex-wrap justify-start gap-2 p-2.5 group-data-horizontal/tabs:h-auto md:p-3',

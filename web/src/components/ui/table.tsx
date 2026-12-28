@@ -26,17 +26,22 @@ function Table({
   className,
   withContainer = true,
   pageHeader = false,
+  fixedHeader = false,
+  containerClassName,
   ...props
 }: React.ComponentProps<'table'> & {
   withContainer?: boolean
   pageHeader?: boolean
+  /** Fixed-height tables use native sticky headers inside their own scroller. */
+  fixedHeader?: boolean
+  containerClassName?: string
 }) {
   const viewportRef = React.useRef<HTMLDivElement>(null)
   // overflow-x creates a scroll container, so native sticky cannot follow the
   // document. Move the real thead only on Y; sizing, pinning and focus stay native.
   React.useLayoutEffect(() => {
     const viewport = viewportRef.current
-    if (!pageHeader || !viewport) return
+    if (!viewport || (!pageHeader && !fixedHeader)) return
     const table = viewport.querySelector('table')
     const head = table?.tHead
     if (!table || !head) return
@@ -69,35 +74,40 @@ function Table({
       table.style.setProperty('--table-crop-right', `${width - left}px`)
     }
 
-    update()
     updateCrop()
     const observer = new ResizeObserver(() => {
       updateCrop()
-      schedule()
+      if (pageHeader) schedule()
     })
     observer.observe(viewport)
     observer.observe(table)
-    observer.observe(head)
-    observer.observe(document.body)
     viewport.addEventListener('scroll', updateCrop, { passive: true })
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
+    if (pageHeader) {
+      update()
+      observer.observe(head)
+      observer.observe(document.body)
+      window.addEventListener('scroll', schedule, { passive: true })
+      window.addEventListener('resize', schedule)
+    }
     return () => {
       observer.disconnect()
       viewport.removeEventListener('scroll', updateCrop)
       table.style.removeProperty('--table-crop-left')
       table.style.removeProperty('--table-crop-right')
-      window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
-      cancelAnimationFrame(frame)
-      head.style.removeProperty('translate')
+      if (pageHeader) {
+        window.removeEventListener('scroll', schedule)
+        window.removeEventListener('resize', schedule)
+        cancelAnimationFrame(frame)
+        head.style.removeProperty('translate')
+      }
     }
-  }, [pageHeader])
+  }, [pageHeader, fixedHeader])
 
   const table = (
     <table
       data-slot='table'
       data-page-table={pageHeader || undefined}
+      data-scroll-table={fixedHeader || undefined}
       className={cn(
         'w-full caption-bottom text-sm tabular-nums [font-family:var(--font-body)] [&_td]:text-sm [&_td]:font-medium [&_th]:text-sm [&_:is(th,td)_*]:[font-family:inherit] [&_:is(th,td)_*]:[font-size:inherit] [&_:is(th,td)_*]:[font-weight:inherit]',
         '[&_[data-table-text=secondary]]:text-xs [&_[data-table-text=secondary]]:font-normal',
@@ -113,7 +123,11 @@ function Table({
     <div
       ref={viewportRef}
       data-slot='table-container'
-      className='relative w-full overflow-x-auto overflow-y-hidden'
+      className={cn(
+        'relative w-full',
+        fixedHeader ? 'overflow-auto' : 'overflow-x-auto overflow-y-hidden',
+        containerClassName
+      )}
     >
       {table}
     </div>

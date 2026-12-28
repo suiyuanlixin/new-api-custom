@@ -354,7 +354,7 @@ it.each([true, false])(
       'md:px-4'
     )
     const links = within(nav).getByRole('link', { name: 'Docs' }).parentElement
-    expect(links).toHaveClass('justify-self-center', 'w-max')
+    expect(links).toHaveClass('justify-self-center', 'w-max', 'gap-1')
     expect(links).not.toContainElement(
       within(nav).getAllByRole('button', { name: 'Change language' })[0]
     )
@@ -642,6 +642,16 @@ it.each([390, 1280])(
     mockMobileViewport(width)
     await renderConsole(true)
     const header = within(screen.getByRole('banner'))
+    const actions = header
+      .getByRole('button', { name: 'Toggle theme' })
+      .closest('[data-slot=header-actions]')
+    expect(actions).toHaveClass('flex', 'gap-1')
+    expect(actions).toContainElement(
+      header.getByRole('button', { name: 'Notifications' })
+    )
+    expect(actions).toContainElement(
+      header.getByRole('button', { name: 'Alice' })
+    )
     const names = ['Change language', 'Toggle theme', 'Notifications', 'Alice']
     if (width < 1024) names.push('Toggle navigation menu')
     for (const name of names) {
@@ -805,7 +815,14 @@ it('offers light, dark and system appearance without reopening the customization
   expect(
     screen.getAllByRole('menuitemradio').map((item) => item.textContent?.trim())
   ).toEqual(['Light', 'Dark', 'System'])
-  await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }))
+  const light = screen.getByRole('menuitemradio', { name: 'Light' })
+  const dark = screen.getByRole('menuitemradio', { name: 'Dark' })
+  expect(light.parentElement).toHaveClass('grid', 'gap-1')
+  expect(light.parentElement).toContainElement(dark)
+  await user.hover(dark)
+  expect(light).toHaveAttribute('aria-checked', 'true')
+  expect(dark).toHaveAttribute('aria-checked', 'false')
+  await user.click(dark)
   await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
   expect(
     screen.queryByRole('button', { name: 'Open theme settings' })

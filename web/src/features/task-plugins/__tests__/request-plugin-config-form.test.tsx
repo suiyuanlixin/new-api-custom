@@ -299,9 +299,12 @@ test('rules are edited one row each and saved in the order shown', async () => {
   fireEvent.change(within(second).getByRole('textbox', { name: 'Rule ID' }), {
     target: { value: 'b' },
   })
-  await user.click(
-    within(dialog).getByRole('button', { name: 'Move Rule 2 up' })
+  const moveUp = within(second).getByRole('button', { name: 'Move Rule 2 up' })
+  expect(moveUp.parentElement).toHaveClass('gap-1')
+  expect(moveUp.parentElement).toContainElement(
+    within(second).getByRole('button', { name: 'Delete Rule 2' })
   )
+  await user.click(moveUp)
   expect(
     within(dialog).getByRole('button', { name: 'Add Rule' })
   ).toBeDisabled()

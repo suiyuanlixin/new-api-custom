@@ -183,9 +183,7 @@ export function ChannelPriorityModeToggle(props: {
   return (
     <ButtonGroup aria-label={t('Drag mode')} className='shrink-0'>
       <Tooltip>
-        <TooltipTrigger
-          render={<span className='inline-flex [&>button]:rounded-r-none' />}
-        >
+        <TooltipTrigger render={<span className='inline-flex' />}>
           <Button
             type='button'
             variant='outline'

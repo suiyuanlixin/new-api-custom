@@ -20,7 +20,44 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
+import { Button } from '../button'
+import { ButtonGroup } from '../button-group'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs'
+import { ToggleGroup, ToggleGroupItem } from '../toggle-group'
+
+it('separates adjacent choices in horizontal and vertical controls', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <Tabs defaultValue='cards'>
+        <TabsList>
+          <TabsTrigger value='cards'>Cards</TabsTrigger>
+          <TabsTrigger value='table'>Table</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <ToggleGroup aria-label='View' defaultValue={['cards']}>
+        <ToggleGroupItem value='cards'>Cards</ToggleGroupItem>
+        <ToggleGroupItem value='table'>Table</ToggleGroupItem>
+      </ToggleGroup>
+      <ButtonGroup aria-label='Sort' orientation='vertical'>
+        <Button aria-pressed>Ascending</Button>
+        <Button>Descending</Button>
+      </ButtonGroup>
+    </>
+  )
+  expect(screen.getByRole('tablist')).toHaveClass('gap-1')
+  expect(screen.getByRole('group', { name: 'View' })).toHaveAttribute(
+    'data-spacing',
+    '1'
+  )
+  const sort = screen.getByRole('group', { name: 'Sort' })
+  expect(sort).toHaveClass('gap-1', 'flex-col')
+  await user.hover(screen.getByRole('tab', { name: 'Table' }))
+  expect(screen.getByRole('tab', { name: 'Cards' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+})
 
 it('keeps page navigation on a wrapping panel and switches sections by keyboard', async () => {
   const user = userEvent.setup()
