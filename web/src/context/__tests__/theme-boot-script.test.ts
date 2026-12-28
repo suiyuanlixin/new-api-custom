@@ -47,15 +47,35 @@ function mockSystemDarkMode(dark: boolean) {
 
 beforeEach(() => {
   localStorage.clear()
+  const meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  document.head.appendChild(meta)
 })
 
 afterEach(() => {
+  document.querySelector('meta[name="theme-color"]')?.remove()
   vi.restoreAllMocks()
   localStorage.clear()
   document.documentElement.classList.remove('light', 'dark')
 })
 
 describe('index.html theme boot script', () => {
+  it.each([
+    ['light', false, '#e8edfc'],
+    ['dark', false, '#121629'],
+    ['system', true, '#121629'],
+  ] as const)(
+    'uses the %s canvas color on the browser toolbar before mount',
+    (theme, dark, background) => {
+      mockSystemDarkMode(dark)
+      localStorage.setItem(THEME_STORAGE_KEYS.mode, theme)
+      runBootScript()
+      expect(
+        document.querySelector('meta[name="theme-color"]')
+      ).toHaveAttribute('content', background)
+    }
+  )
+
   it('applies the saved dark preference to html before React mounts', () => {
     mockSystemDarkMode(false)
     localStorage.setItem(THEME_STORAGE_KEYS.mode, 'dark')

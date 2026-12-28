@@ -405,6 +405,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 [data-theme-preset] {
   --tone-blue: color-mix(in oklch, var(--chart-1) 16%, var(--card));
+  --tone-sky: color-mix(in oklch, var(--chart-2) 15%, var(--card));
   --tone-green: color-mix(in oklch, var(--success) 15%, var(--card));
   --tone-violet: color-mix(in oklch, var(--chart-3) 16%, var(--card));
   --tone-orange: color-mix(in oklch, var(--warning) 15%, var(--card));
@@ -430,6 +431,9 @@ For commercial licensing, please contact support@quantumnous.com
 [data-theme-preset]:not([data-theme-preset='default']):not(
     [data-theme-preset='anthropic']
   ):not([data-theme-preset='simple-large']) {
+  /* Preserve the neutral canvas used to mix the existing presets. */
+  --background: #e6edf4;
+  --foreground: #263238;
   --card: color-mix(in oklch, var(--primary) 3%, var(--background));
   --popover: color-mix(in oklch, var(--primary) 5%, var(--background));
   --muted: color-mix(in oklch, var(--primary) 7%, var(--background));
@@ -455,6 +459,8 @@ For commercial licensing, please contact support@quantumnous.com
   [data-theme-preset]:not([data-theme-preset='default']):not(
     [data-theme-preset='anthropic']
   ):not([data-theme-preset='simple-large']) {
+  --background: #141c24;
+  --foreground: #eceff1;
   --card: color-mix(in oklch, var(--primary) 8%, var(--background));
   --popover: color-mix(in oklch, var(--primary) 12%, var(--background));
   --muted: color-mix(in oklch, var(--primary) 12%, var(--background));

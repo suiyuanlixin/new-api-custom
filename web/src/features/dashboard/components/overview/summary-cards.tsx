@@ -247,7 +247,7 @@ export function SummaryCards() {
             className={cn(
               'rounded-tile min-w-0 p-3 @2xl/content:p-4',
               it.tone === 'accent-1' && 'bg-tone-blue',
-              it.tone === 'accent-2' && 'bg-tone-green',
+              it.tone === 'accent-2' && 'bg-tone-sky',
               it.tone === 'accent-3' && 'bg-tone-violet'
             )}
           >

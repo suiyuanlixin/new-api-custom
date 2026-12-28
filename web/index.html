@@ -13,7 +13,7 @@
       content="Unified AI API gateway and admin dashboard."
     />
 
-    <meta name="theme-color" content="#fff" />
+    <meta name="theme-color" content="#e8edfc" />
     <!-- Resolve the theme before first paint so the page never flashes light
          and one-shot detectors (e.g. Dark Reader) see the real theme.
          Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
@@ -29,6 +29,8 @@
             : 'light'
         }
         document.documentElement.classList.add(theme)
+        var toolbar = document.querySelector('meta[name="theme-color"]')
+        if (toolbar) toolbar.content = theme === 'dark' ? '#121629' : '#e8edfc'
       })()
     </script>
     <!--umami-->

@@ -128,6 +128,12 @@ describe('overview summary', () => {
   it('identifies both daily trends separately from the hourly usage card', async () => {
     await renderOverview()
     expect(await screen.findAllByText('Last 7 days')).toHaveLength(2)
+    expect(
+      screen.getByText('Historical Usage').closest('.rounded-tile')
+    ).toHaveClass('bg-tone-sky')
+    expect(
+      screen.getByText('Request Count').closest('.rounded-tile')
+    ).toHaveClass('bg-tone-violet')
     const chart = screen.getByText('Hourly trend').closest('.rounded-tile')
     const curve = chart?.querySelector(
       'path[vector-effect="non-scaling-stroke"]'

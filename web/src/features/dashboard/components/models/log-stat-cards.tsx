@@ -54,7 +54,7 @@ const statTileByIconTone: Partial<Record<IconBadgeTone, string>> = {
   info: 'bg-tone-blue',
   success: 'bg-tone-green',
   warning: 'bg-tone-orange',
-  'chart-2': 'bg-tone-green',
+  'chart-2': 'bg-tone-sky',
   'chart-3': 'bg-tone-violet',
   'chart-4': 'bg-tone-orange',
   'chart-5': 'bg-tone-red',
