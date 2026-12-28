@@ -33,27 +33,27 @@ const alertConfig = {
   note: {
     label: 'Note',
     className: 'bg-tone-blue text-foreground',
-    markerClassName: 'text-blue-600 dark:text-blue-300',
+    markerClassName: 'text-info',
   },
   tip: {
     label: 'Tip',
     className: 'bg-tone-green text-foreground',
-    markerClassName: 'text-emerald-600 dark:text-emerald-300',
+    markerClassName: 'text-success',
   },
   important: {
     label: 'Important',
     className: 'bg-tone-violet text-foreground',
-    markerClassName: 'text-violet-600 dark:text-violet-300',
+    markerClassName: 'text-label-violet',
   },
   warning: {
     label: 'Warning',
     className: 'bg-tone-orange text-foreground',
-    markerClassName: 'text-amber-600 dark:text-amber-300',
+    markerClassName: 'text-warning',
   },
   caution: {
     label: 'Caution',
     className: 'bg-tone-red text-foreground',
-    markerClassName: 'text-red-600 dark:text-red-300',
+    markerClassName: 'text-destructive',
   },
 } satisfies Record<AlertKind, AlertConfig>
 

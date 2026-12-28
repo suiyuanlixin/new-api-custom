@@ -16,8 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { dataScheme as vchartDefaultDataScheme } from '@visactor/vchart/esm/theme/color-scheme/builtin/default'
-
 import { MAX_CHART_TREND_POINTS } from '@/features/dashboard/constants'
 import type {
   ChartRank,
@@ -25,6 +23,7 @@ import type {
   ProcessedChartData,
   ProcessedUserChartData,
 } from '@/features/dashboard/types'
+import { CHART_COLORS } from '@/lib/colors'
 import { formatQuotaWithCurrency, getCurrencyDisplay } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { formatNumber } from '@/lib/format'
@@ -52,17 +51,6 @@ interface ChartOptions {
 
 type Metric = { count: number; quota: number }
 type ChartSeries = { label: string; value: number; aggregate?: boolean }
-
-export function getDashboardChartColors(domainLength: number): string[] {
-  const scheme =
-    vchartDefaultDataScheme.find(
-      (item) => !item.maxDomainLength || domainLength <= item.maxDomainLength
-    ) ?? vchartDefaultDataScheme.at(-1)
-
-  return (scheme?.scheme ?? []).filter(
-    (color): color is string => typeof color === 'string'
-  )
-}
 
 export function formatChartQuota(
   value: number,
@@ -325,9 +313,7 @@ export function processChartData(
   let otherLabel = other
   while (totals.has(otherLabel)) otherLabel += ' (\u2026)'
   const domain = [...models, otherLabel]
-  const palette = options.palette?.length
-    ? options.palette
-    : getDashboardChartColors(domain.length)
+  const palette = options.palette?.length ? options.palette : CHART_COLORS
   const modelColor = { type: 'ordinal', domain, range: palette }
   const colors = new Map(
     domain.map((name, i) => [name, palette[i % palette.length]])
@@ -488,9 +474,7 @@ export function processUserChartData(
     'username',
     options.startTimestamp
   )
-  const palette = options.palette?.length
-    ? options.palette
-    : getDashboardChartColors(limit)
+  const palette = options.palette?.length ? options.palette : CHART_COLORS
   const ranking = rankedSeries(totals, 'quota', limit).map((row, i) => ({
     ...row,
     color: palette[i % palette.length],

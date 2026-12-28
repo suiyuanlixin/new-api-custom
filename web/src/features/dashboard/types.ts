@@ -118,9 +118,7 @@ export interface DashboardFlowLink {
   sourceLabel: string
   targetLabel: string
   color: string
-  linkColor: string
   linkAlpha: number
-  hoverColor: string
   colorKey: string
   share: number
   highlighted?: boolean

@@ -17,18 +17,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PerformanceOverview } from '@/features/dashboard/components/models/performance-overview'
 import { PerformanceHealthPanel } from '@/features/dashboard/components/overview/performance-health-panel'
+import { ThroughputBarChart } from '@/features/pricing/components/model-details-charts'
 import { ModelDetailsPerformance } from '@/features/pricing/components/model-details-performance'
 import { UptimeSparkline } from '@/features/pricing/components/model-details-uptime-sparkline'
 
 const chart = vi.hoisted(() =>
   vi.fn(
     (_props: {
-      spec: { data: { id: string; values: Record<string, unknown>[] }[] }
+      spec: {
+        data: { id: string; values: Record<string, unknown>[] }[]
+        point?: {
+          style: {
+            fill: (point: { uptime: number }) => string
+            fillOpacity: (point: { uptime: number }) => number
+          }
+        }
+      }
     }) => null
   )
 )
@@ -40,11 +49,16 @@ vi.mock('@visactor/vchart', () => ({
 let client: QueryClient
 beforeEach(() => {
   chart.mockClear()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
 })
-afterEach(() => client.clear())
+afterEach(() => {
+  cleanup()
+  client.clear()
+  vi.restoreAllMocks()
+})
 
 const summary = { success_rate: 99.01, avg_latency_ms: 1009, avg_tps: 5 }
 const windowStart = 1789387200
@@ -160,6 +174,52 @@ describe('server performance summaries', () => {
     const uptimeValues = uptime?.data[0].values.map((value) => value.uptime)
     expect(uptimeValues).toContain(99.01)
     expect(uptimeValues).not.toContain(50)
+  })
+
+  it('uses the current theme for chart marks and grades availability points', async () => {
+    const colors: Record<string, string> = {
+      'var(--card)': '#202a32',
+      'var(--chart-1)': '#93bdee',
+      'var(--chart-2)': '#78a7b9',
+      'var(--chart-3)': '#a7a1bd',
+      'var(--success)': '#8cbead',
+      'var(--warning)': '#eac595',
+      'var(--destructive)': '#d8a1aa',
+      'var(--muted-foreground)': '#a3b8ce',
+    }
+    // jsdom cannot resolve the CSS custom properties used by canvas charts.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (node) =>
+        ({
+          color: colors[(node as HTMLElement).style.color],
+        }) as CSSStyleDeclaration
+    )
+    renderModelDetails()
+    render(<ThroughputBarChart rows={[{ group: 'a', throughput_tps: 5 }]} />)
+
+    const specFor = (id: string) =>
+      chart.mock.calls.find(([props]) => props.spec.data[0].id === id)?.[0].spec
+    await waitFor(() => {
+      expect(specFor('latency')).toMatchObject({
+        color: expect.arrayContaining(['#93bdee', '#78a7b9']),
+        point: { style: { stroke: '#202a32' } },
+      })
+      expect(specFor('tput')).toMatchObject({
+        bar: { style: { fill: '#a7a1bd' } },
+      })
+      expect(specFor('uptime')).toMatchObject({
+        line: { style: { stroke: '#78a7b9' } },
+        point: { style: { stroke: '#202a32' } },
+      })
+    })
+    const style = specFor('uptime')?.point?.style
+    expect(style?.fill({ uptime: 100 })).toBe('#8cbead')
+    expect(style?.fillOpacity({ uptime: 100 })).toBe(1)
+    expect(style?.fill({ uptime: 90 })).toBe('#8cbead')
+    expect(style?.fillOpacity({ uptime: 90 })).toBe(0.8)
+    expect(style?.fill({ uptime: 70 })).toBe('#eac595')
+    expect(style?.fill({ uptime: 69 })).toBe('#d8a1aa')
+    expect(style?.fill({ uptime: Number.NaN })).toBe('#a3b8ce')
   })
 
   it('shows each group success rate in its own sparkline label', () => {

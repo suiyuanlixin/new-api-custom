@@ -60,10 +60,19 @@ afterEach(() => {
 })
 
 describe('index.html theme boot script', () => {
+  it('defaults the browser toolbar to the light canvas before scripts run', () => {
+    const page = new DOMParser().parseFromString(html, 'text/html')
+
+    const toolbar = page.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    )
+    expect(toolbar?.content).toBe('#eff5fb')
+  })
+
   it.each([
-    ['light', false, '#e8edfc'],
-    ['dark', false, '#121629'],
-    ['system', true, '#121629'],
+    ['light', false, '#eff5fb'],
+    ['dark', false, '#191f28'],
+    ['system', true, '#191f28'],
   ] as const)(
     'uses the %s canvas color on the browser toolbar before mount',
     (theme, dark, background) => {

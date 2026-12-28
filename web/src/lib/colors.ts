@@ -62,30 +62,60 @@ export function getBgColorClass(color?: string): string {
   )
 }
 
-/**
- * Chart color palette - Modern gradient colors compatible with light/dark themes
- * Uses HSL format for better theme adaptation
- */
+// The first five entries mirror the default CSS chart tokens until the
+// active preset resolves. The rest distinguish larger data sets.
 export const CHART_COLORS = [
-  'hsl(217, 91%, 60%)', // blue
-  'hsl(142, 76%, 36%)', // green
-  'hsl(38, 92%, 50%)', // amber
-  'hsl(258, 90%, 66%)', // violet
-  'hsl(330, 81%, 60%)', // pink
-  'hsl(189, 94%, 43%)', // cyan
-  'hsl(25, 95%, 53%)', // orange
-  'hsl(239, 84%, 67%)', // indigo
-  'hsl(173, 80%, 40%)', // teal
-  'hsl(271, 91%, 65%)', // purple
-  'hsl(199, 89%, 48%)', // sky
-  'hsl(280, 65%, 60%)', // fuchsia
+  '#46668f',
+  '#487b8b',
+  '#84779b',
+  '#a07955',
+  '#a16679',
+  '#718466',
+  '#678ba6',
+  '#ae7763',
+  '#907fa1',
+  '#978448',
+  '#4b7275',
+  '#935e70',
+  '#657998',
+  '#96775e',
+  '#628e80',
+  '#7a6788',
+  '#a87f59',
+  '#7b895c',
+  '#697d85',
+  '#8f635a',
 ] as const
 
-/**
- * Get a chart color by index (cycles through the palette)
- */
-export function getChartColor(index: number): string {
-  return CHART_COLORS[index % CHART_COLORS.length]
+export const DARK_CHART_COLORS = [
+  '#a1bbda',
+  '#8cb7c2',
+  '#aca6c0',
+  '#c0a381',
+  '#c59ba7',
+  '#94b48a',
+  '#779fb9',
+  '#cd988a',
+  '#988db1',
+  '#c5b57b',
+  '#73a8a5',
+  '#b78496',
+  '#859dbe',
+  '#bb9270',
+  '#93bcab',
+  '#b597b5',
+  '#d1b599',
+  '#a8b282',
+  '#94a5b1',
+  '#bd8275',
+] as const
+
+export function getChartColor(
+  index: number,
+  palette?: readonly string[]
+): string {
+  const colors = palette?.length ? palette : CHART_COLORS
+  return colors[index % colors.length] ?? CHART_COLORS[0]
 }
 
 /**

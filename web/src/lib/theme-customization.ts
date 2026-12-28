@@ -27,7 +27,7 @@ export const THEME_PRESETS = [
   {
     value: 'default',
     name: 'Default',
-    swatches: ['#4058be', '#c6aaff'],
+    swatches: ['#46668f', '#aca6c0'],
   },
   {
     // Inspired by Anthropic's official brand language: warm cream canvas

@@ -18,49 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo } from 'react'
 
-import { getDashboardChartColors } from '@/features/dashboard/lib/charts'
+import { CHART_COLORS, DARK_CHART_COLORS } from '@/lib/colors'
 import { useThemeColor } from '@/lib/theme-color'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
-
-// The presets define five colors. Keep extended series legible on both
-// surfaces without falling back to the chart library's neon colors.
-const EXTENDED_PALETTE = {
-  light: [
-    '#62865a',
-    '#568db0',
-    '#ce846d',
-    '#8d77aa',
-    '#ab963e',
-    '#377276',
-    '#9c6176',
-    '#647598',
-    '#a47b58',
-    '#579e8d',
-    '#80659a',
-    '#c99052',
-    '#73894b',
-    '#697c85',
-    '#965e51',
-  ],
-  dark: [
-    '#9acc91',
-    '#6faace',
-    '#efa393',
-    '#9f8ed0',
-    '#dec974',
-    '#58abae',
-    '#c8859e',
-    '#869fcc',
-    '#c9986b',
-    '#95cfba',
-    '#c599cd',
-    '#f2c691',
-    '#b0bf7b',
-    '#96a7b7',
-    '#d68775',
-  ],
-}
 
 export function useDashboardChartTheme() {
   const theme = useChartTheme()
@@ -75,11 +36,9 @@ export function useDashboardChartTheme() {
   // Preserve distinct colors for larger series beyond the five theme slots.
   const palette = useMemo(() => {
     const tokens = [first, second, third, fourth, fifth]
-    const fallback = getDashboardChartColors(5)
-    return [
-      ...tokens.map((token, index) => token ?? fallback[index]),
-      ...EXTENDED_PALETTE[theme.resolvedTheme === 'dark' ? 'dark' : 'light'],
-    ]
+    const colors =
+      theme.resolvedTheme === 'dark' ? DARK_CHART_COLORS : CHART_COLORS
+    return colors.map((color, index) => tokens[index] ?? color)
   }, [first, second, third, fourth, fifth, theme.resolvedTheme])
 
   return { ...theme, palette, chartRadius, textColor }

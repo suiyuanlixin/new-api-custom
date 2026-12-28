@@ -714,7 +714,10 @@ describe('dashboard flow data', () => {
     expect(values.nodes.length).toBe(6)
     expect(values.links.length).toBe(5)
     expect(aliceNode.name).toBe('alice')
-    expect(userNodeLink.linkColor).toMatch(/^rgba\(/)
+    expect(flowSpec.link.style.fill(userNodeLink)).toBe(aliceNode.color)
+    const opacity = flowSpec.link.style.fillOpacity(userNodeLink)
+    expect(opacity).toBeGreaterThan(0)
+    expect(opacity).toBeLessThan(flowSpec.link.state.hover.fillOpacity)
 
     const tooltipRows = flowSpec.tooltip.mark.content
     expect(
@@ -792,8 +795,15 @@ describe('dashboard flow data', () => {
     expect(dimmedLink.dimmed).toBe(true)
     expect(nodeOpacity(aliceNode)).toBe(1)
     expect(nodeOpacity(bobNode)).toBe(0.18)
-    expect(linkOpacity(highlightedLink)).toBe(0.86)
-    expect(linkOpacity(dimmedLink)).toBe(0.08)
+    expect(flowSpec.link.style.fill(highlightedLink)).toBe(aliceNode.color)
+    expect(flowSpec.link.style.fill(dimmedLink)).toBe(bobNode.color)
+    expect(linkOpacity(highlightedLink)).toBeGreaterThan(
+      linkOpacity(dimmedLink)
+    )
+    // The darkest light-mode and lightest dark-mode series both run under labels.
+    expect(linkOpacity(highlightedLink)).toBeLessThanOrEqual(0.4)
+    expect(flowSpec.link.state.hover.fillOpacity).toBeLessThanOrEqual(0.4)
+    expect(flowSpec.link.state.selected.fillOpacity).toBeLessThanOrEqual(0.4)
     expect(highlightedLink.zIndex > dimmedLink.zIndex).toBe(true)
   })
 })

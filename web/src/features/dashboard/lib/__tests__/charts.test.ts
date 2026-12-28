@@ -20,6 +20,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
+import { CHART_COLORS } from '@/lib/colors'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 import type { TimeGranularity } from '@/lib/time'
@@ -111,6 +112,15 @@ function unorderedUsage(start: string, interval: number): QuotaDataItem[] {
     rows[3],
   ]
 }
+
+test('uses the shared chart palette when theme colors are unavailable', () => {
+  const data = unorderedUsage('2025-12-27T12:00:00', 86400)
+  const model = processChartData(data, 'day', undefined, { palette: [] })
+  const user = processUserChartData(data, 'day')
+
+  expect(model.spec_line.color.range).toEqual(CHART_COLORS)
+  expect(user.ranking[0].color).toBe(model.spec_line.color.range[0])
+})
 
 test('uses the same series colors for model, quota and user charts', () => {
   const data = unorderedUsage('2025-12-27T12:00:00', 86400)

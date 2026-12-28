@@ -32,9 +32,8 @@ import type {
   FlowSummary,
   ProcessedFlowData,
 } from '@/features/dashboard/types'
+import { getChartColor } from '@/lib/colors'
 import { chartTooltipStyle } from '@/lib/vchart'
-
-import { getDashboardChartColors } from './charts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type VChartSpec = Record<string, any>
@@ -99,7 +98,10 @@ const DEFAULT_FLOW_SANKEY_LABELS: FlowSankeyLabels = {
   share: 'Share',
 }
 
-const DEFAULT_FLOW_CHART_COLOR = '#1664FF'
+// Links run behind labels. Dim unrelated paths to emphasize a selection
+// without making even the lightest series wash out the text in dark mode.
+const FLOW_LINK_OPACITY = 0.24
+const FLOW_ACTIVE_LINK_OPACITY = 0.4
 
 // Fallback when the caller does not pass the theme's text color.
 const DEFAULT_FLOW_LABEL_COLOR = '#475569'
@@ -280,51 +282,14 @@ function flowPathForStages(
   return stages.map((stage) => NODE_BUILDERS[stage](row, ctx))
 }
 
-function colorAt(index: number, palette?: readonly string[]): string {
-  const colors =
-    palette && palette.length > 0 ? palette : getDashboardChartColors(index + 1)
-  if (colors.length === 0) return DEFAULT_FLOW_CHART_COLOR
-  return colors[index % colors.length] ?? DEFAULT_FLOW_CHART_COLOR
-}
-
-function colorPalette(
-  colorCount: number,
-  palette?: readonly string[]
-): readonly string[] {
-  if (palette && palette.length > 0) return palette
-  const colors = getDashboardChartColors(colorCount)
-  return colors.length > 0 ? colors : [DEFAULT_FLOW_CHART_COLOR]
-}
-
-function alphaColor(
-  color: string,
-  alpha: number
-): { color: string; alpha: number } {
-  const normalized = color.trim()
-  const hex = normalized.startsWith('#') ? normalized.slice(1) : normalized
-  if (!/^[0-9a-f]{6}$/i.test(hex)) {
-    return { color: normalized, alpha }
-  }
-
-  const value = Number.parseInt(hex, 16)
-  const red = (value >> 16) & 255
-  const green = (value >> 8) & 255
-  const blue = value & 255
-  return {
-    color: `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(2)})`,
-    alpha: 1,
-  }
-}
-
 function stableColorMap(
   keys: string[],
   palette?: readonly string[]
 ): Map<string, string> {
   const map = new Map<string, string>()
   const uniqueKeys = [...new Set(keys)]
-  const colors = colorPalette(uniqueKeys.length, palette)
   uniqueKeys.forEach((key, index) => {
-    map.set(key, colorAt(index, colors))
+    map.set(key, getChartColor(index, palette))
   })
   return map
 }
@@ -459,9 +424,7 @@ function addLink(
     sourceLabel: source.label,
     targetLabel: target.label,
     color,
-    linkColor: color,
     linkAlpha: 1,
-    hoverColor: color,
     colorKey,
     share: 0,
   }
@@ -472,7 +435,7 @@ function addLink(
   map.set(key, previous)
 }
 
-function assignLinkDisplayColors(links: DashboardFlowLink[]): void {
+function assignLinkOpacities(links: DashboardFlowLink[]): void {
   const linksBySource = new Map<string, DashboardFlowLink[]>()
   for (const link of links) {
     const sourceLinks = linksBySource.get(link.source) ?? []
@@ -487,12 +450,12 @@ function assignLinkDisplayColors(links: DashboardFlowLink[]): void {
     )
     const denominator = Math.max(sortedLinks.length - 1, 1)
     sortedLinks.forEach((link, index) => {
-      const alpha =
-        sortedLinks.length === 1 ? 0.34 : 0.24 + (index / denominator) * 0.2
-      const displayColor = alphaColor(link.color, alpha)
-      link.linkColor = displayColor.color
-      link.linkAlpha = displayColor.alpha
-      link.hoverColor = link.color
+      // Keep opacity separate from the color so selection replaces it once
+      // for both theme-provided RGBA values and hex palette entries.
+      link.linkAlpha =
+        sortedLinks.length === 1
+          ? FLOW_LINK_OPACITY
+          : 0.18 + (index / denominator) * 0.12
     })
   }
 }
@@ -783,7 +746,7 @@ function buildFlowGraph(
     const { path, metrics } = prepared
     const root = path[0]
     if (!root) continue
-    const color = colors.get(root.id) ?? colorAt(0, palette)
+    const color = colors.get(root.id) ?? getChartColor(0, palette)
 
     for (const node of path) {
       addNode(nodes, node, metrics, metric, color, root.id)
@@ -824,7 +787,7 @@ function buildFlowGraph(
   for (const link of flowLinks) {
     link.share = total > 0 ? link.value / total : 0
   }
-  assignLinkDisplayColors(flowLinks)
+  assignLinkOpacities(flowLinks)
 
   return {
     nodes: [...nodes.values()].sort(byValueThenLabel),
@@ -864,7 +827,7 @@ function buildUserFilterOptions(
     const current = users.get(user.id) ?? {
       label: user.label,
       value: 0,
-      color: colors.get(user.id) ?? colorAt(0, palette),
+      color: colors.get(user.id) ?? getChartColor(0, palette),
     }
     current.value += value
     users.set(user.id, current)
@@ -937,7 +900,7 @@ function buildNodeFilterOptions(
         label: rank.node.label,
         valueLabel: formatNumber(rank.value),
         valueRaw: rank.value,
-        color: colors.get(rank.node.id) ?? colorAt(0, palette),
+        color: colors.get(rank.node.id) ?? getChartColor(0, palette),
       })
     }
   }
@@ -1128,6 +1091,8 @@ export function buildFlowSankeySpec(
   radius = 10
 ): VChartSpec {
   const labelColor = textColor ?? DEFAULT_FLOW_LABEL_COLOR
+  const fill = (datum: Record<string, unknown>) =>
+    String(sankeyDatumValue(datum, 'color') ?? getChartColor(0))
   return {
     type: 'sankey',
     data: [
@@ -1171,9 +1136,7 @@ export function buildFlowSankeySpec(
                   quota: link.quota,
                   tokens: link.tokens,
                   color: link.color,
-                  linkColor: link.linkColor,
                   linkAlpha: link.linkAlpha,
-                  hoverColor: link.hoverColor,
                   colorKey: link.colorKey,
                   share: link.share,
                   highlighted: link.highlighted,
@@ -1226,8 +1189,7 @@ export function buildFlowSankeySpec(
     node: {
       interactive: true,
       style: {
-        fill: (datum: Record<string, unknown>) =>
-          String(sankeyDatumValue(datum, 'color') ?? colorAt(0)),
+        fill,
         fillOpacity: (datum: Record<string, unknown>) => {
           if (sankeyDatumFlag(datum, 'dimmed')) return 0.18
           if (sankeyDatumFlag(datum, 'highlighted')) return 1
@@ -1255,16 +1217,16 @@ export function buildFlowSankeySpec(
     link: {
       interactive: true,
       style: {
-        fill: (datum: Record<string, unknown>) =>
-          String(
-            sankeyDatumValue(datum, 'linkColor') ??
-              sankeyDatumValue(datum, 'color') ??
-              colorAt(0)
-          ),
+        fill,
         fillOpacity: (datum: Record<string, unknown>) => {
-          if (sankeyDatumFlag(datum, 'dimmed')) return 0.08
-          if (sankeyDatumFlag(datum, 'highlighted')) return 0.86
-          return numberValue(sankeyDatumValue(datum, 'linkAlpha')) || 1
+          if (sankeyDatumFlag(datum, 'dimmed')) return 0.06
+          if (sankeyDatumFlag(datum, 'highlighted')) {
+            return FLOW_ACTIVE_LINK_OPACITY
+          }
+          return (
+            numberValue(sankeyDatumValue(datum, 'linkAlpha')) ||
+            FLOW_LINK_OPACITY
+          )
         },
         cursor: 'pointer',
         pickMode: 'accurate',
@@ -1277,22 +1239,12 @@ export function buildFlowSankeySpec(
       },
       state: {
         hover: {
-          fill: (datum: Record<string, unknown>) =>
-            String(
-              sankeyDatumValue(datum, 'hoverColor') ??
-                sankeyDatumValue(datum, 'color') ??
-                colorAt(0)
-            ),
-          fillOpacity: 0.9,
+          fill,
+          fillOpacity: FLOW_ACTIVE_LINK_OPACITY,
         },
         selected: {
-          fill: (datum: Record<string, unknown>) =>
-            String(
-              sankeyDatumValue(datum, 'hoverColor') ??
-                sankeyDatumValue(datum, 'color') ??
-                colorAt(0)
-            ),
-          fillOpacity: 0.9,
+          fill,
+          fillOpacity: FLOW_ACTIVE_LINK_OPACITY,
         },
         blur: {
           fillOpacity: 0.22,
