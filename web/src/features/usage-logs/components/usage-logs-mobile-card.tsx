@@ -20,6 +20,7 @@ import { flexRender, type Cell, type Table } from '@tanstack/react-table'
 import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { StatusBadgeTypeContext } from '@/components/status-badge'
 import {
   Empty,
   EmptyDescription,
@@ -112,6 +113,17 @@ function CompactCell<TData>({
   )
 }
 
+function JobStatusCell<TData>(props: { cell?: Cell<TData, unknown> }) {
+  return (
+    <StatusBadgeTypeContext value='text'>
+      <CompactCell
+        cell={props.cell}
+        className='max-w-1/2 shrink-0 text-right [&_[data-slot=status-badge]]:ml-0 [&_span]:wrap-anywhere [&_span]:whitespace-normal'
+      />
+    </StatusBadgeTypeContext>
+  )
+}
+
 function SummaryField<TData>({
   label,
   cell,
@@ -131,6 +143,7 @@ function SummaryField<TData>({
     <div
       className={cn(
         'bg-secondary min-w-0 rounded-control px-2 py-1.5',
+        cell.column.id === 'submit_time' && 'col-span-2',
         className
       )}
     >
@@ -162,7 +175,7 @@ function TaskLogsCard<TData>({
     <div className='space-y-2.5'>
       <div className='flex min-w-0 items-start justify-between gap-3'>
         <CompactCell cell={taskIdCell} className='flex-1' />
-        <CompactCell cell={statusCell} className='shrink-0 text-right' />
+        <JobStatusCell cell={statusCell} />
       </div>
 
       <div className='grid grid-cols-2 gap-1.5'>
@@ -199,7 +212,7 @@ function DrawingLogsCard<TData>({
     <div className='space-y-2.5'>
       <div className='flex min-w-0 items-start justify-between gap-3'>
         <CompactCell cell={actionCell} className='flex-1' />
-        <CompactCell cell={codeCell} className='shrink-0 text-right' />
+        <JobStatusCell cell={codeCell} />
       </div>
 
       <div className='grid grid-cols-2 gap-1.5'>

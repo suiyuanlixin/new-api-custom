@@ -33,9 +33,9 @@ export function GroupMultiplierBadge(props: {
 }) {
   let colorClassName = 'bg-secondary text-secondary-foreground'
   if (props.ratio != null && props.ratio > 1) {
-    colorClassName = 'bg-warning/10 text-warning'
+    colorClassName = 'bg-tone-orange text-warning'
   } else if (props.ratio != null && props.ratio < 1) {
-    colorClassName = 'bg-info/10 text-info'
+    colorClassName = 'bg-tone-blue text-info'
   }
 
   return (

@@ -27,7 +27,8 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
 import { usageLogSchema, type UsageLog } from '../../data/schema'
-import { useCommonLogsColumns } from '../columns/common-logs-columns'
+import { useColumnsByCategory } from '../../lib/columns'
+import type { LogCategory, MidjourneyLog, TaskLog } from '../../types'
 import { UsageLogsMobileList } from '../usage-logs-mobile-card'
 import { UsageLogsProvider, useUsageLogsContext } from '../usage-logs-provider'
 
@@ -58,10 +59,12 @@ const log = usageLogSchema.parse({
 function Fixture(props: {
   admin?: boolean
   visibility?: VisibilityState
-  logs?: UsageLog[]
+  category?: LogCategory
+  logs?: (UsageLog | MidjourneyLog | TaskLog)[]
   loading?: boolean
 }) {
-  const columns = useCommonLogsColumns(props.admin ?? true, false)
+  const category = props.category ?? 'common'
+  const columns = useColumnsByCategory(category, props.admin ?? true, false)
   const context = useUsageLogsContext()
   const table = useReactTable({
     data: props.logs ?? [log],
@@ -76,7 +79,7 @@ function Fixture(props: {
       </button>
       <UsageLogsMobileList
         table={table}
-        logCategory='common'
+        logCategory={category}
         isLoading={props.loading}
       />
     </>
@@ -96,6 +99,66 @@ function renderLogs(props: Parameters<typeof Fixture>[0] = {}) {
     </QueryClientProvider>
   )
 }
+
+const jobLogs = [
+  {
+    category: 'task',
+    label: 'In Progress',
+    row: {
+      id: 1,
+      user_id: 2,
+      channel_id: 3,
+      platform: 'kling',
+      task_id: longName,
+      action: 'GENERATE',
+      group: 'default',
+      quota: 0,
+      status: 'IN_PROGRESS',
+      submit_time: 1788840000,
+    },
+  },
+  {
+    category: 'drawing',
+    label: 'Submitted',
+    row: {
+      id: 2,
+      user_id: 2,
+      channel_id: 3,
+      code: 1,
+      mj_id: longName,
+      action: 'IMAGINE',
+      status: 'SUBMITTED',
+      progress: '0%',
+      prompt: '',
+      submit_time: 1788840000000,
+    },
+  },
+] as const
+
+it.each(jobLogs)(
+  'keeps the $category status readable beside a long mobile title',
+  ({ category, label, row }) => {
+    renderLogs({ category, logs: [row] })
+    const badge = screen.getByText(label).closest('[data-slot=status-badge]')
+    expect(badge).not.toHaveClass('h-5')
+    expect(badge?.parentElement).toHaveClass(
+      'shrink-0',
+      '[&_[data-slot=status-badge]]:ml-0',
+      '[&_span]:whitespace-normal'
+    )
+  }
+)
+
+it.each(jobLogs)(
+  'gives the $category submission timestamp both columns on narrow cards',
+  ({ category, row }) => {
+    renderLogs({ category, logs: [row] })
+    const timestamp = screen.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    expect(timestamp.closest('.col-span-2')).toContainElement(
+      screen.getByText('Submit Time')
+    )
+  }
+)
 
 it('shows model mismatch evidence when tapping the mobile model badge', async () => {
   const user = userEvent.setup()

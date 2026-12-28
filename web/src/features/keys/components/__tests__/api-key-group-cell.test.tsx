@@ -91,11 +91,11 @@ describe('API key group table cell', () => {
   })
 
   test.each<[number, string, string]>([
-    [0.8, 'bg-info/10', 'text-info'],
+    [0.8, 'bg-tone-blue', 'text-info'],
     [1, 'bg-secondary', 'text-secondary-foreground'],
-    [3, 'bg-warning/10', 'text-warning'],
+    [3, 'bg-tone-orange', 'text-warning'],
   ])(
-    'preserves the original %s multiplier color in the compact layout',
+    'keeps a solid surface behind the %s multiplier when the row changes color',
     (ratio, background, color) => {
       const { container } = render(
         <CellHarness group='default' ratio={ratio} />
