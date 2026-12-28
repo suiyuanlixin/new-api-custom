@@ -158,7 +158,7 @@ export function UserCharts(props: UserChartsProps) {
 
   return (
     <div className='flex flex-col gap-3 md:gap-4'>
-      <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center gap-3 p-4 sm:px-5 md:gap-4'>
+      <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center gap-3 p-3 md:gap-4 md:p-4'>
         <Tabs
           value={String(selectedRange)}
           onValueChange={(value) => handleRangeChange(Number(value))}
@@ -237,7 +237,7 @@ export function UserCharts(props: UserChartsProps) {
         contentLabel={rankTitle}
         loading={isLoading}
         height={userData?.length ? 'h-auto' : 'h-[300px] sm:h-96'}
-        contentClassName='px-3 pb-3 md:px-4 md:pb-4'
+        contentClassName='px-2.5 pb-2.5 md:px-3 md:pb-3'
       >
         <RankingRows
           rows={chartData.ranking}

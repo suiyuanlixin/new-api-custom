@@ -153,7 +153,8 @@ it('keeps disabled status visible and separates channel controls, metrics and gr
   )
   expect(card?.querySelector('[data-slot=numeric-spinner]')).toHaveClass(
     'bg-secondary',
-    'rounded-control'
+    'rounded-control',
+    'in-data-[slot=data-table-card]:rounded-inset'
   )
   expect(
     card?.querySelector('[data-slot=channel-groups] [data-slot=status-badge]')

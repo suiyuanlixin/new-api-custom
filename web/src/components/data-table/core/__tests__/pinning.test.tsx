@@ -110,7 +110,9 @@ it.each([true, false])(
     expect(panel).not.toContainElement(table)
     expect(table.closest('[data-slot=table-results]')).toHaveClass(
       'bg-card',
-      'rounded-panel'
+      'rounded-panel',
+      'p-3',
+      'md:p-3.5'
     )
     expect(table.closest('[data-slot=table-container]')).toHaveClass(
       'overflow-x-auto'

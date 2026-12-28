@@ -121,7 +121,9 @@ export function ModelCharts(props: ModelChartsProps) {
       onRetry={props.onRetry}
       empty={!props.data.length}
       height={ranking && props.data.length > 0 ? 'h-auto' : 'h-[300px] sm:h-96'}
-      contentClassName='p-2 sm:p-3'
+      contentClassName={
+        ranking ? 'px-2.5 pb-2.5 md:px-3 md:pb-3' : 'p-2 sm:p-3'
+      }
       headerActions={
         <ChartTypeSelector
           label={title}

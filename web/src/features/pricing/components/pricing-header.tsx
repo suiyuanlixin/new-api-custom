@@ -78,9 +78,9 @@ export function PricingHeader(props: PricingHeaderProps) {
   }
   return (
     <header aria-busy={props.loading || undefined} className='mb-3 md:mb-4'>
-      <Card data-card-hover='false' className='rounded-hero gap-0 p-4 md:p-6'>
+      <Card data-card-hover='false' className='rounded-hero gap-0 p-3 md:p-4'>
         <div className='grid min-w-0 items-center gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-8'>
-          <div className='min-w-0 space-y-2'>
+          <div className='min-w-0 space-y-2 px-1 md:px-2'>
             <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
               {props.title ?? t('Model Square')}
             </h1>

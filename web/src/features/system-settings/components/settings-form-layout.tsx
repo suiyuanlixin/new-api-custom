@@ -46,10 +46,10 @@ type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
 }
 
 export const settingsProviderTabsClassName =
-  'bg-card rounded-panel shadow-panel grid w-full min-w-0 grid-cols-2 gap-1 p-2 group-data-horizontal/tabs:h-auto @lg/content:grid-cols-3 @3xl/content:grid-cols-6 [&>[data-slot=tabs-trigger]]:min-h-9 [&>[data-slot=tabs-trigger]]:min-w-0 [&>[data-slot=tabs-trigger]]:whitespace-normal'
+  'bg-card rounded-panel shadow-panel grid w-full min-w-0 grid-cols-2 gap-1 p-2 md:p-3 group-data-horizontal/tabs:h-auto @lg/content:grid-cols-3 @3xl/content:grid-cols-6 [&>[data-slot=tabs-trigger]]:rounded-xl [&>[data-slot=tabs-trigger]]:min-h-9 [&>[data-slot=tabs-trigger]]:min-w-0 [&>[data-slot=tabs-trigger]]:whitespace-normal'
 
 const settingsSwitchRowClassName =
-  'bg-muted rounded-tile flex min-w-0 flex-row items-center justify-between gap-4 p-3 md:p-4 in-data-[slot=settings-control-group]:bg-secondary'
+  'bg-muted rounded-tile flex min-w-0 flex-row items-center justify-between gap-4 p-3 md:p-4 in-data-[slot=settings-control-group]:bg-secondary in-data-[slot=settings-control-group]:rounded-inset'
 
 export function SettingsFormGrid(props: SettingsFormGridProps) {
   return (
@@ -165,7 +165,7 @@ export function SettingsControlGroup({
       data-slot='settings-control-group'
       data-settings-form-span='full'
       className={cn(
-        'bg-muted rounded-tile min-w-0 space-y-3 p-3 md:p-4',
+        'bg-muted rounded-tile min-w-0 space-y-3 p-2 [&_.rounded-control]:rounded-inset',
         className
       )}
       {...props}

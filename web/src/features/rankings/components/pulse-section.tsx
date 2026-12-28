@@ -96,8 +96,8 @@ function PulseCard(props: {
   children: React.ReactNode
 }) {
   return (
-    <Card className='rounded-business min-w-0 gap-3 p-4 md:gap-4 md:p-6'>
-      <header className='flex items-center gap-3'>
+    <Card className='rounded-business min-w-0 gap-3 p-2.5 pt-4 md:gap-4 md:p-3 md:pt-5'>
+      <header className='flex items-center gap-3 px-1.5 md:px-2'>
         {props.icon}
         <div className='min-w-0'>
           <h3 className='text-base font-semibold'>{props.title}</h3>

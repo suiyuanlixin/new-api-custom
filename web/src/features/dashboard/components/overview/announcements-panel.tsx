@@ -76,13 +76,14 @@ export function AnnouncementsPanel() {
           {t('Announcements')}
         </span>
       }
+      contentLabel={t('Announcements')}
       description={t('Latest platform updates and notices')}
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No announcements at this time')}
       className='h-full'
       height={loading || !list.length ? 'h-32' : 'h-auto'}
-      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
+      contentClassName='px-1.5 pb-1.5 md:px-2 md:pb-2'
     >
       <ScrollArea className='max-h-96 [&>[data-slot=scroll-area-viewport]]:max-h-[inherit]'>
         <div className='flex min-w-0 flex-col gap-2 p-1'>

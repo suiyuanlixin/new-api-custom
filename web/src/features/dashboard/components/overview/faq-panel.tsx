@@ -46,13 +46,14 @@ export function FAQPanel() {
           {t('FAQ')}
         </span>
       }
+      contentLabel={t('FAQ')}
       description={t('Answers for common access and billing questions')}
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No FAQ entries available')}
       className='h-full'
       height={loading || !list.length ? 'h-32' : 'h-auto'}
-      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
+      contentClassName='px-1.5 pb-1.5 md:px-2 md:pb-2'
     >
       <Accordion className='w-full min-w-0 gap-2 p-1'>
         {list.map((item: FAQItem, idx: number) => {

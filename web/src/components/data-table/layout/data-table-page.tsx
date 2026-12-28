@@ -339,6 +339,8 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
   const results = React.useRef<HTMLDivElement>(null)
   const paginationNode = renderPagination(props, results)
+  // A native table contributes another 6px (8px on mobile) of row spacing
+  // above the header and below the last row. Offset only the vertical inset.
   const standaloneCards =
     cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.CARD
   return (
@@ -370,7 +372,7 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
             props.fixedHeight && 'flex min-h-0 flex-1 flex-col',
             !props.fixedHeight &&
               !standaloneCards &&
-              'bg-card rounded-panel p-3 md:p-4'
+              'bg-card rounded-panel p-3 md:p-3.5 has-[[data-page-table]]:py-1 md:has-[[data-page-table]]:py-2'
           )}
         >
           {mobileNode}

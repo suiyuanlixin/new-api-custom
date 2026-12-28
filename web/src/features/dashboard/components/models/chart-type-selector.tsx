@@ -50,7 +50,7 @@ export function ChartTypeSelector<T extends string>(
           <ToggleGroupItem
             key={item.value}
             value={item.value}
-            className='text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground h-7 rounded-md text-xs aria-pressed:shadow-xs'
+            className='text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground h-7 rounded-sm text-xs aria-pressed:shadow-xs'
           >
             {Icon && <Icon aria-hidden='true' className='size-3.5' />}
             {t(item.labelKey)}

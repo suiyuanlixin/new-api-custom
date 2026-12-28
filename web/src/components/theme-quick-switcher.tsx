@@ -40,7 +40,7 @@ export function ThemeQuickSwitcher() {
         <div
           role='radiogroup'
           aria-labelledby='theme-switcher-label'
-          className='bg-muted rounded-control inline-flex w-auto items-center gap-1.5 px-1.5 py-1'
+          className='bg-muted rounded-control inline-flex w-auto items-center gap-1.5 p-1'
         >
           <Button
             variant='ghost'
@@ -50,14 +50,14 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'system'}
             onClick={() => setTheme('system')}
             className={cn(
-              'relative size-7',
+              'relative size-7 rounded-sm',
               theme === 'system' && 'text-accent-foreground'
             )}
           >
             {theme === 'system' && (
               <motion.span
                 layoutId='theme-switcher-active'
-                className='bg-accent absolute inset-0 rounded-md'
+                className='bg-accent absolute inset-0 rounded-[inherit]'
                 transition={{
                   type: 'spring',
                   stiffness: 500,
@@ -77,14 +77,14 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'light'}
             onClick={() => setTheme('light')}
             className={cn(
-              'relative size-7',
+              'relative size-7 rounded-sm',
               theme === 'light' && 'text-accent-foreground'
             )}
           >
             {theme === 'light' && (
               <motion.span
                 layoutId='theme-switcher-active'
-                className='bg-accent absolute inset-0 rounded-md'
+                className='bg-accent absolute inset-0 rounded-[inherit]'
                 transition={{
                   type: 'spring',
                   stiffness: 500,
@@ -104,14 +104,14 @@ export function ThemeQuickSwitcher() {
             aria-checked={theme === 'dark'}
             onClick={() => setTheme('dark')}
             className={cn(
-              'relative size-7',
+              'relative size-7 rounded-sm',
               theme === 'dark' && 'text-accent-foreground'
             )}
           >
             {theme === 'dark' && (
               <motion.span
                 layoutId='theme-switcher-active'
-                className='bg-accent absolute inset-0 rounded-md'
+                className='bg-accent absolute inset-0 rounded-[inherit]'
                 transition={{
                   type: 'spring',
                   stiffness: 500,

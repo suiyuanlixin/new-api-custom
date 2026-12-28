@@ -150,7 +150,7 @@ export function RechargeFormCard({
           <Skeleton className='h-6 w-32' />
           <Skeleton className='mt-2 h-4 w-48' />
         </CardHeader>
-        <CardContent className='@container/recharge flex flex-col gap-4 p-4 sm:gap-5 sm:p-5'>
+        <CardContent className='@container/recharge flex flex-col gap-4 p-2.5 sm:gap-5 md:p-3'>
           <div className='flex flex-col gap-4 sm:gap-5'>
             {/* Preset Amounts Skeleton */}
             <div className='space-y-3'>
@@ -217,7 +217,7 @@ export function RechargeFormCard({
           </Button>
         ) : null
       }
-      contentClassName='@container/recharge flex flex-col gap-4 sm:gap-5'
+      contentClassName='@container/recharge flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-2.5 md:p-3'
     >
       {/* Online Topup Section */}
       {hasAnyTopup ? (

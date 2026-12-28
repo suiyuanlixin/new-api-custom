@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+// Keep the 16px surface around a 12px option with 4px padding at every width.
 // Shared geometry for Base UI popups. The owning primitive still controls
 // the portal, collision handling and whether the popup or its list scrolls.
 export const popupSurface =
-  'bg-popover text-popover-foreground rounded-tile max-w-(--available-width) max-h-(--available-height) shadow-md outline-none'
+  'bg-popover text-popover-foreground rounded-tile max-md:rounded-xl max-w-(--available-width) max-h-(--available-height) shadow-md outline-none'
 
 export const popupAnimation =
   'origin-(--transform-origin) duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none'

@@ -220,9 +220,9 @@ export function RankingChart(props: RankingChartProps) {
   return (
     <section
       aria-label={props.title}
-      className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-4 md:gap-4 md:p-6'
+      className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-2.5 pt-4 md:gap-4 md:p-3 md:pt-5'
     >
-      <header className='flex flex-wrap items-center justify-between gap-3'>
+      <header className='flex flex-wrap items-center justify-between gap-3 px-1.5 md:px-2'>
         <div className='flex min-w-0 flex-1 items-center gap-3'>
           <IconBadge tone='primary'>
             <Icon />

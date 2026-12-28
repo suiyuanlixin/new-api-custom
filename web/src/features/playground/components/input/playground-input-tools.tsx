@@ -94,7 +94,7 @@ export function PlaygroundInputTools({
 
   return (
     <>
-      <PromptInputTools className='bg-secondary rounded-control p-1'>
+      <PromptInputTools className='bg-secondary rounded-control p-1 *:rounded-sm'>
         <Tooltip>
           <DropdownMenu>
             <TooltipTrigger

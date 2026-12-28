@@ -38,7 +38,16 @@ describe('rankings header', () => {
 
     const periods = screen.getByRole('tablist', { name: 'Period' })
     expect(heading.closest('[data-slot=card]')).toContainElement(periods)
-    expect(periods).toHaveClass('w-fit', 'max-w-full', 'flex-wrap')
+    expect(periods).toHaveClass(
+      'w-fit',
+      'max-w-full',
+      'flex-wrap',
+      'rounded-xl',
+      'p-1'
+    )
+    expect(within(periods).getByRole('tab', { selected: true })).toHaveClass(
+      'rounded-control'
+    )
     expect(periods).toHaveClass('group-data-horizontal/tabs:h-auto')
     expect(periods).not.toHaveClass('border-b')
     expect(within(periods).getAllByRole('tab')).toHaveLength(4)

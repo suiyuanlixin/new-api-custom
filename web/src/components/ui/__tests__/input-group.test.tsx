@@ -40,5 +40,6 @@ it('keeps the field readable and editable when only its accessory is disabled', 
   await userEvent.setup().type(field, 'Hello')
   expect(field).toHaveValue('Hello')
   expect(field).toHaveFocus()
+  expect(screen.getByRole('button')).toHaveClass('rounded-sm')
   expect(screen.getByRole('button')).toBeDisabled()
 })

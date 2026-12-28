@@ -46,9 +46,9 @@ const inputGroupAddonVariants = cva(
     variants: {
       align: {
         'inline-start':
-          'order-first pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem]',
+          'order-first pl-2 has-[>button]:pl-1 has-[>kbd]:ml-[-0.15rem]',
         'inline-end':
-          'order-last pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem]',
+          'order-last pr-2 has-[>button]:pr-1 has-[>kbd]:mr-[-0.15rem]',
         'block-start':
           'order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2',
         'block-end':
@@ -88,9 +88,9 @@ const inputGroupButtonVariants = cva(
   {
     variants: {
       size: {
-        xs: "h-6 gap-1 rounded-md px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+        xs: "h-6 gap-1 rounded-sm px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
         sm: '',
-        'icon-xs': 'size-6 rounded-md p-0 has-[>svg]:p-0',
+        'icon-xs': 'size-6 rounded-sm p-0 has-[>svg]:p-0',
         'icon-sm': 'size-8 p-0 has-[>svg]:p-0',
       },
     },

@@ -152,6 +152,11 @@ it('keeps narrow stats in pairs', () => {
   )
   expect(stat).toHaveClass('text-balance')
   expect(stat.parentElement).toHaveClass('rounded-tile', 'bg-muted')
+  expect(stat.parentElement?.parentElement).toHaveClass(
+    'rounded-hero',
+    'p-3.5',
+    'md:p-4'
+  )
   expect(stat.parentElement?.parentElement).not.toHaveClass('md:divide-x')
 })
 

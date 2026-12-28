@@ -45,7 +45,7 @@ function Menubar({ className, ...props }: MenubarPrimitive.Props) {
     <MenubarPrimitive
       data-slot='menubar'
       className={cn(
-        'flex h-8 items-center gap-0.5 rounded-control bg-muted p-[3px]',
+        'flex h-8 items-center gap-0.5 rounded-control bg-muted p-0.5',
         className
       )}
       {...props}
@@ -77,7 +77,7 @@ function MenubarTrigger({
     <DropdownMenuTrigger
       data-slot='menubar-trigger'
       className={cn(
-        'hover:bg-muted aria-expanded:bg-accent flex items-center rounded-control px-2 py-1 text-sm font-medium outline-hidden select-none',
+        'hover:bg-muted aria-expanded:bg-accent flex h-full items-center rounded-md px-2 py-1 text-sm font-medium outline-hidden select-none',
         className
       )}
       {...props}

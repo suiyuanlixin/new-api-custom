@@ -36,7 +36,7 @@ type PluginKindSwitchProps = {
 
 /** A segmented switch: the chosen item is raised on a muted track. */
 export const SEGMENTED_SWITCH_CLASS =
-  'bg-muted rounded-control h-8 max-w-full shrink-0 overflow-x-auto p-[3px]'
+  'bg-muted rounded-control h-8 max-w-full shrink-0 overflow-x-auto p-0.5'
 export const SEGMENTED_SWITCH_ITEM_CLASS =
   'text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground h-full gap-1.5 rounded-md px-2.5 hover:bg-secondary aria-pressed:font-semibold'
 

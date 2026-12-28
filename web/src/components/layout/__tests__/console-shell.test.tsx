@@ -589,7 +589,11 @@ it.each([390, 1280])(
     const english = screen.getByRole('menuitemradio', { name: 'English' })
     expect(english).toHaveAttribute('aria-checked', 'true')
     expect(english).toHaveClass('rounded-control', 'min-h-9')
-    expect(english.closest('[role=menu]')).toHaveClass('rounded-tile')
+    expect(english.closest('[role=menu]')).toHaveClass(
+      'rounded-tile',
+      'max-md:rounded-xl',
+      'p-1'
+    )
     expect(
       screen.getByRole('menuitemradio', { name: 'Français' })
     ).toHaveAttribute('aria-checked', 'false')

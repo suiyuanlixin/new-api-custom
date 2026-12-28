@@ -84,6 +84,11 @@ it('keeps model tabs and filters together in a responsive toolbar above the char
   expect(
     within(tools).getByRole('tab', { name: 'Model Call Analytics' })
   ).toHaveAttribute('aria-selected', 'true')
+  const tabs = within(tools).getByRole('tablist')
+  expect(tabs).toHaveClass('rounded-control', 'p-0.5')
+  expect(within(tabs).getByRole('tab', { selected: true })).toHaveClass(
+    'rounded-md'
+  )
   const filter = within(tools).getByRole('button', { name: 'Filter' })
   expect(filter).toBeEnabled()
   expect(filter).toHaveClass('h-9', '@max-xl/content:flex-1')
@@ -146,7 +151,15 @@ describe.each([
   it('retains the chart selector and panel height while loading and when empty', async () => {
     const { rerender } = render(<Chart data={[]} loading />)
     const group = screen.getByRole('group', { name: label })
-    expect(group).toHaveClass('max-w-full', 'overflow-x-auto')
+    expect(group).toHaveClass(
+      'max-w-full',
+      'overflow-x-auto',
+      'p-1',
+      'rounded-control'
+    )
+    expect(within(group).getByRole('button', { pressed: true })).toHaveClass(
+      'rounded-sm'
+    )
     const panel = screen.getByRole('region', { name: label })
     expect(panel).toHaveAttribute('aria-busy', 'true')
     expect(panel).toHaveClass('h-[300px]', 'sm:h-96')

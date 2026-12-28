@@ -72,7 +72,7 @@ export function PerformanceHealthPanel() {
         </span>
       </div>
 
-      <div className='flex flex-col gap-3 p-3 md:p-4'>
+      <div className='flex flex-col gap-3 p-2.5 md:p-3'>
         <div className='grid grid-cols-3 gap-2 md:gap-3'>
           <MetricCell
             icon={HeartPulse}

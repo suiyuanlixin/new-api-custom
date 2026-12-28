@@ -246,7 +246,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
         <div className='shrink-0 overflow-x-auto px-4 sm:px-6'>
           <TabsList
             className={cn(
-              'rounded-tile grid w-full items-stretch justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto *:rounded-control *:h-auto *:min-h-8 *:min-w-0 *:px-2 *:text-xs *:wrap-anywhere *:whitespace-normal sm:flex sm:w-fit sm:flex-wrap sm:*:flex-auto sm:*:px-3 sm:*:text-sm',
+              'rounded-xl grid w-full items-stretch justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto *:rounded-control *:h-auto *:min-h-8 *:min-w-0 *:px-2 *:text-xs *:wrap-anywhere *:whitespace-normal sm:flex sm:w-fit sm:flex-wrap sm:*:flex-auto sm:*:px-3 sm:*:text-sm',
               parts.task ? 'grid-cols-3' : 'grid-cols-2'
             )}
             aria-label={t('Plugin details')}

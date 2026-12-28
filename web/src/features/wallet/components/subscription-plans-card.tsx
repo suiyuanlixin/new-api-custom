@@ -245,7 +245,7 @@ export function SubscriptionPlansCard({
         <CardHeader className='px-4 pt-4 sm:px-5 sm:pt-5'>
           <Skeleton className='h-6 w-32' />
         </CardHeader>
-        <CardContent className='@container/plans flex flex-col gap-4 p-4 sm:p-5'>
+        <CardContent className='@container/plans flex flex-col gap-4 p-2.5 md:p-3'>
           <Skeleton className='rounded-tile h-20 w-full' />
           {plans.length > 0 && (
             <div className='grid grid-cols-1 gap-3 @lg/plans:grid-cols-2'>
@@ -270,11 +270,11 @@ export function SubscriptionPlansCard({
         icon={<Crown className='h-4 w-4' />}
         iconTone='warning'
         disableHoverEffect
-        contentClassName='@container/plans flex flex-col gap-4 sm:gap-5'
+        contentClassName='@container/plans flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-2.5 md:p-3'
       >
         {/* My subscriptions & billing preference */}
-        <div className='bg-muted rounded-tile p-3 sm:p-4'>
-          <div className='flex flex-wrap items-center justify-between gap-2.5 sm:gap-3'>
+        <div className='bg-muted rounded-tile p-2'>
+          <div className='flex flex-wrap items-center justify-between gap-2.5 px-1 pt-1 sm:gap-3 sm:px-2 sm:pt-2'>
             <div className='flex min-w-0 flex-wrap items-center gap-2'>
               <span className='text-sm font-medium'>
                 {t('My Subscriptions')}
@@ -449,7 +449,7 @@ export function SubscriptionPlansCard({
                 return (
                   <div
                     key={subscription?.id}
-                    className='bg-secondary rounded-control shrink-0 p-3 text-xs'
+                    className='bg-secondary rounded-inset shrink-0 p-3 text-xs'
                   >
                     <div className='flex flex-wrap items-center justify-between gap-2'>
                       <div className='flex min-w-0 flex-wrap items-center gap-2'>
@@ -556,52 +556,57 @@ export function SubscriptionPlansCard({
                     isPopular ? 'bg-tone-violet' : 'bg-muted'
                   )}
                 >
-                  <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
-                    <div className='mb-2 flex items-start justify-between gap-3'>
-                      <div className='min-w-0'>
-                        <h4 className='truncate font-semibold'>
-                          {plan.title || t('Subscription Plans')}
-                        </h4>
-                        {plan.subtitle && (
-                          <p className='text-muted-foreground truncate text-xs'>
-                            {plan.subtitle}
-                          </p>
+                  <CardContent className='flex h-full flex-col p-2'>
+                    <div className='flex flex-1 flex-col p-1.5 pb-0 sm:p-2 sm:pb-0'>
+                      <div className='mb-2 flex items-start justify-between gap-3'>
+                        <div className='min-w-0'>
+                          <h4 className='truncate font-semibold'>
+                            {plan.title || t('Subscription Plans')}
+                          </h4>
+                          {plan.subtitle && (
+                            <p className='text-muted-foreground truncate text-xs'>
+                              {plan.subtitle}
+                            </p>
+                          )}
+                        </div>
+                        {isPopular && (
+                          <StatusBadge
+                            variant='info'
+                            copyable={false}
+                            className='shrink-0'
+                          >
+                            <Sparkles className='h-3 w-3' />
+                            {t('Recommended')}
+                          </StatusBadge>
                         )}
                       </div>
-                      {isPopular && (
-                        <StatusBadge
-                          variant='info'
-                          copyable={false}
-                          className='shrink-0'
-                        >
-                          <Sparkles className='h-3 w-3' />
-                          {t('Recommended')}
-                        </StatusBadge>
-                      )}
-                    </div>
 
-                    <div className='py-2'>
-                      <span className='text-primary text-2xl font-bold'>
-                        ${price}
-                      </span>
-                    </div>
+                      <div className='py-2'>
+                        <span className='text-primary text-2xl font-bold'>
+                          ${price}
+                        </span>
+                      </div>
 
-                    <div className='flex-1 space-y-1.5 pb-3'>
-                      {benefits.map((label) => (
-                        <div
-                          key={label}
-                          className='text-muted-foreground flex items-center gap-2 text-xs'
-                        >
-                          <Check className='text-primary h-3 w-3 shrink-0' />
-                          <span>{label}</span>
-                        </div>
-                      ))}
+                      <div className='flex-1 space-y-1.5 pb-3'>
+                        {benefits.map((label) => (
+                          <div
+                            key={label}
+                            className='text-muted-foreground flex items-center gap-2 text-xs'
+                          >
+                            <Check className='text-primary h-3 w-3 shrink-0' />
+                            <span>{label}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-
                     {reached ? (
                       <Tooltip>
                         <TooltipTrigger render={<div />}>
-                          <Button variant='outline' className='w-full' disabled>
+                          <Button
+                            variant='outline'
+                            className='rounded-inset w-full'
+                            disabled
+                          >
                             {t('Limit Reached')}
                           </Button>
                         </TooltipTrigger>
@@ -612,7 +617,7 @@ export function SubscriptionPlansCard({
                     ) : (
                       <Button
                         variant='outline'
-                        className='w-full'
+                        className='rounded-inset w-full'
                         onClick={() => {
                           setSelectedPlan(p)
                           setPurchaseOpen(true)

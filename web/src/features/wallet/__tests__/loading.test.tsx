@@ -39,6 +39,7 @@ it('keeps all three metrics in one wallet panel while loading and after the data
   )
   const card = container.querySelector('[data-slot=card]')
   expect(card).toHaveClass('py-0', 'gap-0')
+  expect(card?.querySelector('.grid-cols-3')).toHaveClass('p-2.5', 'md:p-3')
   expect(card?.querySelector('.grid-cols-3')?.children).toHaveLength(3)
   expect(card?.querySelectorAll('.rounded-tile')).toHaveLength(3)
   rerender(<WalletStatsCard user={null} />)
@@ -191,6 +192,12 @@ it('shows placeholders only for confirmed plans while the user subscription requ
   })
   const title = await screen.findByText('Monthly plan')
   expect(title).toBeVisible()
+  const plan = title.closest('[data-slot=card]')
+  expect(plan?.querySelector('button')).toHaveClass('rounded-inset')
+  expect(plan?.closest('[data-slot=card-content]')).toHaveClass(
+    'p-2.5',
+    'md:p-3'
+  )
   expect(title.closest('[data-slot=card]')).toHaveClass(
     'rounded-tile',
     'shadow-none'

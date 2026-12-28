@@ -195,6 +195,10 @@ describe('overview setup guide', () => {
       'gap-2',
       'md:gap-3'
     )
+    expect(grid?.closest('.rounded-panel')).toHaveClass('p-2.5', 'md:p-3')
+    expect(screen.getByText('Runway').closest('.bg-secondary')).toHaveClass(
+      'rounded-inset'
+    )
     expect(grid).toContainElement(screen.getByText('Credit remaining'))
     expect(grid).toContainElement(screen.getByText('Request Count'))
     expect(screen.getByText('Runway').closest('.grid')).toHaveClass(
@@ -258,6 +262,7 @@ describe('overview setup guide', () => {
     await renderOverview()
     const route = await screen.findByText('West route')
     expect(route.closest('.rounded-tile')).toHaveClass('bg-tone-blue')
+    expect(route.closest('[role=region]')).toHaveClass('px-1.5', 'md:px-2')
     expect(
       screen.getByRole('button', { name: /Scheduled maintenance/ })
     ).toHaveClass('bg-tone-orange', 'rounded-tile')

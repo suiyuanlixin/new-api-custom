@@ -159,7 +159,7 @@ export function LogStatCards(props: LogStatCardsProps) {
   })
 
   return (
-    <div className='bg-card rounded-panel shadow-panel overflow-hidden p-3 md:p-4'>
+    <div className='bg-card rounded-panel shadow-panel overflow-hidden p-2.5 md:p-3'>
       <div className='grid min-w-0 grid-cols-2 gap-2 md:gap-3 @xl/content:grid-cols-12 @[66rem]/content:grid-cols-7'>
         {items.map((it, idx) => {
           const Icon = it.icon

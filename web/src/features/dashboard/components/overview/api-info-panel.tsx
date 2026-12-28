@@ -57,13 +57,14 @@ export function ApiInfoPanel() {
           {t('API Info')}
         </span>
       }
+      contentLabel={t('API Info')}
       description={t('Configured routes and latency checks')}
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No API routes configured')}
       className='h-full'
       height={loading || !list.length ? 'h-32' : 'h-auto'}
-      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
+      contentClassName='px-1.5 pb-1.5 md:px-2 md:pb-2'
     >
       <ScrollArea className='max-h-96 [&>[data-slot=scroll-area-viewport]]:max-h-[inherit]'>
         <div className='flex min-w-0 flex-col gap-2 p-1'>

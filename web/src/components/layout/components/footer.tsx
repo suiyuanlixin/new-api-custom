@@ -244,8 +244,8 @@ export function Footer(props: FooterProps) {
   return (
     <footer className={cn('relative z-10', props.className)}>
       <div className='mx-auto max-w-7xl px-4 py-3 md:px-6 md:py-4 xl:px-8'>
-        <div className='bg-card rounded-panel shadow-panel flex flex-col gap-5 p-4 md:gap-6 md:p-6'>
-          <div className='flex min-w-0 flex-col justify-between gap-5 md:flex-row md:gap-8'>
+        <div className='bg-card rounded-panel shadow-panel flex flex-col gap-5 p-2.5 pt-4 md:gap-6 md:p-3 md:pt-6'>
+          <div className='flex min-w-0 flex-col justify-between gap-5 px-1.5 md:flex-row md:gap-8 md:px-3'>
             {/* Brand column */}
             <div className='min-w-0 wrap-anywhere'>
               <Link to='/' className='group flex items-center gap-2.5'>

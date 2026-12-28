@@ -50,8 +50,8 @@ export function ModelsSection(props: ModelsSectionProps) {
         chart={chart}
         points={props.history.points}
       />
-      <section className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-4 md:gap-4 md:p-6'>
-        <header className='flex items-center gap-3'>
+      <section className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-2.5 pt-4 md:gap-4 md:p-3 md:pt-5'>
+        <header className='flex items-center gap-3 px-1.5 md:px-2'>
           <IconBadge tone='warning'>
             <Trophy />
           </IconBadge>

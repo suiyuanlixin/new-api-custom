@@ -30,6 +30,7 @@ const twMerge = extendTailwindMerge({
         'shell',
         'business',
         'tile',
+        'inset',
         'row',
       ],
       shadow: ['panel'],

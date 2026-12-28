@@ -61,7 +61,7 @@ export function AccountStats(props: AccountStatsProps) {
 
   return (
     <div
-      className='grid grid-cols-3 gap-2 p-3 md:gap-3 md:p-4'
+      className='grid grid-cols-3 gap-2 p-2.5 md:gap-3 md:p-3'
       aria-busy={props.loading}
     >
       {stats.map((item) => (

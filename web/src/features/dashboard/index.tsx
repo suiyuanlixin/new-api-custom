@@ -117,7 +117,7 @@ function ModelChartsFallback() {
 function PerformanceOverviewFallback() {
   return (
     <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
-      <div className='flex flex-wrap items-center gap-3 p-3 md:p-4'>
+      <div className='flex flex-wrap items-center gap-3 p-2.5 md:p-3'>
         <div className='flex items-center gap-2'>
           <Skeleton className='h-4 w-24' />
         </div>

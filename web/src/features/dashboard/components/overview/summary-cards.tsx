@@ -207,8 +207,8 @@ export function SummaryCards() {
   })
 
   return (
-    <div className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-3 overflow-hidden p-3 md:gap-4 md:p-4'>
-      <div className='flex flex-wrap items-center justify-between gap-2 px-1 pt-1'>
+    <div className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-3 overflow-hidden p-2.5 md:gap-4 md:p-3'>
+      <div className='flex flex-wrap items-center justify-between gap-2 px-1.5 pt-1.5 md:px-2 md:pt-2'>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <h3 className='text-sm font-semibold sm:text-base'>
             {t('Usage at a glance')}
@@ -268,8 +268,8 @@ export function SummaryCards() {
             />
           </StaggerItem>
         ))}
-        <StaggerItem className='bg-muted rounded-tile flex min-w-0 flex-col gap-2 p-3 sm:gap-3 @2xl/content:p-4'>
-          <div className='min-w-0'>
+        <StaggerItem className='bg-muted rounded-tile flex min-w-0 flex-col gap-2 p-2 sm:gap-3'>
+          <div className='min-w-0 px-1 pt-1 @2xl/content:px-2 @2xl/content:pt-2'>
             <StatCard
               title={t('Credit remaining')}
               value={formatQuota(remainQuota)}
@@ -281,7 +281,7 @@ export function SummaryCards() {
             />
           </div>
           <div className='mt-auto grid grid-cols-1 gap-x-2 gap-y-1.5 sm:grid-cols-2'>
-            <div className='bg-secondary rounded-control flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
+            <div className='bg-secondary rounded-inset flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
               <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
                 <Flame
                   className='size-3 shrink-0 @max-7xl/content:hidden'
@@ -298,7 +298,7 @@ export function SummaryCards() {
                 {todayUsageDisplay}
               </div>
             </div>
-            <div className='bg-secondary rounded-control flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
+            <div className='bg-secondary rounded-inset flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
               <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
                 {usageReady &&
                   (runwayDays !== null && runwayDays < 3 ? (

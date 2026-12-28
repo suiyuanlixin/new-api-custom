@@ -105,7 +105,7 @@ export function Stats(_props: StatsProps) {
   ]
 
   return (
-    <div className='rounded-hero bg-card shadow-panel grid grid-cols-2 gap-3 p-3 md:grid-cols-4 md:gap-4 md:p-4'>
+    <div className='rounded-hero bg-card shadow-panel grid grid-cols-2 gap-3 p-3.5 md:grid-cols-4 md:gap-4 md:p-4'>
       {stats.map((s) => (
         <div
           key={s.label}

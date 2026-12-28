@@ -107,7 +107,7 @@ function FilterChip(props: {
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='bg-secondary hover:bg-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-control h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold'
+      className='bg-secondary hover:bg-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-inset h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold'
       title={props.option.label}
     >
       {props.option.icon && (
@@ -134,9 +134,9 @@ function FilterSection(props: FilterSectionProps) {
   return (
     <Collapsible
       defaultOpen
-      className='bg-muted rounded-tile w-full min-w-0 px-3 py-2.5'
+      className='bg-muted rounded-tile w-full min-w-0 p-2'
     >
-      <CollapsibleTrigger className='group rounded-control focus-visible:outline-ring flex w-full items-center justify-between py-0.5 text-left focus-visible:outline-2'>
+      <CollapsibleTrigger className='group rounded-inset focus-visible:outline-ring flex w-full items-center justify-between px-1 py-1 text-left focus-visible:outline-2'>
         <span className='text-foreground text-sm font-semibold'>
           {props.title}
         </span>

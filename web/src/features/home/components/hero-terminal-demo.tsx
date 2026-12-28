@@ -176,9 +176,9 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
 
   return (
     <div className={cn('mx-auto w-full min-w-0 max-w-2xl', props.className)}>
-      <div className='bg-muted rounded-business overflow-hidden'>
+      <div className='bg-muted overflow-hidden rounded-xl'>
         {/* Tab strip */}
-        <div className='bg-muted flex items-center gap-1 overflow-x-auto px-2 py-1.5 sm:gap-1.5 sm:px-3'>
+        <div className='bg-muted flex items-center gap-1 overflow-x-auto p-1 sm:gap-1.5'>
           {API_DEMOS.map((item, index) => {
             const isActive = index === activeIndex
             return (

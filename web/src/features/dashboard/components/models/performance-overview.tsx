@@ -69,7 +69,7 @@ export function PerformanceOverview() {
 
   return (
     <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
-      <div className='flex flex-wrap items-center gap-3 p-3 md:p-4'>
+      <div className='flex flex-wrap items-center gap-3 p-2.5 md:p-3'>
         {/* Title */}
         <div className='flex items-center gap-1.5'>
           <IconBadge tone='success' size='xs'>
