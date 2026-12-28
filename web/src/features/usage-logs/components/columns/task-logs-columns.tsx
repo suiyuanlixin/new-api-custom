@@ -24,11 +24,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatTimestampToDate } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
-import { cn } from '@/lib/utils'
 
 import { taskActionMapper, taskStatusMapper } from '../../lib/mappers'
 import type { TaskLog } from '../../types'
@@ -67,7 +64,7 @@ function TaskDetailsCell(props: {
           {t('View details')}
         </button>
         {props.log.fail_reason ? (
-          <span className='max-w-full truncate text-xs text-red-600 dark:text-red-400'>
+          <span className='text-destructive max-w-full truncate text-xs'>
             {translateServerText(t, props.log.fail_reason)}
           </span>
         ) : null}
@@ -103,11 +100,11 @@ export function useTaskLogsColumns(
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground/60 truncate font-mono text-[11px] tabular-nums'>
+                <span className='text-muted-foreground truncate font-mono text-[11px] tabular-nums'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (
-                <span className='text-muted-foreground/50 text-[11px]'>-</span>
+                <span className='text-muted-foreground text-[11px]'>-</span>
               )}
             </div>
           )
@@ -135,30 +132,13 @@ export function useTaskLogsColumns(
             return (
               <button
                 type='button'
-                className='flex items-center gap-1.5 text-left'
+                className='flex min-h-6 items-center text-left'
                 onClick={(e) => {
                   e.stopPropagation()
                   setSelectedUserId(log.user_id)
                   setUserInfoDialogOpen(true)
                 }}
               >
-                <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
-                  <AvatarFallback
-                    className={cn(
-                      'text-[11px] font-semibold',
-                      !sensitiveVisible && 'bg-muted text-muted-foreground'
-                    )}
-                    style={
-                      sensitiveVisible
-                        ? getUserAvatarStyle(displayName)
-                        : undefined
-                    }
-                  >
-                    {sensitiveVisible
-                      ? getUserAvatarFallback(displayName)
-                      : '•'}
-                  </AvatarFallback>
-                </Avatar>
                 <span className='text-muted-foreground truncate text-sm hover:underline'>
                   {sensitiveVisible ? displayName : '••••'}
                 </span>
@@ -173,7 +153,7 @@ export function useTaskLogsColumns(
           cell: ({ row }) => {
             const plugin = row.original.admin_info?.task_plugin
             if (!plugin) {
-              return <span className='text-muted-foreground/60 text-xs'>-</span>
+              return <span className='text-muted-foreground text-xs'>-</span>
             }
             return (
               <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -206,7 +186,7 @@ export function useTaskLogsColumns(
           const log = row.original
           const taskId = row.getValue('task_id') as string
           if (!taskId) {
-            return <span className='text-muted-foreground/60 text-xs'>-</span>
+            return <span className='text-muted-foreground text-xs'>-</span>
           }
           return (
             <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -215,9 +195,9 @@ export function useTaskLogsColumns(
                 copyText={taskId}
                 variant='neutral'
                 size='sm'
-                className='border-border/60 bg-muted/30 !text-foreground max-w-full truncate rounded-md border px-1.5 py-0.5 font-mono'
+                className='bg-secondary text-secondary-foreground rounded-control max-w-full truncate px-2 py-0.5 font-mono'
               />
-              <span className='text-muted-foreground/60 truncate text-[11px]'>
+              <span className='text-muted-foreground truncate text-[11px]'>
                 {t(log.platform)} · {t(taskActionMapper.getLabel(log.action))}
               </span>
             </div>

@@ -175,7 +175,7 @@ export function MissingModelsDialog({
           </div>
 
           {filteredModels.length === 0 ? (
-            <Empty className='border'>
+            <Empty className='bg-muted rounded-tile'>
               <EmptyHeader>
                 <EmptyMedia variant='icon'>
                   <Search className='h-5 w-5' />
@@ -187,12 +187,12 @@ export function MissingModelsDialog({
               </EmptyHeader>
             </Empty>
           ) : (
-            <div className='flex-shrink-0 rounded-lg border'>
-              <div className='divide-y'>
+            <div className='flex shrink-0 flex-col gap-3'>
+              <div className='flex flex-col gap-2'>
                 {paginatedModels.map((modelName) => (
                   <div
                     key={modelName}
-                    className='flex items-center justify-between gap-3 p-3'
+                    className='bg-muted rounded-tile flex min-w-0 items-center justify-between gap-3 p-3'
                   >
                     <div className='min-w-0 flex-1'>
                       <StatusBadge
@@ -213,7 +213,7 @@ export function MissingModelsDialog({
                 ))}
               </div>
 
-              <div className='bg-muted/40 flex items-center justify-between border-t px-3 py-2 text-sm'>
+              <div className='bg-secondary rounded-tile flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'>
                 <div className='text-muted-foreground text-sm'>
                   {t('Page {{current}} of {{total}}', {
                     current: currentPage,

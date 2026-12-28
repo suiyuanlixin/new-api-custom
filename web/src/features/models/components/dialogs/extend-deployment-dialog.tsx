@@ -25,7 +25,6 @@ import { toast } from 'sonner'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -213,9 +212,7 @@ export function ExtendDeploymentDialog({
             </div>
           </div>
 
-          <Separator />
-
-          <div className='space-y-1'>
+          <div className='bg-muted rounded-tile space-y-1 p-3 sm:p-4'>
             <div className='text-sm font-medium'>{t('Estimated cost')}</div>
             <div className='text-muted-foreground text-sm'>
               {(isLoadingPrice || isFetchingPrice) && (

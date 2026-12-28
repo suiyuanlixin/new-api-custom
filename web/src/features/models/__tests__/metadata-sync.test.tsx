@@ -104,10 +104,17 @@ describe('metadata sync preview', () => {
       screen.queryByRole('checkbox', { name: 'Select protected-model' })
     ).not.toBeInTheDocument()
     expect(screen.getByText('Metadata sync disabled')).toBeVisible()
+    const steps = within(
+      screen.getByRole('list', { name: 'Sync steps' })
+    ).getAllByRole('listitem')
+    expect(steps[0]).toHaveClass('bg-accent', 'rounded-control')
+    expect(steps[1]).toHaveClass('bg-muted', 'rounded-control')
     expect(post).not.toHaveBeenCalled()
     await user.click(
       screen.getByRole('button', { name: 'Preview selected changes' })
     )
+    expect(steps[1]).toHaveClass('bg-accent')
+    expect(steps[1]).toHaveAttribute('aria-current', 'step')
     const description = screen.getByRole('checkbox', {
       name: 'Apply Description for existing-model',
     })

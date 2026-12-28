@@ -295,7 +295,7 @@ export function PaymentMethodsVisualEditor({
       </div>
 
       {filteredMethods.length === 0 ? (
-        <div className='text-muted-foreground rounded-lg border border-dashed p-8 text-center text-sm'>
+        <div className='bg-muted rounded-tile text-muted-foreground p-8 text-center text-sm'>
           {searchText
             ? t('No payment methods match your search')
             : t(
@@ -303,7 +303,7 @@ export function PaymentMethodsVisualEditor({
               )}
         </div>
       ) : (
-        <div className='rounded-md border'>
+        <div className='min-w-0'>
           {/* Desktop table view */}
           <StaticDataTable
             className='hidden rounded-none border-0 md:block'
@@ -378,7 +378,7 @@ export function PaymentMethodsVisualEditor({
           />
 
           {/* Mobile card view */}
-          <div className='divide-y md:hidden'>
+          <div className='flex flex-col gap-2 md:hidden'>
             {filteredMethods.map((method) => {
               const iconName = getEffectiveIconName(method)
               const methodKey = [
@@ -392,7 +392,10 @@ export function PaymentMethodsVisualEditor({
                 .join('-')
 
               return (
-                <div key={methodKey} className='p-4'>
+                <div
+                  key={methodKey}
+                  className='bg-muted rounded-tile min-w-0 p-4'
+                >
                   <div className='mb-3 flex items-start justify-between'>
                     <div className='flex-1'>
                       <div className='mb-1 font-medium'>{method.name}</div>

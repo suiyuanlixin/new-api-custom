@@ -225,7 +225,7 @@ function MarketplaceInstallContent(
   const sourcePreview = sourceQuery.data ? (
     <JavaScriptViewer
       value={sourceQuery.data.text}
-      className='bg-muted/30 h-[min(22rem,35vh)] min-w-0 overflow-hidden rounded-lg border text-xs'
+      className='bg-muted rounded-tile h-[min(22rem,35vh)] min-w-0 overflow-hidden text-xs'
     />
   ) : null
 
@@ -439,7 +439,7 @@ function MarketplaceInstallContent(
       </Tabs>
 
       {sourceKind === 'official' && (
-        <Alert className='border-amber-500/20 bg-amber-500/5 py-2 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400'>
+        <Alert className='bg-tone-orange rounded-tile [&>svg]:text-warning border-0 py-2'>
           <AlertTriangle />
           <AlertDescription className='text-foreground/80 text-xs leading-relaxed'>
             {t(

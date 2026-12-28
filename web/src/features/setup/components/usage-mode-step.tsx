@@ -93,7 +93,7 @@ export function UsageModeStep({ form }: UsageModeStepProps) {
                       key={value}
                       htmlFor={`usage-mode-${value}`}
                       className={cn(
-                        'hover:border-primary/40 focus-within:border-primary/50 has-data-[checked]:border-primary has-data-[checked]:ring-primary/20 group bg-card border-muted flex cursor-pointer flex-col gap-3 rounded-xl border p-4 font-normal transition-all has-data-[checked]:ring-2'
+                        'group bg-muted hover:bg-secondary has-data-[checked]:bg-accent has-data-[checked]:text-accent-foreground flex cursor-pointer flex-col gap-3 rounded-tile p-4 font-normal transition-colors focus-within:ring-2 focus-within:ring-ring'
                       )}
                     >
                       <div className='flex items-center gap-3'>

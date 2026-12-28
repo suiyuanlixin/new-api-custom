@@ -164,6 +164,9 @@ describe('Auto group order editor', () => {
       within(container).getByRole('group', { name: 'Auto group order' })
     ).toBeInTheDocument()
     expect(findButton(container, 'Drag default to reorder').type).toBe('button')
+    expect(
+      findButton(container, 'Drag default to reorder').closest('li')
+    ).toHaveClass('rounded-row', 'bg-muted')
 
     fireEvent.click(findButton(container, 'Move default down'))
     expect(within(container).getByTestId('order')).toHaveTextContent(

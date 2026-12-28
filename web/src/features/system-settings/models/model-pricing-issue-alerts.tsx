@@ -43,7 +43,7 @@ export function ModelPricingIssueSummary(props: ModelPricingIssueSummaryProps) {
     <Alert
       role='status'
       aria-label={t('Price needs attention')}
-      className='border-warning/40 bg-warning/5 shrink-0'
+      className='bg-tone-orange shrink-0'
     >
       <AlertTriangle aria-hidden='true' className='text-warning' />
       <AlertTitle>

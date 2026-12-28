@@ -62,6 +62,7 @@ import { cn } from '@/lib/utils'
 import { confirmPaymentCompliance } from '../api'
 import {
   SettingsForm,
+  settingsProviderTabsClassName,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
@@ -200,7 +201,8 @@ type PaymentBaseFormValues = Omit<
 >
 
 const CURRENT_COMPLIANCE_TERMS_VERSION = 'v1'
-const paymentTabContentClassName = 'mt-6 min-w-0'
+const paymentTabContentClassName =
+  'bg-card rounded-panel shadow-panel min-w-0 p-4 md:p-5'
 
 type PaymentComplianceDefaults = {
   confirmed: boolean
@@ -911,9 +913,9 @@ export function PaymentSettingsSection({
 
       <Form {...form}>
         <SettingsForm
+          grouped
           onSubmit={form.handleSubmit(onSubmit)}
           className={cn(
-            'gap-y-8',
             !complianceConfirmed && 'pointer-events-none opacity-40'
           )}
           data-no-autosubmit='true'
@@ -923,17 +925,15 @@ export function PaymentSettingsSection({
             isSaving={updateOption.isPending || isSubmitting}
             saveLabel='Save all settings'
           />
-          <Tabs defaultValue='general' className='min-w-0'>
-            <div className='overflow-x-auto pb-1'>
-              <TabsList className='grid min-w-[44rem] grid-cols-6'>
-                <TabsTrigger value='general'>{t('General')}</TabsTrigger>
-                <TabsTrigger value='epay'>Epay</TabsTrigger>
-                <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
-                <TabsTrigger value='creem'>Creem</TabsTrigger>
-                <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
-                <TabsTrigger value='waffo'>Waffo</TabsTrigger>
-              </TabsList>
-            </div>
+          <Tabs defaultValue='general' className='min-w-0 gap-3 md:gap-4'>
+            <TabsList className={settingsProviderTabsClassName}>
+              <TabsTrigger value='general'>{t('General')}</TabsTrigger>
+              <TabsTrigger value='epay'>Epay</TabsTrigger>
+              <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
+              <TabsTrigger value='creem'>Creem</TabsTrigger>
+              <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
+              <TabsTrigger value='waffo'>Waffo</TabsTrigger>
+            </TabsList>
 
             <TabsContent value='general' className={paymentTabContentClassName}>
               <div className='space-y-4'>
@@ -946,7 +946,7 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='Price'
@@ -1058,7 +1058,7 @@ export function PaymentSettingsSection({
                   )}
                 />
 
-                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='AmountOptions'
@@ -1201,7 +1201,7 @@ export function PaymentSettingsSection({
                   </AlertDescription>
                 </Alert>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='PayAddress'
@@ -1251,7 +1251,7 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='EpayId'
@@ -1311,7 +1311,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 {currentFormValues.EpaySignType === 'RSA' ? (
-                  <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                  <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
                     <FormField
                       control={form.control}
                       name='EpayMerchantPrivateKey'
@@ -1358,7 +1358,7 @@ export function PaymentSettingsSection({
                     />
                   </div>
                 ) : (
-                  <div className='grid gap-6 md:grid-cols-2'>
+                  <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
                     <FormField
                       control={form.control}
                       name='EpayKey'
@@ -1397,24 +1397,24 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100'>
+                <div className='bg-tone-blue rounded-tile text-foreground min-w-0 p-4 text-sm wrap-anywhere'>
                   <p className='mb-2 font-medium'>
                     {t('Webhook Configuration:')}
                   </p>
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
+                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
                         {'<ServerAddress>/api/stripe/webhook'}
                       </code>
                     </li>
                     <li>
                       {t('Required events:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
+                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
                         {t('checkout.session.completed')}
                       </code>{' '}
                       {t('and')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
+                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
                         {t('checkout.session.expired')}
                       </code>
                     </li>
@@ -1432,7 +1432,7 @@ export function PaymentSettingsSection({
                   </ul>
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-3'>
+                <div className='grid min-w-0 gap-4 @3xl/content:grid-cols-3'>
                   <FormField
                     control={form.control}
                     name='StripeApiSecret'
@@ -1509,7 +1509,7 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-3'>
+                <div className='grid min-w-0 gap-4 @3xl/content:grid-cols-3'>
                   <FormField
                     control={form.control}
                     name='StripeUnitPrice'
@@ -1589,14 +1589,14 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100'>
+                <div className='bg-tone-blue rounded-tile text-foreground min-w-0 p-4 text-sm wrap-anywhere'>
                   <p className='mb-2 font-medium'>
                     {t('Webhook Configuration:')}
                   </p>
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
+                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
                         {'<ServerAddress>/api/creem/webhook'}
                       </code>
                     </li>
@@ -1604,7 +1604,7 @@ export function PaymentSettingsSection({
                   </ul>
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='CreemApiKey'

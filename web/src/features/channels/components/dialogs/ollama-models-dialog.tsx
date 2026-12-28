@@ -506,14 +506,14 @@ export function OllamaModelsDialog({
               </Button>
             </div>
 
-            <div className='overflow-hidden rounded-md border'>
+            <div className='rounded-tile overflow-hidden'>
               <div className='max-h-[420px] overflow-y-auto'>
                 {filteredModels.length === 0 ? (
                   <div className='text-muted-foreground p-6 text-center text-sm'>
                     {t('No models found.')}
                   </div>
                 ) : (
-                  <div className='divide-y'>
+                  <div className='*:bg-muted *:rounded-row grid gap-2'>
                     {filteredModels.map((m) => {
                       const checked = selected.includes(m.id)
                       return (

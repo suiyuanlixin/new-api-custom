@@ -171,14 +171,15 @@ describe('security page migration', () => {
         .getByRole('switch', { name })
         .closest('[data-slot="card"]')
       expect(card).not.toBeNull()
-      expect(card).toHaveClass('bg-card', 'rounded-xl')
+      expect(card).toHaveClass('bg-card', 'rounded-panel')
       expect(card?.querySelector('[data-slot="card-header"]')).toHaveClass(
-        'border-b',
-        'p-3',
-        'sm:p-5'
+        'px-4',
+        'pt-4',
+        'sm:px-5',
+        'sm:pt-5'
       )
       expect(card?.querySelector('[data-slot="card-content"]')).toHaveClass(
-        'p-3',
+        'p-4',
         'sm:p-5'
       )
     }
@@ -189,10 +190,15 @@ describe('security page migration', () => {
     async (path) => {
       await renderPage(path)
       const main = screen.getByRole('main')
-      const content =
-        path === '/profile'
-          ? main.firstElementChild?.firstElementChild
-          : main.children[1]?.firstElementChild
+      const content = main.querySelector(
+        '[data-slot="section-content"]'
+      )?.firstElementChild
+      if (path === '/profile') {
+        expect(
+          await screen.findByRole('heading', { name: 'Alice' })
+        ).toBeVisible()
+        expect(main.querySelector('[data-slot=avatar]')).toBeNull()
+      }
       expect(content).toHaveClass('w-full')
       expect(content).not.toHaveClass('max-w-7xl')
     }
@@ -233,7 +239,7 @@ describe('security page migration', () => {
         { name: 'Allow conversation data collection' }
       )
     ).toBeChecked()
-    expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
+    expect(verification).toHaveClass('xl:sticky', 'xl:top-24')
     expect(verification.parentElement).toHaveClass(
       'grid',
       'xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)]'

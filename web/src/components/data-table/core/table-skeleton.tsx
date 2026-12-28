@@ -56,10 +56,7 @@ export function TableSkeleton<TData>({
   return (
     <>
       {Array.from({ length: finalRowCount }, (_, rowIndex) => (
-        <TableRow
-          key={`${keyPrefix}-${rowIndex}`}
-          className={cn(rowHeight, 'border-b')}
-        >
+        <TableRow key={`${keyPrefix}-${rowIndex}`} className={rowHeight}>
           {visibleColumns.map((column, colIndex) => {
             const isSelectColumn = column.id === 'select'
             const widthIndex =
@@ -70,7 +67,7 @@ export function TableSkeleton<TData>({
               <TableCell key={column.id} className='py-3'>
                 <Skeleton
                   className={cn(
-                    'h-4 rounded-sm',
+                    'bg-secondary h-4 rounded-sm',
                     isSelectColumn ? 'size-4' : undefined
                   )}
                   style={

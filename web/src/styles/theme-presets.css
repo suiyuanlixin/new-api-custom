@@ -403,13 +403,13 @@ For commercial licensing, please contact support@quantumnous.com
   --skeleton-highlight: oklch(0.415 0 0);
 }
 
-/* Overview accents mirror the public blue/cyan/violet palette by default.
- * Named presets map those slots to their own chart palette so the overview
- * stays coherent with the user's selected theme. */
-[data-theme-preset]:not([data-theme-preset='default']) {
-  --overview-accent-1: var(--chart-1);
-  --overview-accent-2: var(--chart-2);
-  --overview-accent-3: var(--chart-3);
+[data-theme-preset] {
+  --tone-blue: color-mix(in oklch, var(--chart-1) 16%, var(--card));
+  --tone-green: color-mix(in oklch, var(--success) 15%, var(--card));
+  --tone-violet: color-mix(in oklch, var(--chart-3) 16%, var(--card));
+  --tone-orange: color-mix(in oklch, var(--warning) 15%, var(--card));
+  --tone-red: color-mix(in oklch, var(--destructive) 13%, var(--card));
+  --primary-hover: color-mix(in oklch, var(--primary) 90%, var(--foreground));
 }
 
 /* ── Semantic surface bridge ──────────────────────────────────────────── */
@@ -428,8 +428,8 @@ For commercial licensing, please contact support@quantumnous.com
  *     cards/borders rather than tinting them with the clay accent).
  *   - `simple-large`: keeps intentionally neutral, high-contrast surfaces. */
 [data-theme-preset]:not([data-theme-preset='default']):not(
-  [data-theme-preset='anthropic']
-):not([data-theme-preset='simple-large']) {
+    [data-theme-preset='anthropic']
+  ):not([data-theme-preset='simple-large']) {
   --card: color-mix(in oklch, var(--primary) 3%, var(--background));
   --popover: color-mix(in oklch, var(--primary) 5%, var(--background));
   --muted: color-mix(in oklch, var(--primary) 7%, var(--background));

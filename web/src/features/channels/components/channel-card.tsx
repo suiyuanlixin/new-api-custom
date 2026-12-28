@@ -77,13 +77,8 @@ function ChannelCardComponent({
 
   const labelClass = 'text-muted-foreground text-[11px] font-medium select-none'
 
-  // In card view the enable/disable state is already conveyed by the inline
-  // power toggle, so the plain "Enabled"/"Disabled" badge is redundant. Keep
-  // only the informative states (e.g. auto-disabled, unknown) and tag rows.
   const showStatusBadge =
-    isTagRow ||
-    (row.original.status !== CHANNEL_STATUS.ENABLED &&
-      row.original.status !== CHANNEL_STATUS.MANUAL_DISABLED)
+    isTagRow || row.original.status !== CHANNEL_STATUS.ENABLED
 
   return (
     <ChannelRowActionsLayoutContext.Provider value='card'>
@@ -91,7 +86,7 @@ function ChannelCardComponent({
         data-state={isSelected ? 'selected' : undefined}
         className='flex min-w-0 flex-col gap-3'
       >
-        {/* Row 1: selection + type, with status badge + actions menu */}
+        {/* Keep actions in the first row even when the channel name wraps. */}
         <div className='flex items-center justify-between gap-2'>
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             {reorderCell}
@@ -101,44 +96,57 @@ function ChannelCardComponent({
             <div className='min-w-0 overflow-hidden'>{typeCell}</div>
           </div>
           <div className='flex shrink-0 items-center gap-1.5'>
-            {showStatusBadge && statusCell}
             {actionsCell}
           </div>
         </div>
 
-        {/* Both rows share their columns: identity/balance on the left,
-          priority/response and weight/last tested on the right. */}
-        <StatusBadgeTypeContext.Provider value='text'>
-          <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-3'>
-            <div className='min-w-0 overflow-hidden text-sm'>
-              {!isTagRow && (
-                <div className={labelClass}>
-                  #{sensitiveVisible ? row.original.id : SENSITIVE_MASK}
-                </div>
-              )}
-              {nameCell}
-            </div>
-            <div
-              data-column-id='priority'
-              className='flex min-w-0 flex-col gap-1'
+        <div className='flex min-w-0 items-center gap-2'>
+          {!isTagRow && (
+            <span className='text-muted-foreground shrink-0 font-mono text-xs tabular-nums'>
+              #{sensitiveVisible ? row.original.id : SENSITIVE_MASK}
+            </span>
+          )}
+          <div className='min-w-0 flex-1 overflow-hidden text-sm'>
+            {nameCell}
+          </div>
+          {showStatusBadge && (
+            <span
+              data-slot='channel-state'
+              className='bg-card rounded-control inline-flex max-w-1/2 shrink-0 px-1 py-0.5'
             >
-              <span className={labelClass}>{t('Priority')}</span>
-              {priorityCell}
+              {statusCell}
+            </span>
+          )}
+        </div>
+
+        <StatusBadgeTypeContext.Provider value='text'>
+          <div className='flex min-w-0 flex-col gap-2'>
+            <div className='grid grid-cols-2 gap-2'>
+              <div
+                data-column-id='priority'
+                className='bg-muted rounded-tile flex min-w-0 flex-wrap items-center justify-between gap-1.5 px-2 py-2'
+              >
+                <span className={labelClass}>{t('Priority')}</span>
+                {priorityCell}
+              </div>
+              <div
+                data-column-id='weight'
+                className='bg-muted rounded-tile flex min-w-0 flex-wrap items-center justify-between gap-1.5 px-2 py-2'
+              >
+                <span className={labelClass}>{t('Weight')}</span>
+                {weightCell}
+              </div>
             </div>
-            <div className='flex min-w-0 flex-col gap-1'>
-              <span className={labelClass}>{t('Weight')}</span>
-              {weightCell}
-            </div>
-            <dl className='col-span-3 grid grid-cols-subgrid gap-y-1'>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+            <dl className='grid grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1'>
+              <div className='bg-muted rounded-tile row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
                 <dt className={labelClass}>{t('Used / Remaining')}</dt>
-                <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0 [&>div]:ml-0 [&>div]:flex-wrap [&>div]:gap-x-3'>
+                <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0 [&>div]:ml-0 [&>div]:flex-wrap [&>div]:gap-x-2'>
                   {balanceCell ?? (
                     <span className='text-muted-foreground'>-</span>
                   )}
                 </dd>
               </div>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+              <div className='bg-muted rounded-tile row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
                 <dt className={labelClass}>{t('Response')}</dt>
                 <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0'>
                   {responseCell ?? (
@@ -146,9 +154,9 @@ function ChannelCardComponent({
                   )}
                 </dd>
               </div>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+              <div className='bg-muted rounded-tile row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
                 <dt className={labelClass}>{t('Last Tested')}</dt>
-                <dd className='min-w-0 text-sm [&_[data-slot=status-badge]]:!ml-0'>
+                <dd className='min-w-0 text-sm [&>span]:ml-0'>
                   {testCell ?? <span className='text-muted-foreground'>-</span>}
                 </dd>
               </div>
@@ -159,13 +167,17 @@ function ChannelCardComponent({
         {/* Groups retain their compact, full-width footer. */}
         <div className='min-w-0'>
           {groups.length > 0 ? (
-            <div className='-ml-1.5 flex min-w-0 flex-wrap gap-1'>
+            <div
+              data-slot='channel-groups'
+              className='flex min-w-0 flex-wrap gap-1.5'
+            >
               {groups.map((g) => (
                 <GroupBadge
                   key={g}
                   group={g}
                   label={sensitiveVisible ? undefined : SENSITIVE_MASK}
                   size='sm'
+                  className='bg-muted rounded-control text-foreground h-6 px-2 text-xs'
                 />
               ))}
             </div>

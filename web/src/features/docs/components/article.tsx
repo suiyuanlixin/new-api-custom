@@ -53,12 +53,12 @@ export function DocsArticle(props: {
     'https://docs.newapi.pro'
 
   return (
-    <div className='space-y-9'>
+    <div className='space-y-6 md:space-y-8'>
       <p className='text-muted-foreground text-base leading-8'>
         {props.page.intro}
       </p>
       {props.page.note && (
-        <Alert>
+        <Alert className='rounded-tile bg-tone-blue border-0 p-4'>
           <AlertDescription>{props.page.note}</AlertDescription>
         </Alert>
       )}
@@ -67,6 +67,7 @@ export function DocsArticle(props: {
       )}
       {props.page.id === 'faq' && (
         <Accordion
+          className='flex flex-col gap-2'
           key={props.hash}
           defaultValue={[props.hash || props.page.sections[0].id]}
         >
@@ -76,11 +77,11 @@ export function DocsArticle(props: {
               id={section.id}
               value={section.id}
               aria-labelledby={`${section.id}-title`}
-              className='scroll-mt-28'
+              className='bg-muted rounded-tile scroll-mt-28 px-4 not-last:border-b-0'
             >
               <AccordionTrigger
                 id={`${section.id}-title`}
-                className='gap-4 py-5 text-base hover:no-underline'
+                className='gap-4 py-4 text-base hover:no-underline'
               >
                 {section.title}
               </AccordionTrigger>
@@ -113,9 +114,12 @@ export function DocsArticle(props: {
               </ol>
             )}
             {section.cards && (
-              <div className='grid min-w-0 gap-4 sm:grid-cols-2'>
+              <div className='grid min-w-0 gap-3 sm:grid-cols-2 md:gap-4'>
                 {section.cards.map((card) => (
-                  <Card key={card.to} className='min-w-0 gap-3'>
+                  <Card
+                    key={card.to}
+                    className='bg-muted rounded-tile min-w-0 gap-3 shadow-none'
+                  >
                     <CardHeader>
                       <CardTitle className='text-base'>
                         <Link

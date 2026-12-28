@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import {
@@ -44,7 +45,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 
@@ -81,7 +81,6 @@ export function BillingHistoryDialog({
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
-  const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
 
@@ -153,19 +152,19 @@ export function BillingHistoryDialog({
                   (placeholder) => (
                     <div
                       key={placeholder}
-                      className='rounded-lg border p-3 sm:p-4'
+                      className='bg-muted rounded-tile p-3 sm:p-4'
                     >
                       <div className='flex items-start justify-between'>
-                        <div className='flex-1 space-y-2'>
-                          <Skeleton className='h-4 w-48' />
-                          <Skeleton className='h-3 w-32' />
+                        <div className='min-w-0 flex-1 space-y-2'>
+                          <Skeleton className='bg-secondary h-4 w-48 max-w-full' />
+                          <Skeleton className='bg-secondary h-3 w-32 max-w-full' />
                         </div>
-                        <Skeleton className='h-5 w-16' />
+                        <Skeleton className='bg-secondary h-5 w-16 max-w-full' />
                       </div>
                       <div className='mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'>
-                        <Skeleton className='h-3 w-full' />
-                        <Skeleton className='h-3 w-full' />
-                        <Skeleton className='h-3 w-full' />
+                        <Skeleton className='bg-secondary h-3 w-full max-w-full' />
+                        <Skeleton className='bg-secondary h-3 w-full max-w-full' />
+                        <Skeleton className='bg-secondary h-3 w-full max-w-full' />
                       </div>
                     </div>
                   )
@@ -191,27 +190,20 @@ export function BillingHistoryDialog({
                   return (
                     <div
                       key={record.id}
-                      className='rounded-lg border p-3 sm:p-4'
+                      className='bg-muted rounded-tile p-3 sm:p-4'
                     >
                       {/* Header Row */}
                       <div className='flex items-start justify-between gap-2'>
-                        <div className='flex-1 space-y-1'>
+                        <div className='min-w-0 flex-1 space-y-1'>
                           <div className='flex min-w-0 items-center gap-2'>
                             <code className='text-foreground truncate font-mono text-sm'>
                               {record.trade_no}
                             </code>
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              className='h-5 w-5 p-0'
-                              onClick={() => copyToClipboard(record.trade_no)}
-                            >
-                              {copiedText === record.trade_no ? (
-                                <Check className='h-3 w-3' />
-                              ) : (
-                                <Copy className='h-3 w-3' />
-                              )}
-                            </Button>
+                            <CopyButton
+                              value={record.trade_no}
+                              className='size-6'
+                              iconClassName='size-3.5'
+                            />
                             {isAdmin && record.user_id != null && (
                               <StatusBadge
                                 label={`${t('User ID')}: ${record.user_id}`}
@@ -287,7 +279,7 @@ export function BillingHistoryDialog({
 
           {/* Pagination */}
           {!loading && records.length > 0 && (
-            <div className='flex flex-col items-center gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between'>
+            <div className='flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-between'>
               <div className='text-muted-foreground text-xs sm:text-sm'>
                 {t('Showing')} {(page - 1) * pageSize + 1}-
                 {Math.min(page * pageSize, total)} {t('of')} {total}

@@ -35,15 +35,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useMediaQuery } from '@/hooks'
 import { AUTO_GROUP } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
-import {
-  AUTO_GROUP_FRAME_CLASS_NAME,
-  AutoGroupFlowBorder,
-  GroupRatioBadge,
-} from './auto-group-visuals'
+import { GroupRatioBadge } from './auto-group-visuals'
 
 export type ApiKeyGroupOption = {
   value: string
@@ -77,7 +72,6 @@ export function ApiKeyGroupCombobox({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
-  const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const selectedOption = options.find((option) => option.value === value)
   const isAutoSelected = selectedOption?.value === AUTO_GROUP
 
@@ -118,22 +112,14 @@ export function ApiKeyGroupCombobox({
             id={id}
             aria-label={ariaLabel}
             aria-expanded={open}
-            data-auto-group-effect={isAutoSelected ? 'trigger' : undefined}
             disabled={disabled}
             className={cn(
-              'border-input bg-muted/40 hover:bg-muted/55 hover:text-foreground active:bg-background data-popup-open:border-ring data-popup-open:bg-background data-popup-open:ring-ring/20 relative h-auto min-h-14 w-full justify-between gap-2 rounded-lg px-3 py-2 text-start shadow-none transition-[background-color,border-color,box-shadow] duration-150 data-popup-open:ring-[3px] sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
-              isAutoSelected &&
-                cn(
-                  AUTO_GROUP_FRAME_CLASS_NAME,
-                  'hover:border-primary/55 data-popup-open:border-primary/55 data-popup-open:ring-primary/20'
-                )
+              'rounded-tile text-foreground h-auto min-h-14 w-full justify-between gap-2 px-3 py-2 text-start transition-colors sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
+              isAutoSelected ? 'bg-accent text-accent-foreground' : 'bg-muted'
             )}
           />
         }
       >
-        {isAutoSelected && (
-          <AutoGroupFlowBorder shouldReduceMotion={shouldReduceMotion} />
-        )}
         <span className='flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3'>
           <span className='min-w-0 flex-1'>
             <span className='block truncate font-medium'>
@@ -151,7 +137,6 @@ export function ApiKeyGroupCombobox({
             <GroupRatioBadge
               ratio={selectedOption?.ratio}
               isAuto={isAutoSelected}
-              shouldReduceMotion={shouldReduceMotion}
             />
           </span>
         </span>
@@ -195,7 +180,7 @@ export function ApiKeyGroupCombobox({
                       value={option.value}
                       aria-label={option.label}
                       onSelect={() => handleSelect(option.value)}
-                      className='data-[selected=true]:bg-muted items-start gap-3 rounded-lg px-3 py-3 transition-colors'
+                      className='data-selected:bg-accent rounded-row items-start gap-3 p-3 transition-colors'
                     >
                       <Check
                         aria-hidden='true'
@@ -216,7 +201,10 @@ export function ApiKeyGroupCombobox({
                           </span>
                         )}
                       </span>
-                      <GroupRatioBadge ratio={option.ratio} />
+                      <GroupRatioBadge
+                        ratio={option.ratio}
+                        isAuto={isAutoOption}
+                      />
                     </CommandItem>
                   </Fragment>
                 )

@@ -70,7 +70,6 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetContent,
@@ -121,8 +120,8 @@ type RegistryEntry = {
   ratio: number
 }
 
-const sectionCardClassName = 'min-w-0 shadow-none'
-const sectionHeaderClassName = 'gap-2 border-b'
+const sectionCardClassName = 'bg-muted rounded-tile min-w-0 shadow-none'
+const sectionHeaderClassName = 'gap-2'
 
 let groupPricingIdCounter = 0
 function createGroupPricingId() {
@@ -458,10 +457,10 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
                 </Reorder.Group>
               )}
             </div>
-            <div className='bg-muted/20 flex min-w-0 flex-col gap-4 self-start rounded-lg border p-4'>
+            <div className='bg-secondary rounded-tile flex min-w-0 flex-col gap-4 self-start p-4'>
               {autoSettingsFields}
               {defaultUseAutoGroupField}
-              <Separator />
+
               {maxTokenAutoGroupsField}
             </div>
           </CardContent>
@@ -974,7 +973,7 @@ function GroupOverrideRules({
             <div className='space-y-3'>
               {groupGroupRatioList.map((userGroupData) => (
                 <Collapsible key={userGroupData.userGroup} defaultOpen>
-                  <div className='rounded-lg border'>
+                  <div className='bg-secondary rounded-tile'>
                     <div className='flex items-center justify-between gap-2 p-3'>
                       <CollapsibleTrigger
                         render={
@@ -1036,7 +1035,7 @@ function GroupOverrideRules({
                     </div>
                     <CollapsibleContent>
                       {userGroupData.overrides.length > 0 && (
-                        <div className='border-t'>
+                        <div className='p-2'>
                           <StaticDataTable
                             className='rounded-none border-0'
                             data={userGroupData.overrides}
@@ -1497,7 +1496,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.incomingOverrides.map((item) => (
                     <li
                       key={item.userGroup}
-                      className='flex justify-between rounded-md border px-3 py-1.5'
+                      className='bg-muted rounded-row flex justify-between px-3 py-2'
                     >
                       <span>
                         {t('Users in {{group}}', { group: item.userGroup })}
@@ -1520,7 +1519,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.outgoingOverrides.map((item) => (
                     <li
                       key={item.targetGroup}
-                      className='flex justify-between rounded-md border px-3 py-1.5'
+                      className='bg-muted rounded-row flex justify-between px-3 py-2'
                     >
                       <span>
                         {t('When billed as {{group}}', {
@@ -1545,7 +1544,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.visibilityRules.map((rule) => (
                     <li
                       key={`${rule.userGroup}-${rule.visible}`}
-                      className='flex items-center justify-between rounded-md border px-3 py-1.5'
+                      className='bg-muted rounded-row flex items-center justify-between px-3 py-2'
                     >
                       <span>
                         {rule.visible

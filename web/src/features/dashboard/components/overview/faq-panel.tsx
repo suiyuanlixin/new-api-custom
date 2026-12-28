@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/accordion'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Markdown } from '@/components/ui/markdown'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { useFAQ } from '@/features/dashboard/hooks/use-status-data'
 import type { FAQItem } from '@/features/dashboard/types'
 
@@ -51,35 +50,34 @@ export function FAQPanel() {
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No FAQ entries available')}
-      height='h-80'
-      contentClassName='p-0'
+      className='h-full'
+      height={loading || !list.length ? 'h-32' : 'h-auto'}
+      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
     >
-      <ScrollArea className='h-80'>
-        <Accordion className='w-full px-4 sm:px-5'>
-          {list.map((item: FAQItem, idx: number) => {
-            const key = item.id ?? `faq-${idx}`
-            const value = `item-${key}`
-            return (
-              <AccordionItem
-                key={key}
-                value={value}
-                className='border-border/60'
-              >
-                <AccordionTrigger className='text-start hover:no-underline'>
-                  <Markdown className='text-sm leading-relaxed font-semibold'>
-                    {item.question}
-                  </Markdown>
-                </AccordionTrigger>
-                <AccordionContent>
-                  <Markdown className='text-muted-foreground/60 text-sm'>
-                    {item.answer}
-                  </Markdown>
-                </AccordionContent>
-              </AccordionItem>
-            )
-          })}
-        </Accordion>
-      </ScrollArea>
+      <Accordion className='w-full min-w-0 gap-2 p-1'>
+        {list.map((item: FAQItem, idx: number) => {
+          const key = item.id ?? `faq-${idx}`
+          const value = `item-${key}`
+          return (
+            <AccordionItem
+              key={key}
+              value={value}
+              className='bg-muted rounded-tile data-open:bg-tone-violet min-w-0 px-0'
+            >
+              <AccordionTrigger className='rounded-tile min-w-0 px-3 py-3 text-start wrap-anywhere hover:no-underline sm:px-4'>
+                <Markdown className='text-sm leading-relaxed font-semibold'>
+                  {item.question}
+                </Markdown>
+              </AccordionTrigger>
+              <AccordionContent className='px-3 pb-3 sm:px-4'>
+                <Markdown className='text-muted-foreground text-sm'>
+                  {item.answer}
+                </Markdown>
+              </AccordionContent>
+            </AccordionItem>
+          )
+        })}
+      </Accordion>
     </PanelWrapper>
   )
 }

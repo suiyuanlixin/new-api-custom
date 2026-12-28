@@ -724,6 +724,12 @@ test('deprecated and flexible integration badges preserve provider selection and
 
   const details =
     "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently"
+  expect(advanced).toHaveClass(
+    'bg-muted',
+    'rounded-tile',
+    'data-selected:bg-accent'
+  )
+  expect(advanced.querySelector('[data-auto-group-flow-border]')).toBeNull()
   expect(advanced).toHaveAccessibleDescription(
     `Flexible integration · ${details}`
   )

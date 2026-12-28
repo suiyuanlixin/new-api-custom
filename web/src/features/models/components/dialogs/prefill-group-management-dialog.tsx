@@ -172,7 +172,7 @@ export function PrefillGroupManagementDialog({
     )
   } else if (normalizedGroups.length === 0) {
     groupsContent = (
-      <Empty className='border border-dashed py-10'>
+      <Empty className='bg-muted rounded-tile py-10'>
         <EmptyMedia variant='icon'>
           <Layers3 className='h-6 w-6' />
         </EmptyMedia>
@@ -193,7 +193,7 @@ export function PrefillGroupManagementDialog({
     groupsContent = (
       <div className='space-y-3'>
         {normalizedGroups.map(({ group, meta, parsedItems }) => (
-          <Card key={group.id} className='border-border/60'>
+          <Card key={group.id} className='bg-muted rounded-tile shadow-none'>
             <CardHeader className='flex flex-row items-start justify-between gap-4'>
               <div className='space-y-2'>
                 <CardTitle className='flex flex-wrap items-center gap-2'>
@@ -398,7 +398,7 @@ export function PrefillGroupManagementDialog({
         )}
         contentClassName={cn(
           'w-[calc(100vw-2rem)] sm:max-w-[52rem]',
-          isMobile && 'max-w-none rounded-none'
+          isMobile && 'max-w-none'
         )}
         titleClassName='flex flex-wrap items-center gap-2 text-lg'
         descriptionClassName='text-sm leading-relaxed'
@@ -408,7 +408,7 @@ export function PrefillGroupManagementDialog({
           isMobile && 'pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]'
         )}
       >
-        <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border p-2 text-sm'>
+        <div className='bg-muted rounded-tile flex flex-wrap items-center justify-between gap-3 p-3 text-sm'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button size='sm' onClick={onCreateGroup}>
               <Plus className='mr-2 h-4 w-4' />

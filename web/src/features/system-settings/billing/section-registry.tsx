@@ -59,6 +59,7 @@ const getGroupDefaults = (settings: BillingSettings) => ({
 const BILLING_SECTIONS = [
   {
     id: 'quota',
+    grouped: true,
     titleKey: 'Quota Settings',
     build: (settings: BillingSettings) => (
       <QuotaSettingsSection
@@ -84,6 +85,7 @@ const BILLING_SECTIONS = [
   },
   {
     id: 'currency',
+    grouped: true,
     titleKey: 'Currency & Display',
     build: (settings: BillingSettings) => (
       <PricingSection
@@ -134,6 +136,7 @@ const BILLING_SECTIONS = [
   },
   {
     id: 'payment',
+    grouped: true,
     titleKey: 'Payment Gateway',
     build: (settings: BillingSettings) => (
       <PaymentSettingsSection

@@ -282,7 +282,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
               key={`${rowLabel}:${entry.index}`}
               className={cn(
                 props.matchedRowIndex === entry.index &&
-                  'bg-primary/5 border-l-primary border-l-2'
+                  'bg-accent text-accent-foreground'
               )}
             >
               {visibleEnumFields.map(([field]) => (
@@ -411,7 +411,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
         render={
           <button
             type='button'
-            className='hover:bg-muted/40 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors'
+            className='bg-muted hover:bg-secondary rounded-tile flex w-full items-center justify-between px-3 py-2 text-left transition-colors'
             aria-expanded={props.open}
           />
         }
@@ -510,7 +510,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
     <TooltipProvider>
       <div ref={containerRef} className='flex flex-col gap-3'>
         {allRowsFree ? (
-          <Alert className='border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'>
+          <Alert className='bg-tone-orange text-warning'>
             <AlertTriangle aria-hidden='true' />
             <AlertDescription className='text-xs text-current'>
               {t(

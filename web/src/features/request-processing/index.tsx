@@ -145,8 +145,8 @@ export function RequestProcessing() {
     )
   } else {
     content = (
-      <div className='overflow-x-auto rounded-md border'>
-        <Table aria-label={t('Request processing')}>
+      <div className='bg-card shadow-panel rounded-panel min-w-0 p-3 md:p-4'>
+        <Table pageHeader aria-label={t('Request processing')}>
           <TableHeader>
             <TableRow>
               <TableHead className='w-24'>{t('Order')}</TableHead>
@@ -305,7 +305,7 @@ export function RequestProcessing() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='space-y-4'>
-            <p className='text-muted-foreground text-sm'>
+            <p className='bg-card rounded-panel text-muted-foreground p-4 text-sm'>
               {t(
                 "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."
               )}

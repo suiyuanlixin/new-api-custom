@@ -63,7 +63,11 @@ it('translates billing history statuses and updates them when the language chang
       <BillingHistoryDialog open onOpenChange={vi.fn()} />
     </I18nextProvider>
   )
-  await screen.findByText('order-0')
+  const order = await screen.findByText('order-0')
+  expect(order.closest('.rounded-tile')).toHaveClass('bg-muted')
+  expect(
+    screen.getAllByRole('button', { name: i18n.t('Copy to clipboard') })
+  ).toHaveLength(3)
   for (const label of ['成功', '待确认', '已过期']) {
     expect(screen.getByText(label)).toBeVisible()
   }
@@ -92,7 +96,7 @@ it.each([
             discount: {},
           }}
           presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
-          selectedPreset={null}
+          selectedPreset={100}
           topupAmount={1}
           paymentAmount={priceRatio}
           priceRatio={priceRatio}
@@ -108,6 +112,22 @@ it.each([
         />
       </I18nextProvider>
     )
+    expect(
+      screen.getByRole('button', { name: /^100 /, pressed: true })
+    ).toHaveClass('rounded-tile', 'bg-primary')
+    expect(
+      screen
+        .getByRole('button', { name: /^100 /, pressed: true })
+        .querySelector('svg[aria-hidden=true]')
+    ).toBeInTheDocument()
+    expect(
+      screen
+        .getByRole('button', { name: /^20 /, pressed: false })
+        .querySelector('svg')
+    ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /^20 /, pressed: false })
+    ).toHaveClass('rounded-tile', 'bg-muted')
     expect(screen.getByRole('button', { name: /^100 / })).toHaveTextContent(
       `优惠 20%支付 ${paid} • 节省 ${saved}`
     )
@@ -159,7 +179,7 @@ it('renders the redemption purchase link as a prominent wallet action', () => {
 
   const link = screen.getByRole('link', { name: /获取兑换码.*点此获取/ })
   expect(link).toHaveAttribute('href', 'https://example.com/redeem')
-  expect(link).toHaveClass('min-h-[66px]', 'rounded-lg', 'border-amber-500/60')
+  expect(link).toHaveClass('min-h-[66px]', 'rounded-tile', 'bg-tone-orange')
   expect(link).toHaveTextContent('获取兑换码')
   expect(link).toHaveTextContent('购买兑换码后，在下方输入即可添加余额。')
   expect(link).toHaveTextContent('点此获取')

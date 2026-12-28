@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 
+import { SettingsCard } from '../components/settings-card'
 import {
   SettingsControlChildren,
   SettingsForm,
@@ -211,7 +212,7 @@ export function HeaderNavigationSection({
   return (
     <SettingsSection title={t('Header navigation')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             onReset={resetToDefault}
@@ -219,37 +220,13 @@ export function HeaderNavigationSection({
             resetLabel='Reset to default'
             saveLabel='Save navigation'
           />
-          <div className='grid gap-4 md:grid-cols-2'>
-            {simpleModules.map((module) => (
-              <FormField
-                key={module.key}
-                control={form.control}
-                name={module.key}
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{module.title}</FormLabel>
-                      <FormDescription>{module.description}</FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </SettingsSwitchItem>
-                )}
-              />
-            ))}
-          </div>
-
-          <div className='grid gap-4 lg:grid-cols-2'>
-            {accessModules.map((module) => (
-              <SettingsControlGroup key={module.enabledKey}>
+          <SettingsCard title={t('Navigation links')}>
+            <div className='grid gap-4 md:grid-cols-2'>
+              {simpleModules.map((module) => (
                 <FormField
+                  key={module.key}
                   control={form.control}
-                  name={module.enabledKey}
+                  name={module.key}
                   render={({ field }) => (
                     <SettingsSwitchItem>
                       <SettingsSwitchContent>
@@ -266,34 +243,65 @@ export function HeaderNavigationSection({
                     </SettingsSwitchItem>
                   )}
                 />
-
-                <FormField
-                  control={form.control}
-                  name={module.requireAuthKey}
-                  render={({ field }) => (
-                    <SettingsControlChildren>
-                      <SettingsSwitchItem className='py-2'>
+              ))}
+            </div>
+          </SettingsCard>
+          <SettingsCard title={t('Access rules')}>
+            <div className='grid gap-4 lg:grid-cols-2'>
+              {accessModules.map((module) => (
+                <SettingsControlGroup key={module.enabledKey}>
+                  <FormField
+                    control={form.control}
+                    name={module.enabledKey}
+                    render={({ field }) => (
+                      <SettingsSwitchItem>
                         <SettingsSwitchContent>
-                          <FormLabel>{module.requireAuthTitle}</FormLabel>
+                          <FormLabel>{module.title}</FormLabel>
                           <FormDescription>
-                            {module.requireAuthDescription}
+                            {module.description}
                           </FormDescription>
                         </SettingsSwitchContent>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={!form.watch(module.requireAuthDependsOn)}
                           />
                         </FormControl>
                         <FormMessage />
                       </SettingsSwitchItem>
-                    </SettingsControlChildren>
-                  )}
-                />
-              </SettingsControlGroup>
-            ))}
-          </div>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name={module.requireAuthKey}
+                    render={({ field }) => (
+                      <SettingsControlChildren>
+                        <SettingsSwitchItem className='py-2'>
+                          <SettingsSwitchContent>
+                            <FormLabel>{module.requireAuthTitle}</FormLabel>
+                            <FormDescription>
+                              {module.requireAuthDescription}
+                            </FormDescription>
+                          </SettingsSwitchContent>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={
+                                !form.watch(module.requireAuthDependsOn)
+                              }
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </SettingsSwitchItem>
+                      </SettingsControlChildren>
+                    )}
+                  />
+                </SettingsControlGroup>
+              ))}
+            </div>
+          </SettingsCard>
         </SettingsForm>
       </Form>
     </SettingsSection>

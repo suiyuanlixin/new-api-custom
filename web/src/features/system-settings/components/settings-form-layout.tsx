@@ -45,15 +45,18 @@ type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
   disabled?: boolean
 }
 
+export const settingsProviderTabsClassName =
+  'bg-card rounded-panel shadow-panel grid w-full min-w-0 grid-cols-2 gap-1 p-2 group-data-horizontal/tabs:h-auto @lg/content:grid-cols-3 @3xl/content:grid-cols-6 [&>[data-slot=tabs-trigger]]:min-h-9 [&>[data-slot=tabs-trigger]]:min-w-0 [&>[data-slot=tabs-trigger]]:whitespace-normal'
+
 const settingsSwitchRowClassName =
-  'flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'
+  'bg-muted rounded-tile flex min-w-0 flex-row items-center justify-between gap-4 p-3 md:p-4 in-data-[slot=settings-control-group]:bg-secondary'
 
 export function SettingsFormGrid(props: SettingsFormGridProps) {
   return (
     <div
       data-settings-form-span='full'
       className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
+        'grid min-w-0 items-start gap-3 md:gap-4 lg:grid-cols-2',
         'lg:[&>[data-settings-form-span=full]]:col-span-2',
         '[&>[data-slot=form-item]]:min-w-0',
         'lg:[&>[data-slot=form-item]:has(textarea)]:col-span-2',
@@ -159,9 +162,10 @@ export function SettingsControlGroup({
 }: SettingsControlGroupProps) {
   return (
     <div
+      data-slot='settings-control-group'
       data-settings-form-span='full'
       className={cn(
-        'bg-muted/20 min-w-0 space-y-3 rounded-xl border px-3 py-2.5',
+        'bg-muted rounded-tile min-w-0 space-y-3 p-3 md:p-4',
         className
       )}
       {...props}
@@ -173,19 +177,26 @@ export function SettingsControlChildren({
   className,
   ...props
 }: SettingsControlChildrenProps) {
-  return (
-    <div
-      className={cn('border-border/70 ml-2 min-w-0 border-l pl-3', className)}
-      {...props}
-    />
-  )
+  return <div className={cn('min-w-0', className)} {...props} />
 }
 
-export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
+export function SettingsForm({
+  className,
+  grouped,
+  ...props
+}: ComponentProps<'form'> & { grouped?: boolean }) {
+  if (grouped) {
+    return (
+      <form
+        className={cn('flex min-w-0 flex-col gap-3 md:gap-4', className)}
+        {...props}
+      />
+    )
+  }
   return (
     <form
       className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
+        'grid min-w-0 items-start gap-3 md:gap-4 lg:grid-cols-2',
         'lg:[&>*:not([data-slot=form-item])]:col-span-2',
         'lg:[&>[data-settings-form-span=full]]:col-span-2',
         'lg:[&>[data-slot=alert]]:col-span-2',

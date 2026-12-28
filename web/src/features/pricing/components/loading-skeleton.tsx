@@ -36,8 +36,8 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
     <div role='status' aria-busy='true' aria-label={t('Loading...')}>
       <div aria-hidden='true' inert>
         <PricingHeader loading />
-        <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
-          <div className='bg-card hidden self-start rounded-xl border p-3 xl:block'>
+        <div className='grid gap-3 md:gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
+          <div className='bg-card rounded-panel shadow-panel hidden space-y-3 self-start p-3 xl:block'>
             <div className='mb-2.5 space-y-1'>
               <Skeleton className='h-5 w-24' />
               <Skeleton className='h-4 w-full' />
@@ -45,7 +45,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
             {Array.from({ length: 5 }, (_, index) => (
               <div
                 key={index}
-                className='flex flex-col gap-2.5 border-b py-3 last:border-0'
+                className='bg-muted rounded-tile flex flex-col gap-2.5 p-3'
               >
                 <Skeleton className='h-4 w-28' />
                 <div className='flex flex-wrap gap-2'>
@@ -56,25 +56,29 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
               </div>
             ))}
           </div>
-          <div className='flex min-w-0 flex-col gap-4'>
-            <div className='bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3'>
+          <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
+            <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center justify-between gap-3 p-3 md:p-4'>
               <div className='flex items-center gap-2'>
                 <Skeleton className='h-8 w-20 xl:hidden' />
                 <Skeleton className='h-5 w-20' />
               </div>
-              <div className='flex flex-wrap gap-2'>
-                <Skeleton className='h-8 w-32' />
-                <Skeleton className='h-8 w-20' />
-                <Skeleton className='h-8 w-24' />
+              <div className='flex w-full max-w-sm gap-2'>
+                <Skeleton className='h-8 flex-[2]' />
+                <Skeleton className='h-8 flex-1' />
+                <Skeleton className='h-8 flex-1' />
                 <Skeleton className='h-8 w-16' />
               </div>
             </div>
             {props.viewMode === VIEW_MODES.TABLE ? (
               <PricingTable models={[]} isLoading />
             ) : (
-              <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+              <div className='grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3'>
                 {Array.from({ length: 6 }, (_, index) => (
-                  <Card key={index} data-card-hover='false' className='gap-3'>
+                  <Card
+                    key={index}
+                    data-card-hover='false'
+                    className='rounded-business gap-3'
+                  >
                     <CardHeader className='flex flex-row gap-3'>
                       <Skeleton className='size-10 shrink-0' />
                       <div className='flex min-w-0 flex-1 flex-col gap-2'>
@@ -82,8 +86,9 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
                         <Skeleton className='h-3 w-20' />
                       </div>
                       <Actions className='shrink-0 gap-2'>
-                        <Skeleton className='size-8 rounded-lg' />
-                        <Skeleton className='size-8 rounded-lg' />
+                        <Skeleton className='rounded-control size-8' />
+                        <Skeleton className='rounded-control size-8' />
+                        <Skeleton className='rounded-control size-8' />
                       </Actions>
                     </CardHeader>
                     <CardContent className='flex flex-1 flex-col gap-3'>
@@ -91,12 +96,11 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
                         <Skeleton className='h-3.5 w-full' />
                         <Skeleton className='h-3.5 w-4/5' />
                       </div>
-                      <div className='mt-auto flex flex-col gap-1.5'>
-                        <Skeleton className='h-4 w-16' />
-                        <div className='grid grid-cols-3 gap-3'>
-                          <Skeleton className='h-10' />
-                          <Skeleton className='h-10' />
-                          <Skeleton className='h-10' />
+                      <div className='bg-muted rounded-tile mt-auto flex flex-col gap-1.5 p-3'>
+                        <Skeleton className='bg-secondary h-4 w-16' />
+                        <div className='grid grid-cols-2 gap-3'>
+                          <Skeleton className='bg-secondary h-10' />
+                          <Skeleton className='bg-secondary h-10' />
                         </div>
                       </div>
                       <div className='grid grid-cols-2 gap-3'>

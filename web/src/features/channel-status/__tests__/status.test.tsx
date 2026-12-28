@@ -149,6 +149,47 @@ afterEach(() => {
   }
 })
 
+it('fits the summary and monitor columns to the space left by the console sidebar', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: groups },
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  const total = await screen.findByText('Total monitors')
+  expect(total.closest('[data-slot=card]')).toHaveClass('bg-tone-blue')
+  expect(total.closest('.grid')).toHaveClass(
+    'grid-cols-2',
+    '@min-[59rem]/content:grid-cols-4',
+    'md:gap-4'
+  )
+  expect(screen.getByRole('list')).toHaveClass(
+    'grid-cols-1',
+    '@min-[40rem]/content:grid-cols-2',
+    '@min-[59rem]/content:grid-cols-3',
+    'gap-3',
+    'md:gap-4'
+  )
+  expect(screen.getByRole('list')).not.toHaveClass('md:grid-cols-2')
+  expect(screen.getByRole('list')).not.toHaveClass('2xl:grid-cols-4')
+})
+
+it('lets search shrink beside the status filter on narrow tablets and fills both rows on phones', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: groups },
+  })
+  render(<ChannelStatus />, { wrapper: Wrapper })
+  const search = await screen.findByRole('textbox', {
+    name: 'Search monitors or groups',
+  })
+  expect(search.closest('[data-slot=input-group]')).toHaveClass(
+    'w-full',
+    'sm:min-w-36',
+    'sm:flex-1'
+  )
+  expect(
+    screen.getByRole('combobox', { name: 'Filter by status' })
+  ).toHaveClass('max-sm:flex-1')
+})
+
 it('opens the status filter below its trigger without overlapping the selected item', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: groups },
@@ -466,7 +507,7 @@ it('searches monitor names and both group labels, then resets combined status fi
   expect(screen.getByText('Showing 1 of 5 monitors')).toBeVisible()
 
   const reset = screen.getByRole('button', { name: 'Reset filters' })
-  expect(reset).toHaveClass('border-border', 'h-8', 'rounded-lg', 'text-sm')
+  expect(reset).toHaveClass('bg-muted', 'h-8', 'rounded-control', 'text-sm')
   expect(reset).not.toHaveClass('h-7')
   reset.focus()
   await user.keyboard('{Enter}')
@@ -660,11 +701,17 @@ it('keeps the refresh action beside the title on mobile', async () => {
     name: 'Channel status',
   })
   const refresh = screen.getByRole('button', { name: 'Refresh' })
-  const titleColumn = title.parentElement
-
-  expect(titleColumn).toHaveClass('min-w-0', 'flex-1')
-  expect(titleColumn).not.toHaveClass('max-sm:basis-full')
-  expect(titleColumn?.parentElement).toBe(refresh.parentElement?.parentElement)
+  const titleRow = title.parentElement
+  expect(title.closest('[data-slot=page-header]')).toContainElement(
+    screen.getByText('Service availability and 24-hour uptime from Uptime Kuma')
+  )
+  expect(titleRow).toHaveClass('flex', 'flex-wrap', 'items-center')
+  expect(title).not.toHaveClass('max-sm:basis-full')
+  expect(titleRow).toContainElement(refresh)
+  expect(title.closest('[data-slot=page-header]')).toHaveClass(
+    'rounded-panel',
+    'bg-card'
+  )
 })
 
 it('keeps long category, monitor, and subgroup names readable by wrapping them', async () => {
@@ -696,14 +743,6 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   expect(selector).toHaveClass('min-w-0', 'w-full')
   expect(within(selector).getByTitle(name)).toHaveClass('truncate')
   expect(screen.getByText(subgroup)).toHaveClass('wrap-anywhere')
-  expect(screen.getByRole('list')).toHaveClass(
-    'grid-cols-1',
-    'md:grid-cols-2',
-    'xl:grid-cols-3',
-    'gap-3',
-    'sm:gap-4'
-  )
-  expect(screen.getByRole('list')).not.toHaveClass('2xl:grid-cols-4')
 })
 
 it('pairs latency with a time-only reading and left-aligns uptime across both rows', () => {
@@ -719,6 +758,9 @@ it('pairs latency with a time-only reading and left-aligns uptime across both ro
   )
 
   const [ping, checked, uptime] = screen.getAllByRole('definition')
+  expect(ping.parentElement).toHaveClass('rounded-tile', 'bg-tone-blue')
+  expect(checked.parentElement).toHaveClass('rounded-tile', 'bg-muted')
+  expect(uptime.parentElement).toHaveClass('rounded-tile', 'bg-tone-green')
   expect(ping).toHaveTextContent('16,049 ms')
   expect(checked.querySelector('time')).toHaveAttribute('datetime', time)
   expect(checked).toHaveTextContent(/^07:05:03$/)
@@ -879,6 +921,12 @@ it('distinguishes unavailable uptime from a reported zero in the full page', asy
   expect(within(missing).queryByText('0.00%')).not.toBeInTheDocument()
   expect(within(missing).getAllByText('—')).toHaveLength(3)
   expect(within(outage).getByText('0.00%')).toBeVisible()
+  expect(within(outage).getByText('0.00%').parentElement).toHaveClass(
+    'bg-tone-red'
+  )
+  expect(
+    within(missing).getByText('24h uptime').closest('.rounded-tile')
+  ).toHaveClass('bg-muted')
 })
 
 it('keeps missing and empty history neutral instead of inventing successful checks', async () => {

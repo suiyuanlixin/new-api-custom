@@ -31,17 +31,16 @@ export function GroupMultiplierBadge(props: {
   label?: string
   ratio?: number | null
 }) {
-  let colorClassName =
-    'border-muted-foreground/30 bg-muted text-muted-foreground'
+  let colorClassName = 'bg-secondary text-secondary-foreground'
   if (props.ratio != null && props.ratio > 1) {
-    colorClassName = 'border-warning/30 bg-warning/10 text-warning'
+    colorClassName = 'bg-warning/10 text-warning'
   } else if (props.ratio != null && props.ratio < 1) {
-    colorClassName = 'border-info/30 bg-info/10 text-info'
+    colorClassName = 'bg-info/10 text-info'
   }
 
   return (
     <Badge
-      variant='outline'
+      variant='ghost'
       className={cn(
         'relative h-5 min-w-12 rounded-full px-1.5 py-0 text-sm leading-none font-medium shadow-none',
         !props.label && 'tabular-nums',

@@ -48,6 +48,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { MODEL_PRICING_ISSUES_QUERY_KEY } from '@/features/system-settings/models/pricing-issues'
 import { handleServerError } from '@/lib/handle-server-error'
 import { resolveLocalizedText } from '@/lib/localized-text'
+import { cn } from '@/lib/utils'
 
 import {
   activateTaskPlugin,
@@ -186,7 +187,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
       >
         <X aria-hidden='true' />
       </SheetClose>
-      <SheetHeader className='shrink-0 gap-2 border-b p-4 pr-12 sm:p-6 sm:pr-14'>
+      <SheetHeader className='shrink-0 gap-2 p-4 pr-12 sm:p-6 sm:pr-14 sm:pb-4'>
         <SheetTitle className='flex min-w-0 items-start gap-3'>
           <span className='shrink-0'>
             <PluginIcon
@@ -242,10 +243,12 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
         }}
         className='min-h-0 min-w-0 flex-1 gap-0'
       >
-        <div className='shrink-0 overflow-x-auto border-b px-4 sm:px-6'>
+        <div className='shrink-0 overflow-x-auto px-4 sm:px-6'>
           <TabsList
-            variant='line'
-            className='min-w-max justify-start gap-4 group-data-horizontal/tabs:h-11'
+            className={cn(
+              'rounded-tile grid w-full items-stretch justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto *:rounded-control *:h-auto *:min-h-8 *:min-w-0 *:px-2 *:text-xs *:wrap-anywhere *:whitespace-normal sm:flex sm:w-fit sm:flex-wrap sm:*:flex-auto sm:*:px-3 sm:*:text-sm',
+              parts.task ? 'grid-cols-3' : 'grid-cols-2'
+            )}
             aria-label={t('Plugin details')}
           >
             <TabsTrigger value='overview'>{t('Overview')}</TabsTrigger>
@@ -308,7 +311,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
             (detail?.source ? (
               <JavaScriptViewer
                 value={detail.source}
-                className='bg-muted/20 h-full min-h-48 overflow-hidden rounded-lg border'
+                className='bg-muted rounded-tile h-full min-h-48 overflow-hidden'
               />
             ) : (
               <EmptyState title={t('No source available')} />

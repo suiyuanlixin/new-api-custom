@@ -47,6 +47,7 @@ import {
 
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
+import { SettingsPage } from '@/features/system-settings/components/settings-page'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -87,7 +88,8 @@ function mockMobileViewport(width = 390) {
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
       query.includes('prefers-reduced-motion') ||
-      (query.includes('max-width') && width < 768) ||
+      (query.includes('max-width') &&
+        width <= Number(query.match(/max-width:\s*(\d+)/)?.[1])) ||
       (query.includes('min-width') && width >= 1024),
     media: query,
     onchange: null,
@@ -168,6 +170,7 @@ async function renderConsole(
     success: true,
     data: withNotifications ? 'A platform notice is available.' : '',
   })
+  client.setQueryData(['system-options'], { success: true, data: [] })
   clients.push(client)
   const root = createRootRoute({
     component: publicPage
@@ -202,7 +205,15 @@ async function renderConsole(
   const settings = createRoute({
     getParentRoute: () => root,
     path: '/system-settings',
-    component: () => <p>Settings content</p>,
+    component: () => (
+      <SettingsPage
+        routePath='/system-settings'
+        defaultSection='general'
+        defaultSettings={{}}
+        getSectionMeta={() => ({ titleKey: 'System info', fixedContent })}
+        getSectionContent={() => <p>Settings content</p>}
+      />
+    ),
   })
   const router = createRouter({
     routeTree: root.addChildren([keys, profile, settings]),
@@ -234,10 +245,21 @@ it('uses a sidebar title and documentation search field while exposing only the 
   expect(search.closest('[data-slot=card]')).toContainElement(
     screen.getByRole('heading', { name: 'Console' })
   )
-  expect(search).toHaveClass('h-11', 'rounded-xl')
+  expect(document.querySelector('[data-sidebar=menu-button]')).toHaveClass(
+    'h-11',
+    'text-base'
+  )
+  expect(search).toHaveClass(
+    'h-11',
+    'rounded-xl',
+    'text-muted-foreground',
+    'bg-muted'
+  )
   const header = screen.getByRole('banner')
-  expect(header.firstElementChild).toHaveClass('max-w-7xl')
-  expect(header.firstElementChild).not.toHaveClass('max-w-[100rem]')
+  expect(header.firstElementChild).toHaveClass('max-w-[1800px]')
+  expect(search.closest('[data-slot=card]')).toContainElement(
+    document.querySelector('[data-sidebar=content]')
+  )
   expect(
     within(header).queryByRole('button', { name: 'Toggle sidebar' })
   ).not.toBeInTheDocument()
@@ -253,32 +275,25 @@ it('uses a sidebar title and documentation search field while exposing only the 
   ).not.toBeInTheDocument()
 })
 
-it('shrinks the shared header with the document flow and ignores independent sidebar or table scrolling', async () => {
-  await renderConsole()
-  const header = screen.getByRole('banner')
-  const nav = within(header).getByRole('navigation')
-  const content = screen.getByText('Key management content').parentElement
-  const sidebar = document.querySelector('[data-sidebar=content]')
-  if (!content || !sidebar) {
-    throw new Error('Expected page and sidebar viewports')
+it.each([true, false])(
+  'keeps the rounded header aligned with its page through scrolling (public=%s)',
+  async (publicPage) => {
+    await renderConsole(publicPage)
+    const header = screen.getByRole('banner')
+    const nav = within(header).getByRole('navigation')
+    const width = publicPage ? 'max-w-7xl' : 'max-w-[1800px]'
+    expect(header).toHaveClass('fixed', 'bg-background', 'pb-3', 'md:pb-4')
+    for (const offset of [0, 80, 0]) {
+      vi.stubGlobal('scrollY', offset)
+      fireEvent.scroll(window)
+      fireEvent.scroll(screen.getByText('Key management content'), {
+        target: { scrollTop: offset },
+      })
+      expect(header.firstElementChild).toHaveClass(width)
+      expect(nav).toHaveClass('h-14', 'md:h-16', 'rounded-shell')
+    }
   }
-  expect(nav).toHaveClass('h-16')
-  fireEvent.scroll(sidebar, { target: { scrollTop: 100 } })
-  expect(nav).toHaveClass('h-16')
-  fireEvent.scroll(content, { target: { scrollLeft: 100, scrollTop: 0 } })
-  expect(nav).toHaveClass('h-16')
-  fireEvent.scroll(content, { target: { scrollTop: 80 } })
-  expect(nav).toHaveClass('h-16')
-  vi.stubGlobal('scrollY', 80)
-  fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'rounded-2xl')
-  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
-  fireEvent.scroll(sidebar, { target: { scrollTop: 0 } })
-  expect(nav).toHaveClass('h-12')
-  vi.stubGlobal('scrollY', 20)
-  fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16')
-})
+)
 
 it.each([390, 800, 1280])(
   'keeps one notification panel open and interactive at %ipx',
@@ -335,7 +350,29 @@ it.each([false, true])(
     expect(page).toContainElement(
       screen.getByRole('button', { name: 'Save changes' })
     )
-    expect(page).toContainElement(screen.getByText('Page 1 of 2'))
+    const pagination = screen.getByText('Page 1 of 2')
+    expect(page).toContainElement(pagination)
+    const heading = title.closest('[data-slot=page-header]')
+    expect(heading).toHaveClass('bg-card', 'rounded-panel')
+    expect(heading).toContainElement(
+      screen.getByRole('button', { name: 'Save changes' })
+    )
+    expect(heading).not.toContainElement(body)
+    if (!fixedContent) {
+      expect(pagination.closest('[data-slot=page-footer]')).toHaveClass(
+        'bg-card',
+        'rounded-panel'
+      )
+      expect(body).not.toHaveClass('flex-1')
+    }
+    const panel = body?.closest('[data-slot=table-panel]')
+    if (fixedContent) {
+      expect(panel).toContainElement(pagination)
+      expect(panel).not.toContainElement(title)
+      expect(body).not.toContainElement(pagination)
+    } else {
+      expect(panel).toBeNull()
+    }
     expect(
       document.querySelector('[data-slot=sidebar-wrapper]')
     ).not.toHaveClass('h-svh')
@@ -415,22 +452,123 @@ it('fits the table page to the visible area when the mobile keyboard changes the
   await waitFor(() => expect(page).toHaveStyle({ height: '460px' }))
 })
 
-it('preserves the public header shrink behavior when the browser window scrolls', async () => {
-  await renderConsole(true)
-  const header = screen.getByRole('banner')
-  const nav = within(header).getByRole('navigation')
-  expect(header.firstElementChild).toHaveClass('max-w-7xl')
-  expect(nav).toHaveClass('h-16')
-  vi.stubGlobal('scrollY', 80)
-  fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-12', 'rounded-2xl')
-  expect(header.firstElementChild).toHaveClass('max-w-[52rem]')
-  vi.stubGlobal('scrollY', 0)
-  fireEvent.scroll(window)
-  expect(nav).toHaveClass('h-16')
+it.each([true, false])(
+  'keeps settings content in a single panel below its title (fixed=%s)',
+  async (fixed) => {
+    await renderConsole(false, fixed, '/system-settings')
+    const content = screen.getByText('Settings content')
+    const title = screen.getByRole('heading', { name: 'System info' })
+    const panel = content.closest('.rounded-panel')
+    expect(panel).toHaveClass('bg-card', 'shadow-panel')
+    expect(panel).not.toContainElement(title)
+    expect(panel?.parentElement?.closest('.rounded-panel')).toBeNull()
+    if (fixed) expect(panel).toHaveAttribute('data-slot', 'table-panel')
+    else expect(panel).toHaveClass('p-4', 'md:p-5')
+  }
+)
+
+it.each([undefined, 'true', 'false'])(
+  'uses a compact sidebar on tablets unless explicitly expanded (saved=%s)',
+  async (saved) => {
+    mockMobileViewport(768)
+    if (saved) document.cookie = `sidebar_state=${saved}; path=/`
+    await renderConsole()
+    const sidebar = document.querySelector('[data-slot=sidebar]')
+    const expanded = saved === 'true'
+    expect(sidebar).toHaveAttribute(
+      'data-state',
+      expanded ? 'expanded' : 'collapsed'
+    )
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Toggle sidebar' }))
+    expect(sidebar).toHaveAttribute(
+      'data-state',
+      expanded ? 'collapsed' : 'expanded'
+    )
+  }
+)
+
+it('marks the console section active when visiting a nested management page', async () => {
+  await renderConsole()
+  const nav = within(screen.getByRole('banner')).getByRole('navigation')
+  expect(within(nav).getByRole('link', { name: 'Console' })).toHaveClass(
+    'bg-accent',
+    'text-accent-foreground'
+  )
+  expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveClass(
+    'bg-accent'
+  )
 })
 
-it('collapses and expands the console sidebar from its own title card', async () => {
+it.each([true, false])(
+  'contains mobile navigation focus and returns it on Escape (public=%s)',
+  async (publicPage) => {
+    mockMobileViewport(390)
+    await renderConsole(publicPage)
+    const user = userEvent.setup()
+    const toggle = screen.getByRole('button', {
+      name: 'Toggle navigation menu',
+    })
+    await user.click(toggle)
+    const menu = screen.getByRole('dialog', { name: 'Navigation links' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const lastLink = within(menu).getByRole('button', {
+      name: 'Go to Dashboard',
+    })
+    expect(within(menu).getByRole('link', { name: 'Docs' })).toBeVisible()
+    lastLink.focus()
+    await user.tab()
+    expect(menu).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    )
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveFocus()
+  }
+)
+
+it('releases the mobile menu scroll lock when switching to desktop', async () => {
+  const resize = mockMobileViewport(390)
+  await renderConsole()
+  const toggle = screen.getByRole('button', { name: 'Toggle navigation menu' })
+  await userEvent.setup().click(toggle)
+  expect(screen.getByRole('dialog', { name: 'Navigation links' })).toBeVisible()
+  resize(1280)
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+  expect(document.body.style.overflow).toBe('')
+  resize(390)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('reveals a clipped active link inside a short sidebar without scrolling the page', async () => {
+  const originalBounds = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      if (this.matches('[data-sidebar=content]')) {
+        return new DOMRect(0, 200, 240, 300)
+      }
+      if (this.matches('[data-sidebar=menu-button][data-active]')) {
+        const viewport = this.closest('[data-sidebar=content]')
+        return new DOMRect(0, 492 - (viewport?.scrollTop ?? 0), 224, 32)
+      }
+      return originalBounds.call(this)
+    }
+  )
+  await renderConsole()
+  const viewport = document.querySelector('[data-sidebar=content]')
+  const active = viewport?.querySelector(
+    '[data-sidebar=menu-button][data-active]'
+  )
+  expect(active).toBeInTheDocument()
+  expect(active?.getBoundingClientRect().bottom).toBeLessThanOrEqual(500)
+  expect(window.scrollY).toBe(0)
+})
+
+it('collapses and expands the console sidebar from its title', async () => {
   await renderConsole()
   const user = userEvent.setup()
   const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
@@ -441,6 +579,11 @@ it('collapses and expands the console sidebar from its own title card', async ()
     screen.queryByRole('heading', { name: 'Console' })
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Search console' })).toBeVisible()
+  const viewport = document.querySelector('[data-sidebar=content]')
+  expect(viewport).toHaveClass('overflow-y-auto')
+  expect(viewport).not.toHaveClass(
+    'group-data-[collapsible=icon]:overflow-hidden'
+  )
   await user.click(toggle)
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
 })
@@ -454,18 +597,19 @@ it.each(['/keys', '/system-settings'])(
       .click(screen.getByRole('button', { name: 'Toggle sidebar' }))
     const sidebar = document.querySelector('[data-slot=sidebar]')
     expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
-    // A 32px menu button needs 6px on either side of the 44px compact rail.
+    // Leave 10px on each side of the compact 44px target.
     const menuContainers = sidebar?.querySelectorAll(
       '[data-sidebar=group], [data-sidebar=header]'
     )
     expect(menuContainers?.length).toBeGreaterThan(0)
     menuContainers?.forEach((container) => {
-      expect(container).toHaveClass('group-data-[collapsible=icon]:px-1.5')
+      expect(container).toHaveClass('group-data-[collapsible=icon]:px-2.5')
     })
     sidebar
       ?.querySelectorAll('[data-sidebar=menu-button]')
       .forEach((button) => {
-        expect(button).toHaveClass('group-data-[collapsible=icon]:size-8!')
+        expect(button).toHaveClass('group-data-[collapsible=icon]:size-11!')
+        expect(button.getAttribute('aria-label')).toBeTruthy()
       })
   }
 )
@@ -483,7 +627,8 @@ it('uses a centered content frame and inline floating sidebar despite old layout
     'md:px-6',
     'xl:px-8',
     'justify-center',
-    'gap-4'
+    'gap-3',
+    'md:gap-4'
   )
   const sidebar = document.querySelector('[data-slot=sidebar-container]')
   expect(sidebar).toHaveAttribute('data-position', 'inline')
@@ -551,11 +696,11 @@ it.each([390, 720])(
       document.querySelector('[data-slot=console-workspace]')
     ).not.toHaveClass('sm:px-5')
     const title = screen.getByRole('heading', { name: 'API Keys' })
-    expect(title.closest('main')?.firstElementChild).toHaveClass('px-0')
+    expect(title.closest('[data-slot=page-header]')).toHaveClass('px-4')
     expect(
       screen.getByText('Key management content').parentElement
     ).toHaveClass('px-0')
-    expect(screen.getByText('Page 1 of 2')).toHaveClass('px-0')
+    expect(screen.getByText('Page 1 of 2')).toHaveClass('px-4')
     await user.click(search)
     const dialog = await screen.findByRole('dialog', { name: 'Search console' })
     await user.keyboard('{Escape}')
@@ -657,7 +802,7 @@ it.each([390, 720])(
 )
 
 it.each([390, 1280])(
-  'balances avatar spacing while keeping a 24px avatar and 36px button at %ipx',
+  'uses a single account icon with a named trigger and no initials at %ipx',
   async (width) => {
     mockMobileViewport(width)
     await renderConsole()
@@ -665,11 +810,10 @@ it.each([390, 1280])(
     for (const trigger of within(header).getAllByRole('button', {
       name: 'Alice',
     })) {
-      expect(trigger).toHaveClass('size-9', 'p-0', 'mx-0.5')
-      expect(trigger.querySelector('[data-slot=avatar]')).toHaveClass('size-6')
-      expect(trigger.querySelector('[data-slot=avatar-fallback]')).toHaveClass(
-        'text-[11px]'
-      )
+      expect(trigger).toHaveClass('size-9')
+      expect(trigger.querySelector('svg')).toHaveClass('size-4.5')
+      expect(trigger.querySelector('[data-slot=avatar]')).toBeNull()
+      expect(trigger.textContent).toBe('')
     }
     await userEvent
       .setup()

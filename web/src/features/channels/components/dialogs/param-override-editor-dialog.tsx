@@ -594,19 +594,19 @@ const getOperationSummary = (
 
 const getModeTagTailwind = (mode: string): string => {
   if (mode.includes('header')) {
-    return 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20'
+    return 'bg-tone-blue text-info'
   }
   if (mode.includes('replace') || mode.includes('trim')) {
-    return 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/20'
+    return 'bg-tone-violet text-foreground'
   }
   if (mode.includes('copy') || mode.includes('move')) {
-    return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20'
+    return 'bg-accent text-accent-foreground'
   }
   if (mode.includes('error') || mode.includes('prune')) {
-    return 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/20'
+    return 'bg-tone-red text-destructive'
   }
   if (mode.includes('sync')) {
-    return 'bg-green-500/15 text-green-700 dark:text-green-300 border-green-500/20'
+    return 'bg-tone-green text-success'
   }
   return 'bg-muted text-muted-foreground'
 }
@@ -1774,8 +1774,8 @@ export function ParamOverrideEditorDialog(
         'Create request parameter override rules with a visual editor or raw JSON.'
       )}
       contentClassName='flex max-h-[min(90dvh,var(--dialog-available-height))] flex-col gap-0 p-0 sm:max-w-5xl'
-      headerClassName='border-b px-6 py-4'
-      footerClassName='border-t px-6 py-4'
+      headerClassName='px-6 py-4'
+      footerClassName='px-6 py-4'
       contentHeight='min(72vh, 720px)'
       bodyClassName='space-y-4'
       footer={
@@ -1794,7 +1794,7 @@ export function ParamOverrideEditorDialog(
       }
     >
       {/* Toolbar */}
-      <div className='bg-muted/30 border-b px-4 py-3'>
+      <div className='bg-muted px-4 py-3'>
         <div className='flex flex-wrap items-center gap-2'>
           <span className='text-muted-foreground text-xs font-medium'>
             {t('Mode')}
@@ -1815,8 +1815,6 @@ export function ParamOverrideEditorDialog(
           >
             {t('JSON Text')}
           </Button>
-
-          <div className='bg-border mx-1 h-5 w-px' />
 
           <span className='text-muted-foreground text-xs font-medium'>
             {t('Template')}
@@ -1882,8 +1880,8 @@ export function ParamOverrideEditorDialog(
           ) : (
             <div className='flex h-full'>
               {/* Left sidebar */}
-              <div className='flex w-[280px] flex-shrink-0 flex-col border-r'>
-                <div className='flex items-center justify-between border-b px-3 py-2'>
+              <div className='bg-muted rounded-tile flex w-[280px] shrink-0 flex-col'>
+                <div className='flex items-center justify-between px-3 py-2'>
                   <div className='flex items-center gap-2'>
                     <span className='text-sm font-medium'>{t('Rules')}</span>
                     <Badge variant='secondary'>
@@ -1901,12 +1899,12 @@ export function ParamOverrideEditorDialog(
                 </div>
 
                 {topOperationModes.length > 0 && (
-                  <div className='flex flex-wrap gap-1 border-b px-3 py-2'>
+                  <div className='flex flex-wrap gap-1 px-3 py-2'>
                     {topOperationModes.map(([mode, count]) => (
                       <span
                         key={`mode_stat_${mode}`}
                         className={cn(
-                          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                          'inline-flex items-center rounded-control px-2 py-1 text-xs font-medium',
                           getModeTagTailwind(mode)
                         )}
                       >
@@ -1965,17 +1963,17 @@ export function ParamOverrideEditorDialog(
                               }
                             }}
                             className={cn(
-                              'cursor-pointer rounded-lg border p-2.5 transition-colors',
+                              'cursor-pointer rounded-row p-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                               isActive
-                                ? 'border-primary bg-primary/5'
-                                : 'hover:bg-muted/50',
+                                ? 'bg-accent text-accent-foreground'
+                                : 'bg-card hover:bg-secondary',
                               isDragging && 'opacity-50',
                               isDropTarget &&
                                 dragOverPosition === 'before' &&
-                                'border-t-primary border-t-2',
+                                'shadow-[inset_0_3px_0_var(--primary)]',
                               isDropTarget &&
                                 dragOverPosition === 'after' &&
-                                'border-b-primary border-b-2'
+                                'shadow-[inset_0_-3px_0_var(--primary)]'
                             )}
                           >
                             <div className='flex items-start gap-2'>
@@ -2009,7 +2007,7 @@ export function ParamOverrideEditorDialog(
                                 )}
                                 <span
                                   className={cn(
-                                    'mt-1 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                                    'mt-1 inline-flex items-center rounded-control px-2 py-1 text-xs font-medium',
                                     getModeTagTailwind(operation.mode || 'set')
                                   )}
                                 >
@@ -2065,7 +2063,7 @@ export function ParamOverrideEditorDialog(
                 )}
 
                 {visualValidationError && (
-                  <div className='border-t px-4 py-2'>
+                  <div className='px-4 py-2'>
                     <p className='text-destructive text-xs'>
                       {visualValidationError}
                     </p>
@@ -2338,7 +2336,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
 
         {/* keep_origin */}
         {meta.keepOrigin && (
-          <div className='flex items-center justify-between rounded-lg border px-3 py-2'>
+          <div className='bg-muted rounded-tile flex items-center justify-between px-3 py-2'>
             <p className='text-sm font-medium'>
               {t('Keep original value (skip if target exists)')}
             </p>
@@ -2402,7 +2400,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
         )}
 
         {/* Conditions */}
-        <div className='rounded-lg border p-3'>
+        <div className='bg-muted rounded-tile p-3'>
           <div className='mb-2 flex items-center justify-between'>
             <div className='flex items-center gap-2'>
               <span className='text-sm font-medium'>{t('Conditions')}</span>
@@ -2528,7 +2526,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
       open={conditionEditorProps.expanded}
       onOpenChange={conditionEditorProps.onExpandedChange}
     >
-      <div className='rounded-md border'>
+      <div className='bg-muted rounded-tile'>
         <CollapsibleTrigger className='hover:bg-muted/50 flex w-full items-center justify-between px-3 py-2'>
           <div className='flex items-center gap-2'>
             <Badge variant='outline' className='text-[10px]'>
@@ -2545,7 +2543,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
           )}
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className='space-y-3 border-t px-3 py-3'>
+          <div className='space-y-3 p-3'>
             <div className='flex items-center justify-between'>
               <span className='text-muted-foreground text-xs'>
                 {t('Condition Settings')}
@@ -2678,7 +2676,7 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
   const draft = returnErrorEditorProps.draft
 
   return (
-    <div className='rounded-lg border p-3'>
+    <div className='bg-muted rounded-tile p-3'>
       <div className='mb-2 flex items-center justify-between'>
         <span className='text-sm font-medium'>
           {t('Custom Error Response')}
@@ -2898,7 +2896,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
   const draft = pruneObjectsEditorProps.draft
 
   return (
-    <div className='rounded-lg border p-3'>
+    <div className='bg-muted rounded-tile p-3'>
       <div className='mb-2 flex items-center justify-between'>
         <span className='text-sm font-medium'>{t('Object Prune Rules')}</span>
         <div className='flex items-center gap-1'>
@@ -3021,7 +3019,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
             </div>
           </div>
 
-          <div className='bg-muted/30 mt-3 rounded-md border p-2'>
+          <div className='bg-secondary rounded-row mt-3 p-2'>
             <div className='mb-2 flex items-center justify-between'>
               <span className='text-xs font-medium'>
                 {t('Additional Conditions')}
@@ -3050,10 +3048,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
             ) : (
               <div className='space-y-2'>
                 {draft.rules.map((rule, ruleIndex) => (
-                  <div
-                    key={rule.id}
-                    className='bg-background rounded-md border p-2'
-                  >
+                  <div key={rule.id} className='bg-card rounded-control p-2'>
                     <div className='mb-1 flex items-center justify-between'>
                       <Badge variant='outline' className='text-[10px]'>
                         R{ruleIndex + 1}

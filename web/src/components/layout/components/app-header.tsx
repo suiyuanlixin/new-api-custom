@@ -30,18 +30,18 @@ type AppHeaderProps = {
   /** Compatibility flag for the shared light/dark switch. */
   showConfigDrawer?: boolean
   showProfileDropdown?: boolean
-  scrollContainerRef?: React.RefObject<HTMLElement | null>
 }
 
 export function AppHeader(props: AppHeaderProps) {
   return (
     <PublicHeader
+      activeHref='/dashboard'
       navLinks={props.navLinks}
       showNavigation={props.showTopNav}
       showNotifications={props.showNotifications}
       showThemeSwitch={props.showConfigDrawer}
       showAuthButtons={props.showProfileDropdown}
-      scrollContainerRef={props.scrollContainerRef}
+      containerClassName='max-w-[1800px]'
       leftContent={props.leftContent}
       rightContent={props.rightContent}
     />

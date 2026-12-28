@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
+import { cn } from '@/lib/utils'
 
 import { useSystemOptions, getOptionValue } from '../hooks/use-system-options'
 import type { SystemOption } from '../types'
@@ -43,6 +44,7 @@ type SettingsPageProps<
   getSectionMeta: (sectionId: TSectionId) => {
     titleKey: string
     fixedContent?: boolean
+    grouped?: boolean
   }
   extraArgs?: TExtraArgs
   loadingMessage?: string
@@ -55,6 +57,7 @@ type SettingsPageProps<
 type SettingsPageFrameProps = {
   title: ReactNode
   fixedContent?: boolean
+  grouped?: boolean
   children: ReactNode
 }
 
@@ -86,7 +89,15 @@ function SettingsPageFrame(props: SettingsPageFrameProps) {
           />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 w-full flex-col gap-4'>
+          <div
+            className={cn(
+              'flex min-h-0 w-full min-w-0 flex-col gap-3 md:gap-4',
+              props.fixedContent && 'h-full',
+              !props.fixedContent &&
+                !props.grouped &&
+                'rounded-panel bg-card shadow-panel p-4 md:p-5'
+            )}
+          >
             {props.children}
           </div>
         </SectionPageLayout.Content>
@@ -167,6 +178,7 @@ export function SettingsPage<
     <SettingsPageFrame
       title={t(sectionMeta.titleKey)}
       fixedContent={sectionMeta.fixedContent}
+      grouped={sectionMeta.grouped}
     >
       {sectionContent}
     </SettingsPageFrame>

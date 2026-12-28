@@ -69,6 +69,7 @@ export function PlaygroundInputControls({
 
   const renderSelector = () => (
     <ModelGroupSelector
+      className='min-w-0 shrink'
       selectedModel={modelValue}
       models={models}
       onModelChange={onModelChange}
@@ -82,7 +83,7 @@ export function PlaygroundInputControls({
   const renderSubmitButton = () =>
     shouldShowStop ? (
       <PromptInputButton
-        className='border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/15 font-medium'
+        className='bg-tone-red text-destructive hover:bg-destructive/15 font-medium'
         onClick={onStop}
         variant='secondary'
       >
@@ -92,7 +93,7 @@ export function PlaygroundInputControls({
       </PromptInputButton>
     ) : (
       <PromptInputButton
-        className='bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground h-8 px-3 font-medium shadow-sm'
+        className='bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-secondary disabled:text-muted-foreground h-8 px-3 font-medium'
         disabled={!canSubmit}
         type='submit'
         variant='default'
@@ -104,19 +105,19 @@ export function PlaygroundInputControls({
     )
 
   return (
-    <div className='flex w-full flex-col gap-2.5 md:flex-row md:items-center md:justify-between'>
-      <div className='flex min-w-0 items-center justify-end md:hidden'>
+    <div className='flex w-full flex-col gap-2.5 @min-[27rem]/composer:flex-row @min-[27rem]/composer:items-center @min-[27rem]/composer:justify-between'>
+      <div className='flex min-w-0 items-center justify-end @min-[27rem]/composer:hidden'>
         {renderSelector()}
       </div>
 
-      <div className='flex items-center justify-between gap-2 md:justify-start'>
+      <div className='flex items-center justify-between gap-2 @min-[27rem]/composer:justify-start'>
         {tools}
-        <div className='flex items-center gap-1.5 md:hidden'>
+        <div className='flex items-center gap-1.5 @min-[27rem]/composer:hidden'>
           {renderSubmitButton()}
         </div>
       </div>
 
-      <div className='hidden min-w-0 items-center gap-2 md:flex'>
+      <div className='hidden min-w-0 items-center gap-2 @min-[27rem]/composer:flex'>
         {renderSelector()}
         {renderSubmitButton()}
       </div>

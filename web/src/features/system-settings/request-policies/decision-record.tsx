@@ -9,15 +9,18 @@ export function PolicyDecisionRecord(props: {
 }) {
   const { t } = useTranslation()
   return (
-    <ol aria-label={t('Request decision flow')} className='space-y-0 text-sm'>
+    <ol
+      aria-label={t('Request decision flow')}
+      className='flex flex-col gap-2 text-sm'
+    >
       {(props.events ?? []).map((event, index) => (
         <li
           key={`${event.attempt}:${event.channel_id ?? 0}:${event.decision.action}:${event.decision.reason}:${event.rule ?? ''}`}
-          className='border-border relative ml-3 min-w-0 border-l pb-5 pl-6 last:border-transparent last:pb-1'
+          className='bg-muted rounded-tile relative min-w-0 py-3 pr-3 pl-12'
         >
           <span
             aria-hidden='true'
-            className='border-border bg-background absolute -left-3 flex size-6 items-center justify-center rounded-full border text-xs'
+            className='bg-secondary absolute left-3 flex size-6 items-center justify-center rounded-full text-xs'
           >
             {index + 1}
           </span>

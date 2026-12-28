@@ -56,8 +56,8 @@ export function SystemTasksPanel() {
   const hasActiveTasks = activeTasks.length > 0
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-      <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
+    <section className='bg-card rounded-panel shadow-panel overflow-hidden'>
+      <div className='flex flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
         <div className='min-w-0'>
           <div className='flex items-center gap-2'>
             <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
@@ -147,7 +147,7 @@ export function SystemTasksPanel() {
               {activeTasks.length > 0 ? (
                 <SystemTasksTable tasks={activeTasks} />
               ) : (
-                <div className='text-muted-foreground rounded-md border border-dashed px-4 py-6 text-center text-sm'>
+                <div className='text-muted-foreground rounded-tile bg-muted px-4 py-6 text-center text-sm'>
                   {t('No active system tasks.')}
                 </div>
               )}

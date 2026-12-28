@@ -228,7 +228,7 @@ export function VendorMutateDialog(props: {
                         )}
                       />
                       {query.data && id && (
-                        <div className='text-muted-foreground space-y-1 border-t pt-3 text-xs'>
+                        <div className='text-muted-foreground bg-muted rounded-tile space-y-1 p-3 text-xs'>
                           <p>
                             {t('Created At')}:{' '}
                             {formatTimestampToDate(query.data.created_time)}

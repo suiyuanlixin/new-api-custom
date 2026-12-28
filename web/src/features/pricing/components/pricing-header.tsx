@@ -59,7 +59,7 @@ export function PricingHeader(props: PricingHeaderProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <Badge
             variant='outline'
-            className='bg-muted/40 text-muted-foreground h-auto max-w-full px-2.5 py-1 leading-5 whitespace-normal'
+            className='bg-tone-blue text-primary h-auto max-w-full border-0 px-2.5 py-1 leading-5 whitespace-normal'
           >
             {t('This site currently has {{count}} models enabled', {
               count: props.count,
@@ -77,27 +77,21 @@ export function PricingHeader(props: PricingHeaderProps) {
     )
   }
   return (
-    <header
-      aria-busy={props.loading || undefined}
-      className='mb-4 pt-5 sm:pt-7'
-    >
-      <Card
-        data-card-hover='false'
-        className='gap-0 border px-5 py-5 shadow-none ring-0 sm:px-7 sm:py-6'
-      >
-        <div className='grid min-w-0 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-8'>
-          <div className='min-w-0 space-y-3'>
+    <header aria-busy={props.loading || undefined} className='mb-3 md:mb-4'>
+      <Card data-card-hover='false' className='rounded-hero gap-0 p-4 md:p-6'>
+        <div className='grid min-w-0 items-center gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-8'>
+          <div className='min-w-0 space-y-2'>
             <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
               {props.title ?? t('Model Square')}
             </h1>
-            <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
+            <p className='text-muted-foreground max-w-2xl text-sm leading-6 text-pretty'>
               {props.description ??
                 t(
                   'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
                 )}
             </p>
           </div>
-          <div className='min-w-0 space-y-3'>{actions}</div>
+          <div className='min-w-0 space-y-2'>{actions}</div>
         </div>
       </Card>
     </header>

@@ -445,7 +445,7 @@ export function UpstreamRatioSync() {
           />
         )}
       </div>
-      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-t pt-3'>
+      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 pt-3'>
         <div className='flex flex-wrap items-center gap-2'>
           <span className='text-muted-foreground text-sm' role='status'>
             {t('{{count}} selected models', {

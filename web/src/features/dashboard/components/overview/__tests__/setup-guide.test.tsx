@@ -36,8 +36,18 @@ import { OverviewDashboard } from '../overview-dashboard'
 const storageKey = 'dashboard_overview_setup_guide_expanded'
 let client: QueryClient
 let keyLookupError: Error | null
+const animationsDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'getAnimations'
+)
 
 beforeEach(() => {
+  if (!animationsDescriptor) {
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [],
+    })
+  }
   window.localStorage.clear()
   useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
   useAuthStore.getState().auth.setUser({
@@ -88,6 +98,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   client.clear()
+  if (!animationsDescriptor) {
+    Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
+  }
   useAuthStore.setState(useAuthStore.getInitialState(), true)
   useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
   window.localStorage.clear()
@@ -128,11 +141,108 @@ describe('overview setup guide', () => {
     for (const name of ['API Keys', 'Channels', 'Usage Logs', 'Pricing']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
-    const panel = document.getElementById(
-      toggle.getAttribute('aria-controls') ?? ''
+    const panel = document.querySelector(
+      `[id="${toggle.getAttribute('aria-controls')}"]`
     )
     expect(panel).toBeInTheDocument()
     expect(panel).not.toBeVisible()
+  })
+
+  it('keeps four equal overview tiles under one header and wallet action at every width', async () => {
+    await renderOverview()
+    const usage = await screen.findByText('Historical Usage')
+    const grid = usage.closest('.grid')
+    expect(grid).toHaveClass(
+      'grid-cols-2',
+      '@4xl/content:grid-cols-4',
+      'gap-2',
+      'md:gap-3'
+    )
+    expect(grid).toContainElement(screen.getByText('Credit remaining'))
+    expect(grid).toContainElement(screen.getByText('Request Count'))
+    expect(screen.getByText('Runway').closest('.col-span-full')).toHaveClass(
+      'sm:col-auto'
+    )
+    const wallet = screen.getByText('Wallet').closest('a')
+    expect(wallet).toHaveAttribute('href', '/wallet')
+    expect(grid).not.toContainElement(wallet)
+    expect(screen.getByText('Healthy')).toBeVisible()
+  })
+
+  it('wraps the runway label and text status in a narrow balance tile', async () => {
+    await renderOverview()
+    const status = await screen.findByText('No recent usage')
+    const label = screen.getByText('Runway')
+    for (const text of [label, status]) {
+      expect(text).toHaveClass('wrap-anywhere')
+      expect(text).not.toHaveClass('truncate')
+    }
+    const details = label.closest('.col-span-full')
+    const usage = details?.querySelector('.tabular-nums')
+    expect(usage).toHaveAttribute('title', usage?.textContent)
+  })
+
+  it('gives compact overview labels room before wrapping long translations', async () => {
+    await renderOverview()
+    const label = await screen.findByText('Historical Usage')
+    expect(label).toHaveClass('text-balance', 'line-clamp-2')
+    expect(label).toHaveAttribute('title', 'Historical Usage')
+    expect(
+      label.parentElement?.querySelector('[aria-hidden=true]')
+    ).toHaveClass('@max-sm/content:hidden')
+  })
+
+  it('separates route, announcement, and FAQ entries while retaining keyboard access', async () => {
+    const user = userEvent.setup()
+    client.setQueryData(['status'], {
+      api_info_enabled: true,
+      announcements_enabled: true,
+      faq_enabled: true,
+      api_info: [
+        {
+          url: 'https://example.test/v1',
+          route: 'West route',
+          description: 'Example route',
+          color: 'blue',
+        },
+      ],
+      announcements: [{ content: 'Scheduled maintenance', type: 'warning' }],
+      faq: [
+        {
+          question: 'Which route is available?',
+          answer: 'Use the western endpoint.',
+        },
+      ],
+    })
+    await renderOverview()
+    const route = await screen.findByText('West route')
+    expect(route.closest('.rounded-tile')).toHaveClass('bg-tone-blue')
+    expect(
+      screen.getByRole('button', { name: /Scheduled maintenance/ })
+    ).toHaveClass('bg-tone-orange', 'rounded-tile')
+    const question = screen.getByRole('button', {
+      name: /Which route is available/,
+    })
+    expect(question.closest('[data-slot=accordion-item]')).toHaveClass(
+      'bg-muted',
+      'rounded-tile'
+    )
+    expect(question.closest('[data-slot=scroll-area]')).toBeNull()
+    expect(route.closest('[data-slot=scroll-area]')).toHaveClass('max-h-96')
+    question.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Use the western endpoint.')).toBeVisible()
+  })
+
+  it('keeps long usage descriptions on one line above aligned sparklines', async () => {
+    await renderOverview()
+    const caption = await screen.findByText(/^Consumed in the last 24 hours/)
+    expect(caption).toHaveClass('truncate', 'text-muted-foreground')
+    expect(caption).toHaveAttribute('title', caption.textContent)
+    expect(caption.closest('.rounded-tile')).toHaveClass('bg-tone-blue')
+    expect(
+      screen.getByText('Credit remaining').closest('.rounded-tile')
+    ).toHaveClass('bg-muted')
   })
 
   it('toggles the completed guide with the keyboard and restores focus after hiding it', async () => {
@@ -145,7 +255,7 @@ describe('overview setup guide', () => {
     await user.keyboard('{Enter}')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(
-      document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      document.querySelector(`[id="${toggle.getAttribute('aria-controls')}"]`)
     ).toBeVisible()
     expect(
       screen.getByRole('heading', {
@@ -156,6 +266,14 @@ describe('overview setup guide', () => {
       expect(screen.getByRole('button', { name: /^API Keys/ })).toBeVisible()
     )
 
+    const template = screen.getByText(/\$API_KEY/)
+    expect(template).toBeVisible()
+    expect(template).not.toHaveTextContent('masked')
+    expect(
+      screen.getByText(
+        'Set API_KEY in your terminal before running this example.'
+      )
+    ).toBeVisible()
     await user.keyboard(' ')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveFocus()
@@ -163,6 +281,44 @@ describe('overview setup guide', () => {
     await user.click(screen.getByRole('button', { name: 'Hide setup guide' }))
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveFocus()
+  })
+
+  it('copies a quoted endpoint and a JSON model name without copying the account key', async () => {
+    localStorage.setItem(storageKey, 'expanded')
+    client.setQueryData(['status'], {
+      api_info_enabled: true,
+      api_info: [
+        {
+          url: 'https://demo.example.test/team/v1',
+          route: 'Demo',
+          description: 'Local',
+          color: 'blue',
+        },
+      ],
+      announcements_enabled: false,
+      faq_enabled: false,
+    })
+    client.setQueryData(
+      ['dashboard', 'overview', 'user-models'],
+      ['team "Blue" model']
+    )
+    const user = userEvent.setup()
+    await renderOverview()
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy to clipboard' })
+    )
+    const value = await navigator.clipboard.readText()
+    expect(value).toContain(
+      "curl 'https://demo.example.test/team/v1/chat/completions'"
+    )
+    expect(value).toContain(
+      JSON.stringify({
+        model: 'team "Blue" model',
+        messages: [{ role: 'user', content: 'Say hello in one sentence.' }],
+      })
+    )
+    expect(value).toContain('Bearer $API_KEY')
+    expect(value).not.toContain('masked')
   })
 
   it('restores the completed guide preference after remounting', async () => {

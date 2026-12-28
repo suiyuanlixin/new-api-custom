@@ -238,7 +238,7 @@ function ImageFacts(props: {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const size = useImageSize(props.src)
   return (
-    <div className='bg-background flex items-center gap-3 rounded-xl border p-3'>
+    <div className='bg-secondary rounded-control flex items-center gap-3 p-3'>
       <span className='bg-muted grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg'>
         {props.src && (
           <img src={props.src} alt='' className='size-full object-cover' />
@@ -265,7 +265,7 @@ function ImageFacts(props: {
 function ArrowStep() {
   return (
     <div className='flex justify-center' aria-hidden='true'>
-      <span className='bg-background text-muted-foreground grid size-6 place-items-center rounded-full border'>
+      <span className='bg-secondary text-muted-foreground grid size-6 place-items-center rounded-full'>
         <ArrowDown className='size-3.5' />
       </span>
     </div>
@@ -308,7 +308,7 @@ function TextChange(props: {
   }
   return (
     <>
-      <div className='bg-background space-y-1 rounded-xl border p-3'>
+      <div className='bg-secondary rounded-control space-y-1 p-3'>
         <p className='text-muted-foreground text-xs'>
           {props.beforeLabel ?? t('Original text')}
         </p>
@@ -317,7 +317,7 @@ function TextChange(props: {
         </p>
       </div>
       <ArrowStep />
-      <div className='bg-background space-y-1 rounded-xl border p-3'>
+      <div className='bg-secondary rounded-control space-y-1 p-3'>
         <p className='text-muted-foreground text-xs'>
           {props.afterLabel ?? t('Sent upstream')}
         </p>
@@ -341,7 +341,7 @@ function EffortChange(props: { before: string; after: string }) {
     <div
       role='group'
       aria-label={t('Reasoning Effort')}
-      className='bg-background flex items-center justify-between gap-3 rounded-xl border p-3 text-sm'
+      className='bg-secondary rounded-control flex items-center justify-between gap-3 p-3 text-sm'
     >
       <span className='text-muted-foreground text-xs'>
         {t('Reasoning Effort')}
@@ -421,7 +421,7 @@ function TryResult(props: {
   let outcome: ReactNode
   if (result.rejected) {
     outcome = (
-      <div className='border-destructive/30 bg-destructive/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='bg-tone-red rounded-control space-y-1 p-3 text-sm'>
         <p className='text-destructive font-medium'>
           {t('This request would be refused')}
         </p>
@@ -433,7 +433,7 @@ function TryResult(props: {
     )
   } else if (failure) {
     outcome = (
-      <div className='border-warning/40 bg-warning/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='bg-tone-orange rounded-control space-y-1 p-3 text-sm'>
         <p className='font-medium'>{failedTitle}</p>
         <p className='text-muted-foreground font-mono text-xs break-all'>
           {failure.error}
@@ -442,7 +442,7 @@ function TryResult(props: {
     )
   } else if (!changed) {
     outcome = (
-      <p className='bg-background text-muted-foreground rounded-xl border p-3 text-sm'>
+      <p className='bg-secondary text-muted-foreground rounded-control p-3 text-sm'>
         {reply
           ? t('No changes. The request and the reply go through as they are.')
           : t('No changes. The request is sent as it is.')}
@@ -453,7 +453,7 @@ function TryResult(props: {
   let replyOutcome: ReactNode
   if (reply?.stopped) {
     replyOutcome = (
-      <div className='border-destructive/30 bg-destructive/5 space-y-1 rounded-xl border p-3 text-sm'>
+      <div className='bg-tone-red rounded-control space-y-1 p-3 text-sm'>
         <p className='text-destructive font-medium'>
           {t('This reply would be stopped')}
         </p>
@@ -522,7 +522,7 @@ function TryResult(props: {
           <p className='text-muted-foreground text-xs'>
             {t('What the usage log shows')}
           </p>
-          <div className='bg-background rounded-xl border p-3'>
+          <div className='bg-secondary rounded-control p-3'>
             <RequestPluginRecord items={entries} />
           </div>
         </div>
@@ -664,7 +664,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
   return (
     <aside
       aria-label={t('Try it')}
-      className='bg-muted/50 h-fit space-y-3 rounded-2xl p-4'
+      className='bg-muted rounded-tile h-fit min-w-0 space-y-3 p-3 sm:p-4'
     >
       <div className='flex items-center justify-between gap-2'>
         <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
@@ -675,7 +675,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
           type='button'
           size='sm'
           variant='outline'
-          className='bg-background'
+          className='bg-secondary'
           disabled={!props.instance || mutation.isPending}
           onClick={start}
         >
@@ -709,7 +709,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
             onValueChange={(value) => value && setFormat(value)}
           >
             <SelectTrigger
-              className='bg-background w-full'
+              className='bg-field w-full'
               aria-label={t('Request format')}
             >
               <SelectValue />
@@ -741,7 +741,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                 id={replyId}
                 value={pastedReply}
                 placeholder={genericReply}
-                className='bg-background min-h-20 text-sm'
+                className='bg-field min-h-20 text-sm'
                 onChange={(event) => setPastedReply(event.target.value)}
               />
             </Field>
@@ -766,7 +766,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                   key={item.id}
                   value={item.id}
                   size='sm'
-                  className='bg-background data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary rounded-full px-3'
+                  className='bg-secondary data-pressed:bg-accent data-pressed:text-accent-foreground rounded-control border-0 px-3 data-pressed:font-semibold'
                 >
                   {item.name}
                 </ToggleGroupItem>
@@ -774,7 +774,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
             </ToggleGroup>
           )}
           {!mutation.data && (
-            <div className='bg-background space-y-3 rounded-xl border p-3'>
+            <div className='bg-secondary rounded-control space-y-3 p-3'>
               {sampleTexts.map((item) => (
                 <p
                   key={item.id}
@@ -792,7 +792,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                 />
               )}
               {sampleReply !== undefined && (
-                <div className='space-y-1 border-t pt-3'>
+                <div className='rounded-control bg-muted space-y-1 p-3'>
                   <p className='text-muted-foreground text-xs'>
                     {t('Sample reply')}
                   </p>

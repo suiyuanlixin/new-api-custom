@@ -33,10 +33,10 @@ function EmptyAboutState() {
   const currentYear = new Date().getFullYear()
 
   return (
-    <div className='flex min-h-[60vh] items-center justify-center p-8'>
+    <div className='rounded-business bg-card shadow-panel flex min-h-[60svh] items-center justify-center p-5 wrap-anywhere sm:p-8'>
       <div className='max-w-2xl space-y-6 text-center'>
         <div className='flex justify-center'>
-          <Construction className='text-muted-foreground h-24 w-24' />
+          <Construction className='text-primary bg-tone-blue rounded-tile size-16 p-4' />
         </div>
         <div className='space-y-2'>
           <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
@@ -128,7 +128,7 @@ export function About() {
   if (isLoading) {
     return (
       <PublicLayout>
-        <div className='mx-auto flex max-w-4xl flex-col gap-4 py-12'>
+        <div className='rounded-business bg-card shadow-panel mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6'>
           <Skeleton className='h-8 w-[45%]' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-[90%]' />
@@ -174,11 +174,11 @@ export function About() {
 
   return (
     <PublicLayout>
-      <div className='mx-auto max-w-6xl px-0 py-8 md:px-4'>
+      <div className='mx-auto max-w-6xl px-0'>
         <RichContent
           mode='markdown'
           content={rawContent}
-          className='prose-neutral dark:prose-invert max-w-none'
+          className='prose-neutral dark:prose-invert rounded-business bg-card shadow-panel max-w-none p-4 wrap-anywhere md:p-6'
         />
       </div>
     </PublicLayout>

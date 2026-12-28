@@ -181,14 +181,13 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
     content = (
       <EmptyState
         title={t('No upstream price differences found')}
-        bordered
-        className='min-h-48 flex-1'
+        className='bg-muted rounded-tile min-h-48 flex-1'
       />
     )
   } else if (isMobile) {
     content = (
       <>
-        <div className='shrink-0 space-y-2 rounded-md border px-3 py-2'>
+        <div className='bg-muted rounded-tile shrink-0 space-y-2 px-3 py-2'>
           {sourceNames.map((source) => (
             <SyncSourceHeader key={source} source={source} />
           ))}

@@ -31,7 +31,10 @@ const PAGE_SIZE_STORAGE_KEY = 'page-size'
 
 function getStoredPageSize(): number | undefined {
   try {
-    const n = parseInt(localStorage.getItem(PAGE_SIZE_STORAGE_KEY) ?? '', 10)
+    const n = Number.parseInt(
+      localStorage.getItem(PAGE_SIZE_STORAGE_KEY) ?? '',
+      10
+    )
     return n > 0 ? n : undefined // n > 0 also rejects NaN
   } catch {
     return undefined
@@ -52,6 +55,7 @@ export type NavigateFn = (opts: {
     | SearchRecord
     | ((prev: SearchRecord) => Partial<SearchRecord> | SearchRecord)
   replace?: boolean
+  resetScroll?: boolean
 }) => void
 
 type UseTableUrlStateParams = {
@@ -172,6 +176,8 @@ export function useTableUrlState(
     const nextPageSize = next.pageSize
     if (nextPageSize !== pagination.pageSize) setStoredPageSize(nextPageSize)
     navigate({
+      // The table returns to its first row after paging, below the sticky header.
+      resetScroll: false,
       search: (prev) => ({
         ...(prev as SearchRecord),
         [pageKey]: nextPage <= defaultPage ? undefined : nextPage,
@@ -221,9 +227,7 @@ export function useTableUrlState(
         patch[cfg.searchKey] =
           value.trim() !== '' ? serialize(value) : undefined
       } else {
-        const value = Array.isArray(found?.value)
-          ? (found!.value as unknown[])
-          : []
+        const value = Array.isArray(found?.value) ? found.value : []
         patch[cfg.searchKey] = value.length > 0 ? serialize(value) : undefined
       }
     }

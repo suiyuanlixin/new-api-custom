@@ -168,7 +168,7 @@ export function RequestPluginConfigField(props: RequestPluginConfigFieldProps) {
               key={option}
               value={option}
               size='sm'
-              className='data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary rounded-full px-3'
+              className='bg-secondary data-pressed:bg-accent data-pressed:text-accent-foreground rounded-control border-0 px-3 data-pressed:font-semibold'
             >
               {resolveLocalizedText(
                 field.items?.enumTitles?.[index],

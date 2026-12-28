@@ -41,7 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
 import { SettingsSwitchField } from '../../components/settings-form-layout'
@@ -343,8 +342,6 @@ export function RuleEditorDialog(props: Props) {
           </p>
         </div>
 
-        <Separator />
-
         {/* Key Sources */}
         <div>
           <div className='mb-2 flex items-center justify-between'>
@@ -431,8 +428,6 @@ export function RuleEditorDialog(props: Props) {
             ))}
           </div>
         </div>
-
-        <Separator />
 
         {/* Advanced */}
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>

@@ -64,7 +64,7 @@ export function Search(props: SearchProps) {
         variant='ghost'
         className={cn(
           searchFieldControlClassName,
-          'text-muted-foreground/50 justify-start hover:text-muted-foreground/50 aria-expanded:bg-background dark:aria-expanded:bg-background'
+          'text-muted-foreground justify-start hover:text-foreground aria-expanded:bg-accent'
         )}
         onClick={() => setOpen(true)}
         aria-label={label}

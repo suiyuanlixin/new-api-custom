@@ -32,31 +32,27 @@ import type {
 const alertConfig = {
   note: {
     label: 'Note',
-    className:
-      'border-blue-500/40 bg-blue-500/8 text-blue-950 dark:text-blue-100',
+    className: 'bg-tone-blue text-foreground',
     markerClassName: 'text-blue-600 dark:text-blue-300',
   },
   tip: {
     label: 'Tip',
-    className:
-      'border-emerald-500/40 bg-emerald-500/8 text-emerald-950 dark:text-emerald-100',
+    className: 'bg-tone-green text-foreground',
     markerClassName: 'text-emerald-600 dark:text-emerald-300',
   },
   important: {
     label: 'Important',
-    className:
-      'border-violet-500/40 bg-violet-500/8 text-violet-950 dark:text-violet-100',
+    className: 'bg-tone-violet text-foreground',
     markerClassName: 'text-violet-600 dark:text-violet-300',
   },
   warning: {
     label: 'Warning',
-    className:
-      'border-amber-500/40 bg-amber-500/8 text-amber-950 dark:text-amber-100',
+    className: 'bg-tone-orange text-foreground',
     markerClassName: 'text-amber-600 dark:text-amber-300',
   },
   caution: {
     label: 'Caution',
-    className: 'border-red-500/40 bg-red-500/8 text-red-950 dark:text-red-100',
+    className: 'bg-tone-red text-foreground',
     markerClassName: 'text-red-600 dark:text-red-300',
   },
 } satisfies Record<AlertKind, AlertConfig>
@@ -138,7 +134,7 @@ export function renderBlockquote(
     return (
       <aside
         className={cn(
-          'my-4 rounded-lg border px-4 py-3 text-sm',
+          'my-4 rounded-tile px-4 py-3 text-sm',
           '[&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
           config.className
         )}
@@ -159,7 +155,7 @@ export function renderBlockquote(
 
   return (
     <blockquote
-      className='border-border text-muted-foreground my-4 border-l-2 pl-4'
+      className='text-muted-foreground bg-muted rounded-tile my-4 p-4'
       key={key}
     >
       {options.renderChildren(node.children)}

@@ -65,9 +65,12 @@ interface MobileCardListProps<TData> {
 
 function ListSkeleton() {
   return (
-    <div className='divide-y overflow-hidden rounded-lg border'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className='px-3 py-2.5'>
+        <div
+          key={i}
+          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary p-3'
+        >
           <div className='flex items-center justify-between'>
             <Skeleton className='h-4 w-32' />
             <Skeleton className='h-5 w-16 rounded-md' />
@@ -90,9 +93,12 @@ function ListSkeleton() {
 
 function FallbackListSkeleton() {
   return (
-    <div className='divide-y overflow-hidden rounded-lg border'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className='space-y-1.5 px-3 py-2.5'>
+        <div
+          key={i}
+          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-1.5 p-3'
+        >
           {[1, 2, 3].map((j) => (
             <div key={j} className='flex items-center justify-between'>
               <Skeleton className='h-2.5 w-16' />
@@ -107,9 +113,6 @@ function FallbackListSkeleton() {
 
 /**
  * Mobile-optimized list view for table data.
- *
- * Renders rows inside a single bordered container with dividers —
- * a Vercel/Stripe-style list rather than individual cards.
  *
  * Per-row content is shared with the desktop card view via
  * {@link CardRowContent}; see `card-row-content.tsx` for the column-meta
@@ -145,7 +148,7 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
 
   if (!rows || rows.length === 0) {
     return (
-      <div className='rounded-lg border p-6'>
+      <div className='bg-muted rounded-row p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -160,7 +163,7 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
   }
 
   return (
-    <div className='divide-y overflow-hidden rounded-lg border'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {enableRowSelection && (
         <label className='flex items-center gap-2 px-3 py-2 text-xs'>
           <Checkbox
@@ -178,8 +181,9 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
         return (
           <div
             key={key}
+            data-state={row.getIsSelected() ? 'selected' : undefined}
             className={cn(
-              '[background-color:var(--data-table-card-bg,var(--table-row))] px-3 py-2.5',
+              'rounded-row min-w-0 bg-(--data-table-card-bg,var(--muted)) p-3 data-[state=selected]:bg-accent',
               getRowClassName?.(row)
             )}
           >

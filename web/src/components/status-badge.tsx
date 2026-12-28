@@ -72,21 +72,21 @@ export const textColorMap = {
   danger: 'text-destructive',
   info: 'text-info',
   neutral: 'text-muted-foreground',
-  purple: 'text-chart-4',
+  purple: 'text-label-amber',
   amber: 'text-warning',
   blue: 'text-chart-1',
-  cyan: 'text-chart-2',
+  cyan: 'text-label-teal',
   green: 'text-success',
   grey: 'text-muted-foreground',
   indigo: 'text-chart-1',
   'light-blue': 'text-info',
-  'light-green': 'text-emerald-500 dark:text-emerald-300',
-  lime: 'text-chart-3',
+  'light-green': 'text-success',
+  lime: 'text-label-violet',
   orange: 'text-warning',
-  pink: 'text-chart-5',
+  pink: 'text-label-rose',
   red: 'text-destructive',
-  teal: 'text-chart-2',
-  violet: 'text-chart-4',
+  teal: 'text-label-teal',
+  violet: 'text-label-amber',
   yellow: 'text-warning',
 } as const
 
@@ -95,7 +95,7 @@ export type StatusVariant = keyof typeof dotColorMap
 /** Controls the visual style of the badge.
  * - `badge`    — default pill with background and padding (default)
  * - `text`     — plain text, no background or padding, only color
- * - `underline`— plain text with a bottom border underline
+ * - `underline`— underlined text
  */
 export type StatusBadgeType = 'badge' | 'text' | 'underline'
 
@@ -187,7 +187,7 @@ export function StatusBadge({
           ? cn('rounded-4xl', sizeMap[size ?? 'sm'])
           : cn(
               textSizeMap[size ?? 'sm'],
-              type === 'underline' && 'border-b border-current pb-px'
+              type === 'underline' && 'underline underline-offset-2'
             ),
         textColorMap[computedVariant],
         pulse && 'animate-pulse',

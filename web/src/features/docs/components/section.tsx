@@ -48,7 +48,7 @@ export function DocSection(props: {
 export function EndpointValue(props: { label: string; value: string }) {
   const { t } = useTranslation()
   return (
-    <div className='bg-muted/40 space-y-2 rounded-xl border p-4'>
+    <div className='bg-muted rounded-tile space-y-2 p-4'>
       <p className='text-foreground text-xs font-medium'>{props.label}</p>
       <div className='flex min-w-0 items-center gap-3'>
         <code className='text-foreground min-w-0 flex-1 font-mono text-sm wrap-anywhere'>

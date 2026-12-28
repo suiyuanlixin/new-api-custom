@@ -316,7 +316,10 @@ function DryRunResult(props: {
   }
 
   return (
-    <section className='space-y-4 border-t pt-4' aria-label={t('Result')}>
+    <section
+      className='bg-muted rounded-tile min-w-0 space-y-4 p-3 sm:p-4'
+      aria-label={t('Result')}
+    >
       <h3 className='text-sm font-semibold'>{t('Result')}</h3>
       {outcome}
       {steps.length === 0 ? (

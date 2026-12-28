@@ -181,7 +181,9 @@ it.each([false, true])(
     expect(modelText.closest('[data-slot="status-badge"]')).toHaveClass(
       'max-w-full',
       'min-h-6',
-      'py-px'
+      'py-px',
+      'bg-secondary',
+      'rounded-control'
     )
     button.focus()
     await user.keyboard('{Enter}')
@@ -262,9 +264,15 @@ it.each([false, true])(
   }
 )
 
-it('retains the user avatar and model badge in the mobile summary', () => {
+it('labels the user without an avatar and retains the model badge in a rounded log row', () => {
   renderLogs()
-  expect(screen.getByText('P')).toBeVisible()
+  const user = screen.getByRole('button', { name: 'User: production-admin' })
+  expect(screen.getByText('User')).toBeVisible()
+  expect(screen.queryByText('P')).not.toBeInTheDocument()
+  expect(user.closest('[data-slot=log-row]')).toHaveClass(
+    'rounded-row',
+    'bg-muted'
+  )
   const modelButton = screen.getByRole('button', { name: `Model: ${longName}` })
   expect(modelButton.querySelector('[data-slot="status-badge"]')).not.toBeNull()
 })

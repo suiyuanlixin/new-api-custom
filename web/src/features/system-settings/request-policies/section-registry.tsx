@@ -24,11 +24,13 @@ import { RoutingPolicySection } from './routing-section'
 const POLICY_SECTIONS = [
   {
     id: 'routing',
+    grouped: true,
     titleKey: 'Sessions and retries',
     build: () => <RoutingPolicySection />,
   },
   {
     id: 'health',
+    grouped: true,
     titleKey: 'Channel health',
     build: (settings: RequestPolicySettings) => (
       <ChannelHealthSection defaultValues={settings} />

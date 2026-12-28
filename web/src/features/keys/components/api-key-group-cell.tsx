@@ -36,7 +36,6 @@ type ApiKeyGroupCellProps = {
   crossGroupRetry: boolean
   group: string
   ratio?: GroupRatio
-  shouldReduceMotion: boolean
 }
 
 export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
@@ -74,7 +73,7 @@ export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
             data-api-key-group-cell='Auto'
             tabIndex={0}
             className={cn(
-              'ml-0 gap-3 overflow-visible text-xs',
+              'ml-0 gap-3 text-xs',
               isMobile ? 'w-full justify-between' : 'max-w-50'
             )}
           />
@@ -86,11 +85,7 @@ export function ApiKeyGroupCell(props: ApiKeyGroupCellProps) {
           copyable={false}
           className='px-0'
         />
-        <GroupRatioBadge
-          ratio={props.ratio}
-          isAuto
-          shouldReduceMotion={props.shouldReduceMotion}
-        />
+        <GroupRatioBadge ratio={props.ratio} isAuto />
       </TooltipTrigger>
       <TooltipContent>
         <span className='text-xs'>

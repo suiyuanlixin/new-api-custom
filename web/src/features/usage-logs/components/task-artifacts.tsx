@@ -217,7 +217,7 @@ function TaskArtifactCard(props: { artifact: TaskArtifact }) {
   let cardContent = (
     <div
       className={cn(
-        'bg-muted/40 text-muted-foreground flex items-center justify-center rounded-md',
+        'bg-secondary text-secondary-foreground rounded-control flex items-center justify-center',
         isVisualArtifact ? 'aspect-video min-h-48' : 'min-h-20'
       )}
     >
@@ -423,7 +423,7 @@ export function TaskArtifactsCell(props: { log: TaskLog }) {
     )
   }
   if (!shouldLoadTaskArtifacts(props.log, true)) {
-    return <span className='text-muted-foreground/60 text-xs'>-</span>
+    return <span className='text-muted-foreground text-xs'>-</span>
   }
   if (previewMode === 'legacy-suno') {
     return <LegacyAudioPreview taskId={props.log.task_id} />

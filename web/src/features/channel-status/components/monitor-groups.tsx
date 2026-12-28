@@ -104,10 +104,11 @@ export function MonitorGroups(props: {
   if (filteredCategories.length === 0) {
     return (
       <EmptyState
+        className='bg-card rounded-panel shadow-panel'
         title={t('No matching monitors')}
         description={t('Try a different name, group, or status.')}
         action={
-          <Button variant='outline' size='sm' onClick={props.onReset}>
+          <Button variant='secondary' size='sm' onClick={props.onReset}>
             {t('Reset filters')}
           </Button>
         }
@@ -135,8 +136,8 @@ export function MonitorGroups(props: {
   )
 
   return (
-    <div className='space-y-6'>
-      <ul className='grid grid-cols-1 items-start gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+    <div className='flex flex-col gap-3 md:gap-4'>
+      <ul className='grid grid-cols-1 items-start gap-3 md:gap-4 @min-[40rem]/content:grid-cols-2 @min-[59rem]/content:grid-cols-3'>
         {filteredCategories
           .flatMap((category) =>
             category.groups.map((group) => ({
@@ -177,7 +178,7 @@ export function MonitorGroups(props: {
             aria-label={category.categoryName || t('Ungrouped')}
           >
             <p
-              className='text-muted-foreground bg-card rounded-2xl border p-5 text-sm'
+              className='text-muted-foreground bg-card rounded-panel shadow-panel p-4 text-sm'
               role='status'
             >
               <span className='mb-1 block font-medium wrap-anywhere'>

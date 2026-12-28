@@ -23,6 +23,7 @@ import {
   ChevronsLeft as DoubleArrowLeftIcon,
   ChevronsRight as DoubleArrowRightIcon,
 } from 'lucide-react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,8 @@ import { cn, getPageNumbers } from '@/lib/utils'
 type DataTablePaginationProps<TData> = {
   table: Table<TData>
   compact?: boolean
+  /** Only document-scrolling list pages return focus to their results. */
+  resultsRef?: RefObject<HTMLElement | null>
 }
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50, 100] as const
@@ -50,6 +53,7 @@ const PAGE_SIZE_SELECT_ITEMS = PAGE_SIZE_OPTIONS.map((pageSize) => ({
 export function DataTablePagination<TData>({
   table,
   compact = false,
+  resultsRef,
 }: DataTablePaginationProps<TData>) {
   const { t } = useTranslation()
   const pagination = table.getState().pagination
@@ -62,6 +66,31 @@ export function DataTablePagination<TData>({
     page,
     key: page === '...' ? `gap-after-${pageNumbers[index - 1]}` : String(page),
   }))
+
+  const paging = useRef(false)
+  const selectFocus = useRef<HTMLElement | null>(null)
+  const goToPage = (index: number) => {
+    if (index === pagination.pageIndex) return
+    paging.current = true
+    table.setPageIndex(index)
+  }
+
+  // A search or filter can also reset pagination. Only move focus after a
+  // footer action, and only if the start of the results has scrolled away.
+  useLayoutEffect(() => {
+    if (!paging.current) return
+    paging.current = false
+    const panel = resultsRef?.current
+    if (!panel) return
+    const inset =
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop
+      ) || 0
+    if (panel.getBoundingClientRect().top >= inset) return
+    selectFocus.current = panel
+    panel.scrollIntoView({ block: 'start' })
+    panel.focus({ preventScroll: true })
+  }, [pagination.pageIndex, pageSize, resultsRef])
 
   if (compact) {
     return (
@@ -78,7 +107,7 @@ export function DataTablePagination<TData>({
             size='icon'
             className='size-11'
             aria-label={t('Go to previous page')}
-            onClick={() => table.previousPage()}
+            onClick={() => goToPage(pagination.pageIndex - 1)}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeftIcon />
@@ -91,7 +120,7 @@ export function DataTablePagination<TData>({
             size='icon'
             className='size-11'
             aria-label={t('Go to next page')}
-            onClick={() => table.nextPage()}
+            onClick={() => goToPage(pagination.pageIndex + 1)}
             disabled={!table.getCanNextPage()}
           >
             <ChevronRightIcon />
@@ -102,28 +131,28 @@ export function DataTablePagination<TData>({
   }
 
   return (
-    <div
-      className={cn(
-        '@container/pagination flex min-w-0 items-center justify-end overflow-clip'
-      )}
-      style={{ overflowClipMargin: 1 }}
-    >
-      <div className='flex min-w-0 shrink-0 items-center gap-2 @xl/pagination:gap-3'>
+    <div className='@container/pagination min-w-0'>
+      <div className='flex min-w-0 flex-wrap items-center justify-end gap-2 @xl/pagination:gap-3'>
         <div className='flex shrink-0 items-baseline gap-1.5 text-xs font-medium whitespace-nowrap sm:text-sm'>
-          <span className='text-muted-foreground/80'>{t('Total:')}</span>
+          <span className='text-muted-foreground'>{t('Total:')}</span>
           <span className='text-foreground tabular-nums'>
             {totalRows.toLocaleString()}
           </span>
         </div>
 
         <div className='flex shrink-0 items-center gap-1.5 @lg/pagination:gap-2'>
-          <p className='text-muted-foreground/80 hidden text-sm font-medium whitespace-nowrap @2xl/pagination:block'>
+          <p className='text-muted-foreground hidden text-sm font-medium whitespace-nowrap @2xl/pagination:block'>
             {t('Rows per page')}
           </p>
           <Select
             items={PAGE_SIZE_SELECT_ITEMS}
             value={`${pageSize}`}
+            onOpenChange={(open) => {
+              if (open) selectFocus.current = null
+            }}
             onValueChange={(value) => {
+              if (value == null || Number(value) === pageSize) return
+              paging.current = true
               table.setPageSize(Number(value))
             }}
           >
@@ -133,7 +162,11 @@ export function DataTablePagination<TData>({
             >
               <SelectValue placeholder={pageSize} />
             </SelectTrigger>
-            <SelectContent side='top' alignItemWithTrigger={false}>
+            <SelectContent
+              side='top'
+              alignItemWithTrigger={false}
+              finalFocus={() => selectFocus.current ?? true}
+            >
               <SelectGroup>
                 {PAGE_SIZE_OPTIONS.map((pageSize) => (
                   <SelectItem key={pageSize} value={`${pageSize}`}>
@@ -145,11 +178,11 @@ export function DataTablePagination<TData>({
           </Select>
         </div>
 
-        <div className='flex min-w-0 shrink-0 items-center gap-1 @lg/pagination:gap-1.5 @xl/pagination:gap-2'>
+        <div className='flex min-w-0 items-center gap-1 @max-md/pagination:ml-auto @lg/pagination:gap-1.5 @xl/pagination:gap-2'>
           <Button
             variant='outline'
             className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0 @max-lg/pagination:hidden'
-            onClick={() => table.setPageIndex(0)}
+            onClick={() => goToPage(0)}
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>{t('Go to first page')}</span>
@@ -158,21 +191,29 @@ export function DataTablePagination<TData>({
           <Button
             variant='outline'
             className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0'
-            onClick={() => table.previousPage()}
+            onClick={() => goToPage(pagination.pageIndex - 1)}
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>{t('Go to previous page')}</span>
             <ChevronLeftIcon className='h-4 w-4' />
           </Button>
 
+          <span
+            className='px-1 text-xs whitespace-nowrap tabular-nums @md/pagination:hidden'
+            aria-live='polite'
+          >
+            {currentPage} / {Math.max(1, totalPages)}
+          </span>
+
           {pageItems.map(({ page: pageNumber, key }) => (
-            <div key={key} className='flex items-center'>
+            <div key={key} className='hidden items-center @md/pagination:flex'>
               {pageNumber === '...' ? (
-                <span className='text-muted-foreground/60 px-0.5 text-sm @lg/pagination:px-1'>
+                <span className='text-muted-foreground px-0.5 text-sm @lg/pagination:px-1'>
                   ...
                 </span>
               ) : (
                 <Button
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
                   variant={currentPage === pageNumber ? 'default' : 'outline'}
                   className={cn(
                     'h-8 min-w-8 px-2 tabular-nums',
@@ -180,7 +221,7 @@ export function DataTablePagination<TData>({
                       ? 'font-semibold'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
-                  onClick={() => table.setPageIndex((pageNumber as number) - 1)}
+                  onClick={() => goToPage((pageNumber as number) - 1)}
                 >
                   <span className='sr-only'>
                     {t('Go to page {{page}}', { page: pageNumber })}
@@ -194,7 +235,7 @@ export function DataTablePagination<TData>({
           <Button
             variant='outline'
             className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0'
-            onClick={() => table.nextPage()}
+            onClick={() => goToPage(pagination.pageIndex + 1)}
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>{t('Go to next page')}</span>
@@ -203,7 +244,7 @@ export function DataTablePagination<TData>({
           <Button
             variant='outline'
             className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0 @max-lg/pagination:hidden'
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            onClick={() => goToPage(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>{t('Go to last page')}</span>

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,14 +33,14 @@ import {
 import { useRankings } from './hooks/use-rankings'
 import type { RankingPeriod } from './types'
 
-const VALID_PERIODS: RankingPeriod[] = ['today', 'week', 'month', 'year']
+const VALID_PERIODS = new Set<RankingPeriod>(['today', 'week', 'month', 'year'])
 
 export function Rankings() {
   const { t } = useTranslation()
   const search = useSearch({ from: '/rankings/' })
   const navigate = useNavigate()
 
-  const period: RankingPeriod = VALID_PERIODS.includes(
+  const period: RankingPeriod = VALID_PERIODS.has(
     search.period as RankingPeriod
   )
     ? (search.period as RankingPeriod)
@@ -58,13 +59,15 @@ export function Rankings() {
   return (
     <PublicLayout showMainContainer={false}>
       <div className='relative'>
-        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 pt-16 pb-10 sm:pt-20 sm:pb-12 md:px-6 xl:px-8'>
+        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 pt-20 pb-8 sm:pb-10 md:gap-4 md:px-6 md:pt-24 xl:px-8'>
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
           {rankingsQuery.isLoading && <RankingsLoading />}
           {!rankingsQuery.isLoading && !snapshot && (
-            <RankingsError
-              message={
+            <ErrorState
+              className='bg-card rounded-business shadow-panel wrap-anywhere'
+              title={t('Unable to load rankings')}
+              description={
                 rankingsQuery.error instanceof Error
                   ? rankingsQuery.error.message
                   : t('Unable to load rankings data')
@@ -99,24 +102,10 @@ export function Rankings() {
 
 function RankingsLoading() {
   return (
-    <div className='flex flex-col gap-4'>
-      <Skeleton className='h-[420px] w-full rounded-xl' />
-      <Skeleton className='h-[360px] w-full rounded-xl' />
-      <Skeleton className='h-[180px] w-full rounded-xl' />
-    </div>
-  )
-}
-
-function RankingsError(props: { message: string }) {
-  const { t } = useTranslation()
-  return (
-    <div className='bg-card rounded-xl border border-dashed px-6 py-12 text-center'>
-      <h2 className='text-foreground text-base font-semibold'>
-        {t('Unable to load rankings')}
-      </h2>
-      <p className='text-muted-foreground mx-auto mt-2 max-w-md text-sm'>
-        {props.message}
-      </p>
+    <div className='flex flex-col gap-3 md:gap-4' aria-busy='true'>
+      <Skeleton className='bg-card rounded-business h-80 w-full md:h-96' />
+      <Skeleton className='bg-card rounded-business h-80 w-full md:h-96' />
+      <Skeleton className='bg-card rounded-business h-40 w-full' />
     </div>
   )
 }

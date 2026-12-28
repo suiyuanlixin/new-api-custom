@@ -177,8 +177,8 @@ function RadioGroupItem(props: {
     >
       <div
         className={cn(
-          'ring-border relative rounded-md ring-[1px]',
-          'group-data-checked:ring-primary group-data-checked:shadow-2xl',
+          'bg-field relative rounded-control',
+          'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
           'group-focus-visible:ring-2'
         )}
         role='img'
@@ -269,20 +269,17 @@ function PresetConfig() {
           >
             <div
               className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
+                'bg-field relative h-12 rounded-control transition-colors',
+                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
                 'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
+                'group-hover:bg-secondary'
               )}
             >
               <div
                 aria-hidden='true'
                 className='absolute inset-0 rounded-md'
                 style={{
-                  background:
-                    preset.value === 'default'
-                      ? 'linear-gradient(135deg, oklch(0.68 0.2 25) 0%, oklch(0.8 0.17 85) 25%, oklch(0.72 0.18 155) 50%, oklch(0.66 0.19 245) 75%, oklch(0.68 0.2 315) 100%)'
-                      : `linear-gradient(135deg, ${preset.swatches[0]} 0%, ${preset.swatches[1] ?? preset.swatches[0]} 100%)`,
+                  background: `linear-gradient(135deg, ${preset.swatches[0]} 0%, ${preset.swatches[1] ?? preset.swatches[0]} 100%)`,
                 }}
               />
               <CircleCheck
@@ -350,10 +347,10 @@ function FontConfig() {
           >
             <div
               className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
+                'bg-field relative h-12 rounded-control transition-colors',
+                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
                 'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
+                'group-hover:bg-secondary'
               )}
             >
               <CircleCheck
@@ -420,10 +417,10 @@ function RadiusConfig() {
           >
             <div
               className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
+                'bg-field relative h-12 rounded-control transition-colors',
+                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
                 'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
+                'group-hover:bg-secondary'
               )}
             >
               <CircleCheck
@@ -507,10 +504,10 @@ function ScaleConfig() {
           >
             <div
               className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
+                'bg-field relative h-12 rounded-control transition-colors',
+                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
                 'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
+                'group-hover:bg-secondary'
               )}
             >
               <CircleCheck
@@ -648,10 +645,10 @@ function ContentLayoutConfig() {
           >
             <div
               className={cn(
-                'ring-border relative h-12 rounded-md ring-[1px] transition',
-                'group-data-checked:ring-primary group-data-checked:shadow-md',
+                'bg-field relative h-12 rounded-control transition-colors',
+                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
                 'group-focus-visible:ring-2',
-                'group-hover:ring-primary/60'
+                'group-hover:bg-secondary'
               )}
             >
               <CircleCheck

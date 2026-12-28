@@ -92,8 +92,7 @@ export function ModelComparisonEstimator(props: {
         'Enter the same token usage to compare both estimated costs, including selected groups and recharge settings.'
       )}
       disableHoverEffect
-      className='shadow-none'
-      contentClassName='space-y-6'
+      contentClassName='space-y-3 md:space-y-4'
     >
       <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
         <div className='space-y-2'>
@@ -164,7 +163,7 @@ export function ModelComparisonEstimator(props: {
       </p>
       <div
         aria-label={t('Estimated cost comparison')}
-        className='grid gap-4 md:grid-cols-2'
+        className='grid gap-3 md:grid-cols-2 md:gap-4'
         aria-live='polite'
       >
         {results.map((result, index) => {
@@ -178,8 +177,8 @@ export function ModelComparisonEstimator(props: {
               key={props.models[index].model_name}
               aria-label={props.models[index].model_name}
               className={cn(
-                'space-y-3 rounded-xl border p-5',
-                lower ? 'border-success/30 bg-success/5' : 'bg-muted/20'
+                'space-y-3 rounded-tile p-4 sm:p-5',
+                lower ? 'bg-tone-green' : 'bg-muted'
               )}
             >
               <h3 className='font-mono text-sm break-all'>

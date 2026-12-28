@@ -72,21 +72,18 @@ export function renderTable(
   options: BlockRendererOptions
 ): ReactNode {
   return (
-    <div
-      className='border-border/70 my-4 w-full overflow-x-auto rounded-lg border'
-      key={key}
-    >
-      <table className='my-0 w-full min-w-max border-separate border-spacing-0 text-sm'>
-        <thead className='bg-muted/60'>
-          <tr className='border-border/70'>
+    <div className='rounded-tile my-4 w-full overflow-x-auto' key={key}>
+      <table className='my-0 w-full min-w-max border-separate border-spacing-x-0 border-spacing-y-1.5 text-sm'>
+        <thead>
+          <tr className='[&>th]:bg-secondary [&>th:first-child]:rounded-l-row [&>th:last-child]:rounded-r-row'>
             {node.header.cells.map((cell, index) =>
               renderTableCell(cell, getNodeKey(cell, index), options)
             )}
           </tr>
         </thead>
-        <tbody className='divide-border/70 divide-y'>
+        <tbody className='[&_td]:bg-field [&_td:first-child]:rounded-l-row [&_td:last-child]:rounded-r-row'>
           {node.rows.map((row, rowIndex) => (
-            <tr className='border-border/70' key={getNodeKey(row, rowIndex)}>
+            <tr key={getNodeKey(row, rowIndex)}>
               {row.cells.map((cell, cellIndex) =>
                 renderTableCell(cell, getNodeKey(cell, cellIndex), options)
               )}

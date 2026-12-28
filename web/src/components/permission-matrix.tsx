@@ -73,7 +73,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
   const idPrefix = useId()
   if (!('groups' in props)) {
     return (
-      <div className='divide-y rounded-md border'>
+      <div className='[&>div]:bg-field [&>div]:rounded-tile flex flex-col gap-2'>
         {props.resources.map((resource) => (
           <PermissionResourceRow
             key={resource.resource}
@@ -89,7 +89,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
     )
   }
   return (
-    <div className='divide-y rounded-md border'>
+    <div className='[&>div]:bg-field [&>div]:rounded-tile flex flex-col gap-2'>
       {props.groups.map((group) => {
         const label = t(group.labelKey)
         const cells = group.resources.flatMap((resource) =>
@@ -100,7 +100,11 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
         const selected = cells.filter(Boolean).length
         const allSelected = selected === cells.length
         return (
-          <section key={group.key} aria-label={label}>
+          <section
+            key={group.key}
+            aria-label={label}
+            className='rounded-tile bg-field p-1'
+          >
             <Collapsible defaultOpen>
               <div className='flex items-center gap-2 px-3 py-2'>
                 <CollapsibleTrigger className='group/trigger flex flex-1 items-center gap-2 text-left text-sm font-medium'>
@@ -138,7 +142,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
                 </Button>
               </div>
               <CollapsibleContent>
-                <div className='divide-y border-t'>
+                <div className='[&>div]:bg-card [&>div]:rounded-control flex flex-col gap-1'>
                   {group.resources.map((resource) => (
                     <PermissionResourceRow
                       key={resource.resource}
@@ -220,8 +224,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
               }}
               className={cn(
                 'h-auto min-h-7 max-w-full font-normal whitespace-normal',
-                pressed &&
-                  'border-primary bg-primary/10! text-primary hover:bg-primary/15'
+                pressed && 'bg-accent! text-accent-foreground hover:bg-accent'
               )}
             >
               {pressed && <Check aria-hidden='true' />}

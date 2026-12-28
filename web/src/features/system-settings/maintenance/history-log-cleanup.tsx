@@ -204,7 +204,7 @@ export function HistoryLogCleanup() {
     <div
       role='group'
       aria-labelledby={titleId}
-      className='flex min-w-0 flex-col gap-4'
+      className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
     >
       <div>
         <h4 id={titleId} className='font-medium'>
@@ -238,7 +238,7 @@ export function HistoryLogCleanup() {
         </Button>
       </div>
       {logCleanupTask && (
-        <div className='rounded-md border p-3'>
+        <div className='bg-muted rounded-tile p-3'>
           <div className='mb-2 flex items-center justify-between gap-3 text-sm'>
             <span className='font-medium'>{t('Log cleanup progress')}</span>
             <span className='text-muted-foreground tabular-nums'>

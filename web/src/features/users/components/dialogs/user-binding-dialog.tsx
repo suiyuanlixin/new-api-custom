@@ -406,7 +406,7 @@ export function UserBindingDialog(props: Props) {
                   {displayedBindings.map((binding) => (
                     <div
                       key={binding.key}
-                      className={`flex items-center justify-between rounded-md border px-3 py-2.5 ${
+                      className={`rounded-tile bg-field flex items-center justify-between px-3 py-2.5 ${
                         !binding.isBound ? 'opacity-50' : ''
                       }`}
                     >

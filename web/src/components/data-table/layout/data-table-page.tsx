@@ -228,19 +228,18 @@ export type DataTablePageProps<TData> = {
 
   /**
    * Make the desktop table consume the available page height and scroll inside
-   * the table body while keeping the header fixed. Defaults to `true`.
+   * the table body while keeping the header fixed. Opt in for bounded embeds.
    */
   fixedHeight?: boolean
 
   /**
-   * Desktop table container className (the bordered scroll wrapper).
+   * Desktop table container className.
    */
   tableClassName?: string
 
   /**
    * Desktop `<TableHeader>` className override.
-   * Use for header color/spacing overrides. Fixed-height pages keep the header
-   * outside the scrollable body automatically.
+   * Fixed-height embeds stick to their own scroll area.
    */
   tableHeaderClassName?: string
 
@@ -338,21 +337,45 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   const toolbarNode = renderToolbar(props, viewToggle)
   const mobileNode = renderMobile(props, showMobile, cardViewActive, viewMode)
   const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
-  const paginationNode = renderPagination(props)
-
+  const results = React.useRef<HTMLDivElement>(null)
+  const paginationNode = renderPagination(props, results)
+  const standaloneCards =
+    cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.CARD
   return (
     <>
       <div
         className={cn(
-          props.fixedHeight !== false
-            ? 'flex h-full min-h-0 flex-col gap-2.5 sm:gap-3'
-            : 'space-y-2.5 sm:space-y-3',
+          'flex min-w-0 flex-col gap-3 md:gap-4',
+          props.fixedHeight && 'h-full min-h-0',
           props.className
         )}
       >
-        {toolbarNode}
-        {mobileNode}
-        {desktopNode}
+        {toolbarNode && (
+          <div
+            data-slot='table-toolbar'
+            className={cn(
+              'min-w-0 shrink-0',
+              !props.fixedHeight && 'bg-card rounded-panel p-3 md:p-4'
+            )}
+          >
+            {toolbarNode}
+          </div>
+        )}
+        <div
+          ref={results}
+          data-slot='table-results'
+          tabIndex={props.fixedHeight ? undefined : -1}
+          className={cn(
+            'min-w-0 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
+            props.fixedHeight && 'flex min-h-0 flex-1 flex-col',
+            !props.fixedHeight &&
+              !standaloneCards &&
+              'bg-card rounded-panel p-3 md:p-4'
+          )}
+        >
+          {mobileNode}
+          {desktopNode}
+        </div>
         {props.afterTable}
       </div>
 
@@ -389,7 +412,8 @@ function renderToolbar<TData>(
 }
 
 function renderPagination<TData>(
-  props: DataTablePageProps<TData>
+  props: DataTablePageProps<TData>,
+  results: React.RefObject<HTMLDivElement | null>
 ): React.ReactNode {
   if (props.showPagination === false) {
     return null
@@ -399,6 +423,7 @@ function renderPagination<TData>(
     <DataTablePagination
       table={props.table}
       compact={props.compactPagination}
+      resultsRef={props.fixedHeight ? undefined : results}
     />
   )
 
@@ -432,6 +457,7 @@ function renderMobile<TData>(
     if (cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.TABLE) {
       mobileContent = (
         <DataTableView
+          pageHeader={!props.fixedHeight}
           table={props.table}
           isLoading={props.isLoading}
           emptyTitle={props.emptyTitle}
@@ -487,6 +513,7 @@ function renderMobile<TData>(
     }
   }
 
+  if (!props.fixedHeight) return mobileContent
   return <div className='min-h-0 flex-1 overflow-y-auto'>{mobileContent}</div>
 }
 
@@ -501,7 +528,7 @@ function renderDesktop<TData>(
   }
 
   const isFetchingOnly = props.isFetching && !props.isLoading
-  const fixedHeight = props.fixedHeight !== false
+  const fixedHeight = props.fixedHeight === true
 
   if (cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.CARD) {
     return (
@@ -540,6 +567,7 @@ function renderDesktop<TData>(
       skeletonKeyPrefix={props.skeletonKeyPrefix}
       renderRow={props.renderRow}
       applyHeaderSize={props.applyHeaderSize}
+      pageHeader={!fixedHeight}
       splitHeader={fixedHeight}
       tableContainerClassName={fixedHeight ? 'h-full min-h-0' : undefined}
       tableHeaderClassName={cn(

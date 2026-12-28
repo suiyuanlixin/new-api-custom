@@ -72,17 +72,17 @@ export function CreemConfirmDialog({
       }
     >
       <div className='space-y-3 py-3 sm:space-y-4 sm:py-4'>
-        <div className='flex items-center justify-between'>
+        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
           <span className='text-muted-foreground'>{t('Product')}</span>
           <span className='font-medium'>{product.name}</span>
         </div>
-        <div className='flex items-center justify-between'>
+        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
           <span className='text-muted-foreground'>{t('Price')}</span>
           <span className='text-primary font-medium'>
             {formatCreemPrice(product.price, product.currency)}
           </span>
         </div>
-        <div className='flex items-center justify-between'>
+        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
           <span className='text-muted-foreground'>{t('Quota')}</span>
           <span className='font-medium'>{formatNumber(product.quota)}</span>
         </div>

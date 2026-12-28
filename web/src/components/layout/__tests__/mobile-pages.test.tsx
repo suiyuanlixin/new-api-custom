@@ -30,6 +30,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
 import { About } from '@/features/about'
+import { SignUp } from '@/features/auth/sign-up'
 import { Docs } from '@/features/docs'
 import { docsSearchSchema } from '@/features/docs/lib/search'
 import { Pricing } from '@/features/pricing'
@@ -133,6 +134,11 @@ async function renderPage(path: string, pricingPending = false) {
   const routes = [
     createRoute({
       getParentRoute: () => root,
+      path: '/sign-up',
+      component: SignUp,
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: '/pricing/',
       component: Pricing,
       validateSearch: PricingRoute.options.validateSearch,
@@ -214,6 +220,17 @@ it('keeps the model square mobile gutter unchanged from loading to ready', async
   expect(heading.closest('.mx-auto')).toHaveClass('px-4', 'md:px-6')
 })
 
+it('aligns the mobile account title with its prompt inside the same panel', async () => {
+  await renderPage('/sign-up')
+  const heading = await screen.findByRole('heading', {
+    name: 'Create an account',
+  })
+  expect(heading).toHaveClass('text-start')
+  const panel = heading.closest('.rounded-panel')
+  expect(panel).toHaveClass('bg-card', 'p-5', 'sm:p-8')
+  expect(panel).toContainElement(screen.getByRole('link', { name: 'Sign in' }))
+})
+
 it('keeps the documentation frame full width on phones', async () => {
   await renderPage('/docs')
   expect(screen.getByRole('main')).toHaveClass('px-4', 'max-md:max-w-none')
@@ -223,7 +240,10 @@ it.each(['/about', '/profile', '/pricing/example-model/'])(
   'avoids a second mobile gutter around the built-in content on %s',
   async (path) => {
     await renderPage(path)
-    const content = screen.getByRole('main').firstElementChild
+    const main = screen.getByRole('main')
+    const content =
+      main.querySelector('[data-slot=section-content]') ??
+      main.firstElementChild
     expect(content).toHaveClass('px-0')
     expect(content).not.toHaveClass('sm:px-4', 'sm:px-6')
   }

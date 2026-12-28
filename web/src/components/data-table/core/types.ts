@@ -61,6 +61,8 @@ export type DataTableViewProps<TData> = {
   tableHeaderRowClassName?: string
   tableBodyClassName?: string
   tableBodyRowClassName?: string
+  /** Follow document scrolling while retaining the horizontal table scroller. */
+  pageHeader?: boolean
   splitHeader?: boolean
   splitHeaderScrollClassName?: string
   bodyContainerClassName?: string

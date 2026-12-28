@@ -681,8 +681,8 @@ export function AdvancedCustomEditorDialog({
       title={t('Advanced Custom Routes')}
       description={t('Advanced Custom')}
       contentClassName='flex max-h-[min(90dvh,var(--dialog-available-height))] flex-col gap-0 p-0 sm:max-w-5xl'
-      headerClassName='border-b px-6 py-4'
-      footerClassName='border-t px-6 py-4'
+      headerClassName='px-6 py-4'
+      footerClassName='px-6 py-4'
       contentHeight='70vh'
       footer={
         <>
@@ -705,7 +705,7 @@ export function AdvancedCustomEditorDialog({
         onValueChange={(value) => switchTab(value as AdvancedCustomEditorTab)}
         className='min-w-0 gap-0'
       >
-        <div className='border-b px-4 py-3'>
+        <div className='bg-muted px-4 py-3'>
           <TabsList className='grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4'>
             <TabsTrigger value='forwarding'>
               <ListTree className='size-4' aria-hidden='true' />
@@ -830,7 +830,7 @@ export function AdvancedCustomEditorDialog({
                     return next
                   })
                 }
-                className='rounded-md border'
+                className='bg-muted rounded-tile'
               >
                 <CollapsibleTrigger
                   render={
@@ -872,7 +872,7 @@ export function AdvancedCustomEditorDialog({
                     {routeGroup.routeRows.length} {t('Routes')}
                   </Badge>
                 </CollapsibleTrigger>
-                <CollapsibleContent className='border-t'>
+                <CollapsibleContent>
                   <RouteGroupEditor
                     group={routeGroup}
                     usedIncomingPaths={usedIncomingPaths}
@@ -994,7 +994,7 @@ function ManagementRouteEditor({
 
   if (!route) {
     return (
-      <div className='flex min-h-52 flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-6 text-center'>
+      <div className='bg-muted rounded-tile flex min-h-52 flex-col items-center justify-center gap-4 p-6 text-center'>
         <div>
           <p className='font-medium'>{title}</p>
           <p className='text-muted-foreground mt-1 max-w-lg text-sm'>
@@ -1030,7 +1030,7 @@ function ManagementRouteEditor({
   }
 
   return (
-    <div className='flex flex-col gap-4 rounded-lg border p-4'>
+    <div className='bg-muted rounded-tile flex flex-col gap-4 p-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
         <div>
           <p className='font-medium'>{title}</p>
@@ -1166,8 +1166,8 @@ function RouteGroupEditor({
   return (
     <section
       className={cn(
-        'border-border overflow-hidden rounded-md border',
-        groupHasError && 'border-destructive/60'
+        'bg-muted rounded-tile overflow-hidden',
+        groupHasError && 'bg-tone-red'
       )}
     >
       {!hideHeader ? (
@@ -1211,7 +1211,7 @@ function RouteGroupEditor({
         </div>
       ) : null}
 
-      <div className={cn('px-3 py-2', !hideHeader && 'border-t')}>
+      <div className='px-3 py-2'>
         <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
           <p className='text-muted-foreground text-xs leading-relaxed'>
             {isModelListGroup
@@ -1246,7 +1246,7 @@ function RouteGroupEditor({
 
       <div
         className={cn(
-          'text-muted-foreground hidden items-center gap-2 border-t bg-muted/10 px-3 py-2 text-xs font-medium lg:grid',
+          'text-muted-foreground hidden items-center gap-2 bg-secondary px-3 py-2 text-xs font-medium lg:grid',
           routeEditorGridClassName
         )}
       >
@@ -1265,7 +1265,7 @@ function RouteGroupEditor({
         <span className='text-right'>{t('Actions')}</span>
       </div>
 
-      <div className='divide-y'>
+      <div className='*:bg-card *:rounded-row grid gap-2 p-2'>
         {group.routeRows.map((routeRow, position) => {
           const canMoveUp = position > 0
           const canMoveDown = position < group.routeRows.length - 1
@@ -1664,7 +1664,7 @@ function RouteEditor({
           <Separator className='lg:hidden' />
           <div
             className={cn(
-              'grid gap-4 md:grid-cols-2 lg:items-end lg:gap-2 lg:border-t lg:pt-2',
+              'grid gap-4 md:grid-cols-2 lg:items-end lg:gap-2 lg:pt-2',
               routeEditorGridClassName
             )}
           >

@@ -27,6 +27,7 @@ import { PasskeySection } from './passkey-section'
 const AUTH_SECTIONS = [
   {
     id: 'basic-auth',
+    grouped: true,
     titleKey: 'Basic Authentication',
     build: (settings: AuthSettings) => (
       <BasicAuthSection
@@ -44,6 +45,7 @@ const AUTH_SECTIONS = [
   },
   {
     id: 'oauth',
+    grouped: true,
     titleKey: 'OAuth Integrations',
     build: (settings: AuthSettings) => (
       <OAuthSection
@@ -81,6 +83,7 @@ const AUTH_SECTIONS = [
   },
   {
     id: 'passkey',
+    grouped: true,
     titleKey: 'Passkey Authentication',
     build: (settings: AuthSettings) => (
       <PasskeySection

@@ -21,11 +21,13 @@ import { Loader2, MessageCircleWarning } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Main, SectionPageHeader } from '@/components/layout'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useActiveChatKey } from '@/features/chat/hooks/use-active-chat-key'
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import {
+  type ChatPreset,
   chatLinkRequiresApiKey,
   resolveChatUrl,
 } from '@/features/chat/lib/chat-links'
@@ -49,6 +51,22 @@ function ChatRouteComponent() {
     return chatPresets[index]
   }, [chatId, chatPresets])
 
+  return (
+    <Main className='h-(--console-page-height) flex-none gap-3 overflow-hidden md:gap-4'>
+      <SectionPageHeader title={preset?.name || t('Chat')} />
+      <ChatContent preset={preset} serverAddress={serverAddress} />
+    </Main>
+  )
+}
+
+function ChatContent({
+  preset,
+  serverAddress,
+}: {
+  preset: ChatPreset | undefined
+  serverAddress: string
+}) {
+  const { t } = useTranslation()
   const isWebLink = preset?.type === 'web'
 
   const requiresActiveKey = useMemo(() => {
@@ -75,8 +93,8 @@ function ChatRouteComponent() {
 
   if (!preset) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-4 p-6 text-center'>
-        <MessageCircleWarning className='text-muted-foreground h-12 w-12' />
+      <div className='bg-card rounded-business shadow-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center'>
+        <MessageCircleWarning className='text-muted-foreground size-12' />
         <div className='space-y-1'>
           <h2 className='text-lg font-semibold'>
             {t('Chat preset not found')}
@@ -94,8 +112,8 @@ function ChatRouteComponent() {
 
   if (!isWebLink) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-4 p-6 text-center'>
-        <MessageCircleWarning className='text-muted-foreground h-12 w-12' />
+      <div className='bg-card rounded-business shadow-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center'>
+        <MessageCircleWarning className='text-muted-foreground size-12' />
         <div className='space-y-1'>
           <h2 className='text-lg font-semibold'>{t('Use sidebar shortcut')}</h2>
           <p className='text-muted-foreground'>
@@ -114,8 +132,8 @@ function ChatRouteComponent() {
 
   if (requiresActiveKey && isPending) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-4'>
-        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+      <div className='bg-card rounded-business shadow-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto'>
+        <Loader2 className='text-muted-foreground size-8 animate-spin' />
         <p className='text-muted-foreground text-sm'>
           {t('Preparing your chat link…')}
         </p>
@@ -129,8 +147,11 @@ function ChatRouteComponent() {
         ? error.message
         : 'Unable to generate chat link. Please check your API keys.'
     return (
-      <div className='flex h-full flex-col items-center justify-center p-6'>
-        <Alert variant='destructive' className='max-w-xl'>
+      <div className='bg-card rounded-business shadow-panel flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6'>
+        <Alert
+          variant='destructive'
+          className='bg-tone-red rounded-tile max-w-xl border-0 p-4'
+        >
           <AlertTitle>{t('Unable to open chat')}</AlertTitle>
           <AlertDescription>{message}</AlertDescription>
         </Alert>
@@ -140,8 +161,11 @@ function ChatRouteComponent() {
 
   if (!requiresActiveKey && !iframeSrc) {
     return (
-      <div className='flex h-full flex-col items-center justify-center p-6'>
-        <Alert variant='destructive' className='max-w-xl'>
+      <div className='bg-card rounded-business shadow-panel flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6'>
+        <Alert
+          variant='destructive'
+          className='bg-tone-red rounded-tile max-w-xl border-0 p-4'
+        >
           <AlertTitle>{t('Unable to open chat')}</AlertTitle>
           <AlertDescription>
             {t(
@@ -157,8 +181,9 @@ function ChatRouteComponent() {
     <iframe
       src={iframeSrc}
       key={iframeSrc}
-      className='h-full w-full border-0'
+      className='bg-card rounded-business shadow-panel min-h-0 w-full flex-1 border-0'
       allow='camera; microphone'
+      sandbox='allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts allow-presentation'
       title={`Chat preset: ${preset.name}`}
     />
   )

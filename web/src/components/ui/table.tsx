@@ -25,11 +25,79 @@ import { cn } from '@/lib/utils'
 function Table({
   className,
   withContainer = true,
+  pageHeader = false,
   ...props
-}: React.ComponentProps<'table'> & { withContainer?: boolean }) {
+}: React.ComponentProps<'table'> & {
+  withContainer?: boolean
+  pageHeader?: boolean
+}) {
+  const viewportRef = React.useRef<HTMLDivElement>(null)
+  // overflow-x creates a scroll container, so native sticky cannot follow the
+  // document. Move the real thead only on Y; sizing, pinning and focus stay native.
+  React.useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    if (!pageHeader || !viewport) return
+    const table = viewport.querySelector('table')
+    const head = table?.tHead
+    if (!table || !head) return
+
+    let offset = 0
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const rect = head.getBoundingClientRect()
+      const top = rect.top - offset
+      const inset =
+        Number.parseFloat(getComputedStyle(table).scrollMarginTop) || 0
+      const bottom = table.getBoundingClientRect().bottom - rect.height
+      const next = Math.max(0, Math.min(inset, bottom) - top)
+      if (offset === next) return
+      offset = next
+      head.style.translate = next ? `0 ${next}px` : ''
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+
+    // Round the visible segment of each row, including under pinned actions.
+    const updateCrop = () => {
+      const width = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
+      const rtl = getComputedStyle(viewport).direction === 'rtl'
+      const start = rtl ? width + viewport.scrollLeft : viewport.scrollLeft
+      const left = Math.max(0, Math.min(width, start))
+      table.style.setProperty('--table-crop-left', `${left}px`)
+      table.style.setProperty('--table-crop-right', `${width - left}px`)
+    }
+
+    update()
+    updateCrop()
+    const observer = new ResizeObserver(() => {
+      updateCrop()
+      schedule()
+    })
+    observer.observe(viewport)
+    observer.observe(table)
+    observer.observe(head)
+    observer.observe(document.body)
+    viewport.addEventListener('scroll', updateCrop, { passive: true })
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', updateCrop)
+      table.style.removeProperty('--table-crop-left')
+      table.style.removeProperty('--table-crop-right')
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      cancelAnimationFrame(frame)
+      head.style.removeProperty('translate')
+    }
+  }, [pageHeader])
+
   const table = (
     <table
       data-slot='table'
+      data-page-table={pageHeader || undefined}
       className={cn(
         'w-full caption-bottom text-sm tabular-nums [font-family:var(--font-body)] [&_td]:text-sm [&_td]:font-medium [&_th]:text-sm [&_:is(th,td)_*]:[font-family:inherit] [&_:is(th,td)_*]:[font-size:inherit] [&_:is(th,td)_*]:[font-weight:inherit]',
         '[&_[data-table-text=secondary]]:text-xs [&_[data-table-text=secondary]]:font-normal',
@@ -43,6 +111,7 @@ function Table({
 
   return (
     <div
+      ref={viewportRef}
       data-slot='table-container'
       className='relative w-full overflow-x-auto overflow-y-hidden'
     >
@@ -55,7 +124,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot='table-header'
-      className={cn('[&_tr]:border-b', className)}
+      className={cn('bg-secondary', className)}
       {...props}
     />
   )
@@ -65,7 +134,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot='table-body'
-      className={cn('[&>tr]:h-15 [&_tr:last-child]:border-0', className)}
+      className={cn('bg-(--table-row) [&>tr]:h-15', className)}
       {...props}
     />
   )
@@ -75,10 +144,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   return (
     <tfoot
       data-slot='table-footer'
-      className={cn(
-        'bg-muted/50 border-t font-medium [&>tr]:last:border-b-0',
-        className
-      )}
+      className={cn('bg-secondary font-medium', className)}
       {...props}
     />
   )
@@ -89,7 +155,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot='table-row'
       className={cn(
-        'group data-[state=selected]:bg-muted border-b transition-colors hover:[background-color:color-mix(in_oklch,var(--muted)_50%,var(--background))] has-aria-expanded:[background-color:color-mix(in_oklch,var(--muted)_50%,var(--background))]',
+        'group bg-inherit data-[state=selected]:bg-accent transition-colors hover:bg-secondary has-aria-expanded:bg-secondary',
         className
       )}
       {...props}

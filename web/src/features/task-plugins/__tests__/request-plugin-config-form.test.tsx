@@ -206,6 +206,8 @@ test('a byte field shows its default in KB and saves bytes in the unit picked', 
   const unit = within(dialog).getByRole('combobox', {
     name: 'Unit of Minimum image size',
   })
+  expect(amount.closest('.rounded-tile')).toHaveClass('bg-muted')
+  expect(amount.closest('.rounded-tile')).toContainElement(unit)
   expect(amount).toHaveValue(512)
   expect(unit).toHaveTextContent('KB')
 

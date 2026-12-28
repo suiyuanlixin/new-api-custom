@@ -32,7 +32,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 
 import {
@@ -120,9 +119,9 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
   }
 
   return (
-    <SettingsSection title={t('Log Maintenance')} className='gap-6'>
+    <SettingsSection title={t('Log Maintenance')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
@@ -131,7 +130,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
           <div
             role='group'
             aria-labelledby={recordingTitleId}
-            className='flex min-w-0 flex-col gap-4'
+            className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
           >
             <h4 id={recordingTitleId} className='font-medium'>
               {t('Log recording')}
@@ -161,12 +160,10 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             />
           </div>
 
-          <Separator />
-
           <div
             role='group'
             aria-labelledby={searchTitleId}
-            className='flex min-w-0 flex-col gap-4'
+            className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
           >
             <h4 id={searchTitleId} className='font-medium'>
               {t('Log search and export')}
@@ -221,12 +218,10 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             </SettingsFormGrid>
           </div>
 
-          <Separator />
-
           <div
             role='group'
             aria-labelledby={taskHistoryTitleId}
-            className='flex min-w-0 flex-col gap-4'
+            className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
           >
             <h4 id={taskHistoryTitleId} className='font-medium'>
               {t('System task records')}
@@ -261,11 +256,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
         </SettingsForm>
       </Form>
 
-      <Separator />
-
       <HistoryLogCleanup />
-
-      <Separator />
 
       <ServerLogFiles />
     </SettingsSection>

@@ -88,7 +88,7 @@ export function AuditLogs() {
     }
   }, [queryClient, userId])
   return (
-    <SectionPageLayout fixedContent>
+    <SectionPageLayout>
       <SectionPageLayout.Title>{t('Audit Logs')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
         {canReadAll && !accessRevoked && (
@@ -106,19 +106,17 @@ export function AuditLogs() {
         )}
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex h-full min-h-0 flex-col gap-3'>
+        <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
           {accessRevoked && (
             <p role='status' className='text-muted-foreground shrink-0 text-xs'>
               {t('Audit access changed. Showing only your records.')}
             </p>
           )}
-          <div className='min-h-0 flex-1'>
-            <AuditLogViewer
-              key={`${userId}:${effectiveScope}`}
-              scope={effectiveScope}
-              onAccessDenied={handleAccessDenied}
-            />
-          </div>
+          <AuditLogViewer
+            key={`${userId}:${effectiveScope}`}
+            scope={effectiveScope}
+            onAccessDenied={handleAccessDenied}
+          />
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

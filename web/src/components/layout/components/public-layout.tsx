@@ -47,7 +47,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       />
 
       {props.showMainContainer !== false ? (
-        <main className='container px-4 py-6 pt-20 max-md:max-w-none md:px-4'>
+        <main className='mx-auto w-full max-w-7xl px-4 pt-20 pb-6 max-md:max-w-none md:px-6 md:pt-24 xl:px-8'>
           {props.children}
         </main>
       ) : (

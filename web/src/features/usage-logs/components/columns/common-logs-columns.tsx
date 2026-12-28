@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next'
 
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   Popover,
   PopoverContent,
@@ -47,7 +46,6 @@ import {
 import { pluginUsageSchema } from '@/features/pricing/lib/plugin-pricing'
 import { taskUsageUnitLabel } from '@/features/pricing/lib/task-price-display'
 import type { BillingUsageSchema } from '@/features/pricing/types'
-import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -510,7 +508,7 @@ export function useCommonLogsColumns(
                       )}
                     </div>
                     {log.channel_name && (
-                      <span className='text-muted-foreground/70 truncate [font-family:var(--font-body)] !text-xs'>
+                      <span className='text-muted-foreground truncate [font-family:var(--font-body)] !text-xs'>
                         {channelName}
                       </span>
                     )}
@@ -531,7 +529,7 @@ export function useCommonLogsColumns(
                         </p>
                       )}
                       {affinity && (
-                        <div className='border-t pt-1 text-xs'>
+                        <div className='pt-1 text-xs'>
                           <p className='font-medium'>{t('Channel Affinity')}</p>
                           <p>
                             {t('Rule')}: {affinity.rule_name || '-'}
@@ -570,30 +568,13 @@ export function useCommonLogsColumns(
             return (
               <button
                 type='button'
-                className='flex items-center gap-1.5 text-left'
+                className='flex min-h-6 items-center text-left'
                 onClick={(e) => {
                   e.stopPropagation()
                   setSelectedUserId(log.user_id)
                   setUserInfoDialogOpen(true)
                 }}
               >
-                <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
-                  <AvatarFallback
-                    className={cn(
-                      'text-[11px] font-semibold',
-                      !sensitiveVisible && 'bg-muted text-muted-foreground'
-                    )}
-                    style={
-                      sensitiveVisible
-                        ? getUserAvatarStyle(log.username)
-                        : undefined
-                    }
-                  >
-                    {sensitiveVisible
-                      ? getUserAvatarFallback(log.username)
-                      : '•'}
-                  </AvatarFallback>
-                </Avatar>
                 <TooltipProvider delay={300}>
                   <Tooltip>
                     <TooltipTrigger
@@ -643,7 +624,7 @@ export function useCommonLogsColumns(
                     copyText={sensitiveVisible ? log.token_name : undefined}
                     size='sm'
                     showDot={false}
-                    className='border-border/60 bg-muted/30 text-foreground h-6 max-w-full gap-1.5 overflow-hidden rounded-md border px-2 py-0.5 [font-family:var(--font-body)]'
+                    className='bg-secondary text-secondary-foreground rounded-control h-6 max-w-full gap-1.5 overflow-hidden px-2 py-0.5 [font-family:var(--font-body)]'
                   />
                 </TooltipTrigger>
                 {sensitiveVisible && tokenName.length > 16 && (
@@ -666,7 +647,7 @@ export function useCommonLogsColumns(
                 ) : null}
                 {group && groupRatio != null ? ' ' : null}
                 {groupRatio != null ? (
-                  <span className='text-muted-foreground/60 relative top-px align-baseline tabular-nums'>
+                  <span className='text-muted-foreground relative top-px align-baseline tabular-nums'>
                     {formatRatioCompact(groupRatio)}x
                   </span>
                 ) : null}
@@ -761,12 +742,12 @@ export function useCommonLogsColumns(
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
                 <div className='flex items-center gap-1 text-[11px]'>
                   {cacheReadTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-muted-foreground'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
                     </span>
                   )}
                   {cacheWriteTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-muted-foreground'>
                       ↑ {cacheWriteTokens.toLocaleString()}
                     </span>
                   )}
@@ -848,13 +829,11 @@ export function useCommonLogsColumns(
           const hasMore = segments.length > 1
           let primaryTextClass = 'text-foreground'
           if (primary?.muted) {
-            primaryTextClass = 'text-muted-foreground/60'
+            primaryTextClass = 'text-muted-foreground'
           } else if (primary?.danger) {
-            primaryTextClass = 'text-red-600 dark:text-red-400'
+            primaryTextClass = 'text-destructive'
           }
-          let detailPreview = (
-            <span className='text-muted-foreground/40'>—</span>
-          )
+          let detailPreview = <span className='text-muted-foreground'>—</span>
           if (primary) {
             detailPreview = (
               <span
@@ -865,7 +844,7 @@ export function useCommonLogsColumns(
               >
                 {primary.text}
                 {hasMore && (
-                  <span className='text-muted-foreground/40 ml-0.5'>
+                  <span className='text-muted-foreground ml-0.5'>
                     +{segments.length - 1}
                   </span>
                 )}

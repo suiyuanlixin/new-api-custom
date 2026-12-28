@@ -43,6 +43,7 @@ import { useTranslation } from 'react-i18next'
 
 import { MultiSelect } from '@/components/multi-select'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import {
   Empty,
   EmptyDescription,
@@ -61,6 +62,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { getFlowQuotaDates } from '@/features/dashboard/api'
+import { useDashboardChartTheme } from '@/features/dashboard/hooks/use-dashboard-chart-theme'
 import {
   buildDashboardFlowData,
   buildFlowSankeySpec,
@@ -89,7 +91,6 @@ import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useThemeColor } from '@/lib/theme-color'
 import { computeTimeRange } from '@/lib/time'
-import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
 import { VCHART_OPTION } from '@/lib/vchart'
 import { useAuthStore } from '@/stores/auth-store'
@@ -256,7 +257,7 @@ function formatFlowMetricNumber(value: number): string {
 
 export function FlowCharts(props: FlowChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
+  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
   const textColor = useThemeColor('--foreground')
   const chartInstanceRef = useRef<IVChart | null>(null)
   const user = useAuthStore((state) => state.auth.user)
@@ -351,6 +352,7 @@ export function FlowCharts(props: FlowChartsProps) {
     () =>
       buildDashboardFlowData(isLoading ? [] : (flowRows ?? []), metric, {
         role: flowRole,
+        colorPalette: palette,
         selectedUsers,
         selectedNodes,
         activeNode: activeFlowNode,
@@ -364,6 +366,7 @@ export function FlowCharts(props: FlowChartsProps) {
       }),
     [
       flowRole,
+      palette,
       flowRows,
       isLoading,
       metric,
@@ -541,9 +544,9 @@ export function FlowCharts(props: FlowChartsProps) {
   }
 
   return (
-    <div className='flex flex-col gap-3'>
-      <div className='flex flex-col gap-2 xl:flex-row xl:items-end xl:justify-between'>
-        <div className='flex min-w-0 flex-wrap items-end gap-2'>
+    <div className='flex flex-col gap-3 md:gap-4'>
+      <div className='bg-card rounded-panel shadow-panel flex flex-col gap-3 p-4 sm:p-5 @6xl/content:flex-row @6xl/content:items-end @6xl/content:justify-between'>
+        <div className='flex min-w-0 flex-wrap items-end gap-3 md:gap-4'>
           <div className='flex min-w-0 flex-col gap-1.5'>
             <div className='flex items-center gap-1.5'>
               <span className='text-muted-foreground text-xs font-medium'>
@@ -553,9 +556,10 @@ export function FlowCharts(props: FlowChartsProps) {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <button
-                        type='button'
-                        className='text-muted-foreground/60 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-md'
+                      <Button
+                        variant='ghost'
+                        size='icon-xs'
+                        className='text-muted-foreground'
                         aria-label={t('Flow width metric')}
                       />
                     }
@@ -571,7 +575,7 @@ export function FlowCharts(props: FlowChartsProps) {
             <Tabs
               value={metric}
               onValueChange={(value) => setMetric(value as FlowMetric)}
-              className='shrink-0'
+              className='max-w-full shrink-0 overflow-x-auto'
             >
               <TabsList aria-label={t('Flow width metric')}>
                 {FLOW_METRIC_OPTIONS.map((option) => {
@@ -598,7 +602,7 @@ export function FlowCharts(props: FlowChartsProps) {
             <Tabs
               value={String(topNodeLimit)}
               onValueChange={(value) => setTopNodeLimit(Number(value))}
-              className='shrink-0'
+              className='max-w-full shrink-0 overflow-x-auto'
             >
               <TabsList aria-label={t('Display limit')}>
                 {FLOW_TOP_LIMIT_OPTIONS.map((limit) => (
@@ -623,7 +627,7 @@ export function FlowCharts(props: FlowChartsProps) {
               onValueChange={(value) =>
                 setOverflowMode(value as FlowOverflowMode)
               }
-              className='shrink-0'
+              className='max-w-full shrink-0 overflow-x-auto'
             >
               <TabsList aria-label={t('Overflow items')}>
                 {FLOW_OVERFLOW_MODE_OPTIONS.map((option) => (
@@ -654,7 +658,7 @@ export function FlowCharts(props: FlowChartsProps) {
 
         <div className='flex min-w-0 items-center gap-2 xl:justify-end'>
           {isAdmin && (
-            <div className='flex min-w-0 flex-col gap-2 sm:flex-row xl:w-[min(24rem,34vw)]'>
+            <div className='flex w-full min-w-0 flex-col gap-2 sm:flex-row @6xl/content:w-80'>
               <MultiSelect
                 options={userFilterOptions}
                 selected={selectedUsers}
@@ -674,8 +678,8 @@ export function FlowCharts(props: FlowChartsProps) {
         </div>
       </div>
 
-      <div className='overflow-hidden rounded-lg border'>
-        <div className='flex w-full flex-col gap-2 border-b px-3 py-2 sm:px-5 sm:py-3 lg:flex-row lg:items-center lg:justify-between'>
+      <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
+        <div className='flex w-full flex-col gap-2 px-4 pt-4 pb-3 sm:px-5 sm:pt-5 @3xl/content:flex-row @3xl/content:items-center @3xl/content:justify-between'>
           <div className='flex min-w-0 items-center gap-2'>
             <IconBadge tone='info' size='sm'>
               <GitBranch />
@@ -683,13 +687,14 @@ export function FlowCharts(props: FlowChartsProps) {
             <div className='text-sm font-semibold'>{chartTitle}</div>
           </div>
           <TooltipProvider>
-            <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 lg:justify-end lg:pb-0'>
+            <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 @3xl/content:pb-0'>
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <button
-                      type='button'
-                      className='text-muted-foreground/60 hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md'
+                    <Button
+                      variant='ghost'
+                      size='icon-xs'
+                      className='text-muted-foreground'
                       aria-label={t('Show or hide flow columns')}
                     />
                   }

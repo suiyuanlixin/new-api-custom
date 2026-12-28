@@ -16,66 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { GroupBadge, GroupMultiplierBadge } from '@/components/group-badge'
-import { AUTO_GROUP } from '@/lib/constants'
-import { cn } from '@/lib/utils'
+import { GroupMultiplierBadge } from '@/components/group-badge'
 
 export type GroupRatio = number | string | null | undefined
-
-export const AUTO_GROUP_FRAME_CLASS_NAME =
-  'border-primary/40 relative overflow-visible border shadow-sm shadow-primary/10'
-
-type AutoGroupFlowBorderProps = {
-  shouldReduceMotion: boolean
-  appearance?: 'default' | 'subtle'
-}
-
-export function AutoGroupFlowBorder(props: AutoGroupFlowBorderProps) {
-  if (props.shouldReduceMotion) return null
-
-  return (
-    <span
-      aria-hidden='true'
-      data-auto-group-flow-border='true'
-      className={cn(
-        'auto-group-flow-border pointer-events-none absolute -inset-px',
-        props.appearance === 'subtle' && 'auto-group-flow-border-subtle'
-      )}
-    />
-  )
-}
-
-type AutoGroupFrameProps = {
-  children: ReactNode
-  className?: string
-  effect: 'badge' | 'ratio'
-  shouldReduceMotion: boolean
-}
-
-export function AutoGroupFrame(props: AutoGroupFrameProps) {
-  return (
-    <span
-      data-auto-group-frame='true'
-      data-auto-group-effect={props.effect}
-      className={cn(
-        AUTO_GROUP_FRAME_CLASS_NAME,
-        'inline-flex max-w-full shrink-0 rounded-4xl p-px',
-        props.className
-      )}
-    >
-      <AutoGroupFlowBorder shouldReduceMotion={props.shouldReduceMotion} />
-      {props.children}
-    </span>
-  )
-}
 
 type GroupRatioBadgeProps = {
   isAuto?: boolean
   ratio: GroupRatio
-  shouldReduceMotion?: boolean
 }
 
 export function GroupRatioBadge(props: GroupRatioBadgeProps) {
@@ -93,28 +42,9 @@ export function GroupRatioBadge(props: GroupRatioBadgeProps) {
           ? undefined
           : t('Auto', { context: 'routing' })
       }
-      className={cn(
-        props.isAuto &&
-          'overflow-visible rounded-md border-primary/30 bg-primary/10 text-primary'
-      )}
-    >
-      {props.isAuto && (
-        <AutoGroupFlowBorder
-          appearance='subtle'
-          shouldReduceMotion={props.shouldReduceMotion ?? false}
-        />
-      )}
-    </GroupMultiplierBadge>
-  )
-}
-
-export function AutoGroupBadge(props: { shouldReduceMotion: boolean }) {
-  return (
-    <AutoGroupFrame
-      effect='badge'
-      shouldReduceMotion={props.shouldReduceMotion}
-    >
-      <GroupBadge group={AUTO_GROUP} />
-    </AutoGroupFrame>
+      className={
+        props.isAuto ? 'bg-primary text-primary-foreground' : undefined
+      }
+    />
   )
 }

@@ -26,6 +26,7 @@ import {
   DataTableView,
   useDataTable,
 } from '@/components/data-table'
+import { Card, CardFooter } from '@/components/ui/card'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
 import type { PricingModel, TokenUnit } from '../types'
@@ -88,8 +89,9 @@ export function PricingTable(props: PricingTableProps) {
   )
 
   return (
-    <div className='space-y-4'>
+    <Card className='rounded-business gap-0 py-0'>
       <DataTableView
+        containerClassName='rounded-none border-0'
         table={table}
         isLoading={isLoading}
         emptyTitle={t('No Models Found')}
@@ -103,13 +105,17 @@ export function PricingTable(props: PricingTableProps) {
           <DataTableRow
             key={row.id}
             row={row}
-            className='hover:bg-muted/30 cursor-pointer transition-colors'
+            className='hover:bg-accent cursor-pointer transition-colors'
             onClick={() => handleRowClick(row.original)}
           />
         )}
       />
 
-      {!isLoading && models.length > 0 && <DataTablePagination table={table} />}
-    </div>
+      {!isLoading && models.length > 0 && (
+        <CardFooter className='bg-muted block p-3 md:px-4'>
+          <DataTablePagination table={table} />
+        </CardFooter>
+      )}
+    </Card>
   )
 }

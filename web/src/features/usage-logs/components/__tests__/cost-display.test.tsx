@@ -115,7 +115,9 @@ describe('log cost display', () => {
 
     expect(screen.getByText('$0.025')).toBeVisible()
     expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
-    expect(screen.queryByRole('img', { name: 'Wallet' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('img', { name: 'Wallet' })
+    ).not.toBeInTheDocument()
   })
 
   test('keeps legacy cost visible without inventing a funding source', () => {
@@ -138,9 +140,12 @@ describe('log cost display', () => {
     expect(amount).toBeVisible()
     expect(amount).toHaveClass('whitespace-nowrap')
     expect(amount.closest('[data-slot="status-badge"]')).toHaveClass(
-      'border',
-      'rounded-md',
+      'bg-secondary',
+      'rounded-control',
       'tabular-nums'
+    )
+    expect(amount.closest('[data-slot="status-badge"]')).not.toHaveClass(
+      'border'
     )
     expect(rendered.container.firstElementChild).toHaveClass('inline-flex')
     expect(rendered.container.firstElementChild).not.toHaveClass('flex-col')

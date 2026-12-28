@@ -52,7 +52,7 @@ export function PluginTransformSection(props: {
   const fields = Object.entries(props.schema?.properties ?? {})
   return (
     <section
-      className='space-y-4 rounded-lg border p-4'
+      className='bg-muted rounded-tile min-w-0 space-y-4 p-3 sm:p-4'
       aria-label={t('Request processing')}
     >
       <h3 className='text-sm font-semibold'>{t('Request processing')}</h3>

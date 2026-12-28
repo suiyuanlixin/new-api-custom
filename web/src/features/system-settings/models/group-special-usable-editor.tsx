@@ -52,8 +52,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-const sectionCardClassName = 'min-w-0 shadow-none'
-const sectionHeaderClassName = 'gap-2 border-b'
+const sectionCardClassName = 'bg-muted rounded-tile min-w-0 shadow-none'
+const sectionHeaderClassName = 'gap-2'
 
 type Rule = {
   _id: string
@@ -183,7 +183,7 @@ function GroupSection(props: GroupSectionProps) {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className='rounded-lg border'>
+      <div className='bg-secondary rounded-tile'>
         <div className='flex items-center justify-between gap-2 p-3'>
           <CollapsibleTrigger
             render={
@@ -237,11 +237,11 @@ function GroupSection(props: GroupSectionProps) {
           </div>
         </div>
         <CollapsibleContent>
-          <div className='space-y-2 border-t p-3'>
+          <div className='space-y-2 p-3'>
             {props.items.map((rule) => (
               <div
                 key={rule._id}
-                className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border p-3 sm:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0'
+                className='bg-muted rounded-tile grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 sm:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_auto]'
               >
                 <Select
                   value={rule.visible ? 'visible' : 'hidden'}

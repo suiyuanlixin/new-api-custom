@@ -1371,7 +1371,7 @@ function FailureDetailsSheet({
                 <div className='text-muted-foreground text-xs font-medium'>
                   {t('Details')}
                 </div>
-                <pre className='bg-muted/30 text-muted-foreground m-0 max-w-full rounded-md border p-3 text-xs leading-relaxed wrap-break-word whitespace-pre-wrap'>
+                <pre className='bg-muted text-muted-foreground rounded-tile m-0 max-w-full p-3 text-xs leading-relaxed wrap-break-word whitespace-pre-wrap'>
                   {details.details}
                 </pre>
               </section>

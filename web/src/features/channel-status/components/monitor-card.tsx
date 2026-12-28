@@ -37,17 +37,27 @@ import type {
   UptimeMonitor,
   UptimeMonitorGroup,
 } from '@/features/dashboard/types'
+import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
 import type { PricingModel, PricingVendor } from '@/features/pricing/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { formatNumber } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { cn } from '@/lib/utils'
 
 import { getMonitorStatus } from '../status'
 import { HeartbeatHistory } from './heartbeat-history'
 
+const uptimeTone = {
+  excellent: 'bg-tone-green',
+  good: 'bg-tone-green',
+  warning: 'bg-tone-orange',
+  critical: 'bg-tone-red',
+  unknown: 'bg-muted',
+}
+
 const metricRowClassName =
-  'col-start-1 grid min-h-10 min-w-0 content-center gap-x-1 gap-y-0.5 p-2 wrap-anywhere first:border-b @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center @min-[21rem]:gap-x-2 @min-[21rem]:px-3'
+  'rounded-tile col-start-1 grid min-h-10 min-w-0 content-center gap-x-1 gap-y-0.5 p-2 wrap-anywhere @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center @min-[21rem]:gap-x-2 @min-[21rem]:px-3'
 const metricValueClassName =
   'font-mono tabular-nums text-sm font-semibold @min-[19rem]:text-end'
 
@@ -77,8 +87,8 @@ const MonitorDetails = memo(function MonitorDetails(props: {
 
   return (
     <>
-      <dl className='bg-muted/20 grid grid-cols-[minmax(0,3fr)_minmax(min-content,2fr)] grid-rows-2 rounded-lg border text-xs'>
-        <div className={metricRowClassName}>
+      <dl className='grid grid-cols-[minmax(0,3fr)_minmax(min-content,2fr)] grid-rows-2 gap-2 text-xs'>
+        <div className={cn(metricRowClassName, 'bg-tone-blue')}>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Zap className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Probe response time')}</span>
@@ -96,7 +106,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className={metricRowClassName}>
+        <div className={cn(metricRowClassName, 'bg-muted')}>
           <dt className='text-muted-foreground flex items-center gap-1'>
             <Clock3 className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('Last checked')}</span>
@@ -116,7 +126,14 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             )}
           </dd>
         </div>
-        <div className='col-start-2 row-span-2 row-start-1 grid grid-rows-subgrid items-center justify-items-start border-s px-2 text-start @min-[16rem]:min-w-28 @min-[19rem]:px-3 @min-[24rem]:px-4'>
+        <div
+          className={cn(
+            'rounded-tile col-start-2 row-span-2 row-start-1 grid grid-rows-subgrid items-center justify-items-start px-2 text-start @min-[16rem]:min-w-28 @min-[19rem]:px-3 @min-[24rem]:px-4',
+            uptimeTone[
+              hasUptime ? getSuccessRateLevel(monitor.uptime * 100) : 'unknown'
+            ]
+          )}
+        >
           <dt className='text-muted-foreground flex items-center gap-1 leading-snug text-balance wrap-anywhere'>
             <Activity className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('24h uptime')}</span>
@@ -176,7 +193,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     <Card
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
-      className='hover:ring-foreground/20 min-w-0 gap-2.5 py-3 transition-colors'
+      className='min-w-0 gap-3'
     >
       <CatalogCardHeader
         heading='h4'
@@ -235,7 +252,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
               title={t(status.labelKey)}
             >
               <IconBadge
-                className={`border border-current/30 bg-current/10 ${textColorMap[status.variant]}`}
+                className={`bg-current/10 ${textColorMap[status.variant]}`}
               >
                 <status.icon />
               </IconBadge>
@@ -243,7 +260,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
           </Actions>
         )}
       </CatalogCardHeader>
-      <CardContent className='@container flex flex-col gap-2.5'>
+      <CardContent className='@container flex flex-col gap-3'>
         {selected ? (
           <MonitorDetails monitor={selected.monitor} />
         ) : (

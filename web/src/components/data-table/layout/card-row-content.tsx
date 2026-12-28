@@ -42,7 +42,7 @@ function orderCardCells<TData>(
  *
  * Both {@link MobileCardList} (mobile) and {@link DataTableCardGrid} (desktop
  * card view) render the same inner content; only the surrounding container
- * differs (single bordered list vs. responsive grid of cards). Keeping the
+ * differs between the grouped list and independent cards. Keeping the
  * per-row content here guarantees the two stay visually consistent.
  *
  * Column meta extensions (see `card-cell-utils.ts`):

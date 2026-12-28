@@ -105,6 +105,19 @@ function unorderedUsage(start: string, interval: number): QuotaDataItem[] {
   ]
 }
 
+test('uses the same series colors for model, quota and user charts', () => {
+  const data = unorderedUsage('2025-12-27T12:00:00', 86400)
+  const palette = ['#416b8f', '#20847f']
+  const model = processChartData(data, 'day', undefined, undefined, palette)
+  const user = processUserChartData(data, 'day', undefined, 5, palette)
+
+  expect(model.spec_line.color.range[0]).toBe(palette[0])
+  expect(model.spec_model_line.color).toEqual(model.spec_line.color)
+  expect(model.spec_pie.color).toEqual(model.spec_line.color)
+  expect(user.spec_user_rank.color.specified.alice).toBe(palette[0])
+  expect(user.spec_user_trend.color).toEqual(user.spec_user_rank.color)
+})
+
 describe.each(cases)('dashboard $granularity chart chronology', (scenario) => {
   test('orders model buckets across New Year while aggregating repeated labels', () => {
     const data = unorderedUsage(scenario.start, scenario.interval)

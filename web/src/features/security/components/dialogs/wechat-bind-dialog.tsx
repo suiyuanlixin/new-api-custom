@@ -136,7 +136,7 @@ export function WeChatBindDialog(props: WeChatBindDialogProps) {
                 <img
                   src={props.qrCodeUrl}
                   alt={t('WeChat login QR code')}
-                  className='size-48 rounded-lg border object-contain'
+                  className='rounded-tile bg-field size-48 object-contain'
                 />
               </div>
             ) : (

@@ -42,7 +42,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
@@ -180,7 +179,7 @@ export function ChannelAffinitySection(props: Props) {
     <>
       <section
         aria-label={t('Session rules')}
-        className='bg-card min-w-0 overflow-hidden rounded-xl border'
+        className='bg-card rounded-panel shadow-panel min-w-0 overflow-hidden'
       >
         <div className='flex flex-col gap-1.5 px-4 pt-5 sm:px-5'>
           <div className='flex items-center gap-2'>
@@ -262,7 +261,7 @@ export function ChannelAffinitySection(props: Props) {
               </DropdownMenu>
             </div>
           </div>
-          <Separator />
+
           <TabsContent value='visual' className='min-w-0'>
             <SessionRulesTable
               rules={rules}
@@ -297,8 +296,8 @@ export function ChannelAffinitySection(props: Props) {
             </div>
           </TabsContent>
         </Tabs>
-        <Separator />
-        <div className='bg-muted/25 flex flex-col gap-2 px-4 py-3 sm:px-5'>
+
+        <div className='bg-muted rounded-tile mx-4 mb-4 flex flex-col gap-2 px-4 py-3 sm:mx-5 sm:mb-5'>
           <div className='flex flex-wrap items-center justify-between gap-3'>
             <div
               role='status'

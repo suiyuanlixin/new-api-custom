@@ -134,7 +134,7 @@ export function ServerLogFiles() {
     <div
       role='group'
       aria-labelledby={titleId}
-      className='flex min-w-0 flex-col gap-4'
+      className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
     >
       <div>
         <h4 id={titleId} className='font-medium'>
@@ -150,7 +150,7 @@ export function ServerLogFiles() {
       {serverLogInfo !== null &&
         (serverLogInfo.enabled ? (
           <div className='space-y-4'>
-            <div className='rounded-lg border p-4'>
+            <div className='bg-muted rounded-tile p-4'>
               <div className='grid grid-cols-2 gap-2 text-sm md:grid-cols-4'>
                 <div>
                   <span className='text-muted-foreground'>

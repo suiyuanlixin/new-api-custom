@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Menu } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
+import { normalizeHref } from '../lib/url-utils'
 import type { TopNavLink } from '../types'
 import { HeaderLogo } from './header-logo'
 
@@ -47,6 +49,7 @@ type AuthPromptTarget = {
 }
 
 export interface PublicHeaderProps {
+  activeHref?: string
   navLinks?: TopNavLink[]
   mobileLinks?: TopNavLink[]
   navContent?: React.ReactNode
@@ -62,7 +65,6 @@ export interface PublicHeaderProps {
   showNotifications?: boolean
   className?: string
   containerClassName?: string
-  scrollContainerRef?: React.RefObject<HTMLElement | null>
 }
 
 export function PublicHeader(props: PublicHeaderProps) {
@@ -79,7 +81,6 @@ export function PublicHeader(props: PublicHeaderProps) {
 
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authPromptTarget, setAuthPromptTarget] =
     useState<AuthPromptTarget | null>(null)
@@ -95,8 +96,9 @@ export function PublicHeader(props: PublicHeaderProps) {
   const dynamicLinks = useTopNavLinks()
   const notifications = useNotifications()
   const isDesktop = useMediaQuery('(min-width: 1024px)')
-  const routerState = useRouterState()
-  const pathname = routerState.location.pathname
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
 
   const user = auth.user
   const isAuthenticated = !!user
@@ -106,6 +108,14 @@ export function PublicHeader(props: PublicHeaderProps) {
       ? dynamicLinks
       : navLinks.map((link) => ({ ...link, title: t(link.title) }))
   const links = props.showNavigation === false ? [] : configuredLinks
+  const activeHref = props.activeHref ?? normalizeHref(pathname)
+  const activeLink = links.find((link) => {
+    if (link.external) return false
+    const href = normalizeHref(link.href)
+    return (
+      href === activeHref || (href !== '/' && activeHref.startsWith(`${href}/`))
+    )
+  })
 
   let logoContent: ReactNode = (
     <HeaderLogo
@@ -131,58 +141,8 @@ export function PublicHeader(props: PublicHeaderProps) {
   if (loading) authContent = <Skeleton className='h-8 w-20 rounded-lg' />
 
   useEffect(() => {
-    const container = props.scrollContainerRef?.current
-    const scrolledViewports = new Set<HTMLElement>()
-    if (container) {
-      for (const element of [
-        container,
-        ...container.querySelectorAll<HTMLElement>('*'),
-      ]) {
-        if (element.scrollTop > 20) scrolledViewports.add(element)
-      }
-    }
-    // Console pages have nested scroll viewports. Track only active ones so
-    // scrolling a table horizontally cannot expand an already compact header.
-    const onScroll = (event?: Event) => {
-      if (!container) {
-        setScrolled(window.scrollY > 20)
-        return
-      }
-      if (event?.target instanceof HTMLElement) {
-        const viewport = event.target
-        if (viewport.scrollTop > 20) scrolledViewports.add(viewport)
-        else scrolledViewports.delete(viewport)
-      }
-      for (const viewport of scrolledViewports) {
-        if (!container.contains(viewport) || viewport.scrollTop <= 20) {
-          scrolledViewports.delete(viewport)
-        }
-      }
-      setScrolled(scrolledViewports.size > 0)
-    }
-    onScroll()
-    const target = container ?? window
-    target.addEventListener('scroll', onScroll, {
-      passive: true,
-      capture: !!container,
-    })
-    // Route transitions can replace a scrolled viewport without a scroll event.
-    const observer = container ? new MutationObserver(() => onScroll()) : null
-    if (container) {
-      observer?.observe(container, { childList: true, subtree: true })
-    }
-    return () => {
-      target.removeEventListener('scroll', onScroll, !!container)
-      observer?.disconnect()
-    }
-  }, [props.scrollContainerRef])
-
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : ''
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [mobileOpen])
+    if (isDesktop) setMobileOpen(false)
+  }, [isDesktop])
 
   useEffect(() => {
     if (!authPromptTarget) return
@@ -249,27 +209,17 @@ export function PublicHeader(props: PublicHeaderProps) {
     <>
       <header
         className={cn(
-          'pointer-events-none fixed inset-x-0 top-0 z-50',
+          'pointer-events-none bg-background fixed inset-x-0 top-0 z-50 pb-3 md:pb-4',
           props.className
         )}
       >
         <div
           className={cn(
-            'pointer-events-auto mx-auto transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            scrolled
-              ? 'max-w-[52rem] px-3 pt-3'
-              : 'max-w-7xl px-4 pt-0 md:px-6',
-            !scrolled && props.containerClassName
+            'pointer-events-auto mx-auto max-w-7xl px-4 pt-3 md:px-6 md:pt-4 xl:px-8',
+            props.containerClassName
           )}
         >
-          <nav
-            className={cn(
-              'flex items-center justify-between gap-2 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              scrolled
-                ? 'bg-background/60 ring-border/50 h-12 rounded-2xl pr-1.5 pl-4 shadow-[0_2px_16px_-6px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.02)] ring-[0.5px] backdrop-blur-2xl dark:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.4)]'
-                : 'h-16 px-2'
-            )}
-          >
+          <nav className='bg-card rounded-shell shadow-panel flex h-14 items-center justify-between gap-2 pr-2 pl-3 md:h-16 md:pr-3 md:pl-5'>
             {props.leftContent}
             {/* Logo */}
             <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>
@@ -299,7 +249,7 @@ export function PublicHeader(props: PublicHeaderProps) {
             {/* Desktop nav */}
             <div className='hidden min-w-0 items-center gap-0.5 lg:flex'>
               {links.map((link) => {
-                const isActive = pathname === link.href
+                const isActive = link === activeLink
                 if (link.external) {
                   return (
                     <a
@@ -312,7 +262,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                       tabIndex={link.disabled ? -1 : undefined}
                       onClick={(event) => handleNavLinkClick(event, link)}
                       className={cn(
-                        'text-muted-foreground hover:text-foreground min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
+                        'text-muted-foreground hover:bg-muted hover:text-foreground min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
                         link.disabled && 'pointer-events-none opacity-50'
                       )}
                     >
@@ -326,12 +276,13 @@ export function PublicHeader(props: PublicHeaderProps) {
                     to={link.href}
                     title={link.title}
                     disabled={link.disabled}
+                    aria-current={isActive ? 'location' : undefined}
                     onClick={(event) => handleNavLinkClick(event, link)}
                     className={cn(
                       'min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
                       isActive
-                        ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
+                        ? 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                       link.disabled && 'pointer-events-none opacity-50'
                     )}
                   >
@@ -342,9 +293,7 @@ export function PublicHeader(props: PublicHeaderProps) {
 
               {(showLanguageSwitcher ||
                 showThemeSwitch ||
-                showNotifications) && (
-                <div className='bg-border/40 mx-2 h-4 w-px' />
-              )}
+                showNotifications) && <div className='w-3 shrink-0' />}
 
               {showLanguageSwitcher && <LanguageSwitcher />}
               {showThemeSwitch && <ThemeSwitch />}
@@ -363,7 +312,7 @@ export function PublicHeader(props: PublicHeaderProps) {
 
               {showAuthButtons && (
                 <>
-                  <div className='bg-border/40 mx-1 h-4 w-px' />
+                  <div className='w-1 shrink-0' />
                   {authContent}
                 </>
               )}
@@ -388,117 +337,87 @@ export function PublicHeader(props: PublicHeaderProps) {
               {showAuthButtons && !loading && isAuthenticated && (
                 <ProfileDropdown />
               )}
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                className='size-9'
-                onClick={() => setMobileOpen((v) => !v)}
-                aria-label={t('Toggle navigation menu')}
+              <Dialog
+                open={mobileOpen}
+                onOpenChange={setMobileOpen}
+                title={t('Navigation links')}
+                contentClassName='sm:max-w-sm'
+                headerClassName='pr-8'
+                trigger={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-lg'
+                    aria-label={t('Toggle navigation menu')}
+                  >
+                    <Menu aria-hidden='true' />
+                  </Button>
+                }
+                footer={
+                  showAuthButtons && (
+                    <Button
+                      className='h-10 w-full'
+                      render={
+                        <Link
+                          to={isAuthenticated ? '/dashboard' : '/sign-in'}
+                        />
+                      }
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      {isAuthenticated ? t('Go to Dashboard') : t('Sign in')}
+                    </Button>
+                  )
+                }
               >
-                <div className='relative size-4'>
-                  <span
-                    className={cn(
-                      'absolute inset-x-0 block h-[1.5px] origin-center rounded-full bg-current transition-all duration-300',
-                      mobileOpen ? 'top-[7px] rotate-45' : 'top-[3px]'
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      'absolute inset-x-0 top-[7px] block h-[1.5px] rounded-full bg-current transition-all duration-300',
-                      mobileOpen ? 'scale-x-0 opacity-0' : 'opacity-100'
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      'absolute inset-x-0 block h-[1.5px] origin-center rounded-full bg-current transition-all duration-300',
-                      mobileOpen ? 'top-[7px] -rotate-45' : 'top-[11px]'
-                    )}
-                  />
-                </div>
-              </Button>
+                <nav className='flex min-w-0 flex-col gap-1'>
+                  {links.map((link) => {
+                    const isActive = link === activeLink
+                    const linkClassName = cn(
+                      'flex items-center gap-3 rounded-lg px-4 py-3 text-base font-medium tracking-tight transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+                      isActive
+                        ? 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground',
+                      link.disabled && 'pointer-events-none opacity-50'
+                    )
+                    if (link.external) {
+                      return (
+                        <a
+                          key={`${link.title}:${link.href}`}
+                          href={link.href}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          aria-disabled={link.disabled}
+                          tabIndex={link.disabled ? -1 : undefined}
+                          onClick={(event) =>
+                            handleNavLinkClick(event, link, true)
+                          }
+                          className={linkClassName}
+                        >
+                          {link.title}
+                        </a>
+                      )
+                    }
+                    return (
+                      <Link
+                        key={`${link.title}:${link.href}`}
+                        to={link.href}
+                        disabled={link.disabled}
+                        aria-current={isActive ? 'location' : undefined}
+                        onClick={(event) =>
+                          handleNavLinkClick(event, link, true)
+                        }
+                        className={linkClassName}
+                      >
+                        {link.title}
+                      </Link>
+                    )
+                  })}
+                </nav>
+              </Dialog>
             </div>
           </nav>
         </div>
       </header>
-
-      {/* Mobile full-screen overlay */}
-      <div
-        className={cn(
-          'bg-background/98 fixed inset-0 z-40 backdrop-blur-2xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:pointer-events-none lg:hidden',
-          mobileOpen
-            ? 'pointer-events-auto opacity-100'
-            : 'pointer-events-none opacity-0'
-        )}
-      >
-        <div className='flex h-full flex-col justify-between px-8 pt-20 pb-10'>
-          <nav className='flex flex-col gap-1'>
-            {links.map((link, i) => {
-              const isActive = pathname === link.href
-              const linkClassName = cn(
-                'flex items-center gap-3 py-3 text-base font-medium tracking-tight transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                mobileOpen
-                  ? 'translate-y-0 opacity-100'
-                  : 'translate-y-4 opacity-0',
-                isActive ? 'text-foreground' : 'text-muted-foreground',
-                link.disabled && 'pointer-events-none opacity-50'
-              )
-              const transitionStyle = {
-                transitionDelay: mobileOpen ? `${100 + i * 50}ms` : '0ms',
-              }
-              if (link.external) {
-                return (
-                  <a
-                    key={`${link.title}:${link.href}`}
-                    href={link.href}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    aria-disabled={link.disabled}
-                    tabIndex={link.disabled ? -1 : undefined}
-                    onClick={(event) => handleNavLinkClick(event, link, true)}
-                    className={linkClassName}
-                    style={transitionStyle}
-                  >
-                    {link.title}
-                  </a>
-                )
-              }
-              return (
-                <Link
-                  key={`${link.title}:${link.href}`}
-                  to={link.href}
-                  disabled={link.disabled}
-                  onClick={(event) => handleNavLinkClick(event, link, true)}
-                  className={linkClassName}
-                  style={transitionStyle}
-                >
-                  {link.title}
-                </Link>
-              )
-            })}
-          </nav>
-
-          <div
-            className={cn(
-              'flex flex-col gap-3 transition-all duration-500',
-              mobileOpen
-                ? 'translate-y-0 opacity-100'
-                : 'translate-y-4 opacity-0'
-            )}
-            style={{ transitionDelay: mobileOpen ? '250ms' : '0ms' }}
-          >
-            {showAuthButtons && (
-              <Link
-                to={isAuthenticated ? '/dashboard' : '/sign-in'}
-                onClick={() => setMobileOpen(false)}
-                className='bg-foreground text-background inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium transition-opacity hover:opacity-90 active:opacity-80'
-              >
-                {isAuthenticated ? t('Go to Dashboard') : t('Sign in')}
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
 
       <Dialog
         open={!!authPromptTarget}

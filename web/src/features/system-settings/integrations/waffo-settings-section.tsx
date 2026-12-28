@@ -28,7 +28,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
@@ -317,8 +316,6 @@ export function WaffoSettingsSection({
           </div>
         </div>
 
-        <Separator />
-
         <div className='flex items-center justify-between'>
           <h4 className='font-medium'>{t('Payment Methods')}</h4>
           <Button type='button' variant='outline' size='sm' onClick={openAdd}>
@@ -424,10 +421,10 @@ export function WaffoSettingsSection({
                 <img
                   src={methodForm.icon}
                   alt={methodForm.name || t('Icon')}
-                  className='h-10 w-10 rounded border object-contain p-1'
+                  className='bg-secondary rounded-control size-10 object-contain p-1'
                 />
               ) : (
-                <div className='bg-muted text-muted-foreground flex h-10 w-10 items-center justify-center rounded border text-xs'>
+                <div className='bg-secondary text-muted-foreground rounded-control flex size-10 items-center justify-center text-xs'>
                   {t('Icon')}
                 </div>
               )}

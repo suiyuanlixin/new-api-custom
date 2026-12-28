@@ -37,7 +37,7 @@ export function RetrySection() {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
   return (
-    <SettingsCard title={t('Retry budget')} className='shadow-none'>
+    <SettingsCard title={t('Retry budget')}>
       <div className='space-y-4'>
         <FormField
           control={form.control}

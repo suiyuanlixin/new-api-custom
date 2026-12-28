@@ -61,24 +61,19 @@ export function ApiInfoPanel() {
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No API routes configured')}
-      height='h-72'
-      contentClassName='p-0'
+      className='h-full'
+      height={loading || !list.length ? 'h-32' : 'h-auto'}
+      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
     >
-      <ScrollArea className='h-72'>
-        <div>
-          {list.map((item: ApiInfoItem, idx: number) => (
-            <div
+      <ScrollArea className='max-h-96 [&>[data-slot=scroll-area-viewport]]:max-h-[inherit]'>
+        <div className='flex min-w-0 flex-col gap-2 p-1'>
+          {list.map((item: ApiInfoItem) => (
+            <ApiInfoItemComponent
               key={item.url}
-              className={
-                idx < list.length - 1 ? 'border-border/60 border-b' : ''
-              }
-            >
-              <ApiInfoItemComponent
-                item={item}
-                status={pingStatus[item.url] || getDefaultPingStatus()}
-                onTest={handleTest}
-              />
-            </div>
+              item={item}
+              status={pingStatus[item.url] || getDefaultPingStatus()}
+              onTest={handleTest}
+            />
           ))}
         </div>
       </ScrollArea>

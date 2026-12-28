@@ -135,13 +135,13 @@ export function AmountDiscountVisualEditor({
       </div>
 
       {discounts.length === 0 ? (
-        <div className='text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm'>
+        <div className='bg-muted rounded-tile text-muted-foreground p-6 text-center text-sm'>
           {t(
             'No discount tiers configured. Click "Add discount tier" to get started.'
           )}
         </div>
       ) : (
-        <div className='rounded-md border'>
+        <div className='min-w-0'>
           {/* Desktop table view */}
           <StaticDataTable
             className='hidden rounded-none border-0 sm:block'
@@ -196,9 +196,12 @@ export function AmountDiscountVisualEditor({
           />
 
           {/* Mobile card view */}
-          <div className='divide-y sm:hidden'>
+          <div className='flex flex-col gap-2 sm:hidden'>
             {discounts.map((discount) => (
-              <div key={discount.amount} className='p-4'>
+              <div
+                key={discount.amount}
+                className='bg-muted rounded-tile min-w-0 p-4'
+              >
                 <div className='mb-3 flex items-start justify-between'>
                   <div className='flex-1'>
                     <div className='mb-2 font-mono text-base font-medium'>

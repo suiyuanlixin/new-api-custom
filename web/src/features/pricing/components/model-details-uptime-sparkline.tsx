@@ -159,25 +159,25 @@ export function UptimeStatusRow(props: {
   }, [summary.uptime_pct])
 
   let StatusIcon = AlertCircle
-  let statusColour = 'text-rose-600 dark:text-rose-400'
+  let statusColour = 'text-destructive'
   let statusLabel = t('Significant outages detected')
   if (status === 'operational') {
     StatusIcon = CheckCircle2
-    statusColour = 'text-emerald-600 dark:text-emerald-400'
+    statusColour = 'text-success'
     statusLabel = t('All systems operational')
   } else if (status === 'minor') {
     StatusIcon = Activity
-    statusColour = 'text-emerald-600 dark:text-emerald-400'
+    statusColour = 'text-success'
     statusLabel = t('Minor blips in the last 30 days')
   } else if (status === 'degraded') {
-    statusColour = 'text-amber-600 dark:text-amber-400'
+    statusColour = 'text-warning'
     statusLabel = t('Degraded performance recently')
   }
 
   return (
     <div
       className={cn(
-        'border-border/60 bg-muted/30 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 sm:gap-4 sm:px-4',
+        'bg-muted rounded-tile flex min-w-0 flex-wrap items-center gap-3 p-3 sm:gap-4 sm:px-4',
         props.className
       )}
     >
@@ -188,7 +188,7 @@ export function UptimeStatusRow(props: {
 
       <UptimeSparkline series={props.series} className='ml-auto' />
 
-      <div className='flex items-center gap-3 text-xs'>
+      <div className='flex min-w-0 flex-wrap items-center gap-3 text-xs'>
         <span className={cn('font-medium', statusColour)}>{statusLabel}</span>
         {summary.incidents > 0 && (
           <span className='text-muted-foreground'>

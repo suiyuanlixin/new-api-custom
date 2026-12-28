@@ -31,7 +31,7 @@ export function renderFootnotes(
   }
 
   return (
-    <section className='border-border/70 text-muted-foreground mt-6 border-t pt-3 text-sm'>
+    <section className='bg-muted text-muted-foreground rounded-tile mt-6 p-3 text-sm'>
       <ol className='list-decimal space-y-2 pl-5'>
         {footnotes.map((footnote) => (
           <li id={`footnote-${footnote.id}`} key={footnote.id}>

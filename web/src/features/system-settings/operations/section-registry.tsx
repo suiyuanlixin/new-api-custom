@@ -61,6 +61,7 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'email',
+    grouped: true,
     titleKey: 'Email & Notifications',
     build: (settings: OperationsSettings) => (
       <EmailSettingsSection
@@ -100,6 +101,7 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'logs',
+    grouped: true,
     titleKey: 'Log Maintenance',
     build: (settings: OperationsSettings) => (
       <LogSettingsSection
@@ -117,6 +119,7 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'rawdata',
+    grouped: true,
     titleKey: 'Rawdata logs',
     build: (settings: OperationsSettings) => (
       <RawdataSettingsSection value={settings['rawdata_setting.config']} />
@@ -124,6 +127,7 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'performance',
+    grouped: true,
     titleKey: 'Performance',
     build: (settings: OperationsSettings) => (
       <PerformanceSection

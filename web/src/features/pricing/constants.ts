@@ -26,6 +26,9 @@ import type { TokenUnit } from './types'
 // Pricing Constants
 // ----------------------------------------------------------------------------
 
+export const PRICING_TOGGLE_CLASS_NAME =
+  'bg-muted rounded-control p-0.5 *:aria-pressed:bg-accent *:aria-pressed:text-accent-foreground *:aria-pressed:font-semibold *:hover:bg-secondary *:h-7 *:px-2 *:text-xs'
+
 /** Sort options for pricing models */
 export const SORT_OPTIONS = {
   NAME: 'name',

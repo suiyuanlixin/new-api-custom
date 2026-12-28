@@ -39,6 +39,7 @@ import { Route as PricingRoute } from '@/routes/pricing'
 import { Route as ModelDetailsRoute } from '@/routes/pricing/$modelId'
 
 import { Pricing } from '..'
+import { EmptyState } from '../components/empty-state'
 import { LoadingSkeleton } from '../components/loading-skeleton'
 import { ModelDetails } from '../components/model-details'
 import { PricingHeader } from '../components/pricing-header'
@@ -203,7 +204,27 @@ describe('pricing controls', () => {
     }
   )
 
-  it('places loading card actions beside the title without reserving a footer row', () => {
+  it('wraps a long unmatched query in the results panel and keeps the reset action available', async () => {
+    const user = userEvent.setup()
+    const onClearFilters = vi.fn()
+    const searchQuery = 'provider-super-long-model-name-without-any-matches'
+    render(
+      <EmptyState
+        searchQuery={searchQuery}
+        hasActiveFilters={false}
+        onClearFilters={onClearFilters}
+      />
+    )
+    expect(
+      screen
+        .getByText(/provider-super-long-model-name/)
+        .closest('[data-slot=empty]')
+    ).toHaveClass('bg-card', 'rounded-panel', 'wrap-anywhere')
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    expect(onClearFilters).toHaveBeenCalledOnce()
+  })
+
+  it('reserves space for compare, copy and details beside each loading card title', () => {
     render(<LoadingSkeleton />)
     const loading = screen.getByRole('status', { name: 'Loading...' })
     const headers = loading.querySelectorAll('[data-slot=card-header]')
@@ -211,7 +232,7 @@ describe('pricing controls', () => {
     for (const header of headers) {
       const actions = header.lastElementChild
       expect(actions).toHaveClass('flex', 'shrink-0', 'gap-2')
-      expect(actions?.querySelectorAll('[data-slot=skeleton]')).toHaveLength(2)
+      expect(actions?.querySelectorAll('[data-slot=skeleton]')).toHaveLength(3)
       expect(
         header
           .closest('[data-slot=card]')
@@ -224,9 +245,9 @@ describe('pricing controls', () => {
     const { container, rerender } = render(<PricingHeader loading />)
     const header = container.querySelector('header')
     expect(header).toHaveAttribute('aria-busy', 'true')
-    expect(header).toHaveClass('mb-4', 'pt-5', 'sm:pt-7')
+    expect(header).toHaveClass('mb-3', 'md:mb-4')
     const card = header?.querySelector('[data-slot=card]')
-    expect(card).toHaveClass('border', 'shadow-none', 'ring-0')
+    expect(card).toHaveClass('rounded-hero', 'shadow-panel', 'bg-card')
     expect(card?.querySelector('.grid')).toHaveClass(
       'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]'
     )
@@ -256,7 +277,14 @@ describe('pricing controls', () => {
     expect(
       within(table).getAllByRole('columnheader', { hidden: true }).length
     ).toBeGreaterThan(3)
+    expect(table.closest('.rounded-business')).toHaveClass(
+      'bg-card',
+      'overflow-hidden'
+    )
     expect(within(table).queryByText('No Models Found')).not.toBeInTheDocument()
+    expect(loading.querySelector('.xl\\:block .rounded-tile')).toHaveClass(
+      'bg-muted'
+    )
   })
 
   it('keeps model search accessible in the catalog heading', async () => {
@@ -596,6 +624,23 @@ describe('pricing controls', () => {
     )
   })
 
+  it('keeps the selected sort label within the toolbar beside the view switch on a phone', () => {
+    render(<PricingToolbar {...toolbarProps()} sortBy='input-price-low' />)
+    const label = screen.getByText('Input Price: Low to High')
+    expect(label).toHaveClass('truncate')
+    expect(label.closest('button')).toHaveClass(
+      'min-w-0',
+      'shrink',
+      'max-sm:grow'
+    )
+    expect(
+      screen.getByRole('group', { name: 'View mode' }).parentElement
+    ).toHaveClass('max-sm:w-full')
+    expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass(
+      'shrink-0'
+    )
+  })
+
   it('selects price sorting from the shared dropdown', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
@@ -614,6 +659,11 @@ describe('pricing controls', () => {
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     const dialog = await screen.findByRole('dialog', { name: 'Filter' })
     expect(dialog).toHaveAttribute('data-side', 'left')
+    expect(dialog).toHaveClass('bg-popover', 'rounded-r-overlay')
+    expect(dialog).not.toHaveClass('bg-background', 'shadow-none')
+    expect(
+      within(dialog).getAllByRole('heading', { name: 'Filter' })
+    ).toHaveLength(1)
     expect(within(dialog).getByRole('button', { name: 'Reset' })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: /premium/ }))
     expect(props.onGroupChange).toHaveBeenCalledWith('premium')

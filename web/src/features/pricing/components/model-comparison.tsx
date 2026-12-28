@@ -31,7 +31,12 @@ import { TitledCard } from '@/components/ui/titled-card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { translateServerText } from '@/lib/server-error-message'
 
-import { DEFAULT_TOKEN_UNIT, EXCLUDED_GROUPS, FILTER_ALL } from '../constants'
+import {
+  DEFAULT_TOKEN_UNIT,
+  EXCLUDED_GROUPS,
+  FILTER_ALL,
+  PRICING_TOGGLE_CLASS_NAME,
+} from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
 import { ModelComparisonEstimator } from './model-comparison-estimator'
 import { ModelComparisonPicker } from './model-comparison-picker'
@@ -95,8 +100,11 @@ export function ModelComparison() {
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
-      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-16 pb-8 sm:pt-20 sm:pb-10 md:px-6 xl:px-8'>
+    <PublicLayout
+      showMainContainer={false}
+      headerProps={{ containerClassName: 'max-w-[1800px]' }}
+    >
+      <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8'>
         <PricingHeader
           title={t('Model comparison')}
           description={t(
@@ -114,17 +122,23 @@ export function ModelComparison() {
             </Button>
           </div>
         </PricingHeader>
-        <main className='space-y-4'>
-          {data.isLoading && <LoadingState />}
+        <main className='space-y-3 md:space-y-4'>
+          {data.isLoading && (
+            <LoadingState className='bg-card rounded-panel shadow-panel' />
+          )}
           {!data.isLoading && data.error && (
             <ErrorState
+              className='bg-card rounded-panel shadow-panel'
               onRetry={() => {
                 void data.refetch()
               }}
             />
           )}
           {!data.isLoading && !data.error && data.models.length === 0 && (
-            <EmptyState title={t('No models available')} />
+            <EmptyState
+              className='bg-card rounded-panel shadow-panel'
+              title={t('No models available')}
+            />
           )}
           {!data.isLoading && !data.error && data.models.length > 0 && (
             <>
@@ -135,8 +149,7 @@ export function ModelComparison() {
                     'Select a group and model on each side to compare prices.'
                   )}
                   disableHoverEffect
-                  className='shadow-none'
-                  contentClassName='grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8'
+                  contentClassName='grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4'
                   action={
                     <Button
                       variant='outline'
@@ -256,13 +269,13 @@ export function ModelComparison() {
                 title={<h2>{t('Price comparison')}</h2>}
                 description={t('Prices use the group selected for each model.')}
                 disableHoverEffect
-                className='shadow-none'
-                contentClassName='space-y-5'
+                contentClassName='space-y-3 md:space-y-4'
                 action={
                   <div className='flex flex-wrap gap-2'>
                     <ToggleGroup
-                      variant='outline'
+                      spacing={1}
                       size='sm'
+                      className={PRICING_TOGGLE_CLASS_NAME}
                       aria-label={t('Price display mode')}
                       value={[showRechargePrice ? 'recharge' : 'standard']}
                       onValueChange={(values) => {
@@ -285,8 +298,9 @@ export function ModelComparison() {
                       </ToggleGroupItem>
                     </ToggleGroup>
                     <ToggleGroup
-                      variant='outline'
+                      spacing={1}
                       size='sm'
+                      className={PRICING_TOGGLE_CLASS_NAME}
                       aria-label={t('Token unit')}
                       value={[tokenUnit]}
                       onValueChange={(values) => {
@@ -349,6 +363,7 @@ export function ModelComparison() {
                   </>
                 ) : (
                   <EmptyState
+                    className='bg-muted rounded-tile min-h-40 p-4 sm:min-h-48'
                     icon={GitCompareArrows}
                     title={t('Choose two models to compare')}
                     description={

@@ -94,7 +94,7 @@ export function ModelComparisonPicker(props: {
         models={modelOptions}
         selectedModel={props.model?.model_name ?? ''}
         onModelChange={props.onModelChange}
-        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] rounded-xl sm:w-[var(--anchor-width)]'
+        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] rounded-business sm:w-[var(--anchor-width)]'
         disabled={models.length === 0}
         aria-invalid={props.unavailable || undefined}
         aria-describedby={props.unavailable ? `${props.id}-error` : undefined}
@@ -104,7 +104,7 @@ export function ModelComparisonPicker(props: {
             nativeButton={false}
             role='combobox'
             variant='outline'
-            className='bg-muted/20 hover:bg-muted/40 data-popup-open:border-ring relative block h-auto w-full overflow-hidden rounded-xl p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
+            className='bg-muted hover:bg-secondary data-popup-open:bg-accent rounded-tile relative block h-auto w-full overflow-hidden p-0 text-start whitespace-normal shadow-none transition-colors active:translate-y-0'
           >
             {props.model ? (
               <ModelCard

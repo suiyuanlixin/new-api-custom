@@ -147,7 +147,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
 
   return (
     <>
-      <div className='h-full space-y-4 overflow-y-auto'>
+      <div className='bg-card rounded-business shadow-panel h-full min-w-0 space-y-3 overflow-y-auto p-3 md:space-y-4 md:p-4'>
         {/* What to browse on the left, finding a plugin by its code on the right. */}
         <div className='flex flex-wrap items-start justify-between gap-x-6 gap-y-2'>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
@@ -204,7 +204,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
         )}
 
         {!sourcesQuery.isLoading && groupSources.length === 0 && (
-          <Empty className='border'>
+          <Empty className='bg-muted rounded-tile'>
             <EmptyHeader>
               <EmptyTitle>{t('No marketplace sources configured.')}</EmptyTitle>
               <EmptyDescription>
@@ -213,7 +213,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   : t('Add a source to browse its plugins.')}
               </EmptyDescription>
               {activeGroup === 'community' && (
-                <code className='bg-muted rounded px-2 py-1 font-mono text-xs break-all'>
+                <code className='bg-secondary rounded-control px-2 py-1 font-mono text-xs break-all'>
                   {COMMUNITY_MARKETPLACE_INDEX_URL}
                 </code>
               )}
@@ -266,7 +266,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
             {showReviewWarning && (
               <p className='flex items-start gap-2 text-sm'>
                 <TriangleAlert
-                  className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+                  className='text-warning mt-0.5 size-4 shrink-0'
                   aria-hidden='true'
                 />
                 {t(
@@ -419,10 +419,10 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
   return (
     <>
       {props.isLoading && (
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-          <Skeleton className='h-40 w-full' />
-          <Skeleton className='h-40 w-full' />
-          <Skeleton className='h-40 w-full' />
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
+          <Skeleton className='rounded-tile h-40 w-full' />
+          <Skeleton className='rounded-tile h-40 w-full' />
+          <Skeleton className='rounded-tile h-40 w-full' />
         </div>
       )}
 

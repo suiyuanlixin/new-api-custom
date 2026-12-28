@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MobileSectionNavigation } from '@/components/mobile-section-navigation'
@@ -46,6 +46,31 @@ export function AppSidebar() {
   const { open: searchOpen, navigationTriggerRef } = useSearch()
   const shouldReduce = useReducedMotion()
   const compact = state === 'collapsed' && !isMobile
+
+  const contentRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const viewport = contentRef.current
+    if (isMobile || !viewport) return
+
+    // Keep the current destination visible without moving the page behind it.
+    const revealActiveItem = () => {
+      const active = viewport.querySelector('[data-active]')
+      if (!active) return
+
+      const bounds = viewport.getBoundingClientRect()
+      const item = active.getBoundingClientRect()
+      if (item.top < bounds.top) {
+        viewport.scrollTop += item.top - bounds.top - 8
+      } else if (item.bottom > bounds.bottom) {
+        viewport.scrollTop += item.bottom - bounds.bottom + 8
+      }
+    }
+
+    revealActiveItem()
+    const observer = new ResizeObserver(revealActiveItem)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [compact, href, isMobile])
 
   // Keep the navigation compact when opening search from its trigger or shortcut.
   useEffect(() => {
@@ -83,7 +108,7 @@ export function AppSidebar() {
           triggerRef={navigationTriggerRef}
           finalFocus={searchOpen ? false : navigationTriggerRef}
         >
-          <nav aria-label={t('Console')}>
+          <nav aria-label={t('Console')} className='flex flex-col gap-5'>
             {view && <SidebarViewHeader view={view} />}
             {navigation}
           </nav>
@@ -98,26 +123,30 @@ export function AppSidebar() {
       variant='floating'
       position='inline'
       wrapperClassName='sticky top-24 h-(--console-page-height) self-start'
-      className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:gap-4 [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
+      className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
     >
-      <Card data-card-hover='false' className='shrink-0 gap-0 py-3 shadow-sm'>
-        <CardHeader className='gap-3 px-3 group-data-[collapsible=icon]:px-1'>
+      <Card
+        data-card-hover='false'
+        className='rounded-shell min-h-0 gap-0 py-4'
+      >
+        <CardHeader className='shrink-0 gap-3 px-3 pb-3 group-data-[collapsible=icon]:px-2.5'>
           <div className='flex items-center justify-between gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
             {!compact && (
               <h2 className='text-lg font-semibold'>{t('Console')}</h2>
             )}
             <SidebarTrigger
+              className='size-9 group-data-[collapsible=icon]:size-11 [&_svg]:size-5'
               ref={navigationTriggerRef}
               aria-label={t('Toggle sidebar')}
             />
           </div>
-          <Search compact={compact} />
+          <Search
+            compact={compact}
+            className={compact ? 'size-11 [&_svg]:size-5' : undefined}
+          />
         </CardHeader>
-      </Card>
-
-      <Card data-card-hover='false' className='min-h-0 gap-0 py-2 shadow-sm'>
         {view && <SidebarViewHeader view={view} />}
-        <SidebarContent className='hover-scrollbar gap-0 py-0'>
+        <SidebarContent ref={contentRef} className='hover-scrollbar gap-0 py-0'>
           <AnimatePresence mode='wait' initial={false}>
             <motion.div
               key={key}
@@ -129,7 +158,7 @@ export function AppSidebar() {
                 shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit
               }
               transition={MOTION_TRANSITION.fast}
-              className='flex flex-col'
+              className='flex flex-col gap-5 group-data-[collapsible=icon]:gap-3'
             >
               {navigation}
             </motion.div>

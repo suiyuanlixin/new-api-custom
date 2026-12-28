@@ -73,8 +73,8 @@ export function DocsContent() {
   const next = pages[pageIndex + 1]
 
   return (
-    <div className='mx-auto max-w-7xl lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[15rem_minmax(0,1fr)_13rem] xl:gap-8'>
-      <aside aria-label={t('Docs')} className='mb-4 min-w-0 lg:mb-0'>
+    <div className='mx-auto grid max-w-7xl grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_13rem]'>
+      <aside aria-label={t('Docs')} className='min-w-0'>
         {compact ? (
           <MobileSectionNavigation
             title={t('Docs')}
@@ -101,7 +101,7 @@ export function DocsContent() {
           </MobileSectionNavigation>
         ) : (
           <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
-            <Card data-card-hover='false' className='gap-0 py-3 shadow-sm'>
+            <Card data-card-hover='false' className='gap-0 py-3'>
               <CardHeader className='gap-3 px-3'>
                 <CardTitle className='px-2 text-lg font-semibold'>
                   {t('Docs')}
@@ -109,7 +109,7 @@ export function DocsContent() {
                 <DocsSearch pages={pages} />
               </CardHeader>
             </Card>
-            <Card data-card-hover='false' className='gap-0 py-2 shadow-sm'>
+            <Card data-card-hover='false' className='gap-0 py-2'>
               <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
                 <DocsNavigation pages={pages} currentPage={page} />
               </CardContent>
@@ -120,9 +120,9 @@ export function DocsContent() {
       <div className='min-w-0'>
         <article
           aria-labelledby='docs-title'
-          className='max-w-3xl min-w-0 pb-12'
+          className='bg-card rounded-business shadow-panel min-w-0 p-4 wrap-anywhere md:p-6'
         >
-          <header className='mb-9 space-y-4 border-b pb-8'>
+          <header className='mb-5 space-y-3 md:mb-6'>
             <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-medium'>
               <span>{t('Docs')}</span>
               <span aria-hidden='true'>/</span>
@@ -130,7 +130,7 @@ export function DocsContent() {
             </div>
             <h1
               id='docs-title'
-              className='text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl'
+              className='text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl'
             >
               {current.title}
             </h1>
@@ -143,13 +143,13 @@ export function DocsContent() {
           />
           <nav
             aria-label={t('Article navigation')}
-            className='mt-12 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-2'
+            className='mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 md:mt-8 md:gap-4'
           >
             {previous ? (
               <Link
                 to='/docs'
                 search={{ page: previous.id }}
-                className='hover:bg-muted flex min-w-0 items-center gap-3 rounded-xl border p-4 transition-colors'
+                className='bg-muted hover:bg-accent focus-visible:outline-ring rounded-tile flex min-w-0 items-center gap-3 p-4 transition-colors focus-visible:outline-2'
               >
                 <ArrowLeft className='size-4 shrink-0' aria-hidden='true' />
                 <span className='min-w-0'>
@@ -168,7 +168,7 @@ export function DocsContent() {
               <Link
                 to='/docs'
                 search={{ page: next.id }}
-                className='hover:bg-muted flex min-w-0 items-center justify-between gap-3 rounded-xl border p-4 transition-colors'
+                className='bg-muted hover:bg-accent focus-visible:outline-ring rounded-tile flex min-w-0 items-center justify-between gap-3 p-4 transition-colors focus-visible:outline-2'
               >
                 <span className='min-w-0'>
                   <span className='text-muted-foreground mb-1 block text-xs'>

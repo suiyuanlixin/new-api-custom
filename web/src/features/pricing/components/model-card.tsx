@@ -275,9 +275,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     <Card
       data-card-hover={props.compact ? 'false' : undefined}
       className={cn(
-        'hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors',
+        'rounded-business h-full min-w-0 gap-3',
         props.compact &&
-          'h-auto gap-2 bg-transparent py-3 shadow-none ring-0 hover:ring-0'
+          'h-auto gap-2 rounded-tile bg-transparent py-3 shadow-none ring-0 hover:ring-0'
       )}
     >
       <CatalogCardHeader
@@ -347,7 +347,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         <div
           role='group'
           aria-label={t('Pricing')}
-          className='mt-auto flex min-w-0 flex-col gap-1.5'
+          className={cn(
+            'mt-auto flex min-w-0 flex-col gap-1.5',
+            !props.compact && 'bg-muted rounded-tile p-3'
+          )}
         >
           <ModelBillingModeBadge model={props.model} appearance='caption' />
           {dynamicSummary?.providerCount && (

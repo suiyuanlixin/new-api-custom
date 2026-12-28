@@ -171,7 +171,7 @@ const zeroExtras: ExtraTokenValues = {
 }
 
 describe('model comparison', () => {
-  it('uses the same full-width divider and responsive header and content padding for all three sections', async () => {
+  it('uses borderless headers and matching responsive padding for all three sections', async () => {
     await renderComparison('/pricing/compare?first=model-a&second=model-b')
     for (const title of [
       'Model selection',
@@ -181,20 +181,16 @@ describe('model comparison', () => {
       const label = await screen.findByText(title, { exact: true })
       const header = label.closest('[data-slot=card-header]')
       const card = label.closest('[data-slot=card]')
-      expect(header).toHaveClass(
-        'border-b',
-        'p-3',
-        '!pb-3',
-        'sm:p-5',
-        'sm:!pb-5'
-      )
+      expect(header).toHaveClass('px-4', 'pt-4', 'sm:px-5', 'sm:pt-5')
+      expect(header).not.toHaveClass('border-b')
       expect(header?.parentElement).toBe(card)
       expect(header).not.toHaveClass('mx-3', 'mx-4', 'mx-5')
-      expect(card).toHaveClass('gap-0', 'py-0')
+      expect(card).toHaveClass('gap-0', 'py-0', 'rounded-panel', 'shadow-panel')
+      expect(card?.closest('main')).toHaveClass('space-y-3', 'md:space-y-4')
       expect(card).toHaveAttribute('data-card-hover', 'false')
       expect(
         card?.querySelector(':scope > [data-slot=card-content]')
-      ).toHaveClass('p-3', 'sm:p-5')
+      ).toHaveClass('p-4', 'sm:p-5')
       expect(label.closest('[data-slot=card-title]')).toHaveClass(
         'text-lg',
         'sm:text-xl'
@@ -249,9 +245,9 @@ describe('model comparison', () => {
     ])
     const trigger = await screen.findByRole('combobox', { name: 'First model' })
     expect(trigger).not.toHaveClass('min-h-48')
-    expect(trigger).toHaveClass('h-auto', 'rounded-xl')
+    expect(trigger).toHaveClass('h-auto', 'rounded-tile', 'bg-muted')
     const emptyTrigger = screen.getByRole('combobox', { name: 'Second model' })
-    expect(emptyTrigger).toHaveClass('h-auto', 'rounded-xl')
+    expect(emptyTrigger).toHaveClass('h-auto', 'rounded-tile', 'bg-muted')
     expect(emptyTrigger).not.toHaveClass('min-h-48')
     expect(
       within(emptyTrigger).getByText('Choose a model').parentElement
@@ -265,9 +261,12 @@ describe('model comparison', () => {
       'size-10',
       '[&_svg]:size-7!'
     )
-    expect(option).toHaveClass('rounded-xl', 'bg-card', 'border-border')
-    expect(trigger.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
-    expect(option.querySelector('[data-slot=card]')).toHaveClass('rounded-xl')
+    expect(option).toHaveClass('rounded-tile', 'bg-muted')
+    expect(option).not.toHaveClass('border')
+    expect(trigger.querySelector('[data-slot=card]')).toHaveClass(
+      'rounded-tile'
+    )
+    expect(option.querySelector('[data-slot=card]')).toHaveClass('rounded-tile')
     expect(option.closest('[data-slot=command-list]')).toHaveClass('px-0')
     expect(option.closest('[data-slot=command-group]')).toHaveClass('px-1')
   })
@@ -278,7 +277,7 @@ describe('model comparison', () => {
     const title = await screen.findByRole('heading', {
       name: 'Model comparison',
     })
-    expect(title.closest('header')).toHaveClass('pt-5', 'sm:pt-7')
+    expect(title.closest('header')).toHaveClass('mb-3', 'md:mb-4')
     expect(
       screen.queryByRole('heading', { name: 'First model' })
     ).not.toBeInTheDocument()
@@ -290,7 +289,7 @@ describe('model comparison', () => {
       within(section)
         .getByRole('heading', { name: 'Model selection' })
         .closest('[data-slot=card-title]')
-    ).toHaveClass('text-lg', 'sm:text-xl', 'font-medium')
+    ).toHaveClass('text-lg', 'sm:text-xl', 'font-semibold')
     expect(
       within(section)
         .getAllByRole('combobox')
@@ -364,8 +363,8 @@ describe('model comparison', () => {
     ).not.toBeInTheDocument()
     expect(option).toHaveClass(
       'p-0',
-      'rounded-xl',
-      'border-border',
+      'rounded-tile',
+      'bg-muted',
       '[&>svg]:hidden'
     )
     expect(
@@ -592,6 +591,9 @@ describe('model comparison', () => {
       ).not.toBeInTheDocument()
       if (models.length === 1) {
         expect(
+          screen.getByText(message).closest('[data-slot=empty]')
+        ).toHaveClass('rounded-tile', 'bg-muted', 'min-h-40')
+        expect(
           screen.getByRole('combobox', { name: 'Second model' })
         ).toHaveAttribute('aria-disabled', 'true')
       }
@@ -670,9 +672,9 @@ describe('comparison price items', () => {
     )
     for (const amount of ['$1.3', '$0.65']) {
       expect(within(input).getByText(amount).parentElement).toHaveClass(
-        'py-3',
-        'first:pt-0',
-        'last:pb-0'
+        'bg-muted',
+        'rounded-tile',
+        'p-3'
       )
     }
   })

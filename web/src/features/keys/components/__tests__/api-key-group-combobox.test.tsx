@@ -21,22 +21,6 @@ import { describe, expect, test } from 'vitest'
 
 import zh from '@/i18n/locales/zh.json'
 
-let shouldReduceMotion = false
-const reducedMotionMediaQuery = window.matchMedia('(prefers-reduced-motion)')
-Object.defineProperty(reducedMotionMediaQuery, 'matches', {
-  configurable: true,
-  get: () => shouldReduceMotion,
-})
-Object.defineProperty(window, 'matchMedia', {
-  configurable: true,
-  value: () => reducedMotionMediaQuery,
-})
-
-function setReducedMotion(value: boolean) {
-  shouldReduceMotion = value
-  reducedMotionMediaQuery.dispatchEvent(new Event('change'))
-}
-
 const { useState } = await import('react')
 const { createInstance } = await import('i18next')
 const { I18nextProvider, initReactI18next } = await import('react-i18next')
@@ -98,7 +82,7 @@ function getCommandItem(label: string): HTMLElement {
   return item
 }
 
-describe('API key group combobox Auto effect', () => {
+describe('API key group combobox', () => {
   test.each([0, 0.8, 3])(
     'keeps the selected multiplier %s visible on mobile and lets long group descriptions shrink',
     (ratio) => {
@@ -153,7 +137,6 @@ describe('API key group combobox Auto effect', () => {
   })
 
   test('pins only the built-in Auto option first and leaves manually named groups ordinary', () => {
-    setReducedMotion(false)
     render(
       <Harness
         initialValue='auto'
@@ -175,7 +158,7 @@ describe('API key group combobox Auto effect', () => {
       />
     )
     const trigger = getTrigger()
-    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
+    expect(trigger).toHaveClass('bg-muted')
     fireEvent.click(trigger)
     const choices = [...document.querySelectorAll('[data-slot=command-item]')]
     expect(choices[0]).not.toHaveAttribute('data-auto-group-effect')
@@ -189,28 +172,17 @@ describe('API key group combobox Auto effect', () => {
       expect(item.querySelector('[data-auto-group-flow-border]')).toBeNull()
     }
     fireEvent.click(getCommandItem('Ordinary title-case group'))
-    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
+    expect(trigger).toHaveClass('bg-muted')
     expect(screen.getByTestId('selected-group')).toHaveTextContent('Auto')
   })
 
   test('uses the compact table capsules in the selected group and dropdown options', () => {
-    setReducedMotion(false)
     render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
-    expect(trigger).not.toHaveClass('bg-linear-to-r', 'overflow-hidden')
-    expect(trigger).toHaveClass('overflow-visible')
-
-    const triggerFlowBorder = trigger.querySelector<HTMLElement>(
-      '[data-auto-group-flow-border]'
-    )
-    expect(triggerFlowBorder).toHaveAttribute('aria-hidden', 'true')
-    expect(triggerFlowBorder).toHaveClass(
-      'pointer-events-none',
-      'auto-group-flow-border'
-    )
+    expect(trigger).toHaveClass('bg-accent', 'rounded-tile')
+    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
 
     const triggerRatio = trigger.querySelector('[data-slot="badge"]')
     expect(triggerRatio).toHaveTextContent('Auto')
@@ -218,15 +190,11 @@ describe('API key group combobox Auto effect', () => {
     expect(triggerRatio).not.toHaveTextContent('x')
     expect(trigger).not.toHaveTextContent('自动')
     expect(triggerRatio).toHaveClass(
-      'relative',
-      'overflow-visible',
-      'rounded-md',
+      'bg-primary',
+      'text-primary-foreground',
       'h-5',
       'min-w-12'
     )
-    expect(
-      triggerRatio?.querySelector('[data-auto-group-flow-border]')
-    ).toHaveClass('auto-group-flow-border-subtle')
 
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -256,7 +224,7 @@ describe('API key group combobox Auto effect', () => {
       'min-w-12',
       'rounded-full',
       'tabular-nums',
-      'border-muted-foreground/30'
+      'bg-secondary'
     )
     expect(defaultRatio).not.toHaveTextContent('Ratio')
     expect(
@@ -265,7 +233,6 @@ describe('API key group combobox Auto effect', () => {
   })
 
   test('keeps search and selection behavior while leaving normal groups unstyled', async () => {
-    setReducedMotion(false)
     const { container } = render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
@@ -290,29 +257,11 @@ describe('API key group combobox Auto effect', () => {
       'vip'
     )
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
+    expect(trigger).toHaveClass('bg-muted')
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
   })
 
-  test('preserves the static Auto treatment but omits moving layers for reduced motion', async () => {
-    setReducedMotion(true)
-    render(<Harness initialValue='@Auto' />)
-
-    const trigger = getTrigger()
-    expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
-    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
-    expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
-
-    fireEvent.click(trigger)
-    const autoOption = getCommandItem('Global automatic routing')
-    expect(autoOption).not.toHaveAttribute('data-auto-group-effect')
-    expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBe(null)
-    expect(within(autoOption).getAllByText('Auto')).toHaveLength(2)
-    setReducedMotion(false)
-  })
-
-  test('shows the moving border only after choosing Auto, never inside the dropdown', () => {
-    setReducedMotion(false)
+  test('switches the selected treatment from muted to accent only after choosing Auto', () => {
     render(<Harness initialValue='default' />)
     const trigger = getTrigger()
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
@@ -324,8 +273,7 @@ describe('API key group combobox Auto effect', () => {
 
     expect(screen.getByTestId('selected-group')).toHaveTextContent('@Auto')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(
-      trigger.querySelector('[data-auto-group-flow-border]')
-    ).not.toBeNull()
+    expect(trigger).toHaveClass('bg-accent')
+    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
   })
 })

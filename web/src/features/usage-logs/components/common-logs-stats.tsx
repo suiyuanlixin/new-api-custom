@@ -38,10 +38,14 @@ function StatBadge(props: {
   accent: string
 }) {
   return (
-    <span className='border-border/60 bg-muted/25 inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs shadow-xs'>
-      <span className={cn('h-3.5 w-0.5 rounded-full', props.accent)} />
+    <span
+      className={cn(
+        'rounded-control inline-flex h-8 items-center gap-2 px-2.5 text-xs',
+        props.accent
+      )}
+    >
       <span className='text-muted-foreground'>{props.label}</span>
-      <span className='text-foreground/85 font-mono font-semibold tabular-nums'>
+      <span className='text-foreground font-mono font-semibold tabular-nums'>
         {props.value}
       </span>
     </span>
@@ -78,10 +82,10 @@ export function CommonLogsStats() {
 
   if (isLoading) {
     return (
-      <div className='flex items-center gap-2'>
-        <Skeleton className='h-7 w-[150px] rounded-md' />
-        <Skeleton className='h-7 w-[100px] rounded-md' />
-        <Skeleton className='h-7 w-[120px] rounded-md' />
+      <div className='flex max-w-full flex-wrap items-center gap-2'>
+        <Skeleton className='rounded-control h-8 w-[150px]' />
+        <Skeleton className='rounded-control h-8 w-[100px]' />
+        <Skeleton className='rounded-control h-8 w-[120px]' />
       </div>
     )
   }
@@ -91,17 +95,17 @@ export function CommonLogsStats() {
       <StatBadge
         label={t('Usage')}
         value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
-        accent='bg-sky-500/70'
+        accent='bg-tone-blue'
       />
       <StatBadge
         label={t('RPM')}
         value={stats?.rpm || 0}
-        accent='bg-rose-500/65'
+        accent='bg-tone-green'
       />
       <StatBadge
         label={t('TPM')}
         value={stats?.tpm || 0}
-        accent='bg-slate-400/70'
+        accent='bg-tone-violet'
       />
     </div>
   )

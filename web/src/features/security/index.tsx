@@ -73,13 +73,16 @@ export function Security() {
     )
   } else {
     content = (
-      <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
-        <div className='min-w-0 space-y-4 sm:space-y-6'>
+      <div className='grid gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
+        <div className='min-w-0 space-y-3 md:space-y-4'>
           <section
             aria-labelledby='security-authentication'
             className='space-y-3'
           >
-            <h3 id='security-authentication' className='text-sm font-semibold'>
+            <h3
+              id='security-authentication'
+              className='rounded-tile bg-card px-4 py-3 text-base font-semibold sm:px-5'
+            >
               {t('Login & Authentication')}
             </h3>
             <AccountActionCard
@@ -91,8 +94,8 @@ export function Security() {
             <TitledCard
               title={t('Account Bindings')}
               icon={<Link2 className='size-4' />}
-              headerClassName='px-3 py-2.5 !pb-2.5 sm:px-4 sm:py-2.5 sm:!pb-2.5'
-              contentClassName='p-3 sm:p-3'
+              headerClassName='px-4 pt-4 sm:px-5 sm:pt-5'
+              contentClassName='p-4 sm:p-5'
               titleClassName='text-sm sm:text-sm'
               iconClassName='size-7 sm:size-7'
               disableHoverEffect
@@ -101,14 +104,20 @@ export function Security() {
             </TitledCard>
           </section>
           <section aria-labelledby='security-access' className='space-y-4'>
-            <h3 id='security-access' className='text-sm font-semibold'>
+            <h3
+              id='security-access'
+              className='rounded-tile bg-card px-4 py-3 text-base font-semibold sm:px-5'
+            >
               {t('Sessions & Access')}
             </h3>
             <LoginSessionsCard />
             <AccessTokensCard />
           </section>
           <section aria-labelledby='security-account' className='space-y-4'>
-            <h3 id='security-account' className='text-sm font-semibold'>
+            <h3
+              id='security-account'
+              className='rounded-tile bg-card px-4 py-3 text-base font-semibold sm:px-5'
+            >
               {t('Account Actions')}
             </h3>
             <AccountActionCard action='delete' username={profile.username} />
@@ -116,17 +125,23 @@ export function Security() {
         </div>
         <aside
           aria-labelledby='security-verification'
-          className='min-w-0 space-y-4 sm:space-y-6 xl:sticky xl:top-0'
+          className='min-w-0 space-y-3 md:space-y-4 xl:sticky xl:top-24'
         >
           <div className='space-y-3'>
-            <h3 id='security-verification' className='text-sm font-semibold'>
+            <h3
+              id='security-verification'
+              className='rounded-tile bg-card px-4 py-3 text-base font-semibold sm:px-5'
+            >
               {t('Security verification')}
             </h3>
             <PasskeyCard loading={loading} />
             <TwoFACard loading={loading} />
           </div>
           <section aria-labelledby='security-privacy' className='space-y-4'>
-            <h3 id='security-privacy' className='text-sm font-semibold'>
+            <h3
+              id='security-privacy'
+              className='rounded-tile bg-card px-4 py-3 text-base font-semibold sm:px-5'
+            >
               {t('Privacy')}
             </h3>
             <PrivacyCard profile={profile} onUpdate={refreshProfile} />

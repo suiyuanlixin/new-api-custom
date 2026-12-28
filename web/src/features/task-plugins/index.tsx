@@ -86,7 +86,7 @@ export function TaskPlugins() {
   }
   return (
     <>
-      <SectionPageLayout fixedContent>
+      <SectionPageLayout>
         <SectionPageLayout.Title>{t('Plugins')}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           <NodeSyncIndicator
@@ -157,13 +157,10 @@ export function TaskPlugins() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className='flex h-full min-h-0 flex-col gap-4'
+            className='flex min-w-0 flex-col gap-3 md:gap-4'
           >
-            <div className='shrink-0 border-b'>
-              <TabsList
-                variant='line'
-                className='justify-start gap-4 group-data-horizontal/tabs:h-10'
-              >
+            <div className='shrink-0'>
+              <TabsList className='justify-start gap-4 group-data-horizontal/tabs:h-10'>
                 <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
                 <TabsTrigger value='marketplace'>
                   {t('Marketplace')}

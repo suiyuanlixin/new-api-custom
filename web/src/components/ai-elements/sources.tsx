@@ -74,7 +74,7 @@ export const SourcesContent = ({
 }: SourcesContentProps) => (
   <CollapsibleContent
     className={cn(
-      'border-border/70 mt-3 ml-2 flex w-fit flex-col gap-2 border-l pl-4',
+      'bg-muted rounded-tile mt-3 flex w-fit flex-col gap-2 p-4',
       'data-closed:fade-out-0 data-closed:slide-out-to-top-2 data-open:slide-in-from-top-2 data-closed:animate-out data-open:animate-in outline-none',
       className
     )}

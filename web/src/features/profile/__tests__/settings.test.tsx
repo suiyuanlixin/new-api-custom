@@ -26,6 +26,7 @@ import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 
 import { updateUserSettings } from '../api'
+import { ProfileHeader } from '../components/profile-header'
 import { NotificationTab } from '../components/tabs/notification-tab'
 import type { UserProfile } from '../types'
 
@@ -60,6 +61,20 @@ const settings = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+it('retains the three-column account summary when replacing profile placeholders', () => {
+  const { container, rerender } = render(
+    <ProfileHeader profile={null} loading />
+  )
+  expect(container.querySelector('.grid-cols-3')?.children).toHaveLength(3)
+  rerender(<ProfileHeader profile={profile} loading={false} />)
+  expect(
+    screen.getByText('Current Balance').closest('.grid-cols-3')?.children
+  ).toHaveLength(3)
+  expect(screen.getByText('Remaining quota')).toHaveClass(
+    'text-muted-foreground'
+  )
+})
 
 describe('conversation collection permission', () => {
   function renderCollection(setting?: string) {

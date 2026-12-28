@@ -34,14 +34,11 @@ export function renderDetails(
   const summary = getDetailsSummary(summaryNode, options)
 
   return (
-    <details
-      className='border-border/70 my-4 rounded-lg border px-4 py-3'
-      key={key}
-    >
+    <details className='bg-muted rounded-tile my-4 px-4 py-3' key={key}>
       <summary className='text-foreground cursor-pointer text-sm font-semibold'>
         {summary}
       </summary>
-      <div className='border-border/70 mt-3 border-l pl-4 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0'>
+      <div className='bg-card rounded-control mt-3 p-3 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0'>
         {options.renderChildren(contentNodes)}
       </div>
     </details>

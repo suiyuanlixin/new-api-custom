@@ -25,7 +25,6 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
-  Copy,
   CreditCard,
   FileText,
   KeyRound,
@@ -39,8 +38,8 @@ import {
 import { motion, useReducedMotion } from 'motion/react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
+import { CopyButton } from '@/components/copy-button'
 import { SectionPageLayout } from '@/components/layout'
 import {
   CardStaggerContainer,
@@ -48,11 +47,9 @@ import {
 } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
-import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
+import { getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { getUserModels } from '@/lib/api'
-import { handleServerError } from '@/lib/handle-server-error'
 import { MOTION_TRANSITION } from '@/lib/motion'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -71,17 +68,6 @@ import { SummaryCards } from './summary-cards'
 
 const SETUP_GUIDE_VISIBILITY_STORAGE_KEY =
   'dashboard_overview_setup_guide_expanded'
-
-const SETUP_GUIDE_CODE_PATTERN = [
-  'const request = await client.responses.create({',
-  "  model: 'gpt-4.1-mini',",
-  "  input: 'Start routing traffic',",
-  '})',
-  '',
-  'if (request.output_text) {',
-  '  console.log(request.output_text)',
-  '}',
-].join('\n')
 
 type DashboardActionPath =
   | '/keys'
@@ -111,8 +97,6 @@ interface RequestExample {
   endpoint: string
   model: string
   keyName: string
-  keyId?: number
-  displayKey: string
   ready: boolean
 }
 
@@ -163,83 +147,31 @@ function getPreferredKey(keys: ApiKey[]): ApiKey | null {
   return keys.find((item) => item.status === 1) ?? keys[0] ?? null
 }
 
-function formatDisplayKey(key?: string): string {
-  if (!key) return 'sk-...'
-  if (key.length <= 14) return key
-  return `${key.slice(0, 7)}...${key.slice(-4)}`
-}
-
-function buildCurlCommand(args: {
-  endpoint: string
-  apiKey: string
-  model: string
-}): string {
+function buildCurlCommand(args: { endpoint: string; model: string }): string {
+  // Keep the two dynamic arguments literal in a POSIX shell.
+  const endpoint = args.endpoint.replaceAll("'", "'\\''")
+  const data = JSON.stringify({
+    model: args.model,
+    messages: [{ role: 'user', content: 'Say hello in one sentence.' }],
+  }).replaceAll("'", "'\\''")
   return [
-    `curl ${args.endpoint} \\`,
+    `curl '${endpoint}' \\`,
     '  -H "Content-Type: application/json" \\',
-    `  -H "Authorization: Bearer ${args.apiKey}" \\`,
-    `  -d '{"model":"${args.model}","messages":[{"role":"user","content":"Say hello in one sentence."}]}'`,
+    '  -H "Authorization: Bearer $API_KEY" \\',
+    `  -d '${data}'`,
   ].join('\n')
 }
 
-function SetupGuideBackdrop(props: { compact?: boolean }) {
-  return (
-    <>
-      <div
-        className={cn(
-          'pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_48%_120%_at_78%_0%,color-mix(in_oklch,var(--overview-accent-1)_14%,transparent)_0%,transparent_62%),linear-gradient(112deg,color-mix(in_oklch,var(--card)_94%,var(--overview-accent-2)_6%)_0%,color-mix(in_oklch,var(--card)_94%,var(--overview-accent-3)_6%)_48%,color-mix(in_oklch,var(--background)_90%,var(--overview-accent-1)_10%)_100%)] dark:opacity-60',
-          props.compact
-            ? '[mask-image:linear-gradient(90deg,black_0%,black_48%,transparent_74%)] opacity-55'
-            : 'opacity-85'
-        )}
-        aria-hidden='true'
-      />
-      <div
-        className={cn(
-          'text-foreground/5 dark:text-foreground/8 pointer-events-none absolute inset-y-0 right-0 hidden overflow-hidden font-mono sm:block',
-          props.compact ? 'w-1/2 opacity-45' : 'w-[58%] opacity-75'
-        )}
-        aria-hidden='true'
-      >
-        <pre
-          className={cn(
-            'absolute right-3 [mask-image:linear-gradient(90deg,transparent_0%,black_30%,black_82%,transparent_100%)] text-right tracking-[0.38em] whitespace-pre',
-            props.compact
-              ? '-top-6 text-[9px] leading-4'
-              : 'top-1 text-[11px] leading-5'
-          )}
-        >
-          {SETUP_GUIDE_CODE_PATTERN}
-        </pre>
-      </div>
-      <div
-        className='from-background/35 to-background/70 dark:from-background/20 dark:to-background/80 pointer-events-none absolute inset-0 bg-linear-to-b via-transparent'
-        aria-hidden='true'
-      />
-    </>
-  )
-}
-
-function StartStepItem(props: {
-  step: StartStep
-  index: number
-  isLast: boolean
-}) {
+function StartStepItem(props: { step: StartStep; index: number }) {
   const Icon = props.step.icon
   const StatusIcon = props.step.completed ? Check : Circle
 
   return (
-    <li className='relative flex gap-3 pb-2.5 last:pb-0'>
-      {!props.isLast && (
-        <span
-          className='bg-border absolute top-9 bottom-0 left-4 w-px'
-          aria-hidden='true'
-        />
-      )}
+    <li className='bg-muted rounded-tile flex items-center gap-2 px-3 py-2'>
       <span
         className={cn(
-          'bg-background relative z-10 flex size-8 shrink-0 items-center justify-center rounded-lg border shadow-xs',
-          props.step.completed && 'border-success/30 bg-success/10'
+          'bg-secondary flex size-8 shrink-0 items-center justify-center rounded-control',
+          props.step.completed && 'bg-tone-green'
         )}
       >
         <StatusIcon
@@ -250,10 +182,10 @@ function StartStepItem(props: {
 
       <Link
         to={props.step.to}
-        className='bg-background/70 hover:bg-muted/50 focus-visible:ring-ring flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left shadow-xs transition-colors outline-none focus-visible:ring-2'
+        className='hover:bg-secondary focus-visible:ring-ring rounded-control flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-2'
       >
         <span className='flex min-w-0 items-start gap-2.5'>
-          <span className='bg-muted mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg'>
+          <span className='bg-secondary mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg'>
             <Icon className='size-3.5' aria-hidden='true' />
           </span>
           <span className='flex min-w-0 flex-col gap-0.5'>
@@ -283,61 +215,17 @@ function RequestPreview(props: {
 }) {
   const { t } = useTranslation()
   const shouldReduceMotion = useReducedMotion()
-  const [isCopying, setIsCopying] = useState(false)
-  const { copyToClipboard } = useCopyToClipboard({ notify: false })
-  const previewCurl = buildCurlCommand({
-    endpoint: props.example.endpoint,
-    apiKey: props.example.displayKey,
-    model: props.example.model,
-  })
+  const previewCurl = buildCurlCommand(props.example)
   const previewLines = previewCurl.split('\n')
-  const handleCopyRequest = async () => {
-    if (!props.example.keyId || isCopying) return
-
-    setIsCopying(true)
-    try {
-      const result = await fetchTokenKey(props.example.keyId)
-      const key = result.success && result.data?.key ? result.data.key : ''
-      if (!key) {
-        handleServerError(result, t('Failed to copy to clipboard'))
-        return
-      }
-
-      const realCurl = buildCurlCommand({
-        endpoint: props.example.endpoint,
-        apiKey: `sk-${key}`,
-        model: props.example.model,
-      })
-      const copied = await copyToClipboard(realCurl)
-      if (copied) {
-        toast.success(t('Copied to clipboard'))
-      } else {
-        toast.error(t('Failed to copy to clipboard'))
-      }
-    } catch (error) {
-      handleServerError(error, t('Failed to copy to clipboard'))
-    } finally {
-      setIsCopying(false)
-    }
-  }
 
   return (
     <motion.div
       initial={shouldReduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
       animate={shouldReduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
       transition={MOTION_TRANSITION.slow}
-      className='bg-background/75 relative overflow-hidden rounded-2xl border p-3 shadow-sm backdrop-blur'
+      className='bg-muted rounded-tile relative min-w-0 overflow-hidden p-3'
     >
-      {!shouldReduceMotion && (
-        <motion.div
-          className='via-foreground/30 pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent to-transparent'
-          animate={{ x: ['-100%', '100%'] }}
-          transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-          aria-hidden='true'
-        />
-      )}
-
-      <div className='flex items-center justify-between gap-3 border-b pb-3'>
+      <div className='flex items-center justify-between gap-3'>
         <div className='flex min-w-0 items-center gap-2'>
           <IconBadge tone='info'>
             <TerminalSquare />
@@ -354,17 +242,15 @@ function RequestPreview(props: {
           </div>
         </div>
         {props.example.ready ? (
-          <Button
+          <CopyButton
+            value={previewCurl}
             variant='outline'
             size='sm'
             className='h-7 gap-1.5 px-2 text-xs'
-            disabled={isCopying}
-            onClick={handleCopyRequest}
-            aria-label={t('Copy ready-to-run curl')}
+            aria-label={t('Copy to clipboard')}
           >
-            <Copy data-icon='inline-start' />
-            {isCopying ? t('Loading') : t('Copy')}
-          </Button>
+            {t('Copy')}
+          </CopyButton>
         ) : (
           <Button size='sm' variant='outline' render={<Link to='/keys' />}>
             {t('Create API Key')}
@@ -372,7 +258,7 @@ function RequestPreview(props: {
         )}
       </div>
 
-      <div className='bg-foreground/[0.035] my-3 rounded-xl p-3 font-mono text-xs'>
+      <div className='bg-secondary rounded-control my-3 p-3 font-mono text-xs'>
         <div className='mb-2 flex items-center gap-1.5'>
           <span className='bg-destructive size-2 rounded-full' />
           <span className='bg-warning size-2 rounded-full' />
@@ -391,6 +277,9 @@ function RequestPreview(props: {
         </div>
       </div>
 
+      <p className='text-muted-foreground mb-3 text-xs wrap-anywhere'>
+        {t('Set API_KEY in your terminal before running this example.')}
+      </p>
       <div className='grid gap-2'>
         {props.signals.map((signal) => {
           const Icon = signal.icon
@@ -398,7 +287,7 @@ function RequestPreview(props: {
           return (
             <div
               key={signal.label}
-              className='bg-muted/40 flex items-center justify-between gap-3 rounded-xl px-3 py-2'
+              className='bg-secondary rounded-control flex items-center justify-between gap-3 px-3 py-2'
             >
               <span className='flex min-w-0 items-center gap-2'>
                 <IconBadge tone={signal.tone} size='xs'>
@@ -424,11 +313,11 @@ function QuickActionItem(props: { action: QuickAction }) {
 
   return (
     <Button
-      variant='outline'
-      className='h-auto justify-start rounded-xl px-3 py-3 text-left'
+      variant='ghost'
+      className='bg-muted rounded-tile hover:bg-secondary h-auto min-w-0 justify-start gap-3 p-3 text-left whitespace-normal'
       render={<Link to={props.action.to} />}
     >
-      <span className='bg-muted flex size-9 shrink-0 items-center justify-center rounded-lg'>
+      <span className='bg-secondary flex size-9 shrink-0 items-center justify-center rounded-lg'>
         <Icon className='size-4' aria-hidden='true' />
       </span>
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -450,7 +339,7 @@ function CompactQuickAction(props: { action: QuickAction }) {
     <Button
       variant='outline'
       size='sm'
-      className='bg-background/70 h-8 min-w-24 gap-1.5 px-2.5'
+      className='h-8 min-w-24 gap-1.5 px-2.5'
       render={<Link to={props.action.to} />}
     >
       <Icon data-icon='inline-start' />
@@ -599,10 +488,6 @@ export function OverviewDashboard() {
       endpoint,
       model,
       keyName,
-      keyId: preferredKey?.id,
-      displayKey: preferredKey
-        ? formatDisplayKey(`sk-${preferredKey.key}`)
-        : 'sk-...',
       ready,
     }
   }, [apiInfoItems, modelsQuery.data, preferredKey, t])
@@ -614,6 +499,11 @@ export function OverviewDashboard() {
     manualSetupGuideExpanded ?? (setupStatusReady && !setupComplete)
   const showContentPanels =
     isAdmin || showApiInfoPanel || showAnnouncementsPanel || showFAQPanel
+
+  const contentPanelClassName = cn(
+    'min-w-0',
+    isAdmin ? 'last:even:col-span-full' : 'last:odd:col-span-full'
+  )
 
   const handleSetupGuideToggle = () => {
     const nextExpanded = !setupGuideExpanded
@@ -643,15 +533,14 @@ export function OverviewDashboard() {
         )}
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex flex-col gap-4'>
+        <div className='flex flex-col gap-3 md:gap-4'>
           <div id={setupGuideId} hidden={!setupGuideExpanded}>
             {setupGuideExpanded && (
-              <CardStaggerContainer className='grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'>
-                <CardStaggerItem className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
-                  <div className='relative h-full overflow-hidden p-4 sm:p-5'>
-                    <SetupGuideBackdrop />
-                    <div className='relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]'>
-                      <div className='flex min-w-0 flex-col gap-5'>
+              <CardStaggerContainer className='grid grid-cols-1 items-stretch gap-3 md:gap-4 @6xl/content:grid-cols-[minmax(0,1fr)_20rem]'>
+                <CardStaggerItem className='bg-card rounded-panel shadow-panel h-full overflow-hidden'>
+                  <div className='h-full p-4 sm:p-5'>
+                    <div className='grid grid-cols-1 gap-4 @3xl/content:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]'>
+                      <div className='flex min-w-0 flex-col gap-4'>
                         <div className='flex flex-wrap items-start justify-between gap-3'>
                           <div className='flex max-w-2xl flex-col gap-1'>
                             <div className='text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wider uppercase'>
@@ -688,13 +577,12 @@ export function OverviewDashboard() {
                           </div>
                         </div>
 
-                        <ol className='bg-background/45 rounded-2xl border p-2 backdrop-blur'>
+                        <ol className='flex flex-col gap-2'>
                           {startSteps.map((step, index) => (
                             <StartStepItem
                               key={step.title}
                               step={step}
                               index={index}
-                              isLast={index === startSteps.length - 1}
                             />
                           ))}
                         </ol>
@@ -708,7 +596,7 @@ export function OverviewDashboard() {
                   </div>
                 </CardStaggerItem>
 
-                <CardStaggerItem className='bg-card h-full rounded-2xl border p-4 shadow-xs sm:p-5'>
+                <CardStaggerItem className='bg-card rounded-panel shadow-panel h-full p-4 sm:p-5'>
                   <div className='flex h-full flex-col gap-4'>
                     <div className='flex flex-col gap-1'>
                       <div className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
@@ -730,12 +618,11 @@ export function OverviewDashboard() {
           </div>
           {!setupGuideExpanded && !setupComplete && (
             <CardStaggerContainer>
-              <CardStaggerItem className='bg-card overflow-hidden rounded-2xl border shadow-xs'>
-                <div className='relative overflow-hidden px-4 py-3 sm:px-5'>
-                  <SetupGuideBackdrop compact />
-                  <div className='relative flex flex-wrap items-center justify-between gap-3'>
+              <CardStaggerItem className='bg-card rounded-panel shadow-panel overflow-hidden'>
+                <div className='px-4 py-3 sm:px-5'>
+                  <div className='flex flex-wrap items-center justify-between gap-3'>
                     <div className='flex min-w-0 items-center gap-3'>
-                      <span className='bg-background/70 flex size-9 shrink-0 items-center justify-center rounded-xl border shadow-xs'>
+                      <span className='bg-success/10 rounded-control flex size-9 shrink-0 items-center justify-center'>
                         <Check
                           className='text-success size-4'
                           aria-hidden='true'
@@ -746,7 +633,7 @@ export function OverviewDashboard() {
                           <h3 className='truncate text-sm font-semibold'>
                             {t('Setup guide')}
                           </h3>
-                          <span className='text-muted-foreground bg-background/60 rounded-md border px-2 py-0.5 text-xs'>
+                          <span className='text-muted-foreground bg-muted rounded-md px-2 py-0.5 text-xs'>
                             {t('Setup progress: {{completed}}/{{total}}', {
                               completed: completedStepCount,
                               total: startSteps.length,
@@ -769,7 +656,7 @@ export function OverviewDashboard() {
                       <Button
                         variant='outline'
                         size='sm'
-                        className='bg-background/70 h-8 min-w-28'
+                        className='h-8 min-w-28'
                         aria-expanded={setupGuideExpanded}
                         aria-controls={setupGuideId}
                         onClick={handleSetupGuideToggle}
@@ -787,37 +674,27 @@ export function OverviewDashboard() {
           <SummaryCards />
 
           {showContentPanels && (
-            <CardStaggerContainer className='grid grid-cols-1 gap-4'>
-              <div
-                className={cn(
-                  'grid min-w-0 grid-cols-1 gap-4',
-                  (showApiInfoPanel ||
-                    showAnnouncementsPanel ||
-                    showFAQPanel) &&
-                    'lg:grid-cols-2'
-                )}
-              >
-                {isAdmin && (
-                  <CardStaggerItem className='lg:col-span-2'>
-                    <PerformanceHealthPanel />
-                  </CardStaggerItem>
-                )}
-                {showApiInfoPanel && (
-                  <CardStaggerItem>
-                    <ApiInfoPanel />
-                  </CardStaggerItem>
-                )}
-                {showAnnouncementsPanel && (
-                  <CardStaggerItem>
-                    <AnnouncementsPanel />
-                  </CardStaggerItem>
-                )}
-                {showFAQPanel && (
-                  <CardStaggerItem>
-                    <FAQPanel />
-                  </CardStaggerItem>
-                )}
-              </div>
+            <CardStaggerContainer className='grid grid-cols-1 gap-3 md:gap-4 @3xl/content:grid-cols-2'>
+              {isAdmin && (
+                <CardStaggerItem className='col-span-full'>
+                  <PerformanceHealthPanel />
+                </CardStaggerItem>
+              )}
+              {showApiInfoPanel && (
+                <CardStaggerItem className={contentPanelClassName}>
+                  <ApiInfoPanel />
+                </CardStaggerItem>
+              )}
+              {showAnnouncementsPanel && (
+                <CardStaggerItem className={contentPanelClassName}>
+                  <AnnouncementsPanel />
+                </CardStaggerItem>
+              )}
+              {showFAQPanel && (
+                <CardStaggerItem className={contentPanelClassName}>
+                  <FAQPanel />
+                </CardStaggerItem>
+              )}
             </CardStaggerContainer>
           )}
         </div>

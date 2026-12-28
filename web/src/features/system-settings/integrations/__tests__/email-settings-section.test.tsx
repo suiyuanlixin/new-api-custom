@@ -70,11 +70,35 @@ function renderEmail(values: Partial<EmailValues> = {}) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('email delivery settings', () => {
+  it('gives the nested SMTP port and security grid its own full row', () => {
+    renderEmail()
+    const port = screen.getByRole('spinbutton', { name: 'Port' })
+    const options = port.closest('[data-slot=form-item]')?.parentElement
+    expect(options).toHaveAttribute('data-settings-form-span', 'full')
+    expect(options).toHaveClass('@2xl/content:grid-cols-2')
+    expect(options).toContainElement(screen.getByText('SMTP encryption'))
+    expect(options).toContainElement(
+      screen.getByRole('switch', { name: 'Force AUTH LOGIN' })
+    )
+    expect(options).not.toContainElement(
+      screen.getByRole('textbox', { name: 'SMTP Host' })
+    )
+  })
+
   it('keeps balance notifications editable when Resend is selected', async () => {
     const request = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
     const user = renderEmail({ EmailProvider: 'resend' })
+    const delivery = screen.getByRole('region', { name: 'Connection settings' })
+    const alerts = screen.getByRole('region', { name: 'Notifications' })
+    expect(delivery).toContainElement(
+      screen.getByRole('radio', { name: 'Resend API' })
+    )
+    expect(alerts).toContainElement(
+      screen.getByRole('switch', { name: 'Low balance reminder' })
+    )
+    expect(delivery.closest('form')).toBe(alerts.closest('form'))
     expect(
       screen.getByRole('textbox', { name: 'Sender email address' })
     ).toBeVisible()

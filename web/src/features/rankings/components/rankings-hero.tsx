@@ -39,40 +39,45 @@ export function RankingsHero(props: RankingsHeroProps) {
   const { t } = useTranslation()
 
   return (
-    <section className='flex min-w-0 flex-col gap-4 pt-5 sm:pt-7'>
-      <header>
-        <Card
-          data-card-hover='false'
-          className='gap-0 border px-5 py-5 shadow-none ring-0 sm:px-7 sm:py-6'
-        >
-          <div className='min-w-0 space-y-3'>
-            <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
-              {t('Rankings')}
-            </h1>
-            <p className='text-muted-foreground max-w-2xl text-sm leading-7 text-pretty'>
-              {t(
-                'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
-              )}
-            </p>
-          </div>
-        </Card>
-      </header>
-
-      <Tabs
-        value={props.period}
-        onValueChange={(value) => props.onPeriodChange(value as RankingPeriod)}
+    <section className='min-w-0'>
+      <Card
+        data-card-hover='false'
+        className='rounded-hero gap-4 p-4 md:p-6 lg:flex-row lg:items-center lg:justify-between'
       >
-        <TabsList
-          aria-label={t('Period')}
-          className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
+        <header className='min-w-0 space-y-2'>
+          <h1 className='text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl'>
+            {t('Rankings')}
+          </h1>
+          <p className='text-muted-foreground max-w-2xl text-sm leading-6 text-pretty'>
+            {t(
+              'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
+            )}
+          </p>
+        </header>
+
+        <Tabs
+          className='min-w-0 lg:shrink-0'
+          value={props.period}
+          onValueChange={(value) =>
+            props.onPeriodChange(value as RankingPeriod)
+          }
         >
-          {PERIODS.map((period) => (
-            <TabsTrigger key={period.id} value={period.id}>
-              {t(period.labelKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+          <TabsList
+            aria-label={t('Period')}
+            className='rounded-tile max-w-full flex-wrap justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto'
+          >
+            {PERIODS.map((period) => (
+              <TabsTrigger
+                key={period.id}
+                value={period.id}
+                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-8 min-w-14 px-3 data-active:font-semibold'
+              >
+                {t(period.labelKey)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </Card>
     </section>
   )
 }

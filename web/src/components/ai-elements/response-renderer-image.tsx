@@ -31,7 +31,7 @@ export function ResponseImage(props: ResponseImageProps) {
 
   if (!src || hasError) {
     return (
-      <span className='border-border/70 text-muted-foreground my-4 inline-flex rounded-md border px-3 py-2 text-xs italic'>
+      <span className='bg-muted text-muted-foreground rounded-control my-4 inline-flex px-3 py-2 text-xs italic'>
         {props.node.alt || t('Image not available')}
       </span>
     )
@@ -40,7 +40,7 @@ export function ResponseImage(props: ResponseImageProps) {
   return (
     <img
       alt={props.node.alt}
-      className='border-border/70 my-4 block h-auto max-h-96 max-w-full rounded-lg border object-contain'
+      className='rounded-tile my-4 block h-auto max-h-96 max-w-full object-contain'
       loading='lazy'
       onError={() => setHasError(true)}
       src={src}

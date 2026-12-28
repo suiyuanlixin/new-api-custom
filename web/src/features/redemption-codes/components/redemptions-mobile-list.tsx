@@ -49,11 +49,11 @@ const MOBILE_SKELETON_KEYS = [
 
 function RedemptionsMobileSkeleton() {
   return (
-    <div className='divide-border overflow-hidden rounded-lg border'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {MOBILE_SKELETON_KEYS.map((key) => (
         <div
           key={key}
-          className='space-y-2 border-b px-3 py-2.5 last:border-b-0'
+          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-2 p-3'
         >
           <div className='flex items-center justify-between'>
             <Skeleton className='h-4 w-32' />
@@ -83,7 +83,7 @@ export function RedemptionsMobileList(props: RedemptionsMobileListProps) {
 
   if (!rows.length) {
     return (
-      <div className='rounded-lg border p-8'>
+      <div className='bg-muted rounded-row p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -102,7 +102,7 @@ export function RedemptionsMobileList(props: RedemptionsMobileListProps) {
   }
 
   return (
-    <div className='divide-border overflow-hidden rounded-lg border'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {rows.map((row) => {
         const redemption = row.original
         const expired = isRedemptionExpired(
@@ -115,8 +115,9 @@ export function RedemptionsMobileList(props: RedemptionsMobileListProps) {
         return (
           <div
             key={row.id}
+            data-slot='redemption-row'
             className={cn(
-              'bg-card space-y-2.5 border-b px-3 py-2.5 last:border-b-0',
+              'bg-muted rounded-row min-w-0 space-y-2.5 p-3',
               expired || redemption.status !== REDEMPTION_STATUS.ENABLED
                 ? DISABLED_ROW_MOBILE
                 : undefined

@@ -65,7 +65,7 @@ export function PluginReadmeSection(props: PluginReadmeSectionProps) {
     return (
       <section
         aria-label={t('Usage guide')}
-        className='min-w-0 space-y-2 rounded-lg border p-4'
+        className='bg-muted rounded-tile min-w-0 space-y-2 p-3 sm:p-4'
       >
         {locale !== 'en' && query.data.locale === 'en' && (
           <p role='status' className='text-muted-foreground text-xs'>
@@ -110,7 +110,7 @@ export function PluginReadmeSection(props: PluginReadmeSectionProps) {
   if (query.isError) {
     return (
       <ErrorState
-        className='min-h-0 border p-3'
+        className='bg-tone-red rounded-tile min-h-0 p-3'
         title={t('Could not load the usage guide')}
         onRetry={() => void query.refetch()}
       />

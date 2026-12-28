@@ -26,7 +26,6 @@ import { GroupBadge } from '@/components/group-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { Separator } from '@/components/ui/separator'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -240,16 +239,16 @@ export function SubscriptionPurchaseDialog(props: Props) {
       bodyClassName='space-y-4'
     >
       <div className='space-y-3 sm:space-y-4'>
-        <div className='bg-muted/50 space-y-2.5 rounded-lg border p-3 sm:space-y-3 sm:p-4'>
-          <div className='flex justify-between'>
+        <div className='bg-muted rounded-tile min-w-0 space-y-2.5 p-3 sm:space-y-3 sm:p-4'>
+          <div className='flex min-w-0 items-start justify-between gap-3'>
             <span className='text-muted-foreground text-sm'>
               {t('Plan Name')}
             </span>
-            <span className='max-w-[200px] truncate text-sm font-medium'>
+            <span className='max-w-[65%] min-w-0 text-end text-sm font-medium wrap-anywhere'>
               {plan.title}
             </span>
           </div>
-          <div className='flex items-center justify-between'>
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
             <span className='text-muted-foreground text-sm'>
               {t('Validity Period')}
             </span>
@@ -259,14 +258,14 @@ export function SubscriptionPurchaseDialog(props: Props) {
             </span>
           </div>
           {formatResetPeriod(plan, t) !== t('No Reset') && (
-            <div className='flex justify-between'>
+            <div className='flex min-w-0 items-start justify-between gap-3'>
               <span className='text-muted-foreground text-sm'>
                 {t('Reset Period')}
               </span>
               <span className='text-sm'>{formatResetPeriod(plan, t)}</span>
             </div>
           )}
-          <div className='flex items-center justify-between'>
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
             <span className='text-muted-foreground text-sm'>
               {t('Plan Quota')}
             </span>
@@ -276,15 +275,14 @@ export function SubscriptionPurchaseDialog(props: Props) {
             </span>
           </div>
           {plan.upgrade_group && (
-            <div className='flex items-center justify-between'>
+            <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
               <span className='text-muted-foreground text-sm'>
                 {t('Upgrade Group')}
               </span>
               <GroupBadge group={plan.upgrade_group} />
             </div>
           )}
-          <Separator />
-          <div className='flex items-center justify-between'>
+          <div className='bg-secondary rounded-control flex flex-wrap items-center justify-between gap-2 px-3 py-2'>
             <span className='text-sm font-medium'>{t('Amount Due')}</span>
             <span className='text-primary text-lg font-bold'>${price}</span>
           </div>
@@ -299,7 +297,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
           </Alert>
         )}
 
-        <div className='flex flex-col gap-2 rounded-md border p-3'>
+        <div className='bg-muted rounded-tile flex flex-col gap-3 p-3 sm:p-4'>
           <div className='flex items-center justify-between gap-2 text-xs'>
             <span className='text-muted-foreground'>{t('Required')}</span>
             <span>{formatQuota(balanceCost)}</span>

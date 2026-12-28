@@ -20,6 +20,10 @@ import { ChevronDown, RotateCcw } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import {
+  sideDrawerFormClassName,
+  sideDrawerHeaderClassName,
+} from '@/components/drawer-layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +31,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import {
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
@@ -74,6 +83,7 @@ export interface PricingSidebarProps {
   models: PricingModel[]
   hasActiveFilters: boolean
   onClearFilters: () => void
+  inDrawer?: boolean
   className?: string
 }
 
@@ -93,11 +103,11 @@ function FilterChip(props: {
   return (
     <Button
       type='button'
-      variant={props.active ? 'secondary' : 'outline'}
+      variant='ghost'
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='h-auto max-w-full gap-1.5 px-2 py-1 text-xs'
+      className='bg-secondary hover:bg-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-control h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold'
       title={props.option.label}
     >
       {props.option.icon && (
@@ -107,10 +117,10 @@ function FilterChip(props: {
       {(props.option.suffix || props.option.count != null) && (
         <span
           className={cn(
-            'rounded-md px-1.5 py-0.5 text-[12px]',
+            'rounded-md px-1.5 py-0.5 text-[11px] tabular-nums',
             props.active
-              ? 'bg-background text-foreground'
-              : 'bg-muted text-muted-foreground'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground'
           )}
         >
           {props.option.suffix ?? props.option.count}
@@ -124,16 +134,16 @@ function FilterSection(props: FilterSectionProps) {
   return (
     <Collapsible
       defaultOpen
-      className='border-border/70 border-b pb-3 last:border-b-0'
+      className='bg-muted rounded-tile w-full min-w-0 px-3 py-2.5'
     >
-      <CollapsibleTrigger className='group flex w-full items-center justify-between py-2.5 text-left'>
+      <CollapsibleTrigger className='group rounded-control focus-visible:outline-ring flex w-full items-center justify-between py-0.5 text-left focus-visible:outline-2'>
         <span className='text-foreground text-sm font-semibold'>
           {props.title}
         </span>
         <ChevronDown className='text-muted-foreground size-4 transition-transform group-data-[panel-open]:rotate-180' />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className='flex flex-wrap gap-1.5'>
+        <div className='flex flex-wrap gap-1.5 pt-2'>
           {props.options.map((option) => (
             <FilterChip
               key={option.value}
@@ -260,35 +270,67 @@ export const PricingSidebar = memo(function PricingSidebar(
       })),
   ]
 
+  const Header = props.inDrawer ? SheetHeader : 'div'
+  const Title = props.inDrawer ? SheetTitle : 'h2'
+
   return (
-    <aside className={cn('bg-card rounded-xl border p-3', props.className)}>
-      <div className='mb-2.5 flex items-center justify-between gap-2'>
-        <div>
-          <h2 className='text-foreground text-sm font-bold'>{t('Filter')}</h2>
-          <p className='text-muted-foreground mt-1 text-xs'>
+    <aside
+      className={cn(
+        props.inDrawer
+          ? 'flex min-h-0 flex-1 flex-col'
+          : 'bg-card rounded-panel shadow-panel p-3',
+        props.className
+      )}
+    >
+      <Header
+        className={
+          props.inDrawer
+            ? sideDrawerHeaderClassName('pr-12 sm:pr-14')
+            : 'mb-3 px-1'
+        }
+      >
+        <div className='flex items-center justify-between gap-2'>
+          <Title className='text-foreground text-sm font-semibold'>
+            {t('Filter')}
+          </Title>
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            onClick={props.onClearFilters}
+            disabled={!props.hasActiveFilters}
+            className='h-7 gap-1.5 px-2 text-xs'
+          >
+            <RotateCcw className='size-3.5' />
+            {t('Reset')}
+          </Button>
+        </div>
+
+        {props.inDrawer ? (
+          <SheetDescription>
+            {t('Filter models by provider, group, type, endpoint, and tags.')}
+          </SheetDescription>
+        ) : (
+          <p className='text-muted-foreground text-xs leading-5'>
             {t('Refine models by provider, group, type, and tags.')}
           </p>
-        </div>
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          onClick={props.onClearFilters}
-          disabled={!props.hasActiveFilters}
-          className='h-7 gap-1.5 px-2 text-xs'
-        >
-          <RotateCcw className='size-3.5' />
-          {t('Reset')}
-        </Button>
-      </div>
-
-      {props.hasActiveFilters && (
-        <Badge variant='secondary' className='mb-3'>
-          {t('Filters active')}
-        </Badge>
-      )}
-
-      <div className='space-y-1'>
+        )}
+      </Header>
+      <div
+        className={
+          props.inDrawer
+            ? sideDrawerFormClassName('items-start gap-3')
+            : 'flex flex-col items-start gap-3'
+        }
+      >
+        {props.hasActiveFilters && (
+          <Badge
+            variant='secondary'
+            className='bg-accent text-accent-foreground'
+          >
+            {t('Filters active')}
+          </Badge>
+        )}
         <FilterSection
           title={t('Groups')}
           value={props.groupFilter}

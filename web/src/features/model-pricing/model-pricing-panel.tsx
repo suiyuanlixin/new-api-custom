@@ -190,7 +190,7 @@ export function ModelPricingPanel(props: {
             </div>
             <section
               aria-label={t('Current Billing')}
-              className='space-y-3 border-b pb-3'
+              className='rounded-tile bg-muted space-y-3 p-3'
             >
               <h3 className='text-muted-foreground text-xs'>
                 {!effectivePricing.billing_usage_schema &&

@@ -40,7 +40,7 @@ export function ManagementEndpoints() {
     ['GET', '/api/log/self/stat', 'usage:read', t('Usage statistics')],
   ]
   return (
-    <div className='overflow-x-auto rounded-xl border'>
+    <div className='rounded-tile bg-muted overflow-x-auto'>
       <Table
         withContainer={false}
         className='min-w-[42rem] table-fixed [&_td]:px-5 [&_td]:py-3 [&_th]:h-12 [&_th]:px-5 [&_th]:whitespace-normal'
@@ -51,7 +51,7 @@ export function ManagementEndpoints() {
           <col className='w-[26%]' />
           <col className='w-[24%]' />
         </colgroup>
-        <TableHeader className='bg-muted/40'>
+        <TableHeader className='bg-secondary'>
           <TableRow>
             <TableHead>{t('Method')}</TableHead>
             <TableHead>{t('Endpoint')}</TableHead>

@@ -35,7 +35,7 @@ export function DocsNavigation(props: DocsNavigationProps) {
   const { t } = useTranslation()
   const groups = [...new Set(props.pages.map((page) => page.group))]
   const linkClassName =
-    'block rounded-lg px-3 py-2 text-sm leading-relaxed wrap-anywhere transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
+    'block rounded-control px-3 py-2 text-sm leading-relaxed wrap-anywhere transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
 
   return (
     <nav

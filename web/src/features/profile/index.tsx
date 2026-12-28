@@ -16,20 +16,26 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Main } from '@/components/layout'
+import { useTranslation } from 'react-i18next'
+
+import { SectionPageLayout } from '@/components/layout'
 import {
   CardStaggerContainer,
   CardStaggerItem,
 } from '@/components/page-transition'
+import { StatusBadge } from '@/components/status-badge'
 import { useStatus } from '@/hooks/use-status'
+import { getRoleLabel } from '@/lib/roles'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { LanguagePreferencesCard } from './components/language-preferences-card'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSettingsCard } from './components/profile-settings-card'
 import { useProfile } from './hooks'
+import { getDisplayName } from './lib'
 
 export function Profile() {
+  const { t } = useTranslation()
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
 
@@ -43,16 +49,43 @@ export function Profile() {
   const quotaRemindThreshold = status?.quota_remind_threshold ?? 0
 
   return (
-    <Main>
-      <div className='min-h-0 flex-1 px-0 py-3 sm:py-6'>
-        <CardStaggerContainer className='flex w-full min-w-0 flex-col gap-4 sm:gap-6'>
+    <SectionPageLayout>
+      <SectionPageLayout.Title>
+        {profile ? getDisplayName(profile) : t('Profile')}
+      </SectionPageLayout.Title>
+      <SectionPageLayout.Actions>
+        {profile && (
+          <>
+            <span className='text-muted-foreground min-w-0 truncate text-sm'>
+              @{profile.username}
+            </span>
+            {profile.group && (
+              <span className='bg-muted rounded-control px-3 py-1.5 text-xs'>
+                {profile.group}
+              </span>
+            )}
+            <StatusBadge
+              label={getRoleLabel(profile.role)}
+              variant='neutral'
+              copyable={false}
+            />
+            <StatusBadge
+              label={`${t('User ID')} ${profile.id}`}
+              variant='info'
+              copyText={String(profile.id)}
+            />
+          </>
+        )}
+      </SectionPageLayout.Actions>
+      <SectionPageLayout.Content>
+        <CardStaggerContainer className='flex w-full min-w-0 flex-col gap-3 md:gap-4'>
           <CardStaggerItem>
             <ProfileHeader profile={profile} loading={loading} />
           </CardStaggerItem>
 
           <CardStaggerItem>
-            <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
-              <div className='space-y-4 sm:space-y-6'>
+            <div className='grid gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
+              <div className='space-y-3 md:space-y-4'>
                 <ProfileSettingsCard
                   profile={profile}
                   loading={loading}
@@ -62,7 +95,7 @@ export function Profile() {
                 />
               </div>
 
-              <div className='space-y-4 sm:space-y-6 xl:sticky xl:top-24'>
+              <div className='space-y-3 md:space-y-4 xl:sticky xl:top-24'>
                 {checkinEnabled && (
                   <CheckinCalendarCard
                     checkinEnabled={checkinEnabled}
@@ -78,7 +111,7 @@ export function Profile() {
             </div>
           </CardStaggerItem>
         </CardStaggerContainer>
-      </div>
-    </Main>
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
   )
 }

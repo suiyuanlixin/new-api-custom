@@ -53,7 +53,7 @@ export function PriceChangeBadge(props: { kind: PriceChangeKind }) {
     <StatusBadge
       label={t(CHANGE_LABELS[props.kind])}
       copyable={false}
-      className='shrink-0 bg-amber-500/10 px-2 text-amber-800 ring-1 ring-amber-500/25 ring-inset dark:text-amber-200'
+      className='bg-tone-orange text-warning shrink-0 px-2'
     />
   )
 }
@@ -255,13 +255,13 @@ export function PriceChangeCard(props: { row: ModelRow; onUndo: () => void }) {
   return (
     <section
       aria-label={t('Unsaved price changes')}
-      className='bg-muted/20 rounded-lg border'
+      className='bg-muted rounded-tile'
     >
-      <div className='flex items-center justify-between gap-3 border-b px-3 py-2'>
+      <div className='flex items-center justify-between gap-3 px-3 py-2'>
         <div className='flex items-center gap-2 text-sm font-medium'>
           <span
             aria-hidden='true'
-            className='size-1.5 rounded-full bg-amber-500'
+            className='bg-warning size-1.5 rounded-full'
           />
           {t('Unsaved price changes')}
         </div>
@@ -316,11 +316,14 @@ export function PriceChangesDialog(props: {
       isLoading={props.isLoading}
       handleConfirm={props.onConfirm}
     >
-      <ul className='max-h-[60dvh] divide-y overflow-y-auto rounded-lg border sm:hidden'>
+      <ul className='flex max-h-[60dvh] flex-col gap-2 overflow-y-auto sm:hidden'>
         {props.rows.map((row) => {
           const kind = getPriceChangeKind(row)
           return (
-            <li key={row.name} className='space-y-3 p-3'>
+            <li
+              key={row.name}
+              className='bg-muted rounded-tile shrink-0 space-y-3 p-3'
+            >
               <div className='flex min-w-0 items-center gap-2'>
                 <span className='min-w-0 truncate font-medium'>{row.name}</span>
                 {kind && <PriceChangeBadge kind={kind} />}

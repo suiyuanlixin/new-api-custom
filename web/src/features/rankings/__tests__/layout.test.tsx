@@ -30,6 +30,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/context/theme-provider'
 
 import { Rankings } from '..'
+import { GrowthText } from '../components/growth-text'
 import type { RankingsSnapshot } from '../types'
 
 // Browser canvas rendering is outside this page-spacing regression.
@@ -48,9 +49,22 @@ afterEach(() => {
 })
 
 describe('rankings layout', () => {
+  it.each([
+    [0, 'text-muted-foreground'],
+    [3.2, 'text-success'],
+    [-1.5, 'text-destructive'],
+  ] as const)(
+    'uses the corresponding semantic text color for growth %s',
+    (value, tone) => {
+      render(<GrowthText value={value} />)
+      expect(screen.getByText(/%/)).toHaveClass(tone)
+    }
+  )
+
   it('uses the same catalog spacing around the period selector and between cards while loading and after loading', async () => {
     window.localStorage.clear()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     })
@@ -98,15 +112,27 @@ describe('rankings layout', () => {
     })
     const hero = heading.closest('section')
     const page = hero?.parentElement
-    expect(hero).toHaveClass('flex', 'flex-col', 'gap-4')
-    expect(page).toHaveClass('flex', 'flex-col', 'gap-4')
+    expect(hero).not.toHaveClass('pt-5')
+    expect(hero).not.toHaveClass('sm:pt-7')
+    expect(page).toHaveClass(
+      'flex',
+      'flex-col',
+      'gap-3',
+      'md:gap-4',
+      'pt-20',
+      'md:pt-24'
+    )
     const skeletons = page?.querySelectorAll('[data-slot=skeleton]')
     expect(skeletons).toHaveLength(3)
     expect(skeletons?.[0].parentElement).toHaveClass(
       'flex',
       'flex-col',
-      'gap-4'
+      'gap-3',
+      'md:gap-4'
     )
+    for (const skeleton of skeletons ?? []) {
+      expect(skeleton).toHaveClass('rounded-business')
+    }
 
     await act(async () => {
       finishLoading({
@@ -131,8 +157,31 @@ describe('rankings layout', () => {
     expect(models.closest('section')?.parentElement).toBe(page)
     expect(marketShare.closest('section')?.parentElement).toBe(page)
     expect(pulse?.parentElement).toBe(page)
-    expect(pulse).toHaveClass('gap-4')
-    expect(page).toHaveClass('gap-4')
+    for (const title of [models, marketShare]) {
+      expect(title.closest('section')).toHaveClass(
+        'bg-card',
+        'rounded-business',
+        'shadow-panel'
+      )
+    }
+    for (const message of screen.getAllByText('No history data available')) {
+      expect(message).toHaveClass(
+        'bg-muted',
+        'rounded-tile',
+        'text-muted-foreground',
+        'min-h-24'
+      )
+      expect(message.closest('.h-60')).toBeNull()
+    }
+    expect(pulse).toHaveClass('gap-3', 'md:gap-4')
+    expect(
+      screen
+        .getByRole('heading', { name: 'Trending up' })
+        .closest('[data-slot=card]')
+    ).toHaveClass('rounded-business', 'shadow-panel')
+    expect(screen.getByText('No notable climbers right now')).toHaveClass(
+      'text-muted-foreground'
+    )
     expect(page?.querySelector('[data-slot=skeleton]')).toBeNull()
   })
 })

@@ -38,9 +38,9 @@ import { CommonLogMobileCard } from './common-log-mobile-card'
 
 const logTypeRowTint: Record<number, string> = {
   [LOG_TYPE_ENUM.ERROR]:
-    'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200/50 dark:border-rose-900/30',
+    'bg-[color-mix(in_oklch,var(--destructive)_7%,var(--muted))]',
   [LOG_TYPE_ENUM.REFUND]:
-    'bg-blue-50/30 dark:bg-blue-950/15 border-blue-200/50 dark:border-blue-900/30',
+    'bg-[color-mix(in_oklch,var(--info)_7%,var(--muted))]',
 }
 
 interface UsageLogsMobileListProps<TData> {
@@ -51,27 +51,19 @@ interface UsageLogsMobileListProps<TData> {
   logCategory: LogCategory
 }
 
-function UsageLogsMobileSkeleton(props: { separate: boolean }) {
+function UsageLogsMobileSkeleton() {
   const { t } = useTranslation()
   return (
     <div
       role='status'
       aria-label={t('Loading')}
       aria-busy='true'
-      className={
-        props.separate
-          ? 'min-w-0 space-y-3'
-          : 'border-border/50 bg-card overflow-hidden rounded-lg border'
-      }
+      className='flex min-w-0 flex-col gap-2'
     >
       {[1, 2, 3].map((i) => (
         <div
           key={i}
-          className={
-            props.separate
-              ? 'border-border/60 bg-card space-y-3 rounded-xl border p-3.5'
-              : 'border-border/40 space-y-2.5 border-b p-3 last:border-b-0'
-          }
+          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-3 p-3'
         >
           <div className='flex items-center justify-between gap-3'>
             <Skeleton className='h-5 w-40 rounded-md' />
@@ -114,7 +106,7 @@ function CompactCell<TData>({
       {cell ? (
         flexRender(cell.column.columnDef.cell, cell.getContext())
       ) : (
-        <span className='text-muted-foreground/50'>{fallback}</span>
+        <span className='text-muted-foreground'>{fallback}</span>
       )}
     </div>
   )
@@ -137,7 +129,10 @@ function SummaryField<TData>({
 
   return (
     <div
-      className={cn('bg-muted/20 min-w-0 rounded-md px-2 py-1.5', className)}
+      className={cn(
+        'bg-secondary min-w-0 rounded-control px-2 py-1.5',
+        className
+      )}
     >
       {label != null && label !== '' && (
         <div className='text-muted-foreground mb-1 text-[11px] leading-none font-medium select-none'>
@@ -251,14 +246,14 @@ export function UsageLogsMobileList<TData>({
     t('No usage logs available. Logs will appear here once API calls are made.')
 
   if (isLoading) {
-    return <UsageLogsMobileSkeleton separate={logCategory === 'common'} />
+    return <UsageLogsMobileSkeleton />
   }
 
   const rows = table.getRowModel().rows
 
   if (!rows || rows.length === 0) {
     return (
-      <div className='rounded-lg border p-6'>
+      <div className='bg-muted rounded-row p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -273,13 +268,7 @@ export function UsageLogsMobileList<TData>({
   }
 
   return (
-    <div
-      className={cn(
-        logCategory === 'common'
-          ? 'min-w-0 space-y-3'
-          : 'border-border/50 bg-card overflow-hidden rounded-lg border'
-      )}
-    >
+    <div className='flex min-w-0 flex-col gap-2'>
       {rows.map((row) => {
         const cells = new Map(
           row.getVisibleCells().map((cell) => [cell.column.id, cell])
@@ -293,10 +282,9 @@ export function UsageLogsMobileList<TData>({
         return (
           <div
             key={row.id}
+            data-slot='log-row'
             className={cn(
-              logCategory === 'common'
-                ? 'border-border/60 bg-card min-w-0 rounded-xl border p-3.5'
-                : 'border-border/40 border-b border-l-2 border-l-transparent p-3 transition-colors last:border-b-0',
+              'bg-muted rounded-row min-w-0 p-3 transition-colors',
               tintClass
             )}
           >

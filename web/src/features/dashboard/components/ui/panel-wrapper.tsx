@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
@@ -31,6 +31,7 @@ interface PanelWrapperProps {
   height?: string
   className?: string
   contentClassName?: string
+  contentLabel?: string
   headerActions?: ReactNode
   children?: ReactNode
 }
@@ -41,7 +42,7 @@ function PanelHeader(props: {
   actions?: ReactNode
 }) {
   const heading = (
-    <div className='flex flex-col gap-1'>
+    <div className='flex min-w-0 flex-col gap-1'>
       <div className='text-sm font-semibold'>{props.title}</div>
       {props.description != null && (
         <div className='text-muted-foreground text-xs'>{props.description}</div>
@@ -50,9 +51,9 @@ function PanelHeader(props: {
   )
 
   return (
-    <div className='border-b px-4 py-3 sm:px-5'>
+    <div className='px-4 pt-4 pb-3 sm:px-5 sm:pt-5'>
       {props.actions != null ? (
-        <div className='flex items-start justify-between gap-2'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
           {heading}
           {props.actions}
         </div>
@@ -66,49 +67,36 @@ function PanelHeader(props: {
 export function PanelWrapper(props: PanelWrapperProps) {
   const { t } = useTranslation()
   const resolvedEmptyMessage = props.emptyMessage ?? t('No data available')
-  const height = props.height ?? 'h-64'
-  const frameClassName = cn(
-    'overflow-hidden rounded-2xl border bg-card shadow-xs',
-    props.className
-  )
-
+  let content = props.children
   if (props.loading) {
-    return (
-      <div className={frameClassName}>
-        <PanelHeader title={props.title} description={props.description} />
-        <div className={cn('p-4 sm:p-5', props.contentClassName)}>
-          <Skeleton className={`w-full ${height}`} />
-        </div>
-      </div>
-    )
-  }
-
-  if (props.empty) {
-    return (
-      <div className={frameClassName}>
-        <PanelHeader title={props.title} description={props.description} />
-        <div
-          className={cn(
-            'text-muted-foreground flex items-center justify-center px-4 text-sm',
-            height,
-            props.contentClassName
-          )}
-        >
-          {resolvedEmptyMessage}
-        </div>
+    content = <Skeleton className='rounded-tile size-full' />
+  } else if (props.empty) {
+    content = (
+      <div className='text-muted-foreground bg-muted rounded-tile flex size-full items-center justify-center p-4 text-center text-sm'>
+        {resolvedEmptyMessage}
       </div>
     )
   }
 
   return (
-    <div className={frameClassName}>
+    <div
+      className={cn(
+        'bg-card rounded-panel shadow-panel overflow-hidden',
+        props.className
+      )}
+    >
       <PanelHeader
         title={props.title}
         description={props.description}
         actions={props.headerActions}
       />
-      <div className={cn('p-4 sm:p-5', props.contentClassName)}>
-        {props.children}
+      <div
+        role={props.contentLabel ? 'region' : undefined}
+        aria-label={props.contentLabel}
+        aria-busy={Boolean(props.loading)}
+        className={cn(props.height, props.contentClassName ?? 'p-4 sm:p-5')}
+      >
+        {content}
       </div>
     </div>
   )

@@ -306,7 +306,7 @@ export const InlineCitationQuote = ({
 }: InlineCitationQuoteProps) => (
   <blockquote
     className={cn(
-      'border-muted text-muted-foreground border-l-2 pl-3 text-sm italic',
+      'bg-field rounded-control text-muted-foreground p-3 text-sm italic',
       className
     )}
     {...props}

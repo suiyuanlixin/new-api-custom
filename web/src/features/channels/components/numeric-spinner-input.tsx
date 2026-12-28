@@ -141,11 +141,12 @@ export function NumericSpinnerInput({
         <Label className='text-muted-foreground mr-1.5 text-xs'>{label}</Label>
       )}
       <div
+        data-slot='numeric-spinner'
         onBlur={handleControlBlur}
         className={cn(
-          'group/spinner border-input inline-flex h-7 items-center gap-0 rounded-md border transition-colors',
-          !disabled && 'hover:bg-muted/60',
-          editing && 'bg-muted/60 ring-primary/30 ring-1'
+          'group/spinner bg-secondary rounded-control focus-within:ring-ring/50 inline-flex h-7 items-center gap-0 transition-colors focus-within:ring-2',
+          !disabled && 'hover:bg-accent',
+          editing && 'bg-accent'
         )}
       >
         <button
@@ -155,10 +156,8 @@ export function NumericSpinnerInput({
           onClick={handleDecrement}
           disabled={disabled || atMin}
           className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-l-md transition-colors',
-            !disabled &&
-              !atMin &&
-              'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
+            'text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-l-md transition-colors',
+            !disabled && !atMin && 'hover:text-foreground hover:bg-primary/10',
             (disabled || atMin) && 'group-hover/spinner:opacity-30'
           )}
         >
@@ -200,10 +199,8 @@ export function NumericSpinnerInput({
           onClick={handleIncrement}
           disabled={disabled || atMax}
           className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-r-md transition-colors',
-            !disabled &&
-              !atMax &&
-              'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
+            'text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-r-md transition-colors',
+            !disabled && !atMax && 'hover:text-foreground hover:bg-primary/10',
             (disabled || atMax) && 'group-hover/spinner:opacity-30'
           )}
         >

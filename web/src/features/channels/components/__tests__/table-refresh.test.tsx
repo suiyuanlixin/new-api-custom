@@ -52,7 +52,7 @@ function channel(name: string): Channel {
     status: 1,
     name,
     created_time: 0,
-    test_time: 0,
+    test_time: 1776000000,
     response_time: 0,
     other: '',
     balance: 0,
@@ -85,14 +85,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function renderChannelsPage(searchGate: () => Promise<void>) {
+async function renderChannelsPage(searchGate: () => Promise<void>, status = 1) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/channel/search') {
       await searchGate()
       return {
         data: {
           success: true,
-          data: { items: [channel('prod')], total: 1, type_counts: {} },
+          data: {
+            items: [{ ...channel('prod'), status }],
+            total: 1,
+            type_counts: {},
+          },
         },
       }
     }
@@ -130,6 +134,31 @@ async function renderChannelsPage(searchGate: () => Promise<void>) {
   expect((await screen.findAllByText('prod')).length).toBeGreaterThan(0)
   return get
 }
+
+it('keeps disabled status visible and separates channel controls, metrics and group chips', async () => {
+  await renderChannelsPage(() => Promise.resolve(), 2)
+  const card = screen.getByText('prod').closest('[data-slot=data-table-card]')
+  expect(card).toHaveClass('[--data-table-card-bg:var(--table-disabled)]')
+  expect(card?.querySelector('[data-slot=channel-state]')).toHaveTextContent(
+    'Disabled'
+  )
+  for (const label of ['Used / Remaining', 'Response', 'Last Tested']) {
+    expect(screen.getByText(label).closest('dl > div')).toHaveClass(
+      'bg-muted',
+      'rounded-tile'
+    )
+  }
+  expect(screen.getByText('Last Tested').nextElementSibling).toHaveClass(
+    '[&>span]:ml-0'
+  )
+  expect(card?.querySelector('[data-slot=numeric-spinner]')).toHaveClass(
+    'bg-secondary',
+    'rounded-control'
+  )
+  expect(
+    card?.querySelector('[data-slot=channel-groups] [data-slot=status-badge]')
+  ).toHaveClass('bg-muted')
+})
 
 it('refetches the channel list with the current filters and marks Refresh busy while it runs', async () => {
   let gate = Promise.resolve()

@@ -96,6 +96,7 @@ export function ChannelStatus() {
       description: t('Across {{count}} categories', { count: groups.length }),
       icon: ChannelStatusIcon,
       iconTone: 'primary' as const,
+      tile: 'bg-tone-blue',
     },
     {
       title: t('Operational'),
@@ -103,6 +104,7 @@ export function ChannelStatus() {
       description: t('Latest reported status'),
       icon: CircleCheck,
       iconTone: 'success' as const,
+      tile: 'bg-tone-green',
     },
     {
       title: t('Down'),
@@ -110,6 +112,7 @@ export function ChannelStatus() {
       description: t('Latest reported status'),
       icon: CircleX,
       iconTone: 'destructive' as const,
+      tile: 'bg-tone-red',
     },
     {
       title: t('Other statuses'),
@@ -117,6 +120,7 @@ export function ChannelStatus() {
       description: t('Pending, maintenance, or unknown'),
       icon: CircleHelp,
       iconTone: 'warning' as const,
+      tile: 'bg-tone-orange',
     },
   ]
 
@@ -144,31 +148,34 @@ export function ChannelStatus() {
           {t('Refresh')}
         </Button>
       </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        <div className='space-y-4'>
-          <div className='text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs'>
-            <p>
-              {t('Service availability and 24-hour uptime from Uptime Kuma')}
-            </p>
-            <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-              <span>{t('Refreshes every 60 seconds')}</span>
-              {query.dataUpdatedAt > 0 && (
-                <span>
-                  {t('Data fetched at {{time}}', {
-                    time: new Date(query.dataUpdatedAt).toLocaleTimeString(
-                      locale
-                    ),
-                  })}
-                </span>
-              )}
-            </div>
+      <SectionPageLayout.Description>
+        <div className='text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs'>
+          <p>{t('Service availability and 24-hour uptime from Uptime Kuma')}</p>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+            <span>{t('Refreshes every 60 seconds')}</span>
+            {query.dataUpdatedAt > 0 && (
+              <span>
+                {t('Data fetched at {{time}}', {
+                  time: new Date(query.dataUpdatedAt).toLocaleTimeString(
+                    locale
+                  ),
+                })}
+              </span>
+            )}
           </div>
-
+        </div>
+      </SectionPageLayout.Description>
+      <SectionPageLayout.Content>
+        <div className='flex flex-col gap-3 md:gap-4'>
           {query.isPending && (
-            <LoadingState message={t('Loading channel status...')} />
+            <LoadingState
+              className='bg-card rounded-panel shadow-panel'
+              message={t('Loading channel status...')}
+            />
           )}
           {query.isError && query.data === undefined && (
             <ErrorState
+              className='bg-card rounded-panel shadow-panel'
               title={t('Unable to load channel status')}
               description={t('Please try again in a moment.')}
               onRetry={() => void query.refetch()}
@@ -187,6 +194,7 @@ export function ChannelStatus() {
               )}
               {groups.length === 0 ? (
                 <EmptyState
+                  className='bg-card rounded-panel shadow-panel'
                   icon={ChannelStatusIcon}
                   title={t('No uptime monitoring configured')}
                   description={t(
@@ -195,10 +203,13 @@ export function ChannelStatus() {
                 />
               ) : (
                 <>
-                  <div className='grid grid-cols-2 gap-3 xl:grid-cols-4'>
-                    {summary.map((item) => (
-                      <Card key={item.title} size='sm'>
-                        <CardContent>
+                  <div className='grid grid-cols-2 gap-3 md:gap-4 @min-[59rem]/content:grid-cols-4'>
+                    {summary.map(({ tile, ...item }) => (
+                      <Card
+                        key={item.title}
+                        className={cn('min-w-0 max-md:py-3', tile)}
+                      >
+                        <CardContent className='h-full max-md:px-3'>
                           <StatCard
                             {...item}
                             value={formatNumber(item.value, locale)}
@@ -209,8 +220,8 @@ export function ChannelStatus() {
                       </Card>
                     ))}
                   </div>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <InputGroup className='w-full sm:max-w-sm'>
+                  <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center gap-2 p-3 md:p-4'>
+                    <InputGroup className='w-full sm:max-w-sm sm:min-w-36 sm:flex-1'>
                       <InputGroupAddon>
                         <Search aria-hidden='true' />
                       </InputGroupAddon>
@@ -228,7 +239,7 @@ export function ChannelStatus() {
                     >
                       <SelectTrigger
                         aria-label={t('Filter by status')}
-                        className='min-w-36'
+                        className='min-w-36 max-sm:flex-1'
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -244,7 +255,7 @@ export function ChannelStatus() {
                     </Select>
                     {(search || activeStatus !== 'all') && (
                       <Button
-                        variant='outline'
+                        variant='secondary'
                         onClick={() => {
                           setSearch('')
                           setStatus('all')

@@ -121,7 +121,7 @@ export function NodeSyncIndicator(props: NodeSyncIndicatorProps) {
         <PopoverHeader>
           <PopoverTitle>{t('Nodes')}</PopoverTitle>
         </PopoverHeader>
-        <ul className='max-h-80 divide-y overflow-y-auto'>
+        <ul className='flex max-h-80 flex-col gap-2 overflow-y-auto'>
           {nodes.map((node, index) => {
             const state = states[index]
             let stateText = t('In effect')
@@ -150,7 +150,10 @@ export function NodeSyncIndicator(props: NodeSyncIndicatorProps) {
               return items
             })
             return (
-              <li key={node.node_name} className='space-y-1.5 py-2 last:pb-0'>
+              <li
+                key={node.node_name}
+                className='bg-field rounded-control space-y-1.5 p-3'
+              >
                 <div className='flex items-center justify-between gap-3'>
                   <span className='min-w-0 truncate font-medium'>
                     {node.node_name}

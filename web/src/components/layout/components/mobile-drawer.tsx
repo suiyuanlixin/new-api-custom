@@ -22,7 +22,6 @@ import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
 import { SignOutDialog } from '@/components/sign-out-dialog'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import useDialogState from '@/hooks/use-dialog'
@@ -81,7 +80,7 @@ interface MobileUserProfileProps {
 function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
   const { t } = useTranslation()
   const [signOutOpen, setSignOutOpen] = useDialogState()
-  const { displayName, initials, roleLabel } = useUserDisplay(user)
+  const { displayName, roleLabel } = useUserDisplay(user)
   const isSecurityVisible = useIsSidebarModuleVisible('/security')
 
   if (!user) return null
@@ -90,12 +89,7 @@ function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
     <>
       {/* User info section - compact style matching navigation */}
       <div className='flex flex-col text-sm'>
-        {/* User header - simplified */}
-        <div className='border-border flex items-center gap-2.5 border-b p-2.5'>
-          <Avatar className='size-9'>
-            <AvatarImage src='/avatars/01.png' alt={`@${displayName}`} />
-            <AvatarFallback className='text-xs'>{initials}</AvatarFallback>
-          </Avatar>
+        <div className='rounded-control flex items-center gap-2.5 p-2.5'>
           <div className='flex flex-1 flex-col gap-0.5 overflow-hidden'>
             <p className='text-foreground truncate font-medium'>
               {displayName}
@@ -118,7 +112,7 @@ function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
         <Link
           to='/profile'
           onClick={onNavigate}
-          className='text-primary/60 hover:text-primary/80 border-border flex items-center gap-2.5 border-b p-2.5 transition-colors'
+          className='text-muted-foreground hover:text-foreground hover:bg-muted rounded-control flex items-center gap-2.5 p-2.5 transition-colors'
         >
           <User className='size-4' />
           {t('Profile')}
@@ -128,7 +122,7 @@ function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
           <Link
             to='/security'
             onClick={onNavigate}
-            className='text-primary/60 hover:text-primary/80 border-border flex items-center gap-2.5 border-b p-2.5 transition-colors'
+            className='text-muted-foreground hover:text-foreground hover:bg-muted rounded-control flex items-center gap-2.5 p-2.5 transition-colors'
           >
             <ShieldCheck className='size-4' />
             {t('Security & Access')}
@@ -138,7 +132,7 @@ function MobileUserProfile({ user, onNavigate }: MobileUserProfileProps) {
         <Link
           to='/wallet'
           onClick={onNavigate}
-          className='text-primary/60 hover:text-primary/80 border-border flex items-center gap-2.5 border-b p-2.5 transition-colors'
+          className='text-muted-foreground hover:text-foreground hover:bg-muted rounded-control flex items-center gap-2.5 p-2.5 transition-colors'
         >
           <Wallet className='size-4' />
           {t('Wallet')}
@@ -263,7 +257,7 @@ export function MobileDrawer({
 
               {/* Navigation links */}
               <motion.div
-                className='border-border mb-4 flex flex-col rounded-md border text-sm'
+                className='bg-muted rounded-tile mb-4 flex flex-col text-sm'
                 variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
               >
                 {loading ? (
@@ -277,12 +271,12 @@ export function MobileDrawer({
                     {mobileLinksList.map((link) => (
                       <motion.div
                         key={link.href}
-                        className='border-border border-b p-2.5 last:border-b-0'
+                        className='p-2.5'
                         variants={MOBILE_DRAWER_ANIMATION.menuItem as Variants}
                       >
                         <Link
                           to={link.href}
-                          className='text-primary/60 hover:text-primary/80 transition-colors'
+                          className='text-muted-foreground hover:text-foreground hover:bg-muted transition-colors'
                           onClick={onClose}
                         >
                           {link.title}

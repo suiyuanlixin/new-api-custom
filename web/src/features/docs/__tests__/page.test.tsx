@@ -194,6 +194,8 @@ describe('documentation center', () => {
     const skeleton = await screen.findByRole('status', { name: 'Loading...' })
     expect(skeleton).toHaveAttribute('aria-busy', 'true')
     expect(skeleton).toHaveClass(
+      'gap-3',
+      'md:gap-4',
       'lg:grid-cols-[15rem_minmax(0,1fr)]',
       'xl:grid-cols-[15rem_minmax(0,1fr)_13rem]'
     )
@@ -229,6 +231,9 @@ describe('documentation center', () => {
         name: 'OmniRouter feature guide',
       })
     ).toBeVisible()
+    const article = screen.getByRole('article')
+    expect(article).toHaveClass('rounded-business', 'bg-card', 'p-4', 'md:p-6')
+    expect(article.querySelector('header')).not.toHaveClass('border-b')
     const nav = screen.getByRole('navigation', {
       name: 'Documentation navigation',
     })
@@ -429,6 +434,12 @@ describe('documentation center', () => {
       await screen.findByText(/curl.*OMNIROUTER_ACCESS_TOKEN/)
     ).toBeVisible()
     const code = await screen.findByRole('group', { name: 'Bash' })
+    expect(code).toHaveClass('bg-muted', 'rounded-tile')
+    expect(code).not.toHaveClass('border')
+    const toolbar = within(code).getByText('Bash').closest('.bg-secondary')
+    expect(toolbar).toContainElement(
+      within(code).getByRole('button', { name: 'Copy to clipboard' })
+    )
     await user.click(
       within(code).getByRole('button', { name: 'Copy to clipboard' })
     )

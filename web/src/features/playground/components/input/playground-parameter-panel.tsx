@@ -109,7 +109,7 @@ function PlaygroundParameterContent({
         return (
           <div
             className={cn(
-              'border-border/70 bg-background/60 grid gap-2 rounded-lg border p-3 transition-opacity',
+              'bg-muted rounded-tile grid gap-2 p-3 transition-opacity',
               (!enabled || disabled) && 'opacity-55'
             )}
             key={control.key}
@@ -205,7 +205,7 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
   const trigger = (
     <PromptInputButton
       aria-label={t('Parameters')}
-      className='text-muted-foreground hover:text-foreground hover:bg-muted/70 relative font-medium'
+      className='text-muted-foreground hover:text-foreground hover:bg-accent relative font-medium'
       disabled={props.disabled}
       variant='ghost'
     >
@@ -226,7 +226,7 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
           </TooltipContent>
         </Tooltip>
         <SheetContent
-          className='max-h-[85vh] overflow-hidden rounded-t-xl'
+          className='rounded-t-overlay max-h-[85svh] overflow-hidden'
           side='bottom'
         >
           <SheetHeader>

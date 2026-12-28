@@ -332,20 +332,19 @@ export function SetupWizard() {
                 return (
                   <li
                     key={step.titleKey}
-                    className={cn('rounded-xl border p-3', {
-                      'border-primary ring-primary/20 ring-2': isActive,
-                      'border-primary/40 bg-primary/5':
-                        !isActive && isCompleted,
-                      'border-muted bg-card': !isActive && !isCompleted,
+                    className={cn('rounded-tile p-3', {
+                      'bg-accent text-accent-foreground': isActive,
+                      'bg-tone-green': !isActive && isCompleted,
+                      'bg-muted': !isActive && !isCompleted,
                     })}
                   >
                     <div className='flex items-start gap-3'>
                       <span
                         className={cn(
-                          'flex size-6 items-center justify-center rounded-md border text-xs font-semibold',
+                          'flex size-6 items-center justify-center rounded-md text-xs font-semibold',
                           isActive || isCompleted
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/40 text-muted-foreground'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-card text-muted-foreground'
                         )}
                       >
                         {index + 1}
@@ -384,7 +383,7 @@ export function SetupWizard() {
           </CardContent>
 
           {!isLoading && !isError && (
-            <CardFooter className='w-full justify-end border-t'>
+            <CardFooter className='w-full justify-end'>
               <StepNavigation
                 currentStep={currentStep}
                 totalSteps={STEPS.length}

@@ -165,7 +165,7 @@ export function CacheStatsDialog(props: Props) {
           {rows.map((row) => (
             <div
               key={row.key}
-              className='flex justify-between gap-4 border-b pb-1 text-sm'
+              className='bg-muted rounded-row flex justify-between gap-4 px-3 py-2 text-sm'
             >
               <span className='text-muted-foreground'>{row.key}</span>
               <span className='text-right font-medium break-all'>

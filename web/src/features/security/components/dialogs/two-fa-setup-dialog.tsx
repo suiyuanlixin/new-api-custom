@@ -165,12 +165,12 @@ export function TwoFASetupDialog(props: TwoFASetupDialogProps) {
                     )}
                   </AlertDescription>
                 </Alert>
-                <div className='rounded-lg border p-4'>
+                <div className='rounded-tile bg-field p-4'>
                   <div className='grid grid-cols-2 gap-2'>
                     {props.setupData.backup_codes.map((code) => (
                       <div
                         key={code}
-                        className='bg-muted rounded-md p-2 text-center font-mono text-sm'
+                        className='bg-card rounded-control p-2 text-center font-mono text-sm'
                       >
                         {code}
                       </div>

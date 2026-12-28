@@ -44,7 +44,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 
 import {
@@ -257,7 +256,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
           </Alert>
 
           {/* Basic Info */}
-          <div className='space-y-4'>
+          <div className='bg-muted rounded-tile space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('Basic Info')}</h4>
 
             <FormField
@@ -335,10 +334,8 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             />
           </div>
 
-          <Separator />
-
           {/* Credentials */}
-          <div className='space-y-4'>
+          <div className='bg-muted rounded-tile space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('Credentials')}</h4>
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
               <FormField
@@ -420,10 +417,8 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             />
           </div>
 
-          <Separator />
-
           {/* Endpoints */}
-          <div className='space-y-4'>
+          <div className='bg-muted rounded-tile space-y-4 p-4'>
             <div className='flex items-center justify-between'>
               <h4 className='text-sm font-medium'>{t('Endpoints')}</h4>
               <DiscoveryButton form={form} />
@@ -525,10 +520,8 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             />
           </div>
 
-          <Separator />
-
           {/* Field Mapping */}
-          <div className='space-y-4'>
+          <div className='bg-muted rounded-tile space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('Field Mapping')}</h4>
             <FormDescription>
               {t(
@@ -595,10 +588,8 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
             </div>
           </div>
 
-          <Separator />
-
           {/* Advanced */}
-          <div className='space-y-4'>
+          <div className='bg-muted rounded-tile space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('Advanced')}</h4>
 
             <FormField

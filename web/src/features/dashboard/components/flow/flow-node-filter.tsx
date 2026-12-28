@@ -29,7 +29,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from '@/components/ui/command'
 import {
   Popover,
@@ -180,17 +179,14 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
                   )
                 })}
                 {selectedCount > 0 && (
-                  <>
-                    <CommandSeparator />
-                    <CommandGroup>
-                      <CommandItem
-                        onSelect={props.onClearNodes}
-                        className='justify-center text-center'
-                      >
-                        {t('Clear node filters')}
-                      </CommandItem>
-                    </CommandGroup>
-                  </>
+                  <CommandGroup className='mt-2'>
+                    <CommandItem
+                      onSelect={props.onClearNodes}
+                      className='justify-center text-center'
+                    >
+                      {t('Clear node filters')}
+                    </CommandItem>
+                  </CommandGroup>
                 )}
               </CommandList>
             </Command>
@@ -206,16 +202,18 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
             <span className='truncate'>
               {t(props.stageLabels[option.kind])}: {option.label}
             </span>
-            <button
+            <Button
+              variant='ghost'
+              size='icon-xs'
               type='button'
-              className='hover:bg-muted-foreground/15 flex size-4 shrink-0 items-center justify-center rounded-sm'
+              className='hover:bg-muted-foreground/15 size-4 rounded-sm p-0 focus-visible:ring-inset'
               aria-label={t('Remove node filter')}
               onClick={() =>
                 props.onRemoveNode({ kind: option.kind, id: option.id })
               }
             >
               <X aria-hidden='true' />
-            </button>
+            </Button>
           </Badge>
         ))}
 

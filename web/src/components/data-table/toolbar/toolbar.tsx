@@ -153,8 +153,7 @@ export type DataTableToolbarProps<TData> = {
  *   wraps to the next line — still right-aligned — matching the
  *   collapsed/expanded states from the user's reference design.
  *
- * No background panel, no row separators — relies on whitespace and the
- * adjacent table border for visual hierarchy.
+ * DataTablePage provides the panel and its responsive padding.
  */
 export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const { t } = useTranslation()
@@ -381,7 +380,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
           {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {expandToggle}
           </div>
         </div>
@@ -394,7 +393,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
         <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
           {props.leftActions}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {props.preActions}
             {resetButton}
             {searchButton}
@@ -418,7 +417,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       {filterChips}
       {expanded && hasExpandable && props.expandable}
 
-      <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+      <div className='ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
         {props.preActions}
         {resetButton}
         {searchButton}

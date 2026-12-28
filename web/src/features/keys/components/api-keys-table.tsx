@@ -77,11 +77,11 @@ function isDisabledApiKeyRow(apiKey: ApiKey) {
 
 function ApiKeysMobileSkeleton() {
   return (
-    <div className='min-w-0 space-y-3'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {API_KEYS_MOBILE_SKELETON_IDS.map((id) => (
         <div
           key={id}
-          className='border-border/60 bg-card space-y-2 rounded-xl border p-3.5'
+          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-2 p-3'
         >
           <div className='flex items-center justify-between'>
             <Skeleton className='h-4 w-32' />
@@ -114,7 +114,7 @@ function ApiKeysMobileList({
 
   if (!rows.length) {
     return (
-      <div className='rounded-lg border p-8'>
+      <div className='bg-muted rounded-row p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -133,7 +133,7 @@ function ApiKeysMobileList({
   }
 
   return (
-    <div className='min-w-0 space-y-3'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {rows.map((row) => {
         const apiKey = row.original
         const statusConfig = API_KEY_STATUSES[apiKey.status]
@@ -147,8 +147,9 @@ function ApiKeysMobileList({
         return (
           <div
             key={row.id}
+            data-slot='api-key-row'
             className={cn(
-              'border-border/60 bg-card min-w-0 space-y-2 rounded-xl border p-3.5 text-xs leading-4',
+              'bg-muted rounded-row min-w-0 space-y-2 p-3 text-xs leading-4',
               isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
             )}
           >
@@ -191,7 +192,7 @@ function ApiKeysMobileList({
               <IpRestrictionsCell apiKey={apiKey} detailsTrigger='click' />
             </div>
 
-            <div className='grid grid-cols-3 items-start gap-3 border-t pt-2'>
+            <div className='grid grid-cols-3 items-start gap-3 pt-2'>
               <div className='col-span-2 min-w-0'>
                 <ApiKeyActivityCell
                   apiKey={apiKey}

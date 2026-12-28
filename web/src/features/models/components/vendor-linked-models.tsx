@@ -219,6 +219,7 @@ export function VendorLinkedModels({
         />
       ) : (
         <DataTablePage
+          fixedHeight
           showMobileBulkActions
           mobileProps={{ enableRowSelection: true }}
           table={table}

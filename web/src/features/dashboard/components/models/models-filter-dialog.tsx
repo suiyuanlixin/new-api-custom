@@ -47,7 +47,6 @@ import type {
   DashboardFilters,
 } from '@/features/dashboard/types'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 interface ModelsFilterProps {
@@ -81,20 +80,6 @@ function detectQuickRangeDays(
   const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
   return TIME_RANGE_PRESETS.some((preset) => preset.days === days) ? days : null
 }
-
-/**
- * Section divider component for better visual organization
- */
-const SectionDivider = ({ label }: { label: string }) => (
-  <div className='relative'>
-    <div className='absolute inset-0 flex items-center'>
-      <span className='w-full border-t' />
-    </div>
-    <div className='relative flex justify-center text-xs uppercase'>
-      <span className='bg-background text-muted-foreground px-2'>{label}</span>
-    </div>
-  </div>
-)
 
 export function ModelsFilter(props: ModelsFilterProps) {
   const { t } = useTranslation()
@@ -150,8 +135,9 @@ export function ModelsFilter(props: ModelsFilterProps) {
     value: Date | string | undefined
   ) => {
     setFilters((prev) => ({ ...prev, [field]: value }))
-    if (field === 'start_timestamp' || field === 'end_timestamp')
+    if (field === 'start_timestamp' || field === 'end_timestamp') {
       setSelectedRange(null)
+    }
   }
 
   const handleQuickRange = (days: number) => {
@@ -171,8 +157,8 @@ export function ModelsFilter(props: ModelsFilterProps) {
       open={open}
       onOpenChange={handleOpenChange}
       trigger={
-        <Button variant='outline' size='sm'>
-          <Filter className='mr-2 h-4 w-4' />
+        <Button variant='outline' size='lg' className='@max-xl/content:flex-1'>
+          <Filter data-icon='inline-start' />
           {t('Filter')}
         </Button>
       }
@@ -213,11 +199,8 @@ export function ModelsFilter(props: ModelsFilterProps) {
                   size='sm'
                   variant={selectedRange === range.days ? 'default' : 'outline'}
                   onClick={() => handleQuickRange(range.days)}
-                  className={cn(
-                    'flex-1',
-                    selectedRange === range.days &&
-                      'ring-ring ring-2 ring-offset-2'
-                  )}
+                  aria-pressed={selectedRange === range.days}
+                  className='flex-1'
                 >
                   {t(range.label)}
                 </Button>
@@ -225,7 +208,9 @@ export function ModelsFilter(props: ModelsFilterProps) {
             </div>
           </div>
 
-          <SectionDivider label={t('Custom Time Range')} />
+          <h3 className='bg-muted rounded-tile px-3 py-2 text-sm font-medium'>
+            {t('Custom Time Range')}
+          </h3>
 
           {/* Custom time range */}
           <div className='grid gap-2.5'>
@@ -252,17 +237,17 @@ export function ModelsFilter(props: ModelsFilterProps) {
             </div>
           </div>
 
-          <SectionDivider label={t('Chart Settings')} />
+          <h3 className='bg-muted rounded-tile px-3 py-2 text-sm font-medium'>
+            {t('Chart Settings')}
+          </h3>
 
           <div className='grid gap-2'>
             <Label htmlFor='time_granularity'>{t('Time Granularity')}</Label>
             <Select
-              items={[
-                ...TIME_GRANULARITY_OPTIONS.map((option) => ({
-                  value: option.value,
-                  label: t(option.label),
-                })),
-              ]}
+              items={TIME_GRANULARITY_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
               value={filters.time_granularity}
               onValueChange={(value) =>
                 handleChange('time_granularity', value as TimeGranularity)
@@ -286,7 +271,9 @@ export function ModelsFilter(props: ModelsFilterProps) {
           {/* Admin-only fields */}
           {isAdmin && (
             <>
-              <SectionDivider label={t('Admin Only')} />
+              <h3 className='bg-muted rounded-tile px-3 py-2 text-sm font-medium'>
+                {t('Admin Only')}
+              </h3>
 
               <div className='grid gap-2'>
                 <Label htmlFor='username'>{t('Username')}</Label>

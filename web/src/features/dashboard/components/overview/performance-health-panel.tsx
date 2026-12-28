@@ -61,19 +61,19 @@ export function PerformanceHealthPanel() {
   const hasData = models.length > 0
 
   return (
-    <section className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
-      <div className='flex items-center gap-2 border-b px-4 py-3 sm:px-5'>
+    <section className='bg-card rounded-panel shadow-panel h-full overflow-hidden'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-4 sm:px-5 sm:pt-5'>
         <IconBadge tone='success' size='sm'>
           <HeartPulse />
         </IconBadge>
         <h3 className='text-sm font-semibold'>{t('Performance health')}</h3>
-        <span className='text-muted-foreground ml-auto text-xs'>
+        <span className='text-muted-foreground text-xs sm:ml-auto'>
           {t('Performance metrics for the last 24 hours')}
         </span>
       </div>
 
-      <div className='space-y-3 p-4 sm:p-5'>
-        <div className='grid grid-cols-3 gap-2'>
+      <div className='flex flex-col gap-3 p-3 md:p-4'>
+        <div className='grid grid-cols-3 gap-2 md:gap-3'>
           <MetricCell
             icon={HeartPulse}
             label={t('Success rate')}
@@ -101,22 +101,25 @@ export function PerformanceHealthPanel() {
         </div>
 
         {loading ? (
-          <div className='space-y-1'>
+          <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
             {['success', 'latency', 'throughput'].map((key) => (
-              <Skeleton key={key} className='h-5 w-full rounded' />
+              <Skeleton
+                key={key}
+                className='rounded-tile h-9 w-full last:col-span-full'
+              />
             ))}
           </div>
         ) : (
           hasData && (
             <div>
-              <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
+              <span className='text-muted-foreground mb-2 block px-1 text-xs font-medium'>
                 {t('Top models by traffic')}
               </span>
-              <div className='grid grid-cols-1 gap-x-4 sm:grid-cols-2'>
+              <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
                 {topModels.map((model) => (
                   <div
                     key={model.model_name}
-                    className='flex items-center justify-between gap-2 rounded px-1.5 py-1'
+                    className='bg-muted rounded-tile flex min-w-0 items-center justify-between gap-2 px-3 py-2.5 last:odd:col-span-full'
                   >
                     <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
                       {model.model_name}
@@ -159,19 +162,26 @@ function MetricCell(props: {
 }) {
   const Icon = props.icon
   return (
-    <div className='bg-muted/40 rounded-xl px-3 py-2.5'>
-      <div className='text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium'>
+    <div
+      className={cn(
+        'rounded-tile flex min-w-0 flex-col gap-1.5 px-2 py-3 sm:p-4',
+        props.tone === 'success' && 'bg-tone-green',
+        props.tone === 'warning' && 'bg-tone-orange',
+        props.tone === 'info' && 'bg-tone-blue'
+      )}
+    >
+      <div className='text-muted-foreground flex items-center gap-1 text-[11px] font-medium sm:gap-1.5 sm:text-xs'>
         <IconBadge tone={props.tone} size='xs'>
           <Icon />
         </IconBadge>
-        <span className='truncate'>{props.label}</span>
+        <span className='line-clamp-2'>{props.label}</span>
       </div>
       {props.loading ? (
-        <Skeleton className='mt-1.5 h-5 w-16' />
+        <Skeleton className='bg-secondary mt-auto h-5 w-16 max-w-full' />
       ) : (
         <div
           className={cn(
-            'mt-1.5 font-mono text-sm font-semibold tabular-nums',
+            'mt-auto font-mono text-sm font-semibold break-words tabular-nums',
             props.valueClassName
           )}
         >

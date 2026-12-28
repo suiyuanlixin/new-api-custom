@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 export const staticDataTableClassNames = {
-  container: 'overflow-hidden rounded-md border',
-  sectionContainer: 'border-border/60 rounded-lg',
-  embeddedContainer: 'rounded-none border-0',
+  container: 'bg-card rounded-tile overflow-hidden',
+  sectionContainer: 'rounded-tile',
+  embeddedContainer: 'rounded-none',
   compactTable: 'text-sm',
   compactHeaderRow: 'hover:bg-transparent',
   mutedHeaderRow:

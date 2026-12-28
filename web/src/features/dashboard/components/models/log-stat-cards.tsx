@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge } from '@/components/ui/icon-badge'
+import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useModelStatCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
@@ -44,6 +44,15 @@ interface LogStatCardsProps {
 }
 
 const MAX_INLINE_STAT_CHARS = 7
+const statTileByIconTone: Partial<Record<IconBadgeTone, string>> = {
+  info: 'bg-tone-blue',
+  success: 'bg-tone-green',
+  warning: 'bg-tone-orange',
+  'chart-2': 'bg-tone-green',
+  'chart-3': 'bg-tone-violet',
+  'chart-4': 'bg-tone-orange',
+  'chart-5': 'bg-tone-red',
+}
 
 function formatStatNumber(value: number, locale: Intl.LocalesArgument) {
   const fullValue = formatNumber(value, locale)
@@ -144,39 +153,34 @@ export function LogStatCards(props: LogStatCardsProps) {
   })
 
   return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-7'>
+    <div className='bg-card rounded-panel shadow-panel overflow-hidden p-3 md:p-4'>
+      <div className='grid min-w-0 grid-cols-2 gap-2 md:gap-3 @xl/content:grid-cols-12 @[66rem]/content:grid-cols-7'>
         {items.map((it, idx) => {
           const Icon = it.icon
           let valueContent
           if (loading) {
             valueContent = (
-              <div className='mt-1 flex flex-col gap-1 sm:mt-2 sm:gap-1.5'>
-                <Skeleton className='h-5 w-16 sm:h-7 sm:w-20' />
-                <Skeleton className='hidden h-3.5 w-28 md:block' />
+              <div className='mt-1 flex flex-col gap-1 sm:mt-2'>
+                <Skeleton className='bg-secondary h-5 w-16 max-w-full sm:h-7 sm:w-20' />
+                <Skeleton className='bg-secondary hidden h-4 w-28 max-w-full md:block' />
               </div>
-            )
-          } else if (error) {
-            valueContent = (
-              <>
-                <div className='text-muted-foreground mt-1 font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl sm:leading-normal'>
-                  --
-                </div>
-                <div className='text-muted-foreground/40 mt-1 hidden text-xs md:block'>
-                  {it.desc}
-                </div>
-              </>
             )
           } else {
             valueContent = (
               <>
                 <div
-                  className='text-foreground mt-1 max-w-full truncate font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl sm:leading-normal'
-                  title={it.fullValue}
+                  className={cn(
+                    'mt-1 max-w-full truncate font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-xl',
+                    error ? 'text-muted-foreground' : 'text-foreground'
+                  )}
+                  title={error ? undefined : it.fullValue}
                 >
-                  {it.value}
+                  {error ? '--' : it.value}
                 </div>
-                <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+                <div
+                  className='text-muted-foreground mt-1 hidden truncate text-xs md:block'
+                  title={it.desc}
+                >
                   {it.desc}
                 </div>
               </>
@@ -190,10 +194,11 @@ export function LogStatCards(props: LogStatCardsProps) {
               aria-label={it.title}
               aria-busy={loading}
               className={cn(
-                'min-w-0 px-2.5 py-1.5 sm:px-3 sm:py-4 xl:px-4',
-                idx === items.length - 1 &&
-                  items.length % 2 !== 0 &&
-                  'col-span-2 sm:col-span-1'
+                'rounded-tile min-w-0 p-3 md:py-4 @[72rem]/content:px-4',
+                statTileByIconTone[it.iconTone] ?? 'bg-muted',
+                idx === items.length - 1 && 'col-span-2',
+                idx < 4 ? '@xl/content:col-span-3' : '@xl/content:col-span-4',
+                '@[66rem]/content:col-span-1'
               )}
             >
               <div className='flex min-w-0 items-center gap-1.5 sm:gap-2'>
@@ -205,7 +210,7 @@ export function LogStatCards(props: LogStatCardsProps) {
                   <Icon />
                 </IconBadge>
                 <div
-                  className='text-muted-foreground truncate text-[11px] leading-4 font-medium tracking-wide uppercase sm:text-xs sm:tracking-wider'
+                  className='text-muted-foreground truncate text-[11px] leading-4 font-medium sm:text-xs'
                   title={it.title}
                 >
                   {it.title}
@@ -217,11 +222,6 @@ export function LogStatCards(props: LogStatCardsProps) {
           )
         })}
       </div>
-      {/*<p className='text-muted-foreground border-t px-3 py-2 text-xs'>*/}
-      {/*  {t(*/}
-      {/*    'Cache usage is recorded only after the upgrade; historical data is not backfilled.'*/}
-      {/*  )}*/}
-      {/*</p>*/}
     </div>
   )
 }

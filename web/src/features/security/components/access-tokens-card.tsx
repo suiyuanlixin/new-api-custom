@@ -34,7 +34,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetClose,
@@ -121,7 +120,7 @@ export function AccessTokensCard() {
     content = (
       <div className='space-y-3'>
         {legacy && (
-          <div className='space-y-2 rounded-md border p-3'>
+          <div className='rounded-tile bg-muted space-y-2 p-3'>
             <div className='flex flex-wrap items-center gap-2'>
               <Badge variant='outline'>{t('Legacy token')}</Badge>
               <code className='text-muted-foreground text-xs'>
@@ -178,10 +177,9 @@ export function AccessTokensCard() {
             title={t('No access tokens')}
           />
         ) : (
-          <div className='flex flex-col'>
-            {list.items.map((token, index) => (
-              <div key={token.id}>
-                {index > 0 && <Separator />}
+          <div className='flex flex-col gap-3'>
+            {list.items.map((token) => (
+              <div key={token.id} className='rounded-tile bg-muted px-3'>
                 <AccessTokenItem
                   token={token}
                   resourceLabels={resourceLabels}
@@ -287,7 +285,7 @@ export function AccessTokensCard() {
         }}
       >
         <SheetContent className='w-full sm:max-w-5xl' showCloseButton={false}>
-          <SheetHeader className='border-b pr-20'>
+          <SheetHeader className='pr-20'>
             <SheetTitle>{t('Access records')}</SheetTitle>
             <SheetDescription>
               {t(

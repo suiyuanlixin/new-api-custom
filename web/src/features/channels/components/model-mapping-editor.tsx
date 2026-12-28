@@ -515,7 +515,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
               )}
             </div>
           ) : (
-            <div className='text-muted-foreground flex h-24 items-center justify-center rounded-md border border-dashed text-sm'>
+            <div className='text-muted-foreground bg-muted rounded-tile flex h-24 items-center justify-center text-sm'>
               {t(
                 'No model mappings configured. Click "Add Mapping" to get started.'
               )}
@@ -544,7 +544,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             onChange={handleJsonChange}
             placeholder='{"request-model": "upstream-model"}'
             disabled={props.disabled}
-            className={jsonError ? 'border-destructive' : undefined}
+            className={jsonError ? 'bg-tone-red' : undefined}
             aria-invalid={Boolean(jsonError)}
             ariaLabel={t('Model Mapping')}
           />

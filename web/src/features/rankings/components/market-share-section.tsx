@@ -21,7 +21,10 @@ import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useChartTheme } from '@/lib/use-chart-theme'
+import { IconBadge } from '@/components/ui/icon-badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useDashboardChartTheme } from '@/features/dashboard/hooks/use-dashboard-chart-theme'
+import { useThemeColor } from '@/lib/theme-color'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 import { formatShare, formatTokens } from '../lib/format'
@@ -36,7 +39,7 @@ const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
 }
 
 /** Stable colour palette for vendors, used in both the share chart and the
- * legend dots. Falls back to a neutral palette for unknown vendors so that
+ * legend dots. Falls back to the theme palette for unknown vendors so that
  * future additions still render. */
 const VENDOR_COLOURS: Record<string, string> = {
   OpenAI: '#10a37f',
@@ -57,30 +60,18 @@ const VENDOR_COLOURS: Record<string, string> = {
   Others: '#94a3b8',
 }
 
-const FALLBACK_PALETTE = [
-  '#0ea5e9',
-  '#22c55e',
-  '#a855f7',
-  '#f97316',
-  '#14b8a6',
-  '#eab308',
-  '#ec4899',
-  '#84cc16',
-  '#6366f1',
-  '#10b981',
-  '#f43f5e',
-  '#0891b2',
-  '#94a3b8',
-]
-
-function buildVendorColourMap(names: string[]): Record<string, string> {
+function buildVendorColourMap(
+  names: string[],
+  palette: readonly string[]
+): Record<string, string> {
   const result: Record<string, string> = {}
   let fallbackIdx = 0
   for (const name of names) {
     if (VENDOR_COLOURS[name]) {
       result[name] = VENDOR_COLOURS[name]
     } else {
-      result[name] = FALLBACK_PALETTE[fallbackIdx % FALLBACK_PALETTE.length]
+      result[name] =
+        palette[fallbackIdx % palette.length] ?? VENDOR_COLOURS.Others
       fallbackIdx += 1
     }
   }
@@ -102,19 +93,17 @@ type MarketShareSectionProps = {
  */
 export function MarketShareSection(props: MarketShareSectionProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const chartTextColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.68)'
-      : 'rgba(15, 23, 42, 0.58)'
-  const chartGridColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(15, 23, 42, 0.12)'
+  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
+  const chartTextColor = useThemeColor('--muted-foreground')
+  const chartGridColor = useThemeColor('--border')
 
   const colourMap = useMemo(
-    () => buildVendorColourMap(props.history.vendors.map((v) => v.name)),
-    [props.history]
+    () =>
+      buildVendorColourMap(
+        props.history.vendors.map((v) => v.name),
+        palette
+      ),
+    [props.history, palette]
   )
 
   const orderedPoints = useMemo(() => {
@@ -144,7 +133,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         {
           orient: 'bottom',
           label: {
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: chartTextColor, fontSize: 11 },
             autoHide: true,
             autoLimit: true,
           },
@@ -157,7 +146,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           label: {
             formatMethod: (val: number | string) =>
               `${Math.round(Number(val) * 100)}%`,
-            style: { fill: chartTextColor, fontSize: 10 },
+            style: { fill: chartTextColor, fontSize: 11 },
           },
           grid: {
             visible: true,
@@ -212,21 +201,31 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   const right = visible.slice(half)
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
+    <section className='bg-card rounded-business shadow-panel overflow-hidden p-4 md:p-6'>
       {/* Chart block ----------------------------------------------------- */}
-      <header className='px-5 py-4'>
-        <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-          <PieChart className='text-primary size-4' />
-          {t('Market Share')}
-        </h2>
-        <p className='text-muted-foreground mt-1 text-sm'>
-          {t(PERIOD_DESCRIPTIONS[props.period])}
-        </p>
+      <header className='flex items-center gap-3'>
+        <IconBadge tone='primary'>
+          <PieChart />
+        </IconBadge>
+        <div className='min-w-0 flex-1'>
+          <h2 className='text-base font-semibold'>{t('Market Share')}</h2>
+          <p className='text-muted-foreground mt-1 text-sm'>
+            {t(PERIOD_DESCRIPTIONS[props.period])}
+          </p>
+        </div>
       </header>
 
-      <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
-          {themeReady && spec ? (
+      <div className='mt-3 md:mt-4'>
+        {!spec && (
+          <div className='text-muted-foreground bg-muted rounded-tile flex min-h-24 items-center justify-center p-4 text-center text-sm'>
+            {t('No history data available')}
+          </div>
+        )}
+        {spec && !themeReady && (
+          <Skeleton className='rounded-tile h-60 sm:h-72' />
+        )}
+        {themeReady && spec && (
+          <div className='h-60 sm:h-72'>
             <VChart
               key={`vendor-share-${resolvedTheme}-${props.period}`}
               spec={{
@@ -236,30 +235,26 @@ export function MarketShareSection(props: MarketShareSectionProps) {
               }}
               option={VCHART_OPTION}
             />
-          ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
-              {t('No history data available')}
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Vendor list block ----------------------------------------------- */}
-      <div className='border-t'>
-        <header className='px-5 pt-4 pb-2'>
+      <div className='bg-muted rounded-tile mt-3 p-3 md:mt-4 md:p-4'>
+        <header className='mb-2'>
           <h3 className='text-foreground text-sm font-semibold'>
             {t('By model author')}
           </h3>
-          <p className='text-muted-foreground/80 mt-0.5 text-xs'>
+          <p className='text-muted-foreground mt-0.5 text-xs'>
             {t('Vendors ranked by aggregated token volume')}
           </p>
         </header>
         {visible.length === 0 ? (
-          <div className='text-muted-foreground/80 px-5 py-8 text-center text-sm'>
+          <div className='text-muted-foreground pt-3 pb-1 text-center text-sm'>
             {t('No vendor data available')}
           </div>
         ) : (
-          <div className='grid grid-cols-1 gap-x-8 px-5 pt-1 pb-4 md:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-x-8 md:grid-cols-2'>
             <VendorList rows={left} colourMap={colourMap} />
             {right.length > 0 && (
               <VendorList rows={right} colourMap={colourMap} />
@@ -279,14 +274,15 @@ function VendorList(props: {
     <ul>
       {props.rows.map((vendor) => (
         <li key={vendor.vendor} className='flex items-center gap-3 py-2.5'>
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
+          <span className='text-muted-foreground w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
             {vendor.rank}.
           </span>
           <span
             aria-hidden
             className='size-2.5 shrink-0 rounded-full'
             style={{
-              backgroundColor: props.colourMap[vendor.vendor] ?? '#94a3b8',
+              backgroundColor:
+                props.colourMap[vendor.vendor] ?? VENDOR_COLOURS.Others,
             }}
           />
           <VendorLink
@@ -299,7 +295,7 @@ function VendorList(props: {
             <div className='text-foreground font-mono text-sm font-semibold tabular-nums'>
               {formatTokens(vendor.total_tokens)}
             </div>
-            <div className='text-muted-foreground/80 font-mono text-[11px] tabular-nums'>
+            <div className='text-muted-foreground font-mono text-[11px] tabular-nums'>
               {formatShare(vendor.share)}
             </div>
           </div>

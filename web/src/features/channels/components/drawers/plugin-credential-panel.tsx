@@ -96,7 +96,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
         title={t('Failed to load credentials')}
         description={getServerErrorMessage(query.error)}
         onRetry={() => void query.refetch()}
-        className='min-h-0 border p-4'
+        className='bg-tone-red rounded-tile min-h-0 p-4'
       />
     )
   } else if (items.length === 0) {
@@ -105,8 +105,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
         icon={KeyRound}
         title={t('Not logged in')}
         description={t('Log in to start using this channel.')}
-        bordered
-        className='min-h-0 p-4'
+        className='bg-muted rounded-tile min-h-0 p-4'
       />
     )
   } else {

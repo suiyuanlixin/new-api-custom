@@ -132,12 +132,12 @@ const ModelTriggerButton = React.forwardRef<
       size='sm'
       disabled={isDisabled}
       className={cn(
-        'flex h-8 items-center gap-2 border px-3 font-medium',
+        'flex h-8 items-center gap-2 px-3 font-medium',
         'justify-center p-0 sm:w-auto sm:justify-start sm:px-3',
         'w-8',
-        'bg-background text-foreground',
+        'bg-muted text-foreground',
         'hover:bg-accent transition-colors',
-        'focus:!ring-0 focus:!outline-none',
+        'focus-visible:ring-ring focus-visible:ring-2',
         'shadow-none',
         triggerClassName
       )}
@@ -184,12 +184,12 @@ const GroupTriggerButton = React.forwardRef<
       size='sm'
       disabled={isDisabled}
       className={cn(
-        'flex h-8 items-center gap-2 border px-3 font-medium',
+        'flex h-8 items-center gap-2 px-3 font-medium',
         'justify-center p-0 sm:w-auto sm:justify-start sm:px-3',
         'w-8',
-        'bg-background text-foreground',
+        'bg-muted text-foreground',
         'hover:bg-accent transition-colors',
-        'focus:!ring-0 focus:!outline-none',
+        'focus-visible:ring-ring focus-visible:ring-2',
         'shadow-none',
         triggerClassName
       )}
@@ -333,7 +333,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                 className={renderOption ? 'px-1 py-0' : undefined}
               >
                 {categoryIndex > 0 && (
-                  <div className='border-border my-1 border-t' />
+                  <div className='h-2' aria-hidden='true' />
                 )}
                 <div
                   className={cn(
@@ -358,7 +358,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
                       'hover:bg-accent',
                       'data-[selected=true]:bg-accent',
                       renderOption &&
-                        'bg-card mb-2 block rounded-xl border border-border p-0 data-current:border-primary/50 data-current:bg-primary/5 data-[selected=true]:border-ring/60 data-[selected=true]:bg-muted/60 [&>svg]:hidden'
+                        'bg-muted mb-2 block rounded-tile p-0 data-current:bg-accent data-[selected=true]:bg-secondary [&>svg]:hidden'
                     )}
                   >
                     {renderOption ? (
@@ -436,7 +436,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         />
         <PopoverContent
           className={cn(
-            'bg-popover z-40 w-[90vw] max-w-[20em] rounded-lg border p-0 !shadow-none sm:w-[20em]',
+            'bg-popover z-40 w-[90vw] max-w-[20em] rounded-tile p-0 shadow-md sm:w-[20em]',
             popupClassName
           )}
           align='start'
@@ -577,9 +577,9 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
                   onClick={() => handleGroupChange(group.value)}
                   className={cn(
                     'flex h-auto w-full items-center justify-between rounded-lg p-4 text-left whitespace-normal',
-                    'border-border hover:bg-accent',
+                    'hover:bg-accent',
                     selectedGroup === group.value
-                      ? 'bg-accent border-primary/20'
+                      ? 'bg-accent'
                       : 'bg-background'
                   )}
                 >
@@ -624,7 +624,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
           }
         />
         <PopoverContent
-          className='bg-popover z-50 w-[90vw] max-w-[14em] rounded-lg border p-0 !shadow-none sm:w-[14em]'
+          className='bg-popover rounded-tile z-50 w-[90vw] max-w-[14em] p-0 shadow-md sm:w-[14em]'
           align='start'
           side='bottom'
           sideOffset={4}
@@ -746,9 +746,9 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
     <Button
       aria-expanded={open}
       className={cn(
-        'h-8 max-w-[15rem] justify-start gap-2 border px-2.5 font-medium shadow-none',
-        'bg-background/80 hover:bg-accent/70 text-foreground',
-        'focus:!ring-0 focus:!outline-none',
+        'h-8 max-w-[15rem] justify-start gap-2 px-2.5 font-medium shadow-none',
+        'bg-field hover:bg-accent text-foreground',
+        'focus-visible:ring-ring focus-visible:ring-2',
         className
       )}
       disabled={disabled}
@@ -894,7 +894,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       {renderGroupList()}
       <div
         className={cn(
-          'min-w-0 overflow-hidden rounded-lg border',
+          'bg-muted min-w-0 overflow-hidden rounded-control',
           !isMobile && modelGroupSelectorLayoutClasses.modelColumn
         )}
       >
@@ -921,7 +921,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       <PopoverContent
         align='end'
         className={cn(
-          'bg-popover z-50 w-[34rem] max-w-[calc(100vw-2rem)] rounded-xl border p-0 shadow-lg',
+          'bg-popover z-50 w-[34rem] max-w-[calc(100vw-2rem)] rounded-tile p-0 shadow-lg',
           modelGroupSelectorLayoutClasses.desktopPanel
         )}
         collisionPadding={8}

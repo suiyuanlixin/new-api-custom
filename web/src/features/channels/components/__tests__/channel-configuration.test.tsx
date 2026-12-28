@@ -1583,13 +1583,15 @@ test('restoring routing defaults clears the configured indicator for both the bl
   await user.click(tab)
   const block = screen.getByRole('group', { name: 'Routing Strategy' })
   expect(within(block).getByRole('img', { name: 'Configured' })).toBeVisible()
-  expect(block).toHaveClass('border-primary/35')
+  expect(block).toHaveClass('bg-accent', 'rounded-tile')
+  expect(block).not.toHaveClass('border')
   await user.click(screen.getByRole('switch', { name: 'Auto Ban' }))
   expect(tab).not.toHaveAccessibleName(/Configured/)
   expect(
     within(block).queryByRole('img', { name: 'Configured' })
   ).not.toBeInTheDocument()
-  expect(block).not.toHaveClass('border-primary/35')
+  expect(block).toHaveClass('bg-muted')
+  expect(block).not.toHaveClass('bg-accent')
   fireEvent.change(screen.getByLabelText('Priority'), {
     target: { value: '5' },
   })
@@ -1877,7 +1879,8 @@ test('an invalid edit switches categories and replaces configured styling with t
   expect(
     within(block).queryByRole('img', { name: 'Configured' })
   ).not.toBeInTheDocument()
-  expect(block).toHaveClass('border-destructive/50')
+  expect(block).toHaveClass('bg-tone-red')
+  expect(block).not.toHaveClass('bg-accent')
   fireEvent.change(screen.getByLabelText('Proxy Address'), {
     target: { value: '' },
   })

@@ -20,6 +20,7 @@ import { Megaphone } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
@@ -31,6 +32,14 @@ import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
 import { AnnouncementDetailModal } from './announcement-detail-dialog'
+
+const announcementTones = {
+  default: 'bg-muted',
+  ongoing: 'bg-tone-blue',
+  success: 'bg-tone-green',
+  warning: 'bg-tone-orange',
+  error: 'bg-tone-red',
+} as const
 
 const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
   type?: string
@@ -71,42 +80,44 @@ export function AnnouncementsPanel() {
       loading={loading}
       empty={!list.length}
       emptyMessage={t('No announcements at this time')}
-      height='h-72'
-      contentClassName='p-0'
+      className='h-full'
+      height={loading || !list.length ? 'h-32' : 'h-auto'}
+      contentClassName='px-3 pb-3 md:px-4 md:pb-4'
     >
-      <ScrollArea className='h-72'>
-        <div>
+      <ScrollArea className='max-h-96 [&>[data-slot=scroll-area-viewport]]:max-h-[inherit]'>
+        <div className='flex min-w-0 flex-col gap-2 p-1'>
           {list.map((item: AnnouncementItem, idx: number) => {
             const key = item.id ?? `announcement-${idx}`
             return (
-              <button
+              <Button
+                variant='ghost'
                 key={key}
                 type='button'
                 onClick={() => handleAnnouncementClick(item)}
                 className={cn(
-                  'group hover:bg-muted/40 w-full px-3 py-3 text-left transition-colors sm:px-5 sm:py-3.5',
-                  idx < list.length - 1 && 'border-border/60 border-b'
+                  'group rounded-tile hover:bg-secondary h-auto w-full min-w-0 justify-start p-3 text-left whitespace-normal sm:px-4',
+                  announcementTones[item.type ?? 'default']
                 )}
               >
-                <div className='flex items-start gap-2.5'>
+                <div className='flex w-full min-w-0 items-start gap-2.5'>
                   <AnnouncementStatusDot type={item.type} />
                   <div className='flex min-w-0 flex-1 flex-col gap-1'>
                     <p className='line-clamp-1 text-sm font-medium'>
                       {getPreviewText(item.content)}
                     </p>
-                    <div className='flex items-center justify-between'>
+                    <div className='flex flex-wrap items-center justify-between gap-x-2'>
                       {item.publishDate && (
-                        <time className='text-muted-foreground/60 text-xs'>
+                        <time className='text-muted-foreground text-xs'>
                           {formatDateTimeObject(new Date(item.publishDate))}
                         </time>
                       )}
-                      <span className='text-muted-foreground/40 text-xs opacity-0 transition-opacity group-hover:opacity-100'>
+                      <span className='text-muted-foreground text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100'>
                         {t('Click for details')}
                       </span>
                     </div>
                   </div>
                 </div>
-              </button>
+              </Button>
             )
           })}
         </div>

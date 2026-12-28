@@ -273,8 +273,8 @@ describe('model cards', () => {
     expect(header).toContainElement(details)
     const copy = screen.getByRole('button', { name: 'Copy model name' })
     expect(details.parentElement).toHaveClass('gap-2')
-    expect(copy).toHaveClass('size-8', 'border-border')
-    expect(details).toHaveClass('size-8', 'border-border')
+    expect(copy).toHaveClass('size-8', 'bg-secondary')
+    expect(details).toHaveClass('size-8', 'bg-secondary')
     expect(details.querySelector('svg')).toHaveClass('size-4')
     expect(
       heading
@@ -629,6 +629,20 @@ describe('model cards', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
+  it('keeps prices aligned in a separate inset except inside a compact comparison picker', () => {
+    const model = pricingModel()
+    const { rerender } = render(<ModelCard model={model} />)
+    expect(screen.getByRole('group', { name: 'Pricing' })).toHaveClass(
+      'mt-auto',
+      'bg-muted',
+      'rounded-tile'
+    )
+    rerender(<ModelCard model={model} compact />)
+    expect(screen.getByRole('group', { name: 'Pricing' })).not.toHaveClass(
+      'bg-muted'
+    )
+  })
+
   it('switches the card grid to three columns at the xl breakpoint instead of 2xl', () => {
     render(
       <QueryClientProvider client={queryClient}>
@@ -638,7 +652,7 @@ describe('model cards', () => {
     const grid = screen
       .getByRole('heading', { name: 'example-model' })
       .closest('.grid')
-    expect(grid).toHaveClass('xl:grid-cols-3')
+    expect(grid).toHaveClass('xl:grid-cols-3', 'gap-3', 'md:gap-4')
     expect(grid).not.toHaveClass('2xl:grid-cols-3')
     expect(grid).not.toHaveClass('min-[1440px]:grid-cols-3')
   })

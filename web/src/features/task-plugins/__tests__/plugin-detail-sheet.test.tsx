@@ -105,6 +105,22 @@ afterEach(() => {
 })
 
 describe('PluginDetailSheet metadata fields', () => {
+  test('fits all task detail tabs into two rows on phones and keeps metadata in pairs', async () => {
+    renderSheet({ protocols: ['openai_video'] })
+    const tabs = await screen.findByRole('tablist', { name: 'Plugin details' })
+    expect(within(tabs).getAllByRole('tab')).toHaveLength(6)
+    expect(tabs).toHaveClass(
+      'grid',
+      'grid-cols-3',
+      'sm:flex',
+      'group-data-horizontal/tabs:h-auto'
+    )
+    const metadata = await screen.findByRole('region', {
+      name: 'Plugin metadata',
+    })
+    expect(metadata.querySelector('dl')).toHaveClass('grid-cols-2', 'gap-3')
+  })
+
   test('given a plugin whose manifest cannot declare actions, no actions row is rendered in the metadata card', async () => {
     renderSheet({ protocols: ['openai_video'] })
 
@@ -113,6 +129,8 @@ describe('PluginDetailSheet metadata fields', () => {
     const region = await screen.findByRole('region', {
       name: 'Plugin metadata',
     })
+    expect(region).toHaveClass('rounded-tile', 'bg-muted')
+    expect(region).not.toHaveClass('border')
     const metadataList = region.querySelector('dl')
     expect(metadataList).not.toBeNull()
     expect(metadataList?.textContent).not.toContain('Actions')
@@ -122,6 +140,7 @@ describe('PluginDetailSheet metadata fields', () => {
     renderSheet({ models: ['kling-v1', 'kling-v1-6', 'kling-v2-master'] })
 
     const models = await screen.findByRole('region', { name: 'Models' })
+    expect(models).toHaveClass('rounded-tile', 'bg-muted')
     for (const name of ['kling-v1', 'kling-v1-6', 'kling-v2-master']) {
       expect(within(models).getByText(name)).toBeVisible()
     }

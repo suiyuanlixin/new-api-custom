@@ -58,7 +58,7 @@ export function LegalDocument({
   if (isLoading) {
     return (
       <PublicLayout>
-        <div className='mx-auto flex max-w-4xl flex-col gap-4 py-12'>
+        <div className='rounded-business bg-card shadow-panel mx-auto flex max-w-4xl flex-col gap-4 p-4 md:p-6'>
           <Skeleton className='h-8 w-[45%]' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-[90%]' />
@@ -71,11 +71,11 @@ export function LegalDocument({
   if (!success || !hasContent) {
     return (
       <PublicLayout>
-        <div className='mx-auto max-w-2xl py-12'>
-          <Card className='border-dashed'>
+        <div className='mx-auto max-w-2xl'>
+          <Card className='rounded-business'>
             <CardHeader className='flex flex-row items-center gap-4'>
-              <div className='bg-muted rounded-lg p-2'>
-                <FileWarning className='text-muted-foreground h-5 w-5' />
+              <div className='bg-tone-orange rounded-control p-2'>
+                <FileWarning className='text-warning size-5' />
               </div>
               <div className='space-y-1'>
                 <CardTitle className='text-lg font-semibold'>{title}</CardTitle>
@@ -93,8 +93,8 @@ export function LegalDocument({
   if (isUrl) {
     return (
       <PublicLayout>
-        <div className='mx-auto max-w-2xl py-12'>
-          <Card>
+        <div className='mx-auto max-w-2xl'>
+          <Card className='rounded-business'>
             <CardHeader>
               <CardTitle>{title}</CardTitle>
             </CardHeader>
@@ -127,9 +127,11 @@ export function LegalDocument({
       {contentIsHtml ? (
         <RichContent mode='html' htmlVariant='isolated' content={rawContent} />
       ) : (
-        <div className='mx-auto max-w-4xl space-y-6 py-12'>
+        <div className='rounded-business bg-card shadow-panel mx-auto max-w-4xl space-y-5 p-4 wrap-anywhere md:p-6'>
           <div className='space-y-2'>
-            <h1 className='text-3xl font-semibold tracking-tight'>{title}</h1>
+            <h1 className='text-2xl font-semibold tracking-tight sm:text-3xl'>
+              {title}
+            </h1>
           </div>
 
           <RichContent

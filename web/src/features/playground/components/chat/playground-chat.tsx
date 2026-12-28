@@ -112,6 +112,11 @@ export function PlaygroundChat({
     setOriginalText(content)
   }, [editingKey, messages])
 
+  // The welcome panel must open at the top. Only a conversation should follow new messages.
+  if (!isLoadingMessages && !visibleMessages.length && onSelectPrompt) {
+    return <PlaygroundEmptyState onSelectPrompt={onSelectPrompt} />
+  }
+
   let chatContent = visibleMessages.map((message, visibleMessageIndex) => {
     const messageIndex = visibleMessageOffset + visibleMessageIndex
     const { alwaysShowActions, content, isEditing } = getChatMessageRenderState(
@@ -193,16 +198,10 @@ export function PlaygroundChat({
     )
   })
 
-  if (visibleMessages.length === 0 && onSelectPrompt) {
-    chatContent = [
-      <PlaygroundEmptyState key='empty' onSelectPrompt={onSelectPrompt} />,
-    ]
-  }
-
   if (isLoadingMessages) {
     chatContent = [
       <div
-        className='text-muted-foreground flex min-h-[min(520px,calc(100svh-18rem))] items-center justify-center gap-2 text-sm'
+        className='text-muted-foreground flex flex-1 items-center justify-center gap-2 text-sm'
         key='loading'
       >
         <Loader />
@@ -214,8 +213,13 @@ export function PlaygroundChat({
   return (
     <Conversation>
       {/* Remove outer padding; apply padding to inner centered container to align with input */}
-      <ConversationContent className='p-0'>
-        <div className='mx-auto w-full max-w-4xl px-4 py-4'>{chatContent}</div>
+      <ConversationContent
+        scrollClassName='overflow-y-auto overscroll-contain [@media(max-height:32rem)]:overscroll-auto'
+        className='flex min-h-full flex-col p-0'
+      >
+        <div className='mx-auto flex w-full max-w-4xl flex-1 flex-col p-3 md:p-4 [@media(max-height:32rem)]:py-1'>
+          {chatContent}
+        </div>
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>

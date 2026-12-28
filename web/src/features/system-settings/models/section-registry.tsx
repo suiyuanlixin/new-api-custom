@@ -37,6 +37,7 @@ function formatJsonForEditor(value: string, fallback: string) {
 const MODELS_SECTIONS = [
   {
     id: 'global',
+    grouped: true,
     titleKey: 'Global Model Configuration',
     build: (settings: ModelSettings) => (
       <GlobalSettingsCard
@@ -66,6 +67,7 @@ const MODELS_SECTIONS = [
 
   {
     id: 'gemini',
+    grouped: true,
     titleKey: 'Gemini',
     build: (settings: ModelSettings) => (
       <GeminiSettingsCard
@@ -90,6 +92,7 @@ const MODELS_SECTIONS = [
   },
   {
     id: 'claude',
+    grouped: true,
     titleKey: 'Claude',
     build: (settings: ModelSettings) => (
       <ClaudeSettingsCard

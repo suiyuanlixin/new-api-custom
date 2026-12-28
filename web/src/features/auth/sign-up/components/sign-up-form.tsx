@@ -462,7 +462,7 @@ export function SignUpForm({
               <img
                 src={wechatQrCodeUrl}
                 alt={t('WeChat login QR code')}
-                className='h-40 w-40 rounded-md border object-contain'
+                className='rounded-tile size-40 bg-white object-contain p-1'
               />
             </div>
           ) : (

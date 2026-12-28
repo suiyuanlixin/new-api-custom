@@ -92,7 +92,7 @@ export function ModelComparisonTable(props: {
   return (
     <div className='space-y-4'>
       <StaticDataTable<ComparisonRow>
-        className='rounded-xl'
+        className='rounded-tile'
         tableProps={{ 'aria-label': t('Model price comparison') }}
         tableClassName='min-w-[600px] table-fixed [&_td]:px-5 [&_td]:py-5 [&_th]:h-auto [&_th]:px-5 [&_th]:py-5 [&_[data-comparison-price]]:font-mono [&_[data-comparison-price]]:text-lg [&_[data-comparison-price]]:font-semibold'
         columns={[
@@ -141,7 +141,7 @@ export function ModelComparisonTable(props: {
                 price?.comparable &&
                   other?.comparable &&
                   price.max < other.min &&
-                  'bg-success/5'
+                  'bg-tone-green'
               )
             },
             cell: (row: ComparisonRow) => {
@@ -197,7 +197,7 @@ export function ModelComparisonTable(props: {
                     <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
                       <Badge
                         variant='secondary'
-                        className='bg-success/10 text-success'
+                        className='bg-tone-green text-success'
                       >
                         {t('Lower price')}
                       </Badge>

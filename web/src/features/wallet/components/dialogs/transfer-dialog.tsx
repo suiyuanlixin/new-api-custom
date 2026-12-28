@@ -112,7 +112,7 @@ export function TransferDialog({
       }
     >
       <div className='space-y-4 py-3 sm:space-y-6 sm:py-4'>
-        <div className='space-y-2'>
+        <div className='bg-tone-violet rounded-tile flex flex-col gap-2 p-3'>
           <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
             {t('Available Rewards')}
           </Label>

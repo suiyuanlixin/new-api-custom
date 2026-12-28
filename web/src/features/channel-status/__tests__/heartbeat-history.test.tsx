@@ -23,9 +23,9 @@ import { expect, it } from 'vitest'
 import { HeartbeatHistory } from '../components/heartbeat-history'
 
 it.each([
-  { status: 1, label: 'Operational', color: 'bg-emerald-500' },
-  { status: 0, label: 'Down', color: 'bg-red-500' },
-  { status: 2, label: 'Pending', color: 'bg-amber-500' },
+  { status: 1, label: 'Operational', color: 'bg-success' },
+  { status: 0, label: 'Down', color: 'bg-destructive' },
+  { status: 2, label: 'Pending', color: 'bg-warning' },
   { status: 3, label: 'Maintenance', color: 'bg-info' },
   { status: -1, label: 'Unknown', color: 'bg-muted-foreground/40' },
 ])(

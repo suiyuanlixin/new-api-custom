@@ -99,10 +99,8 @@ function PasswordRuleItem(props: PasswordRuleItemProps) {
       <span
         aria-hidden='true'
         className={cn(
-          'grid size-3.5 shrink-0 place-items-center rounded-sm border transition-colors',
-          rule.met
-            ? 'border-emerald-500 bg-emerald-500 text-white'
-            : 'border-border'
+          'grid size-3.5 shrink-0 place-items-center rounded-sm transition-colors',
+          rule.met ? 'bg-success text-success-foreground' : 'bg-secondary'
         )}
       >
         <motion.span

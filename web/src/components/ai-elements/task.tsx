@@ -37,7 +37,7 @@ export const TaskItemFile = ({
 }: TaskItemFileProps) => (
   <div
     className={cn(
-      'bg-secondary text-foreground inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs',
+      'bg-secondary text-foreground inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 text-xs',
       className
     )}
     {...props}
@@ -105,8 +105,6 @@ export const TaskContent = ({
     )}
     {...props}
   >
-    <div className='border-muted mt-4 space-y-2 border-l-2 pl-4'>
-      {children}
-    </div>
+    <div className='bg-field rounded-tile mt-4 space-y-2 p-4'>{children}</div>
   </CollapsibleContent>
 )

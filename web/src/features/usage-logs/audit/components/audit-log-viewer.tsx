@@ -109,7 +109,9 @@ export function AuditLogViewer(props: {
     setFilters((previous) => ({ ...previous, ...patch, p: 1 }))
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <div
+      className={props.accessOnly ? 'flex h-full min-h-0 flex-col' : undefined}
+    >
       <DataTablePage
         table={table}
         columns={columns}
@@ -118,9 +120,10 @@ export function AuditLogViewer(props: {
         emptyTitle={
           query.isError ? t('Failed to load audit records') : t('No records')
         }
+        fixedHeight={props.accessOnly}
         hideMobile={props.accessOnly}
         paginationInFooter={!props.accessOnly}
-        className='h-auto min-h-0 flex-1'
+        className={props.accessOnly ? 'h-auto min-h-0 flex-1' : undefined}
         applyHeaderSize
         getColumnClassName={() => 'py-2'}
         tableClassName='[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_td_*]:text-[13px] [&_[data-slot=table]_th]:text-[13px] [&_[data-slot=table]_th_*]:text-[13px]'

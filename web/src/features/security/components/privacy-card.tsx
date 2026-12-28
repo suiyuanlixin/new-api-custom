@@ -77,7 +77,7 @@ export function PrivacyCard(props: PrivacyCardProps) {
 
   return (
     <TitledCard title={t('Privacy')} disableHoverEffect>
-      <div className='flex items-center justify-between gap-4'>
+      <div className='bg-muted rounded-tile flex items-center justify-between gap-4 p-3'>
         <div className='space-y-1'>
           <Label htmlFor='security-record-ip'>{t('Record IP Address')}</Label>
           <p className='text-muted-foreground text-sm'>
@@ -91,7 +91,7 @@ export function PrivacyCard(props: PrivacyCardProps) {
           disabled={save.isPending}
         />
       </div>
-      <div className='mt-4 flex items-center justify-between gap-4 border-t pt-4'>
+      <div className='bg-muted rounded-tile mt-3 flex items-center justify-between gap-4 p-3'>
         <div className='space-y-1'>
           <Label htmlFor='security-data-collection'>
             {t('Allow conversation data collection')}

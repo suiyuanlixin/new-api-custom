@@ -23,26 +23,28 @@ import { describe, expect, it, vi } from 'vitest'
 import { RankingsHero } from '../components/rankings-hero'
 
 describe('rankings header', () => {
-  it('displays the catalog-style title card above a compact period selector that can wrap on narrow screens', () => {
+  it('keeps the period selector inside the catalog heading panel and allows wrapping on narrow screens', () => {
     render(<RankingsHero period='week' onPeriodChange={vi.fn()} />)
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Rankings' })
     expect(heading).toHaveClass('text-2xl', 'sm:text-3xl', 'wrap-anywhere')
     expect(heading.closest('[data-slot=card]')).toHaveClass(
-      'border',
-      'px-5',
-      'py-5',
-      'sm:px-7',
-      'sm:py-6',
-      'shadow-none',
-      'ring-0'
+      'rounded-hero',
+      'shadow-panel',
+      'p-4',
+      'md:p-6',
+      'lg:flex-row'
     )
 
     const periods = screen.getByRole('tablist', { name: 'Period' })
+    expect(heading.closest('[data-slot=card]')).toContainElement(periods)
     expect(periods).toHaveClass('w-fit', 'max-w-full', 'flex-wrap')
     expect(periods).toHaveClass('group-data-horizontal/tabs:h-auto')
     expect(periods).not.toHaveClass('border-b')
     expect(within(periods).getAllByRole('tab')).toHaveLength(4)
+    expect(within(periods).getByRole('tab', { selected: true })).toHaveClass(
+      'data-active:bg-accent'
+    )
     expect(
       within(periods).getByRole('tab', { selected: true })
     ).toHaveTextContent('Week')

@@ -17,9 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Zap,
-  Shield,
-  Globe,
+  ShieldCheck,
   Code,
   Gauge,
   DollarSign,
@@ -29,6 +27,9 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { ProviderBadge } from '@/components/provider-badge'
+import { IconBadge } from '@/components/ui/icon-badge'
+import { cn } from '@/lib/utils'
 
 interface FeaturesProps {
   className?: string
@@ -45,18 +46,21 @@ export function Features(_props: FeaturesProps) {
       desc: t(
         'Optimized network architecture ensures millisecond response times'
       ),
-      span: 'md:col-span-2',
-      icon: <Zap className='size-4 text-blue-400' />,
+      span: 'lg:col-span-2',
       visual: (
-        <div className='mt-4 grid grid-cols-3 gap-2'>
+        <div className='mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3'>
           {['OpenAI', 'Claude', 'Gemini', 'DeepSeek', 'Qwen', 'Llama'].map(
             (name) => (
-              <div
+              <ProviderBadge
                 key={name}
-                className='border-border/30 bg-muted/20 text-muted-foreground flex items-center justify-center rounded-lg border px-3 py-2 text-xs transition-colors duration-300 hover:border-blue-500/30 hover:bg-blue-500/5'
-              >
-                {name}
-              </div>
+                label={name}
+                iconKey={name === 'Llama' ? 'Meta' : name}
+                iconSize={18}
+                colorText={false}
+                type='text'
+                copyable={false}
+                className='bg-secondary rounded-control justify-center px-1 py-2.5'
+              />
             )
           )}
         </div>
@@ -69,33 +73,15 @@ export function Features(_props: FeaturesProps) {
       desc: t(
         'Enterprise-grade security with comprehensive permission management'
       ),
-      span: 'md:col-span-1',
-      icon: <Shield className='size-4 text-emerald-400' />,
       visual: (
-        <div className='mt-4 flex items-center justify-center'>
-          <div className='relative'>
-            <div className='flex size-16 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/5'>
-              <Shield
-                className='size-7 text-emerald-500/70'
-                strokeWidth={1.5}
-              />
-            </div>
-            <div className='absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-emerald-500'>
-              <svg
-                className='size-2.5 text-white'
-                fill='none'
-                viewBox='0 0 24 24'
-                stroke='currentColor'
-                strokeWidth={3}
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  d='m4.5 12.75 6 6 9-13.5'
-                />
-              </svg>
-            </div>
-          </div>
+        <div className='mt-4 flex flex-1 items-center justify-center'>
+          <IconBadge
+            tone='success'
+            size='lg'
+            className='size-16 [&>svg]:size-8'
+          >
+            <ShieldCheck strokeWidth={1.5} />
+          </IconBadge>
         </div>
       ),
     },
@@ -104,23 +90,14 @@ export function Features(_props: FeaturesProps) {
       num: '03',
       title: t('Global Coverage'),
       desc: t('Multi-region deployment for stable global access'),
-      span: 'md:col-span-1',
-      icon: <Globe className='size-4 text-violet-400' />,
       visual: (
-        <div className='mt-4 space-y-2'>
+        <div className='mt-4 flex flex-col gap-2'>
           {[t('Load Balancing'), t('Rate Limiting'), t('Cost Tracking')].map(
             (step, i) => (
               <div key={step} className='flex items-center gap-2'>
-                <div
-                  className={`flex size-6 items-center justify-center rounded-full text-[10px] font-bold ${
-                    i === 1
-                      ? 'border border-blue-500/30 bg-blue-500/20 text-blue-500'
-                      : 'border-border/40 bg-muted text-muted-foreground border'
-                  }`}
-                >
+                <span className='bg-secondary text-primary flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold'>
                   {i + 1}
-                </div>
-                <div className='bg-border/40 h-px flex-1' />
+                </span>
                 <span className='text-muted-foreground text-xs'>{step}</span>
               </div>
             )
@@ -133,22 +110,21 @@ export function Features(_props: FeaturesProps) {
       num: '04',
       title: t('Developer Friendly'),
       desc: t('Compatible API routes for common AI application workflows'),
-      span: 'md:col-span-2',
-      icon: <Code className='size-4 text-amber-400' />,
+      span: 'lg:col-span-2',
       visual: (
-        <div className='mt-4 flex items-center gap-3'>
-          <div className='flex -space-x-2'>
+        <div className='mt-4 flex flex-1 flex-wrap items-center gap-3'>
+          <div className='flex flex-wrap gap-2'>
             {['API', 'SDK', 'CLI', 'Docs'].map((n) => (
               <div
                 key={n}
-                className='border-background from-muted to-muted/60 text-muted-foreground flex size-8 items-center justify-center rounded-full border-2 bg-gradient-to-br text-[9px] font-bold'
+                className='bg-secondary text-primary rounded-control flex size-11 items-center justify-center text-xs font-semibold'
               >
                 {n}
               </div>
             ))}
           </div>
           <div className='text-muted-foreground flex items-center gap-1.5 text-xs'>
-            <Code className='size-3.5 text-blue-500' />
+            <Code className='text-primary size-4 shrink-0' />
             {t('Multi-protocol Compatible')}
           </div>
         </div>
@@ -180,10 +156,10 @@ export function Features(_props: FeaturesProps) {
   ]
 
   return (
-    <section className='relative z-10 px-6 py-24 md:py-32'>
+    <section className='rounded-hero bg-card shadow-panel relative z-10 px-5 py-8 md:p-10 xl:p-12'>
       <div className='mx-auto max-w-6xl'>
-        <AnimateInView className='mb-16 max-w-lg'>
-          <p className='text-muted-foreground mb-3 text-xs font-medium tracking-widest uppercase'>
+        <AnimateInView className='mb-6 max-w-lg md:mb-8'>
+          <p className='text-primary mb-2 text-xs font-semibold tracking-widest uppercase'>
             {t('Core Features')}
           </p>
           <h2 className='text-2xl leading-tight font-bold tracking-tight md:text-3xl'>
@@ -194,47 +170,54 @@ export function Features(_props: FeaturesProps) {
         </AnimateInView>
 
         {/* Bento grid */}
-        <div className='border-border/40 bg-border/40 grid gap-px overflow-hidden rounded-xl border md:grid-cols-3'>
+        <ul className='grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3'>
           {features.map((f, i) => (
             <AnimateInView
+              as='li'
               key={f.id}
               delay={i * 100}
               animation='scale-in'
-              className={`bg-background group hover:bg-muted/20 p-7 transition-colors duration-300 md:p-8 ${f.span}`}
+              className={cn(
+                'bg-muted flex min-w-0 flex-col rounded-tile p-4 md:p-5 lg:p-6',
+                f.span
+              )}
             >
-              <div className='mb-3 flex items-center gap-3'>
-                <span className='border-border/40 bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-md border text-[10px] font-semibold tabular-nums'>
+              <div className='mb-2 flex items-center gap-2.5'>
+                <span className='bg-tone-blue text-primary flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums'>
                   {f.num}
                 </span>
-                <h3 className='text-sm font-semibold'>{f.title}</h3>
+                <h3 className='text-base font-semibold wrap-anywhere'>
+                  {f.title}
+                </h3>
               </div>
-              <p className='text-muted-foreground text-sm leading-relaxed'>
+              <p className='text-muted-foreground text-sm leading-relaxed text-pretty'>
                 {f.desc}
               </p>
               {f.visual}
             </AnimateInView>
           ))}
-        </div>
+        </ul>
 
         {/* Additional features row */}
-        <div className='mt-12 grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
+        <ul className='mt-8 grid grid-cols-2 gap-x-4 gap-y-6 md:mt-10 md:grid-cols-4 md:gap-6'>
           {additionalFeatures.map((f, i) => (
             <AnimateInView
+              as='li'
               key={f.title}
               delay={i * 100}
               animation='fade-up'
-              className='flex flex-col items-center text-center'
+              className='flex min-w-0 flex-col items-center text-center wrap-anywhere'
             >
-              <div className='text-muted-foreground border-border/50 bg-muted/30 group-hover:text-foreground mb-3 flex size-12 items-center justify-center rounded-xl border transition-colors'>
+              <IconBadge tone='primary' size='lg' className='mb-3'>
                 {f.icon}
-              </div>
+              </IconBadge>
               <h3 className='mb-1.5 text-sm font-semibold'>{f.title}</h3>
-              <p className='text-muted-foreground max-w-[200px] text-xs leading-relaxed'>
+              <p className='text-muted-foreground max-w-[200px] text-xs leading-relaxed text-balance'>
                 {f.desc}
               </p>
             </AnimateInView>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   )

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { memo } from 'react'
+import { memo, useId } from 'react'
 
 import {
   Card,
@@ -39,13 +39,16 @@ export const SettingsCard = memo(function SettingsCard({
   children,
   className,
 }: SettingsCardProps) {
+  const titleId = useId()
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
+    <Card role='region' aria-labelledby={titleId} className={className}>
+      <CardHeader className='md:px-5'>
+        <CardTitle>
+          <h3 id={titleId}>{title}</h3>
+        </CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className='min-w-0 md:px-5'>{children}</CardContent>
     </Card>
   )
 })

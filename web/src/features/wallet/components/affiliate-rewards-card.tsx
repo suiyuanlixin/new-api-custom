@@ -47,13 +47,17 @@ export function AffiliateRewardsCard({
   const { t } = useTranslation()
   if (loading) {
     return (
-      <Card data-card-hover='false' className='bg-muted/20 py-0'>
-        <CardContent className='grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(220px,1fr)_minmax(220px,0.72fr)_minmax(320px,1.15fr)] lg:items-center'>
+      <Card data-card-hover='false' className='py-0'>
+        <CardContent className='grid min-w-0 gap-3 p-4 md:gap-4 @5xl/content:grid-cols-[minmax(0,1fr)_minmax(16rem,1fr)_minmax(18rem,1fr)] @5xl/content:items-center'>
           <div>
             <Skeleton className='h-5 w-32' />
             <Skeleton className='mt-2 h-4 w-48' />
           </div>
-          <Skeleton className='h-14 rounded-lg' />
+          <div className='grid grid-cols-3 gap-2'>
+            {['pending', 'earned', 'invites'].map((key) => (
+              <Skeleton key={key} className='rounded-tile h-14' />
+            ))}
+          </div>
           <Skeleton className='h-10 rounded-lg' />
         </CardContent>
       </Card>
@@ -63,8 +67,8 @@ export function AffiliateRewardsCard({
   const hasRewards = (user?.aff_quota ?? 0) > 0
 
   return (
-    <Card data-card-hover='false' className='bg-muted/20 py-0'>
-      <CardContent className='grid gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-[minmax(200px,1fr)_minmax(180px,0.65fr)_minmax(280px,1fr)] lg:items-center'>
+    <Card data-card-hover='false' className='py-0'>
+      <CardContent className='grid min-w-0 gap-3 p-4 md:gap-4 @5xl/content:grid-cols-[minmax(0,1fr)_minmax(16rem,1fr)_minmax(18rem,1fr)] @5xl/content:items-center'>
         <div className='flex min-w-0 items-center gap-2.5'>
           <IconBadge tone='chart-3'>
             <Share2 />
@@ -81,17 +85,23 @@ export function AffiliateRewardsCard({
           </div>
         </div>
 
-        <div className='grid grid-cols-3 gap-1.5 text-center'>
+        <div className='grid grid-cols-3 gap-2 text-center'>
           {[
             [t('Pending'), formatQuota(user?.aff_quota ?? 0)],
             [t('Total Earned'), formatQuota(user?.aff_history_quota ?? 0)],
             [t('Invites'), String(user?.aff_count ?? 0)],
           ].map(([label, value]) => (
-            <div key={label}>
+            <div
+              key={label}
+              className='bg-tone-violet rounded-tile min-w-0 px-1.5 py-2.5'
+            >
               <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
                 {label}
               </div>
-              <div className='mt-0.5 truncate text-sm font-semibold tabular-nums'>
+              <div
+                className='mt-0.5 truncate text-sm font-semibold tabular-nums'
+                title={value}
+              >
                 {value}
               </div>
             </div>
@@ -102,12 +112,12 @@ export function AffiliateRewardsCard({
           <Input
             value={affiliateLink}
             readOnly
-            className='border-muted bg-background/70 h-9 min-w-0 flex-1 font-mono text-xs'
+            className='h-9 min-w-0 flex-1 font-mono text-xs'
           />
           <CopyButton
             value={affiliateLink}
             variant='outline'
-            className='bg-background size-9 shrink-0'
+            className='size-9 shrink-0'
             iconClassName='size-4'
             tooltip={t('Copy referral link')}
             aria-label={t('Copy referral link')}
@@ -124,7 +134,7 @@ export function AffiliateRewardsCard({
           )}
         </div>
         {!complianceConfirmed ? (
-          <p className='text-muted-foreground text-xs lg:col-span-3'>
+          <p className='text-muted-foreground text-xs @5xl/content:col-span-3'>
             {t(
               'Referral reward transfer is disabled until the administrator confirms compliance terms.'
             )}

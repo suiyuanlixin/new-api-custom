@@ -126,7 +126,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
           onSave={submit}
           isSaving={mutation.isPending}
         />
-        <div className='min-w-0 space-y-4'>
+        <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
           <AffinitySettings />
           <FormField
             control={form.control}
@@ -176,7 +176,6 @@ function AffinitySettings() {
     <SettingsCard
       title={t('Session defaults')}
       description={t('Rules can inherit or override these defaults.')}
-      className='shadow-none'
     >
       <FormField
         control={form.control}
@@ -203,10 +202,13 @@ function AffinitySettings() {
                 className='gap-2 sm:grid-cols-3'
               >
                 {(['off', 'prefer', 'strict'] as const).map((mode) => (
-                  <div key={mode} className='rounded-lg border'>
+                  <div
+                    key={mode}
+                    className='bg-muted rounded-tile has-data-checked:bg-tone-blue'
+                  >
                     <Label
                       htmlFor={`global-session-${mode}`}
-                      className='hover:bg-muted/30 flex h-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 font-normal'
+                      className='hover:bg-secondary rounded-tile flex h-full cursor-pointer items-center gap-3 px-4 py-3 font-normal'
                     >
                       <RadioGroupItem
                         id={`global-session-${mode}`}

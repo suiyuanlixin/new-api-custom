@@ -26,6 +26,8 @@ export type SectionDefinition<TSettings, TExtraArgs extends unknown[] = []> = {
   id: string
   titleKey: string
   fixedContent?: boolean
+  /** The section renders its own panels inside the shared page frame. */
+  grouped?: boolean
   build: (settings: TSettings, ...extraArgs: TExtraArgs) => ReactNode
 }
 

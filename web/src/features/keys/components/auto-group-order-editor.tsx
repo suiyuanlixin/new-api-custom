@@ -142,7 +142,7 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
       />
 
       {isInheriting && props.globalOptions.length === 0 && (
-        <Empty className='min-h-28 border'>
+        <Empty className='bg-muted rounded-tile min-h-28'>
           <EmptyHeader>
             <EmptyTitle>{t('Inherit global Auto order')}</EmptyTitle>
             <EmptyDescription>
@@ -153,7 +153,7 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
       )}
 
       {!isInheriting && props.value.length === 0 && (
-        <Empty className='min-h-24 border'>
+        <Empty className='bg-muted rounded-tile min-h-24'>
           <EmptyHeader>
             <EmptyTitle>{t('Auto group order')}</EmptyTitle>
             <EmptyDescription>

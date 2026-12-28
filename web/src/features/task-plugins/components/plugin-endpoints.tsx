@@ -48,7 +48,7 @@ function EndpointRow(props: {
 }) {
   const { t } = useTranslation()
   return (
-    <li className='grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-start gap-2 py-2'>
+    <li className='bg-muted rounded-control grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-start gap-2 p-2'>
       <Badge
         variant='outline'
         className='mt-1 justify-center font-mono font-normal'
@@ -207,7 +207,10 @@ export function PluginEndpoints(props: {
         // visible on the group header rather than dropping them silently.
         const hasCreateRow = endpoints.some((endpoint) => endpoint.modeBearing)
         return (
-          <div key={name} className='bg-muted/30 space-y-1.5 rounded-md p-3'>
+          <div
+            key={name}
+            className='bg-secondary rounded-control min-w-0 space-y-2 p-3'
+          >
             <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
               <span className='text-muted-foreground min-w-0 font-mono text-xs break-all'>
                 {name}
@@ -220,7 +223,7 @@ export function PluginEndpoints(props: {
               ) : null}
               {hasCreateRow ? null : chips}
             </div>
-            <ul className='divide-y'>
+            <ul className='flex min-w-0 flex-col gap-2'>
               {endpoints.map((endpoint) => (
                 <EndpointRow
                   key={`${endpoint.method} ${endpoint.path}`}
@@ -241,7 +244,7 @@ export function PluginEndpoints(props: {
       })}
       {props.routesNote}
       {routes.length > 0 ? (
-        <div className='bg-muted/30 space-y-1.5 rounded-md p-3'>
+        <div className='bg-secondary rounded-control min-w-0 space-y-2 p-3'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <p className='text-muted-foreground text-xs'>
               {t('Plugin-defined interfaces')}
@@ -266,7 +269,7 @@ export function PluginEndpoints(props: {
               </ToggleGroup>
             )}
           </div>
-          <ul className='divide-y'>
+          <ul className='flex min-w-0 flex-col gap-2'>
             {(vendorRoutes.length ? vendorRoutes : routes).map((route) => (
               <DeclaredRouteRow
                 key={`${route.method} ${route.path}`}
@@ -297,7 +300,7 @@ export function PluginEndpoints(props: {
                 />
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <ul className='divide-y'>
+                <ul className='flex min-w-0 flex-col gap-2'>
                   {legacyRoutes.map((route) => (
                     <DeclaredRouteRow
                       key={`${route.method} ${route.path}`}

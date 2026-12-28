@@ -228,7 +228,7 @@ function PricingRuleCard(
           aria-label={t('Pricing tier {{name}}', { name })}
         />
       }
-      className='bg-background min-w-0 overflow-hidden rounded-xl border data-open:border-blue-300 dark:data-open:border-blue-800'
+      className='bg-muted rounded-tile data-open:bg-tone-blue min-w-0 overflow-hidden'
     >
       <div className='flex items-start gap-1 p-3'>
         <CollapsibleTrigger
@@ -300,7 +300,7 @@ function PricingRuleCard(
           </DataTableRowActionMenu>
         )}
       </div>
-      <CollapsibleContent keepMounted className='border-t p-3'>
+      <CollapsibleContent keepMounted className='p-3'>
         <div className='space-y-4'>
           {node.kind === 'branch' && (
             <div className='space-y-2'>
@@ -324,7 +324,7 @@ function PricingRuleCard(
               }
             />
           ) : (
-            <div className='space-y-3 border-l-2 pl-3'>
+            <div className='bg-secondary rounded-tile space-y-3 p-3'>
               <p className='text-sm font-medium'>
                 {t('When conditions match')}
               </p>

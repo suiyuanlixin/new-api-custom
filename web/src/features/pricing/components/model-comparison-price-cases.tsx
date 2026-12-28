@@ -31,7 +31,7 @@ export function ModelComparisonPriceCases(props: {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   return (
-    <div className='divide-y'>
+    <div className='flex min-w-0 flex-col gap-2'>
       {[
         ...new Map(
           props.cases.map((item) => [JSON.stringify(item), item])
@@ -54,7 +54,7 @@ export function ModelComparisonPriceCases(props: {
         return (
           <div
             key={key}
-            className='flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0'
+            className='bg-muted rounded-tile flex min-w-0 flex-col gap-1.5 p-3 wrap-anywhere only:bg-transparent only:p-0'
           >
             <span
               data-comparison-price

@@ -158,7 +158,7 @@ export function ChannelPriorityGuide(props: {
           </TabsContent>
         ))}
       </Tabs>
-      <p className='text-muted-foreground mt-3 border-t pt-3 text-xs leading-5'>
+      <p className='text-muted-foreground bg-muted rounded-tile mt-3 p-3 text-xs leading-5'>
         {t('Changes save on drop. You can undo the last move.')}
       </p>
     </Dialog>

@@ -61,15 +61,15 @@ export function PerformanceOverview() {
 
   if (!loading && !hasData) {
     return (
-      <div className='text-muted-foreground overflow-hidden rounded-lg border px-4 py-3 text-center text-xs'>
+      <div className='text-muted-foreground bg-card rounded-panel shadow-panel overflow-hidden px-4 py-3 text-center text-xs'>
         {t('No performance data available')}
       </div>
     )
   }
 
   return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
+    <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
+      <div className='flex flex-wrap items-center gap-3 p-3 md:p-4'>
         {/* Title */}
         <div className='flex items-center gap-1.5'>
           <IconBadge tone='success' size='xs'>
@@ -80,21 +80,21 @@ export function PerformanceOverview() {
           </span>
         </div>
 
-        {/* Separator */}
-        <div className='bg-border hidden h-4 w-px sm:block' />
-
         {/* 3 KPI inline metrics */}
         {loading ? (
-          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             {['success', 'latency', 'throughput'].map((key) => (
-              <div key={key} className='flex items-center gap-1.5'>
-                <Skeleton className='h-3 w-14' />
-                <Skeleton className='h-4 w-16' />
+              <div
+                key={key}
+                className='bg-muted rounded-tile flex items-center gap-1.5 px-3 py-2'
+              >
+                <Skeleton className='bg-secondary h-3 w-14' />
+                <Skeleton className='bg-secondary h-4 w-16' />
               </div>
             ))}
           </div>
         ) : (
-          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <InlineMetric
               icon={HeartPulse}
               label={t('Success rate')}
@@ -119,9 +119,6 @@ export function PerformanceOverview() {
           </div>
         )}
 
-        {/* Separator */}
-        <div className='bg-border hidden h-4 w-px lg:block' />
-
         {/* Top models inline badges */}
         {!loading && hasData && (
           <div className='flex flex-wrap items-center gap-1.5'>
@@ -145,7 +142,14 @@ function InlineMetric(props: {
   const Icon = props.icon
 
   return (
-    <div className='flex items-center gap-1.5'>
+    <div
+      className={cn(
+        'rounded-tile flex items-center gap-1.5 px-3 py-2',
+        props.tone === 'success' && 'bg-tone-green',
+        props.tone === 'warning' && 'bg-tone-orange',
+        props.tone === 'info' && 'bg-tone-blue'
+      )}
+    >
       <IconBadge tone={props.tone} size='xs'>
         <Icon />
       </IconBadge>
@@ -166,7 +170,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
   const model = props.model
 
   return (
-    <span className='bg-muted/50 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1'>
+    <span className='bg-muted rounded-tile inline-flex max-w-full min-w-0 items-center gap-1.5 px-3 py-2'>
       <span className='max-w-[10rem] truncate font-mono text-[11px]'>
         {model.model_name}
       </span>

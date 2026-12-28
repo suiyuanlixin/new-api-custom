@@ -16,12 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useState } from 'react'
+
 import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { getCookie } from '@/lib/cookies'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -33,7 +36,11 @@ type AuthenticatedLayoutProps = {
 }
 
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
-  const defaultOpen = getCookie('sidebar_state') !== 'false'
+  const narrow = useMediaQuery('(max-width: 1023px)')
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    const saved = getCookie('sidebar_state')
+    return saved === undefined ? undefined : saved !== 'false'
+  })
   const signedIn = useAuthStore((s) => !!s.auth.user)
   // Unmount pages on sign-out, otherwise their queries refetch and toast "Session expired!" / "invalid access token"
   if (!signedIn) return null
@@ -42,15 +49,16 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
     <LayoutProvider>
       <SearchProvider>
         <SidebarProvider
-          defaultOpen={defaultOpen}
-          className='bg-background min-h-svh flex-col [--app-header-height:4rem] [--console-page-height:calc(100svh-9.5rem)] [--sidebar-width:15rem] sm:[--console-page-height:calc(100svh-10rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
-          style={{ '--sidebar-width': '15rem' } as React.CSSProperties}
+          open={sidebarOpen ?? !narrow}
+          onOpenChange={setSidebarOpen}
+          className='bg-background min-h-svh flex-col [--console-page-height:calc(100svh-9.75rem)] sm:[--console-page-height:calc(100svh-10.25rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
+          style={{ '--sidebar-width': '16.5rem' } as React.CSSProperties}
         >
           <SkipToMain />
           <AppHeader />
           <div
             data-slot='console-workspace'
-            className='mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col justify-center gap-4 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:px-6 md:pt-24 xl:px-8'
+            className='mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col justify-center gap-3 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:gap-4 md:px-6 md:pt-24 xl:px-8'
           >
             <AppSidebar />
             <SidebarInset

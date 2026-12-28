@@ -582,7 +582,7 @@ function RuleGroupCard({
   }
 
   return (
-    <div className='bg-muted/30 space-y-3 rounded-md border p-3'>
+    <div className='bg-muted rounded-tile space-y-3 p-3'>
       <div className='flex items-center justify-between gap-2'>
         <Badge variant='outline'>
           {t('Rule group')} #{index + 1}
@@ -779,7 +779,7 @@ function CostEstimator({ effectiveExpr, fullExpr, currency }: EstimatorProps) {
   }
 
   return (
-    <div className='bg-muted/30 space-y-3 rounded-md border p-3'>
+    <div className='bg-muted rounded-tile space-y-3 p-3'>
       <div className='space-y-1'>
         <h4 className='text-sm font-medium'>{t('Token estimator')}</h4>
         <p className='text-muted-foreground text-xs'>
@@ -856,10 +856,8 @@ function CostEstimator({ effectiveExpr, fullExpr, currency }: EstimatorProps) {
       )}
       <div
         className={cn(
-          'rounded-md border p-3 text-sm',
-          result.error
-            ? 'border-destructive/50 bg-destructive/10 text-destructive'
-            : 'border-primary/50 bg-primary/10'
+          'rounded-tile p-3 text-sm',
+          result.error ? 'bg-tone-red text-destructive' : 'bg-tone-blue'
         )}
       >
         {result.error ? (
@@ -1012,7 +1010,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
         {t('LLM prompt helper')}
       </CollapsibleTrigger>
       <CollapsibleContent className='mt-2'>
-        <div className='bg-muted/30 rounded-md border p-3'>
+        <div className='bg-muted rounded-tile p-3'>
           <div className='mb-2 flex items-center justify-between'>
             <p className='text-muted-foreground text-xs'>
               {t(
@@ -1229,7 +1227,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
       </p>
       <PresetSection applyPreset={applyPreset} />
 
-      <div className='bg-muted/30 space-y-3 rounded-md border p-3'>
+      <div className='bg-muted rounded-tile space-y-3 p-3'>
         {editorMode === 'visual' && visualDocument && (
           <VisualBillingDocumentEditor
             document={visualDocument}
@@ -1250,7 +1248,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
         )}
 
         {editorMode === 'visual' && (
-          <div className='space-y-3 border-t pt-3'>
+          <div className='bg-secondary rounded-tile space-y-3 p-3'>
             <div className='space-y-1'>
               <h4 className='text-sm font-medium'>
                 {t('Request rule pricing')}

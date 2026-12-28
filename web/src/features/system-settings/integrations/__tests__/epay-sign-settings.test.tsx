@@ -114,6 +114,11 @@ afterEach(() => vi.restoreAllMocks())
 describe('Epay signature type', () => {
   it('shows only the MD5 secret by default and only the RSA keys after choosing RSA', async () => {
     const user = await openEpayTab()
+    expect(screen.getByRole('tablist')).toHaveClass(
+      'grid-cols-2',
+      '@3xl/content:grid-cols-6'
+    )
+    expect(screen.getByRole('tabpanel')).toHaveClass('bg-card', 'rounded-panel')
     expect(
       screen.getByRole('combobox', { name: 'Signature type' })
     ).toHaveTextContent('MD5')

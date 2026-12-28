@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 
 import { Main } from './main'
 import { PageFooterProvider } from './page-footer'
+import { SectionPageHeader } from './section-page-header'
 
 type SlotProps = { children?: ReactNode }
 
@@ -37,6 +38,11 @@ function SectionPageLayoutTitle(_props: SlotProps) {
   return null
 }
 SectionPageLayoutTitle.displayName = 'SectionPageLayout.Title'
+
+function SectionPageLayoutDescription(_props: SlotProps) {
+  return null
+}
+SectionPageLayoutDescription.displayName = 'SectionPageLayout.Description'
 
 function SectionPageLayoutActions(_props: SlotProps) {
   return null
@@ -55,7 +61,7 @@ SectionPageLayoutBreadcrumb.displayName = 'SectionPageLayout.Breadcrumb'
 
 export type SectionPageLayoutProps = {
   children: ReactNode
-  /** Fit table pages to the remaining viewport while keeping the title in flow. */
+  /** Constrain embedded editors only. Lists use document scrolling. */
   fixedContent?: boolean
   stackActionsOnMobile?: boolean
 }
@@ -112,6 +118,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
   }, [props.fixedContent])
 
   let title: ReactNode = null
+  let description: ReactNode = null
   let actions: ReactNode = null
   let content: ReactNode = null
   let breadcrumb: ReactNode = null
@@ -120,7 +127,9 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
     if (!isValidElement(node)) return
     const child = node as ReactElement<SlotProps>
     if (child.type === SectionPageLayoutTitle) title = child.props.children
-    else if (child.type === SectionPageLayoutActions) {
+    else if (child.type === SectionPageLayoutDescription) {
+      description = child.props.children
+    } else if (child.type === SectionPageLayoutActions) {
       actions = child.props.children
     } else if (child.type === SectionPageLayoutContent) {
       content = child.props.children
@@ -133,51 +142,50 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
     <PageFooterProvider container={footerContainer}>
       <Main
         ref={pageRef}
-        className={props.fixedContent ? 'flex-none' : undefined}
+        className={cn('gap-3 md:gap-4', props.fixedContent && 'flex-none')}
       >
-        <div className='shrink-0 px-0 pt-3 pb-2.5 sm:pt-5 sm:pb-3'>
-          {breadcrumb != null && (
-            <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
-          )}
-          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
-            <div
-              className={
-                props.stackActionsOnMobile
-                  ? 'min-w-0 flex-1 max-sm:basis-full'
-                  : 'min-w-0 flex-1'
-              }
-            >
-              <h2 className='truncate text-base font-bold tracking-tight sm:text-lg'>
-                {title}
-              </h2>
-            </div>
-            {actions != null && (
-              <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
-                {actions}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            'min-h-0 min-w-0 flex-1 px-0 pt-1 pb-3 sm:pt-1.5 sm:pb-4',
-            props.fixedContent && 'overflow-hidden'
-          )}
-        >
-          {content}
-        </div>
-
-        <div
-          ref={setFooterContainer}
-          className='bg-background shrink-0 border-t px-0 py-2.5 empty:hidden sm:py-3'
+        <SectionPageHeader
+          title={title}
+          description={description}
+          actions={actions}
+          breadcrumb={breadcrumb}
+          stackActionsOnMobile={props.stackActionsOnMobile}
         />
+        <div
+          data-slot={props.fixedContent ? 'table-panel' : undefined}
+          className={
+            props.fixedContent
+              ? 'bg-card rounded-panel shadow-panel flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 md:gap-4 md:p-4'
+              : 'contents'
+          }
+        >
+          <div
+            data-slot='section-content'
+            className={cn(
+              'min-h-0 min-w-0 px-0',
+              props.fixedContent && 'flex-1 overflow-hidden'
+            )}
+          >
+            {content}
+          </div>
+
+          <div
+            ref={setFooterContainer}
+            data-slot='page-footer'
+            className={cn(
+              'shrink-0 empty:hidden',
+              !props.fixedContent &&
+                'rounded-panel bg-card shadow-panel px-4 py-3 md:px-5 md:py-4'
+            )}
+          />
+        </div>
       </Main>
     </PageFooterProvider>
   )
 }
 
 SectionPageLayout.Title = SectionPageLayoutTitle
+SectionPageLayout.Description = SectionPageLayoutDescription
 SectionPageLayout.Actions = SectionPageLayoutActions
 SectionPageLayout.Content = SectionPageLayoutContent
 SectionPageLayout.Breadcrumb = SectionPageLayoutBreadcrumb

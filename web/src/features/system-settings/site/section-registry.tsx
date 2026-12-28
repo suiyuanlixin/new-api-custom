@@ -32,6 +32,7 @@ import { createSectionRegistry } from '../utils/section-registry'
 const SITE_SECTIONS = [
   {
     id: 'system-info',
+    grouped: true,
     titleKey: 'System Information',
     build: (settings: SiteSettings) => (
       <SystemInfoSection
@@ -63,6 +64,7 @@ const SITE_SECTIONS = [
   },
   {
     id: 'header-navigation',
+    grouped: true,
     titleKey: 'Header navigation',
     build: (settings: SiteSettings) => {
       const headerNavConfig = parseHeaderNavModules(settings.HeaderNavModules)
@@ -77,6 +79,7 @@ const SITE_SECTIONS = [
   },
   {
     id: 'sidebar-modules',
+    grouped: true,
     titleKey: 'Sidebar modules',
     build: (settings: SiteSettings) => {
       const sidebarConfig = parseSidebarModulesAdmin(

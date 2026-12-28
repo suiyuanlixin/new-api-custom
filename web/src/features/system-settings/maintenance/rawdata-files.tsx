@@ -160,7 +160,7 @@ export function RawdataFiles() {
     <div
       role='group'
       aria-labelledby={titleId}
-      className='flex min-w-0 flex-col gap-4'
+      className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'
     >
       <div>
         <h4 id={titleId} className='font-medium'>

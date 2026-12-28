@@ -871,12 +871,12 @@ export const ModelPricingEditorPanel = forwardRef<
   return (
     <div
       className={cn(
-        'bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border',
+        'bg-muted rounded-tile flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
         className
       )}
     >
       {!embedded && (
-        <div className='border-b p-4'>
+        <div className='p-4'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div className='min-w-0'>
               <h3 className='truncate text-base font-medium'>
@@ -982,7 +982,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     </TabsList>
 
                     {pricingMode !== 'tiered_expr' && (
-                      <Alert className='border-amber-500/40 bg-amber-500/10 p-4 text-amber-900 dark:text-amber-100'>
+                      <Alert className='bg-tone-orange text-warning p-4'>
                         <AlertTriangle aria-hidden='true' className='size-5' />
                         <AlertDescription className='space-y-3 text-sm text-inherit'>
                           <p className='font-medium'>
@@ -1075,7 +1075,7 @@ export const ModelPricingEditorPanel = forwardRef<
                         <Field
                           className={cn(
                             'min-w-0',
-                            embedded && 'rounded-lg border p-3'
+                            embedded && 'bg-secondary rounded-tile p-3'
                           )}
                         >
                           <FieldLabel htmlFor={promptPriceId}>
@@ -1186,9 +1186,9 @@ export const ModelPricingEditorPanel = forwardRef<
 
               <aside
                 aria-label={t('Preview')}
-                className='bg-muted/20 min-w-0 rounded-lg border @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
+                className='bg-secondary rounded-tile min-w-0 @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
               >
-                <div className='border-b px-3 py-2'>
+                <div className='px-3 py-2'>
                   <div className='text-sm font-medium'>
                     {!usesTaskPricing && pluginVariants?.length ? (
                       <>{t('Default price')} · </>
@@ -1196,7 +1196,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     {t('Preview')}
                   </div>
                 </div>
-                <div className='divide-y'>
+                <div className='flex flex-col gap-2 px-2 pb-2'>
                   {pricingMode === 'per-token' && !effectivePreview && (
                     <p
                       className='text-muted-foreground px-3 py-2 text-xs'
@@ -1209,7 +1209,10 @@ export const ModelPricingEditorPanel = forwardRef<
                   )}
                   {(pricingMode !== 'per-token' || effectivePreview) &&
                     previewRows.map((row) => (
-                      <div key={row.key} className='grid gap-1 px-3 py-2.5'>
+                      <div
+                        key={row.key}
+                        className='bg-muted rounded-row grid gap-1 px-3 py-2.5'
+                      >
                         <span className='text-muted-foreground text-xs'>
                           {row.label}
                         </span>
@@ -1230,7 +1233,7 @@ export const ModelPricingEditorPanel = forwardRef<
             </div>
           </div>
           {showActions && (
-            <div className='bg-background/95 supports-[backdrop-filter]:bg-background/80 shrink-0 border-t p-3 backdrop-blur'>
+            <div className='bg-secondary shrink-0 p-3'>
               <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
                 {onSave && (
                   <Button

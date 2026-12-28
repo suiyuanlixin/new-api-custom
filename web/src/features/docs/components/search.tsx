@@ -129,7 +129,7 @@ export function DocsSearch(props: {
           className={cn(
             !props.compact && searchFieldControlClassName,
             !props.compact &&
-              'text-muted-foreground/50 justify-start hover:text-muted-foreground/50 aria-expanded:bg-background dark:aria-expanded:bg-background'
+              'text-muted-foreground justify-start hover:text-foreground aria-expanded:bg-accent'
           )}
           aria-label={t('Search documentation')}
         >

@@ -33,7 +33,6 @@ export function useUserDisplay(user: AuthUser | null | undefined) {
       return {
         displayName: t('User'),
         secondaryText: '',
-        initials: 'U',
         roleLabel: '',
       }
     }
@@ -54,21 +53,12 @@ export function useUserDisplay(user: AuthUser | null | undefined) {
       return ''
     })()
 
-    // Generate initials from display name
-    const initials = displayName
-      .split(' ')
-      .map((n: string) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2)
-
     // Get role label
     const roleLabel = getRoleLabel(user.role)
 
     return {
       displayName,
       secondaryText,
-      initials,
       roleLabel,
     }
   }, [user, t])

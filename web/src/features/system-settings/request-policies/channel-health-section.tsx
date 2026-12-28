@@ -41,12 +41,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 import { parseHttpStatusCodeRules } from '@/lib/http-status-code-rules'
 
+import { SettingsCard } from '../components/settings-card'
 import {
   SettingsControlChildren,
   SettingsControlGroup,
@@ -292,7 +292,7 @@ export function ChannelHealthSection({
 
   return (
     <SettingsSection title={t('Channel health')}>
-      <div className='text-muted-foreground space-y-1 text-sm'>
+      <div className='bg-tone-blue rounded-tile text-muted-foreground space-y-1 p-4 text-sm'>
         <p>{t('Source: global settings. Changes take effect after saving.')}</p>
         <p>
           {form.watch('AutomaticDisableChannelEnabled')
@@ -313,16 +313,13 @@ export function ChannelHealthSection({
           )}
       </div>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={form.formState.isSubmitting}
           />
 
-          <div className='flex min-w-0 flex-col gap-4'>
-            <h4 className='text-sm font-medium'>
-              {t('Channel health checks')}
-            </h4>
+          <SettingsCard title={t('Channel health checks')}>
             <SettingsFormGrid>
               <SettingsControlGroup>
                 <FormField
@@ -484,12 +481,8 @@ export function ChannelHealthSection({
                 )}
               />
             </SettingsFormGrid>
-          </div>
-
-          <Separator />
-
-          <div className='flex min-w-0 flex-col gap-4'>
-            <h4 className='text-sm font-medium'>{t('Auto-disable rules')}</h4>
+          </SettingsCard>
+          <SettingsCard title={t('Auto-disable rules')}>
             <SettingsFormGrid>
               <FormField
                 control={form.control}
@@ -595,7 +588,7 @@ export function ChannelHealthSection({
                 )}
               />
             </SettingsFormGrid>
-          </div>
+          </SettingsCard>
         </SettingsForm>
       </Form>
     </SettingsSection>
