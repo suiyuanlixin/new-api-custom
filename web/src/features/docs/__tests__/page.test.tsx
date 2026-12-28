@@ -202,6 +202,12 @@ describe('documentation center', () => {
     expect(
       skeleton.querySelector('aside [data-slot=card]')?.parentElement
     ).toHaveClass('flex', 'flex-col', 'gap-4')
+    for (const body of skeleton.querySelectorAll(
+      'aside [data-slot=card-content]'
+    )) {
+      expect(body).toHaveClass('px-3')
+      expect(body.closest('[data-slot=card]')).toHaveClass('py-3')
+    }
     await act(async () => {
       finishLoading()
       await loaded
@@ -296,7 +302,12 @@ describe('documentation center', () => {
       })
       expect(search).toHaveClass('size-9')
       expect(search).not.toHaveClass('w-full', 'h-11')
-      expect(trigger).toHaveClass('size-9')
+      expect(trigger).toHaveClass('size-9', 'rounded-xl')
+      expect(trigger.closest('[data-slot=card]')).toHaveClass(
+        'rounded-2xl',
+        'py-2'
+      )
+      expect(trigger.closest('[data-slot=card-header]')).toHaveClass('px-2')
       expect(search.parentElement).toContainElement(trigger)
       expect(search.parentElement?.parentElement).toHaveClass(
         'flex-row',
@@ -314,7 +325,13 @@ describe('documentation center', () => {
       const dialog = await screen.findByRole('dialog', {
         name: 'Documentation navigation',
       })
-      expect(dialog).toHaveClass('overflow-y-auto')
+      expect(dialog).toHaveClass(
+        'overflow-y-auto',
+        'px-3',
+        'sm:px-3',
+        'pb-2',
+        'sm:pb-2'
+      )
       fireEvent.scroll(dialog, { target: { scrollTop: 180 } })
       expect(dialog).toBeVisible()
       const nav = screen.getByRole('navigation', {
@@ -581,7 +598,14 @@ describe('documentation center', () => {
       name: 'Documentation navigation',
     })
     expect(within(directory).getAllByRole('heading')[0]).toHaveClass('px-3')
-    expect(within(directory).getAllByRole('link')[0]).toHaveClass('px-3')
+    expect(directory.closest('[data-slot=card]')).toHaveClass(
+      'rounded-panel',
+      'py-3'
+    )
+    expect(directory.closest('[data-slot=card-content]')).toHaveClass('px-3')
+    for (const link of within(directory).getAllByRole('link')) {
+      expect(link).toHaveClass('px-3', 'lg:rounded-tile')
+    }
     expect(
       within(sidebar).getByRole('button', { name: 'Search documentation' })
     ).toBeVisible()
@@ -628,6 +652,9 @@ describe('documentation center', () => {
     const toc = await screen.findByRole('navigation', { name: 'On this page' })
     const link = within(toc).getByRole('link', { name: 'Common endpoints' })
     expect(link).toHaveAttribute('href', '/docs?page=management-api#endpoints')
+    expect(toc.closest('[data-slot=card]')).toHaveClass('rounded-panel', 'py-3')
+    expect(toc.closest('[data-slot=card-content]')).toHaveClass('px-3')
+    expect(link).toHaveClass('rounded-tile')
     expect(document.querySelector('#endpoints')).toHaveAccessibleName(
       'Common endpoints'
     )

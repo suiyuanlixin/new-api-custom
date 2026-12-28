@@ -127,7 +127,7 @@ export function DocsSearch(props: {
           variant='ghost'
           size={props.compact ? 'icon-lg' : undefined}
           className={cn(
-            !props.compact && searchFieldControlClassName,
+            props.compact ? 'rounded-xl' : searchFieldControlClassName,
             !props.compact &&
               'text-muted-foreground justify-start hover:text-foreground aria-expanded:bg-accent'
           )}

@@ -39,9 +39,9 @@ type MobileSectionNavigationProps = {
 /** Compact section controls shared by the mobile console and documentation. */
 export function MobileSectionNavigation(props: MobileSectionNavigationProps) {
   return (
-    <Card data-card-hover='false' className='shrink-0 gap-0 py-2'>
-      <CardHeader className='flex flex-row items-center justify-between gap-2 px-3'>
-        <h2 className='min-w-0 truncate px-2 text-base font-semibold'>
+    <Card data-card-hover='false' className='shrink-0 gap-0 rounded-2xl py-2'>
+      <CardHeader className='flex flex-row items-center justify-between gap-2 px-2'>
+        <h2 className='min-w-0 truncate px-3 text-base font-semibold'>
           {props.title}
         </h2>
         <div className='flex shrink-0 items-center gap-1'>
@@ -57,15 +57,15 @@ export function MobileSectionNavigation(props: MobileSectionNavigationProps) {
                 ref={props.triggerRef}
                 variant='ghost'
                 size='icon-lg'
+                className='rounded-xl'
                 aria-label={props.navigationLabel}
                 title={props.navigationLabel}
               >
                 <List className='size-4' aria-hidden='true' />
               </Button>
             }
-            contentClassName='max-h-[min(80svh,var(--dialog-available-height,calc(100dvh-2rem)))] sm:max-w-sm'
-            headerClassName='pr-8'
-            bodyClassName='px-0'
+            contentClassName='max-h-[min(80svh,var(--dialog-available-height,calc(100dvh-2rem)))] px-3 pb-2 sm:max-w-sm sm:px-3 sm:pb-2'
+            headerClassName='pr-8 pl-1'
           >
             {props.children}
           </Dialog>

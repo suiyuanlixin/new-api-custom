@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useParams, useRouter, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
   CalendarClock,
@@ -35,17 +35,10 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { StaticDataTable } from '@/components/data-table'
-import { sideDrawerContentClassName } from '@/components/drawer-layout'
 import { GroupBadge } from '@/components/group-badge'
 import { PublicLayout } from '@/components/layout'
+import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getPerfMetrics } from '@/features/performance-metrics/api'
@@ -605,7 +598,7 @@ function ModelHeader(props: { model: PricingModel }) {
   const description = model.description || model.vendor_description || null
 
   return (
-    <header className='min-w-0'>
+    <header className='w-full min-w-0 md:flex-1'>
       <div className='flex items-center gap-2.5'>
         {modelIcon}
         <h1 className='min-w-0 font-mono text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl'>
@@ -624,11 +617,15 @@ function ModelHeader(props: { model: PricingModel }) {
         {model.vendor_name && (
           <span className='text-muted-foreground'>{model.vendor_name}</span>
         )}
-        <span className='text-muted-foreground/30'>·</span>
+        {model.vendor_name && (
+          <span aria-hidden className='text-muted-foreground'>
+            ·
+          </span>
+        )}
         <ModelBillingModeBadge model={model} />
       </div>
       {description && (
-        <p className='text-muted-foreground mt-2 text-sm leading-relaxed'>
+        <p className='text-muted-foreground mt-2 text-sm leading-relaxed wrap-anywhere'>
           {description}
         </p>
       )}
@@ -1405,9 +1402,10 @@ function ProviderGroupPricingSection(
       {!props.hideTitle && <SectionTitle>{t('Pricing by Group')}</SectionTitle>}
       <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
       <StaticDataTable
-        className='rounded-control bg-card border-0'
-        tableClassName='text-sm'
-        headerRowClassName='hover:bg-transparent'
+        className='bg-transparent'
+        tableClassName='border-separate border-spacing-y-1.5 text-sm [&_thead]:bg-transparent [&_tbody]:bg-transparent [&_tr]:[clip-path:inset(0_round_calc(var(--radius)*0.75))] [&_td]:bg-inherit [&_th]:bg-inherit'
+        headerRowClassName='bg-secondary'
+        getRowClassName={() => 'bg-card'}
         data={availableGroups}
         getRowKey={(group) => group}
         columns={[
@@ -1484,6 +1482,7 @@ const TAB_META: Record<
 
 export interface ModelDetailsContentProps {
   model: PricingModel
+  onBack?: () => void
   groupRatio: Record<string, number>
   usableGroup: Record<string, { desc: string; ratio: number }>
   endpointMap: Record<string, { path?: string; method?: string }>
@@ -1516,17 +1515,27 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 
   return (
     <div className='@container/details space-y-3 md:space-y-4'>
-      <ModelHeader model={props.model} />
-
-      <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='bg-muted grid w-full grid-cols-2 gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-auto'>
+      <div className='bg-card rounded-hero shadow-panel flex min-w-0 flex-col items-start gap-3 p-4 md:flex-row-reverse md:justify-between md:gap-6 md:p-6'>
+        {props.onBack && (
+          <Button variant='outline' size='sm' onClick={props.onBack}>
+            <ArrowLeft aria-hidden className='size-3.5' />
+            {t('Back')}
+          </Button>
+        )}
+        <ModelHeader model={props.model} />
+      </div>
+      <Tabs
+        defaultValue='overview'
+        className='bg-card rounded-panel shadow-panel min-w-0 gap-3 p-2.5 md:gap-4 md:p-3'
+      >
+        <TabsList className='bg-muted rounded-tile grid w-full grid-cols-2 gap-1 p-1 group-data-horizontal/tabs:h-auto'>
           {TAB_VALUES.map((value) => {
             const Icon = TAB_META[value].icon
             return (
               <TabsTrigger
                 key={value}
                 value={value}
-                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-8 min-w-0 gap-1.5 px-3 text-xs sm:text-sm'
+                className='data-active:bg-accent data-active:text-accent-foreground md:rounded-control h-8 min-w-0 gap-1.5 rounded-md px-3 text-xs sm:text-sm'
               >
                 <Icon className='size-3.5' />
                 <span className='truncate'>{t(TAB_META[value].labelKey)}</span>
@@ -1535,7 +1544,10 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
           })}
         </TabsList>
 
-        <TabsContent value='overview' className='space-y-6 outline-none'>
+        <TabsContent
+          value='overview'
+          className='min-w-0 space-y-3 outline-none md:space-y-4'
+        >
           <OverviewSummaryGrid model={props.model} />
 
           <section className='bg-muted rounded-tile space-y-4 p-3 sm:space-y-5 sm:p-4'>
@@ -1575,7 +1587,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
           <ModelBackendDetailsSection model={props.model} />
         </TabsContent>
 
-        <TabsContent value='api' className='outline-none'>
+        <TabsContent value='api' className='min-w-0 outline-none'>
           <ModelDetailsApi
             model={props.model}
             endpointMap={props.endpointMap}
@@ -1587,43 +1599,14 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
 }
 
 // ----------------------------------------------------------------------------
-// Drawer & page wrappers
+// Full-page model details
 // ----------------------------------------------------------------------------
-
-export interface ModelDetailsDrawerProps extends ModelDetailsContentProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
-
-export function ModelDetailsDrawer(props: ModelDetailsDrawerProps) {
-  const { t } = useTranslation()
-  const { open, onOpenChange, ...contentProps } = props
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side='right'
-        className={sideDrawerContentClassName(
-          'sm:max-w-2xl lg:max-w-3xl xl:max-w-4xl 2xl:max-w-5xl'
-        )}
-      >
-        <SheetHeader className='sr-only'>
-          <SheetTitle>{props.model.model_name}</SheetTitle>
-          <SheetDescription>{t('Model details')}</SheetDescription>
-        </SheetHeader>
-        <div className='flex-1 overflow-y-auto px-4 pt-11 pb-5 sm:px-6 sm:pt-12 sm:pb-6'>
-          <ModelDetailsContent {...contentProps} />
-        </div>
-      </SheetContent>
-    </Sheet>
-  )
-}
 
 export function ModelDetails() {
   const { t } = useTranslation()
   const { modelId } = useParams({ from: '/pricing/$modelId/' })
   const search = useSearch({ from: '/pricing/$modelId/' })
-  const navigate = useNavigate()
+  const router = useRouter()
 
   const {
     models,
@@ -1645,13 +1628,17 @@ export function ModelDetails() {
   }, [models, modelId])
 
   const handleBack = () => {
-    navigate({ to: '/pricing', search })
+    if (router.history.canGoBack()) {
+      router.history.back()
+      return
+    }
+    void router.navigate({ to: '/pricing', search, replace: true })
   }
 
   if (isLoading) {
     return (
       <PublicLayout>
-        <div className='mx-auto max-w-5xl px-0'>
+        <div className='min-w-0 px-0'>
           <div className='rounded-business bg-card shadow-panel min-w-0 p-4 md:p-6'>
             <Skeleton className='mb-4 h-5 w-16' />
             <div className='space-y-2'>
@@ -1686,7 +1673,7 @@ export function ModelDetails() {
             {t("The model you're looking for doesn't exist.")}
           </p>
           <Button onClick={handleBack} variant='outline' size='sm'>
-            {t('Back to Models')}
+            {t('Back')}
           </Button>
         </div>
       </PublicLayout>
@@ -1695,36 +1682,25 @@ export function ModelDetails() {
 
   return (
     <PublicLayout>
-      <div className='mx-auto max-w-5xl px-0'>
-        <div className='rounded-business bg-card shadow-panel min-w-0 p-4 md:p-6'>
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={handleBack}
-            className='text-muted-foreground hover:text-foreground mb-4 h-auto gap-1 px-0 py-1 text-xs'
-          >
-            <ArrowLeft className='size-3.5' />
-            {t('Back')}
-          </Button>
-
-          <ModelDetailsContent
-            model={model}
-            groupRatio={groupRatio || {}}
-            usableGroup={usableGroup || {}}
-            autoGroups={autoGroups || []}
-            priceRate={priceRate ?? 1}
-            usdExchangeRate={usdExchangeRate ?? 1}
-            tokenUnit={tokenUnit}
-            showRechargePrice={search.rechargePrice ?? false}
-            endpointMap={
-              (endpointMap as Record<
-                string,
-                { path?: string; method?: string }
-              >) || {}
-            }
-          />
-        </div>
-      </div>
+      <PageTransition className='min-w-0 px-0'>
+        <ModelDetailsContent
+          onBack={handleBack}
+          model={model}
+          groupRatio={groupRatio || {}}
+          usableGroup={usableGroup || {}}
+          autoGroups={autoGroups || []}
+          priceRate={priceRate ?? 1}
+          usdExchangeRate={usdExchangeRate ?? 1}
+          tokenUnit={tokenUnit}
+          showRechargePrice={search.rechargePrice ?? false}
+          endpointMap={
+            (endpointMap as Record<
+              string,
+              { path?: string; method?: string }
+            >) || {}
+          }
+        />
+      </PageTransition>
     </PublicLayout>
   )
 }

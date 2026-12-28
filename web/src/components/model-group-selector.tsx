@@ -91,6 +91,9 @@ interface ModelSelectorProps extends Pick<
   renderOption?: (model: ModelOption) => React.ReactNode
   trigger?: React.ReactElement<React.ComponentProps<typeof Button>>
   popupClassName?: string
+  collisionAvoidance?: React.ComponentProps<
+    typeof PopoverContent
+  >['collisionAvoidance']
   optionLabelClassName?: string
   searchOnMobile?: boolean
   selectedModel: string
@@ -230,6 +233,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
     renderOption,
     trigger,
     popupClassName,
+    collisionAvoidance,
     optionLabelClassName,
     searchOnMobile = false,
     ...triggerProps
@@ -442,6 +446,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
           align='start'
           side='bottom'
           sideOffset={4}
+          collisionAvoidance={collisionAvoidance}
           collisionPadding={8}
         >
           {renderModelCommandContent()}

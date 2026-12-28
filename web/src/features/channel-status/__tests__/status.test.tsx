@@ -149,18 +149,35 @@ afterEach(() => {
   }
 })
 
-it('fits the summary and monitor columns to the space left by the console sidebar', async () => {
+it('groups all four counters in one panel and fits monitor columns to the page width', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: groups },
   })
   render(<ChannelStatus />, { wrapper: Wrapper })
   const total = await screen.findByText('Total monitors')
-  expect(total.closest('[data-slot=card]')).toHaveClass('bg-tone-blue')
-  expect(total.closest('.grid')).toHaveClass(
+  const summary = total.closest('.grid')
+  expect(summary).toHaveClass(
+    'bg-card',
+    'rounded-panel',
     'grid-cols-2',
     '@min-[59rem]/content:grid-cols-4',
-    'md:gap-4'
+    'gap-2',
+    'p-2.5',
+    'md:gap-3',
+    'md:p-3'
   )
+  for (const [title, tone] of [
+    ['Total monitors', 'bg-tone-blue'],
+    ['Operational', 'bg-tone-green'],
+    ['Down', 'bg-tone-red'],
+    ['Other statuses', 'bg-tone-orange'],
+  ]) {
+    const counter = within(summary as HTMLElement).getByText(title)
+    expect(counter.closest('[data-slot=card]')).toHaveClass(
+      'rounded-tile',
+      tone
+    )
+  }
   expect(screen.getByRole('list')).toHaveClass(
     'grid-cols-1',
     '@min-[40rem]/content:grid-cols-2',
@@ -470,7 +487,13 @@ it('displays Kuma status meanings and 24-hour ratios while preserving a reported
   expect(
     screen.getByRole('heading', { name: 'Ungrouped', level: 4 })
   ).toBeVisible()
-  expect(screen.getByText('Showing 5 of 5 monitors')).toBeVisible()
+  const count = screen.getByText('Showing 5 of 5 monitors')
+  expect(count).toBeVisible()
+  expect(count).toHaveAttribute('aria-live', 'polite')
+  expect(count.closest('[data-slot=page-footer]')).toHaveClass(
+    'bg-card',
+    'rounded-panel'
+  )
 })
 
 it('searches monitor names and both group labels, then resets combined status filters', async () => {

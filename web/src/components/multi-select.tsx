@@ -314,7 +314,7 @@ export function MultiSelect(props: MultiSelectProps) {
           {(values: string[]) => {
             if (props.renderSelectedSummary) {
               return (
-                <span className='bg-muted text-muted-foreground flex min-h-6 w-fit max-w-full items-center justify-center rounded-md px-1.5 font-mono text-xs font-medium whitespace-nowrap'>
+                <span className='bg-chip text-foreground flex min-h-6 w-fit max-w-full items-center justify-center rounded-md px-1.5 font-mono text-xs font-medium whitespace-nowrap'>
                   {props.renderSelectedSummary(values)}
                 </span>
               )
@@ -382,7 +382,7 @@ export function MultiSelect(props: MultiSelectProps) {
                     }}
                     onPointerDown={(event) => event.stopPropagation()}
                     title={t('Show All')}
-                    className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex min-h-6 w-fit max-w-full cursor-pointer items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                    className='bg-chip text-foreground hover:bg-primary hover:text-primary-foreground flex min-h-6 w-fit max-w-full cursor-pointer items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
                   >
                     {t('+{{count}} more', { count: hiddenCount })}
                   </button>
@@ -399,7 +399,7 @@ export function MultiSelect(props: MultiSelectProps) {
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       title={t('Collapse')}
-                      className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex min-h-6 w-fit max-w-full cursor-pointer items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                      className='bg-chip text-foreground hover:bg-primary hover:text-primary-foreground flex min-h-6 w-fit max-w-full cursor-pointer items-center justify-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
                     >
                       {t('Collapse')}
                     </button>

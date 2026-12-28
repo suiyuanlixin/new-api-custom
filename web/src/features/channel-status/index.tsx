@@ -203,11 +203,14 @@ export function ChannelStatus() {
                 />
               ) : (
                 <>
-                  <div className='grid grid-cols-2 gap-3 md:gap-4 @min-[59rem]/content:grid-cols-4'>
+                  <div className='bg-card rounded-panel shadow-panel grid grid-cols-2 gap-2 p-2.5 md:gap-3 md:p-3 @min-[59rem]/content:grid-cols-4'>
                     {summary.map(({ tile, ...item }) => (
                       <Card
                         key={item.title}
-                        className={cn('min-w-0 max-md:py-3', tile)}
+                        className={cn(
+                          'rounded-tile min-w-0 shadow-none max-md:py-3',
+                          tile
+                        )}
                       >
                         <CardContent className='h-full max-md:px-3'>
                           <StatCard

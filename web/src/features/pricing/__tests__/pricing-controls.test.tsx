@@ -24,13 +24,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -55,6 +49,7 @@ const queryClients: QueryClient[] = []
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   queryClients.splice(0).forEach((client) => client.clear())
 })
 
@@ -92,8 +87,33 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it.each(['compare', 'Compare', '~compare'])(
+    'opens the model named %s without taking over the comparison link',
+    async (modelId) => {
+      const root = createRootRoute()
+      const comparison = createRoute({
+        getParentRoute: () => root,
+        path: '/pricing/compare',
+      })
+      const details = createRoute({
+        getParentRoute: () => root,
+        path: '/pricing/$modelId',
+        params: ModelDetailsRoute.options.params,
+      })
+      const router = createRouter({
+        routeTree: root.addChildren([comparison, details]),
+        history: createMemoryHistory({ initialEntries: ['/pricing/compare'] }),
+      })
+      await router.load()
+      expect(router.state.matches.at(-1)?.routeId).toBe(comparison.id)
+      await router.navigate({ to: '/pricing/$modelId', params: { modelId } })
+      expect(router.state.matches.at(-1)?.routeId).toBe(details.id)
+      expect(router.state.matches.at(-1)?.params).toMatchObject({ modelId })
+    }
+  )
+
   it.each(['card', 'table'] as const)(
-    'opens the original side drawer from the %s view without leaving the catalog',
+    'opens a full model page from the %s view and restores the catalog filters on return',
     async (view) => {
       vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
       const client = new QueryClient({
@@ -159,36 +179,44 @@ describe('pricing controls', () => {
       await user.type(await screen.findByRole('textbox'), 'provider/')
       await user.click(screen.getByRole('button', { name: '/1K' }))
       await user.click(screen.getByRole('button', { name: 'Recharge' }))
-      const catalogHref = router.state.location.href
       if (view === 'card') {
         await user.click(screen.getByRole('button', { name: 'Details' }))
       } else {
         await user.click(within(screen.getByRole('table')).getByText(modelName))
       }
 
-      const dialog = await screen.findByRole('dialog', { name: modelName })
-      expect(dialog).toHaveAttribute('data-side', 'right')
-      expect(dialog).toHaveClass(
-        'sm:max-w-2xl',
-        'lg:max-w-3xl',
-        'xl:max-w-4xl',
-        '2xl:max-w-5xl'
-      )
-      expect(
-        within(dialog).getByRole('heading', { level: 1, name: modelName })
-      ).toBeVisible()
-      expect(within(dialog).getAllByRole('tab')).toHaveLength(2)
-      expect(
-        within(dialog).queryByRole('tab', { name: 'Performance' })
-      ).not.toBeInTheDocument()
-      expect(within(dialog).getByText('TPS')).toBeVisible()
-      expect(router.state.location.href).toBe(catalogHref)
-      await user.click(within(dialog).getByRole('button', { name: 'Close' }))
-      await waitFor(() => {
-        expect(
-          screen.queryByRole('dialog', { name: modelName })
-        ).not.toBeInTheDocument()
+      const heading = await screen.findByRole('heading', {
+        level: 1,
+        name: modelName,
       })
+      const main = screen.getByRole('main')
+      expect(main).toContainElement(heading)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(
+        '/pricing/provider%2Fexample-model'
+      )
+      expect(router.state.location.search).toMatchObject({
+        search: 'provider/',
+        view,
+        group: 'default',
+        tokenUnit: 'K',
+        rechargePrice: true,
+      })
+      expect(within(main).getAllByRole('tab')).toHaveLength(2)
+      expect(
+        within(main).getByRole('tablist').closest('[data-slot=tabs]')
+      ).toHaveClass('rounded-panel', 'p-2.5', 'md:p-3')
+      expect(within(main).getByRole('table')).toHaveClass(
+        'border-separate',
+        '[&_tbody]:bg-transparent',
+        '[&_thead]:bg-transparent'
+      )
+      expect(within(main).getByText('TPS')).toBeVisible()
+      if (view === 'card') {
+        await user.click(within(main).getByRole('button', { name: 'Back' }))
+      } else {
+        await act(async () => router.history.back())
+      }
       expect(
         await screen.findByRole('heading', { name: 'Model Square' })
       ).toBeVisible()

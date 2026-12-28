@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { CommandMenu } from '@/components/command-menu'
@@ -28,8 +29,10 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { getCookie } from '@/lib/cookies'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { normalizeHref } from '../lib/url-utils'
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { PublicLayout } from './public-layout'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -42,8 +45,30 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
     return saved === undefined ? undefined : saved !== 'false'
   })
   const signedIn = useAuthStore((s) => !!s.auth.user)
+  const isChannelStatus = useRouterState({
+    select: (state) =>
+      normalizeHref(state.matches.at(-1)?.pathname ?? '') === '/channel-status',
+  })
   // Unmount pages on sign-out, otherwise their queries refetch and toast "Session expired!" / "invalid access token"
   if (!signedIn) return null
+
+  // Channel status uses the top navigation but keeps the console session guard.
+  if (isChannelStatus) {
+    return (
+      <>
+        <SkipToMain />
+        <PublicLayout showMainContainer={false}>
+          <div
+            id='content'
+            tabIndex={-1}
+            className='@container/content mx-auto w-full max-w-7xl px-4 pt-20 pb-8 outline-none sm:pb-10 md:px-6 md:pt-24 xl:px-8'
+          >
+            {props.children ?? <AnimatedOutlet />}
+          </div>
+        </PublicLayout>
+      </>
+    )
+  }
 
   return (
     <LayoutProvider>

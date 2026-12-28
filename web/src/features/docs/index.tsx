@@ -109,8 +109,8 @@ export function DocsContent() {
                 <DocsSearch pages={pages} />
               </CardHeader>
             </Card>
-            <Card data-card-hover='false' className='gap-0 py-2'>
-              <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-2'>
+            <Card data-card-hover='false' className='gap-0 py-3'>
+              <CardContent className='max-h-[calc(100svh-17rem)] overflow-y-auto px-3'>
                 <DocsNavigation pages={pages} currentPage={page} />
               </CardContent>
             </Card>

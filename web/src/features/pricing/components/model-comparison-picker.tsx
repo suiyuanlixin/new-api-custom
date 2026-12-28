@@ -94,7 +94,12 @@ export function ModelComparisonPicker(props: {
         models={modelOptions}
         selectedModel={props.model?.model_name ?? ''}
         onModelChange={props.onModelChange}
-        popupClassName='w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] rounded-business sm:w-[var(--anchor-width)]'
+        collisionAvoidance={{
+          side: 'flip',
+          align: 'shift',
+          fallbackAxisSide: 'none',
+        }}
+        popupClassName='w-[var(--anchor-width)] max-w-(--available-width) overflow-hidden rounded-business sm:w-[var(--anchor-width)] [&_[data-slot=command]]:min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0'
         disabled={models.length === 0}
         aria-invalid={props.unavailable || undefined}
         aria-describedby={props.unavailable ? `${props.id}-error` : undefined}

@@ -547,9 +547,11 @@ it.each([
       'aria-selected',
       'true'
     )
-    expect(
-      screen.getByRole('complementary', { name: 'Preview' })
-    ).toHaveTextContent('Default price · Preview')
+    const preview = screen.getByRole('complementary', { name: 'Preview' })
+    expect(preview).toHaveTextContent('Default price · Preview')
+    if (_kind !== 'token') {
+      expect(preview.querySelector('.rounded-inset')).toHaveClass('bg-muted')
+    }
     expect(screen.getByRole('textbox', { name: field })).toHaveValue(value)
     const user = userEvent.setup()
     await user.click(screen.getByRole('tab', { name: 'Alpha' }))

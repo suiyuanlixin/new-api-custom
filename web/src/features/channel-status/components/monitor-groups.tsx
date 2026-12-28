@@ -20,6 +20,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
+import { PageFooterPortal } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import type { UptimeGroupResult } from '@/features/dashboard/types'
 import type { PricingModel, PricingVendor } from '@/features/pricing/types'
@@ -190,12 +191,17 @@ export function MonitorGroups(props: {
             </p>
           </section>
         ))}
-      <p className='text-muted-foreground text-xs' aria-live='polite'>
-        {t('Showing {{visible}} of {{total}} monitors', {
-          visible: formatNumber(visible, locale),
-          total: formatNumber(total, locale),
-        })}
-      </p>
+      <PageFooterPortal>
+        <p
+          className='text-muted-foreground text-xs tabular-nums'
+          aria-live='polite'
+        >
+          {t('Showing {{visible}} of {{total}} monitors', {
+            visible: formatNumber(visible, locale),
+            total: formatNumber(total, locale),
+          })}
+        </p>
+      </PageFooterPortal>
     </div>
   )
 }

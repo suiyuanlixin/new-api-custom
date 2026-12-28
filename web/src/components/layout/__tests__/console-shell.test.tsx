@@ -47,6 +47,7 @@ import {
 
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
+import { ChannelStatus } from '@/features/channel-status'
 import { SettingsPage } from '@/features/system-settings/components/settings-page'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
@@ -171,6 +172,8 @@ async function renderConsole(
     data: withNotifications ? 'A platform notice is available.' : '',
   })
   client.setQueryData(['system-options'], { success: true, data: [] })
+  client.setQueryData(['uptime-status'], [])
+  client.setQueryData(['pricing'], { success: true, data: [], vendors: [] })
   clients.push(client)
   const root = createRootRoute({
     component: publicPage
@@ -215,8 +218,13 @@ async function renderConsole(
       />
     ),
   })
+  const channelStatus = createRoute({
+    getParentRoute: () => root,
+    path: '/channel-status',
+    component: ChannelStatus,
+  })
   const router = createRouter({
-    routeTree: root.addChildren([keys, profile, settings]),
+    routeTree: root.addChildren([keys, profile, settings, channelStatus]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   await router.load()
@@ -229,19 +237,77 @@ async function renderConsole(
       </DirectionProvider>
     </QueryClientProvider>
   )
-  await screen.findByText(
-    initialPath === '/system-settings'
-      ? 'Settings content'
-      : 'Key management content'
-  )
+  if (initialPath === '/channel-status') {
+    await screen.findByRole('heading', { name: 'Channel status' })
+  } else {
+    await screen.findByText(
+      initialPath === '/system-settings'
+        ? 'Settings content'
+        : 'Key management content'
+    )
+  }
   return router
 }
+
+it('opens a channel status deep link in the centered header layout and restores the console on return', async () => {
+  const router = await renderConsole(false, false, '/channel-status')
+  const header = screen.getByRole('banner')
+  expect(header.firstElementChild).toHaveClass('max-w-7xl')
+  expect(
+    within(header).getByRole('link', { name: 'Channel status' })
+  ).toHaveClass('bg-accent')
+  expect(within(header).getByRole('link', { name: 'Console' })).not.toHaveClass(
+    'bg-accent'
+  )
+  expect(screen.getByRole('main').closest('#content')).toHaveClass(
+    'mx-auto',
+    'max-w-7xl',
+    '@container/content',
+    'px-4',
+    'pt-20',
+    'md:pt-24'
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Search console' })
+  ).not.toBeInTheDocument()
+  await act(() => router.navigate({ to: '/keys' }))
+  expect(
+    await screen.findByRole('button', { name: 'Search console' })
+  ).toBeVisible()
+})
+
+it('opens channel status from the mobile header without leaving a sidebar or menu open', async () => {
+  mockMobileViewport(390)
+  await renderConsole()
+  const user = userEvent.setup()
+  await user.click(
+    screen.getByRole('button', { name: 'Toggle navigation menu' })
+  )
+  const menu = screen.getByRole('dialog', { name: 'Navigation links' })
+  const link = within(menu).getByRole('link', { name: 'Channel status' })
+  expect(link).toHaveAttribute('href', '/channel-status')
+  await user.click(link)
+  expect(
+    await screen.findByRole('heading', { name: 'Channel status' })
+  ).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Toggle sidebar' })
+  ).not.toBeInTheDocument()
+})
 
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {
   await renderConsole()
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
   const search = screen.getByRole('button', { name: 'Search console' })
   expect(search.closest('[data-slot=card-header]')).toHaveClass('px-3')
+  expect(search.closest('[data-slot=card]')).toHaveClass(
+    'rounded-panel',
+    'py-3'
+  )
+  expect(document.querySelector('[data-sidebar=menu-button]')).toHaveClass(
+    'md:rounded-tile'
+  )
   expect(search.closest('[data-slot=card]')).toContainElement(
     screen.getByRole('heading', { name: 'Console' })
   )
@@ -668,6 +734,16 @@ it.each(['/keys', '/system-settings'])(
       .click(screen.getByRole('button', { name: 'Toggle sidebar' }))
     const sidebar = document.querySelector('[data-slot=sidebar]')
     expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    expect(sidebar?.querySelector('[data-slot=card]')).toHaveClass(
+      'group-data-[collapsible=icon]:rounded-shell',
+      'group-data-[collapsible=icon]:py-2.5'
+    )
+    expect(screen.getByRole('button', { name: 'Search console' })).toHaveClass(
+      'rounded-tile'
+    )
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toHaveClass(
+      'rounded-tile'
+    )
     // Leave 10px on each side of the compact 44px target.
     const menuContainers = sidebar?.querySelectorAll(
       '[data-sidebar=group], [data-sidebar=header]'
@@ -747,7 +823,8 @@ it.each([390, 720])(
       .closest('[data-slot=card]')
     const search = screen.getByRole('button', { name: 'Search console' })
     expect(card).toContainElement(search)
-    expect(card).toHaveClass('py-2')
+    expect(card).toHaveClass('rounded-2xl', 'py-2')
+    expect(search.closest('[data-slot=card-header]')).toHaveClass('px-2')
     expect(search).toHaveClass('size-9')
     expect(search).not.toHaveClass('w-full', 'h-11')
     const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
@@ -827,11 +904,21 @@ it.each([390, 720])(
     await user.keyboard('{Enter}')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const directory = await screen.findByRole('dialog', { name: 'Sidebar' })
-    expect(directory).toHaveClass('overflow-y-auto')
+    expect(directory).toHaveClass(
+      'overflow-y-auto',
+      'px-3',
+      'sm:px-3',
+      'pb-2',
+      'sm:pb-2'
+    )
     expect(directory).toHaveTextContent('API Keys')
     const navigation = screen.getByRole('navigation', { name: 'Console' })
     expect(navigation).toBeVisible()
     expect(directory).toContainElement(navigation)
+    expect(navigation.querySelector('[data-sidebar=group]')).toHaveClass('px-0')
+    expect(navigation.querySelector('[data-sidebar=menu-button]')).toHaveClass(
+      'rounded-control'
+    )
     expect(
       toggle.closest('[data-slot=console-workspace]')
     ).not.toContainElement(navigation)

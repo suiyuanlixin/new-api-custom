@@ -24,6 +24,8 @@ import { getModuleAccessForGuard } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
 
 const pricingSearchSchema = z.object({
+  page: z.number().int().positive().optional().catch(undefined),
+  pageSize: z.number().int().positive().max(100).optional().catch(undefined),
   search: z.string().optional(),
   sort: z.string().optional(),
   vendor: z.string().optional(),

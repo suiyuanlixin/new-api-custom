@@ -129,6 +129,12 @@ function renderPanel(
   }
 }
 
+test('distinguishes the request modes from the side panel background', () => {
+  const { panel } = renderPanel(result({}))
+  expect(panel).toHaveClass('bg-muted')
+  expect(within(panel).getByRole('tablist')).toHaveClass('bg-field')
+})
+
 test('running the sample sends the settings being edited and marks the replaced words', async () => {
   const redacted =
     'Would this photo work as a phone wallpaper? Email the answer to [EMAIL], or call [PHONE] if anything is unclear.'

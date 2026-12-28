@@ -34,20 +34,23 @@ export function DocsLoadingSkeleton() {
       >
         <aside aria-hidden='true' className='min-w-0'>
           <div className='flex flex-col gap-4 lg:sticky lg:top-24'>
-            <Card data-card-hover='false' className='gap-0 py-2 lg:py-3'>
-              <CardHeader className='flex flex-row items-center justify-between gap-2 px-3 lg:grid lg:gap-3'>
-                <div className='px-2'>
+            <Card
+              data-card-hover='false'
+              className='lg:rounded-panel gap-0 rounded-2xl py-2 lg:py-3'
+            >
+              <CardHeader className='flex flex-row items-center justify-between gap-2 px-2 lg:grid lg:gap-3 lg:px-3'>
+                <div className='px-3 lg:px-2'>
                   <Skeleton className='h-7 w-14' />
                 </div>
                 <div className='flex shrink-0 items-center gap-1 lg:hidden'>
-                  <Skeleton className='size-9 rounded-lg' />
-                  <Skeleton className='size-9 rounded-lg' />
+                  <Skeleton className='size-9 rounded-xl' />
+                  <Skeleton className='size-9 rounded-xl' />
                 </div>
                 <Skeleton className='hidden h-11 w-full rounded-xl lg:block' />
               </CardHeader>
             </Card>
-            <Card data-card-hover='false' className='hidden gap-0 py-2 lg:flex'>
-              <CardContent className='max-h-[calc(100svh-17rem)] overflow-hidden px-2'>
+            <Card data-card-hover='false' className='hidden gap-0 py-3 lg:flex'>
+              <CardContent className='max-h-[calc(100svh-17rem)] overflow-hidden px-3'>
                 <div className='hidden space-y-3 lg:block'>
                   {[
                     { id: 'getting-started', count: 2 },
@@ -96,8 +99,8 @@ export function DocsLoadingSkeleton() {
           </div>
         </div>
         <aside aria-hidden='true' className='hidden xl:block'>
-          <Card data-card-hover='false' className='sticky top-24 gap-0 py-2'>
-            <CardContent className='space-y-1 px-2'>
+          <Card data-card-hover='false' className='sticky top-24 gap-0 py-3'>
+            <CardContent className='space-y-1 px-3'>
               {Array.from({ length: 5 }, (_, item) => (
                 <div key={item} className='px-3 py-1.5'>
                   <Skeleton className='h-6 w-full' />

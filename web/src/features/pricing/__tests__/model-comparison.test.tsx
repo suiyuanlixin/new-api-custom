@@ -39,6 +39,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/context/theme-provider'
 import { api } from '@/lib/api'
 import { Route as PricingRoute } from '@/routes/pricing'
+import { Route as DetailsRoute } from '@/routes/pricing/$modelId'
 import { Route as CompareRoute } from '@/routes/pricing/compare'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -50,6 +51,7 @@ import { ModelCard } from '../components/model-card'
 import { ModelComparison } from '../components/model-comparison'
 import { ModelComparisonEstimator } from '../components/model-comparison-estimator'
 import { ModelComparisonTable } from '../components/model-comparison-table'
+import { ModelDetails } from '../components/model-details'
 import {
   estimateComparisonCost,
   getComparisonPrices,
@@ -92,6 +94,10 @@ async function renderComparison(
   clients.push(client)
   client.setQueryData(['status'], { price: 0.5, usd_exchange_rate: 1 })
   client.setQueryData(['notice'], { success: true, data: '' })
+  client.setQueryData(['perf-metrics', 'model-a'], {
+    success: true,
+    data: { groups: [] },
+  })
   if (models) {
     client.setQueryData(['pricing'], {
       success: true,
@@ -119,8 +125,14 @@ async function renderComparison(
     validateSearch: CompareRoute.options.validateSearch,
     component: ModelComparison,
   })
+  const details = createRoute({
+    getParentRoute: () => root,
+    path: '/pricing/$modelId/',
+    validateSearch: DetailsRoute.options.validateSearch,
+    component: ModelDetails,
+  })
   const router = createRouter({
-    routeTree: root.addChildren([pricing, comparison]),
+    routeTree: root.addChildren([pricing, comparison, details]),
     history: createMemoryHistory({ initialEntries: [entry] }),
   })
   await router.load()
@@ -146,6 +158,7 @@ afterEach(() => {
   void i18next.changeLanguage('en')
   clients.splice(0).forEach((client) => client.clear())
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   if (pointerCaptureDescriptor) {
     Object.defineProperty(
@@ -171,6 +184,208 @@ const zeroExtras: ExtraTokenValues = {
 }
 
 describe('model comparison', () => {
+  it('keeps the model dropdown aligned to the trigger when neither vertical side fits the entire list', async () => {
+    await renderComparison('/pricing/compare')
+    const trigger = await screen.findByRole('combobox', { name: 'First model' })
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(32, 260, 480, 150)
+    )
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
+      1200
+    )
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+      760
+    )
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(480)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(460)
+    await userEvent.setup().click(trigger)
+    const popup = screen
+      .getByRole('option', { name: 'model-a' })
+      .closest('[data-slot=popover-content]')
+    await waitFor(() =>
+      expect(
+        popup?.parentElement?.style.getPropertyValue('--anchor-width')
+      ).toBe('480px')
+    )
+    expect(popup).toHaveAttribute('data-side', 'bottom')
+    expect(popup).toHaveAttribute('data-align', 'start')
+    expect(popup).toHaveClass(
+      'w-[var(--anchor-width)]',
+      'max-h-(--available-height)'
+    )
+  })
+
+  it.each([
+    ['card', 'browser'],
+    ['table', 'browser'],
+    ['card', 'button'],
+    ['table', 'button'],
+  ] as const)(
+    'restores %s filters and pagination after comparison via %s back',
+    async (view, action) => {
+      const user = userEvent.setup()
+      const count = view === 'table' ? 11 : 21
+      const entries = Array.from({ length: count }, (_, i) =>
+        model({
+          id: i + 1,
+          model_name: i === count - 1 ? 'test-last' : `test-entry-${i}`,
+        })
+      )
+      const router = await renderComparison(
+        `/pricing/?view=${view}&group=premium${view === 'table' ? '&pageSize=10' : ''}`,
+        entries
+      )
+      await user.type(await screen.findByRole('textbox'), 'test')
+      await user.click(screen.getByRole('button', { name: /next page/i }))
+      if (view === 'table') {
+        const link = screen.getByRole('link', { name: 'Model comparison' })
+        const href = new URL((link as HTMLAnchorElement).href)
+        expect(href.searchParams.get('page')).toBe('2')
+        expect(href.searchParams.get('pageSize')).toBe('10')
+        expect(href.searchParams.get('search')).toBe('test')
+        await user.click(link)
+      } else {
+        await user.click(screen.getByRole('button', { name: 'Compare model' }))
+      }
+      await screen.findByRole('heading', { name: 'Model comparison' })
+      if (action === 'browser') {
+        await act(async () => router.history.back())
+      } else {
+        await user.click(
+          screen.getByRole('link', { name: 'Back to Model Square' })
+        )
+      }
+      await screen.findByRole('heading', { name: 'Model Square' })
+      expect(screen.getByRole('textbox')).toHaveValue('test')
+      expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled()
+      expect(screen.getByText('test-last')).toBeVisible()
+      expect(router.state.location.search).toMatchObject({
+        page: 2,
+        view,
+        group: 'premium',
+      })
+    }
+  )
+
+  it('leaves modified clicks on the comparison link to the browser', async () => {
+    const router = await renderComparison('/pricing/?search=model&view=table')
+    const link = await screen.findByRole('link', { name: 'Model comparison' })
+    let handled = false
+    // Observe the event after React, then prevent jsdom from opening a new tab.
+    document.addEventListener(
+      'click',
+      (event) => {
+        handled = event.defaultPrevented
+        event.preventDefault()
+      },
+      { once: true }
+    )
+    fireEvent.click(link, { ctrlKey: true })
+    expect(handled).toBe(false)
+    expect(router.state.location.pathname).toMatch(/^\/pricing\/?$/)
+  })
+
+  it('shows the last available table page for a stale deep link and after the catalog shrinks', async () => {
+    const entries = Array.from({ length: 41 }, (_, i) =>
+      model({ id: i + 1, model_name: `model-${String(i).padStart(2, '0')}` })
+    )
+    await renderComparison('/pricing?view=table&page=999', entries)
+    const table = await screen.findByRole('table')
+    expect(await within(table).findByText('model-40')).toBeVisible()
+    const client = clients[0]
+    await act(async () => {
+      client.setQueryData(['pricing'], {
+        ...client.getQueryData<object>(['pricing']),
+        data: entries.slice(0, 21),
+      })
+    })
+    expect(await within(table).findByText('model-20')).toBeVisible()
+    expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled()
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /previous page/i }))
+    expect(within(table).getByText('model-00')).toBeVisible()
+  })
+
+  it.each(['card', 'table'])(
+    'restores the current %s page when returning from model details',
+    async (view) => {
+      const user = userEvent.setup()
+      const entries = Array.from({ length: 21 }, (_, i) =>
+        model({ id: i + 1, model_name: i === 20 ? 'model-a' : `example-${i}` })
+      )
+      await renderComparison(`/pricing/?view=${view}`, entries)
+      await user.click(
+        await screen.findByRole('button', { name: /next page/i })
+      )
+      if (view === 'card') {
+        await user.click(screen.getByRole('button', { name: 'Details' }))
+      } else {
+        await user.click(within(screen.getByRole('table')).getByText('model-a'))
+      }
+      await user.click(await screen.findByRole('button', { name: 'Back' }))
+      await screen.findByRole('heading', { name: 'Model Square' })
+      expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled()
+      expect(screen.getByText('model-a')).toBeVisible()
+    }
+  )
+
+  it('returns from a direct model link to the catalog with the linked filters', async () => {
+    const user = userEvent.setup()
+    const router = await renderComparison(
+      '/pricing/model-a?search=model&view=table&group=premium&tokenUnit=K'
+    )
+    const heading = await screen.findByRole('heading', {
+      name: 'model-a',
+      level: 1,
+    })
+    expect(heading.closest('.rounded-hero')).toHaveClass(
+      'bg-card',
+      'shadow-panel'
+    )
+    expect(screen.getByRole('tablist').closest('.rounded-panel')).toHaveClass(
+      'bg-card'
+    )
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Model Square' })
+    ).toBeVisible()
+    expect(screen.getByRole('textbox')).toHaveValue('model')
+    expect(screen.getByRole('table')).toBeVisible()
+    expect(router.state.location.search).toMatchObject({
+      group: 'premium',
+      tokenUnit: 'K',
+    })
+  })
+
+  it('returns from full model details to both comparison selections and their groups', async () => {
+    const user = userEvent.setup()
+    const router = await renderComparison(
+      '/pricing/compare?first=model-a&second=model-b&firstGroup=premium&secondGroup=default&tokenUnit=K'
+    )
+    await user.click(
+      await screen.findByRole('link', { name: 'Details: model-a' })
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'model-a', level: 1 })
+    ).toBeVisible()
+    expect(router.state.location.search).toMatchObject({
+      group: 'premium',
+      tokenUnit: 'K',
+    })
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Model comparison' })
+    ).toBeVisible()
+    expect(router.state.location.search).toMatchObject({
+      first: 'model-a',
+      second: 'model-b',
+      firstGroup: 'premium',
+      secondGroup: 'default',
+      tokenUnit: 'K',
+    })
+  })
+
   it('uses borderless headers and matching responsive padding for all three sections', async () => {
     await renderComparison('/pricing/compare?first=model-a&second=model-b')
     for (const title of [

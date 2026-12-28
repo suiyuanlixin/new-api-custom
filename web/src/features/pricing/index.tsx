@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useNavigate } from '@tanstack/react-router'
 import { GitCompareArrows } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
@@ -32,33 +32,33 @@ import {
   PricingSidebar,
   PricingToolbar,
   ModelCardGrid,
-  ModelDetailsDrawer,
 } from './components'
 import { PricingHeader } from './components/pricing-header'
-import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
+import {
+  DEFAULT_PRICING_PAGE_SIZE,
+  EXCLUDED_GROUPS,
+  VIEW_MODES,
+} from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [selectedModelName, setSelectedModelName] = useState<string | null>(
-    null
-  )
-
   const {
     models,
     vendors,
     groupRatio,
     usableGroup,
-    endpointMap,
-    autoGroups,
     isLoading,
     priceRate,
     usdExchangeRate,
   } = usePricingData()
 
   const {
+    filterState,
+    pagination,
+    setPagination,
     searchInput,
     sortBy,
     vendorFilter,
@@ -87,18 +87,58 @@ export function Pricing() {
     clearSearch,
   } = useFilters(models || [])
 
-  const handleModelClick = useCallback((modelName: string) => {
-    setSelectedModelName(modelName)
-  }, [])
+  const catalogSearch = useMemo(() => {
+    const pageSize =
+      viewMode === VIEW_MODES.TABLE
+        ? pagination.pageSize
+        : DEFAULT_PRICING_PAGE_SIZE
+    const page = Math.min(
+      pagination.pageIndex + 1,
+      Math.ceil(filteredModels.length / pageSize)
+    )
+    return {
+      ...filterState,
+      page: page > 1 ? page : undefined,
+      pageSize:
+        pagination.pageSize === DEFAULT_PRICING_PAGE_SIZE
+          ? undefined
+          : pagination.pageSize,
+    }
+  }, [filterState, filteredModels.length, pagination, viewMode])
 
-  const selectedModel = useMemo(
+  // Keep local filters on the catalog history entry without navigating on every keystroke.
+  const saveCatalog = useCallback(
     () =>
-      selectedModelName
-        ? (models || []).find(
-            (model) => model.model_name === selectedModelName
-          ) || null
-        : null,
-    [models, selectedModelName]
+      navigate({
+        to: '/pricing',
+        search: catalogSearch,
+        replace: true,
+        resetScroll: false,
+      }),
+    [catalogSearch, navigate]
+  )
+
+  const handleModelClick = useCallback(
+    async (modelName: string) => {
+      await saveCatalog()
+      await navigate({
+        to: '/pricing/$modelId',
+        params: { modelId: modelName },
+        search: filterState,
+      })
+    },
+    [filterState, navigate, saveCatalog]
+  )
+
+  const handleCompare = useCallback(
+    async (first?: string) => {
+      await saveCatalog()
+      await navigate({
+        to: '/pricing/compare',
+        search: { ...catalogSearch, first },
+      })
+    },
+    [catalogSearch, navigate, saveCatalog]
   )
 
   const availableGroups = useMemo(
@@ -129,25 +169,12 @@ export function Pricing() {
       return (
         <ModelCardGrid
           models={filteredModels}
+          page={pagination.pageIndex + 1}
+          onPageChange={(page) =>
+            setPagination((prev) => ({ ...prev, pageIndex: page - 1 }))
+          }
           onModelClick={handleModelClick}
-          onModelCompare={(modelName) => {
-            void navigate({
-              to: '/pricing/compare',
-              search: {
-                first: modelName,
-                search: searchInput || undefined,
-                sort: sortBy,
-                vendor: vendorFilter,
-                quotaType: quotaTypeFilter,
-                endpointType: endpointTypeFilter,
-                tag: tagFilter,
-                view: viewMode,
-                group: groupFilter,
-                tokenUnit,
-                rechargePrice: showRechargePrice,
-              },
-            })
-          }}
+          onModelCompare={handleCompare}
           priceRate={priceRate}
           usdExchangeRate={usdExchangeRate}
           tokenUnit={tokenUnit}
@@ -160,6 +187,8 @@ export function Pricing() {
     return (
       <PricingTable
         models={filteredModels}
+        pagination={pagination}
+        onPaginationChange={setPagination}
         priceRate={priceRate}
         usdExchangeRate={usdExchangeRate}
         tokenUnit={tokenUnit}
@@ -199,17 +228,19 @@ export function Pricing() {
                 render={
                   <Link
                     to='/pricing/compare'
-                    search={{
-                      search: searchInput || undefined,
-                      sort: sortBy,
-                      vendor: vendorFilter,
-                      group: groupFilter,
-                      quotaType: quotaTypeFilter,
-                      endpointType: endpointTypeFilter,
-                      tag: tagFilter,
-                      tokenUnit,
-                      rechargePrice: showRechargePrice,
-                      view: viewMode,
+                    search={catalogSearch}
+                    onClick={(event) => {
+                      if (
+                        event.button !== 0 ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      ) {
+                        return
+                      }
+                      event.preventDefault()
+                      void handleCompare()
                     }}
                   />
                 }
@@ -281,29 +312,6 @@ export function Pricing() {
               {renderPricingContent()}
             </main>
           </div>
-
-          {selectedModel && (
-            <ModelDetailsDrawer
-              open={Boolean(selectedModel)}
-              onOpenChange={(open) => {
-                if (!open) setSelectedModelName(null)
-              }}
-              model={selectedModel}
-              groupRatio={groupRatio || {}}
-              usableGroup={usableGroup || {}}
-              endpointMap={
-                (endpointMap as Record<
-                  string,
-                  { path?: string; method?: string }
-                >) || {}
-              }
-              autoGroups={autoGroups || []}
-              priceRate={priceRate ?? 1}
-              usdExchangeRate={usdExchangeRate ?? 1}
-              tokenUnit={tokenUnit}
-              showRechargePrice={showRechargePrice}
-            />
-          )}
         </PageTransition>
       </div>
     </PublicLayout>

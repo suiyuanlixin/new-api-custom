@@ -159,14 +159,10 @@ export function TaskPlugins() {
             onValueChange={setTab}
             className='flex min-w-0 flex-col gap-3 md:gap-4'
           >
-            <div className='shrink-0'>
-              <TabsList className='justify-start gap-4 group-data-horizontal/tabs:h-10'>
-                <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
-                <TabsTrigger value='marketplace'>
-                  {t('Marketplace')}
-                </TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList variant='panel' aria-label={t('Plugins')}>
+              <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
+              <TabsTrigger value='marketplace'>{t('Marketplace')}</TabsTrigger>
+            </TabsList>
             <TabsContent value='installed' className='min-h-0 flex-1'>
               <PluginsTable
                 kind={search.kind}

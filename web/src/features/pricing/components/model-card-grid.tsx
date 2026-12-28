@@ -17,10 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { useControllableState } from '@/lib/use-controllable-state'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
 import type { PricingModel, TokenUnit } from '../types'
@@ -28,6 +29,8 @@ import { ModelCard } from './model-card'
 
 export interface ModelCardGridProps {
   models: PricingModel[]
+  page?: number
+  onPageChange?: (page: number) => void
   onModelClick: (modelName: string) => void
   onModelCompare?: (modelName: string) => void
   priceRate?: number
@@ -41,7 +44,11 @@ export const ModelCardGrid = memo(function ModelCardGrid(
   props: ModelCardGridProps
 ) {
   const { t } = useTranslation()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useControllableState({
+    prop: props.page,
+    defaultProp: 1,
+    onChange: props.onPageChange,
+  })
   const pageSize = DEFAULT_PRICING_PAGE_SIZE
   const tokenUnit = props.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const totalPages = Math.max(1, Math.ceil(props.models.length / pageSize))
@@ -87,7 +94,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
               type='button'
               variant='outline'
               size='sm'
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              onClick={() => setPage(currentPage - 1)}
               disabled={currentPage <= 1}
               className='gap-1.5'
             >
@@ -98,9 +105,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
               type='button'
               variant='outline'
               size='sm'
-              onClick={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-              }
+              onClick={() => setPage(currentPage + 1)}
               disabled={currentPage >= totalPages}
               className='gap-1.5'
             >

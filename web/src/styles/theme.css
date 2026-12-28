@@ -53,6 +53,8 @@ For commercial licensing, please contact support@quantumnous.com
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-field: var(--field);
+  /* Resolve against the local field, which changes inside tinted tiles. */
+  --color-chip: color-mix(in oklab, var(--primary) 18%, var(--field));
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-tone-blue: var(--tone-blue);

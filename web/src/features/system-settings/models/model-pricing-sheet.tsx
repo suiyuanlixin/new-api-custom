@@ -1211,7 +1211,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     previewRows.map((row) => (
                       <div
                         key={row.key}
-                        className='bg-muted rounded-row grid gap-1 px-3 py-2.5'
+                        className='bg-muted rounded-inset grid gap-1 px-3 py-2.5'
                       >
                         <span className='text-muted-foreground text-xs'>
                           {row.label}

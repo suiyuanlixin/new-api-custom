@@ -102,7 +102,7 @@ export function AppSidebar() {
           }
           navigationLabel={t('Toggle sidebar')}
           dialogTitle={t('Sidebar')}
-          search={<Search compact />}
+          search={<Search compact className='rounded-xl' />}
           open={openMobile}
           onOpenChange={setOpenMobile}
           triggerRef={navigationTriggerRef}
@@ -127,22 +127,24 @@ export function AppSidebar() {
     >
       <Card
         data-card-hover='false'
-        className='rounded-shell min-h-0 gap-0 py-4'
+        className='group-data-[collapsible=icon]:rounded-shell min-h-0 gap-0 py-3 group-data-[collapsible=icon]:py-2.5'
       >
         <CardHeader className='shrink-0 gap-3 px-3 pb-3 group-data-[collapsible=icon]:px-2.5'>
-          <div className='flex items-center justify-between gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
+          <div className='flex items-center justify-between gap-2 ps-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:ps-0'>
             {!compact && (
               <h2 className='text-lg font-semibold'>{t('Console')}</h2>
             )}
             <SidebarTrigger
-              className='size-9 group-data-[collapsible=icon]:size-11 [&_svg]:size-5'
+              className='rounded-tile size-9 group-data-[collapsible=icon]:size-11 [&_svg]:size-5'
               ref={navigationTriggerRef}
               aria-label={t('Toggle sidebar')}
             />
           </div>
           <Search
             compact={compact}
-            className={compact ? 'size-11 [&_svg]:size-5' : undefined}
+            className={
+              compact ? 'rounded-tile size-11 [&_svg]:size-5' : undefined
+            }
           />
         </CardHeader>
         {view && <SidebarViewHeader view={view} />}

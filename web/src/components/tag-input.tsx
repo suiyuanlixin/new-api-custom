@@ -81,8 +81,12 @@ export function TagInput({
       onClick={() => inputRef.current?.focus()}
     >
       {value.map((tag) => (
-        <Badge key={tag} variant='secondary' className='gap-1 pr-1'>
-          {tag}
+        <Badge
+          key={tag}
+          variant='secondary'
+          className='bg-chip text-foreground h-6 max-w-full gap-1 rounded-sm pr-1'
+        >
+          <span className='min-w-0 truncate'>{tag}</span>
           {!disabled && (
             <Button
               type='button'

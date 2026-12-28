@@ -87,6 +87,8 @@ export function ModelComparison() {
     usdExchangeRate: data.usdExchangeRate,
   }
   const backSearch = {
+    page: search.page,
+    pageSize: search.pageSize,
     search: search.search,
     sort: search.sort,
     vendor: search.vendor,

@@ -103,7 +103,7 @@ export function SidebarModulesSection({
       },
       channel_status: {
         title: t('Channel status'),
-        description: t('View service availability and uptime'),
+        description: `${t('Header navigation')} · ${t('View service availability and uptime')}`,
       },
       token: {
         title: t('Token management'),

@@ -49,6 +49,23 @@ function Fixture(props: {
   )
 }
 
+it('distinguishes selected values from a field on a tinted panel', async () => {
+  const user = userEvent.setup()
+  render(
+    <div className='bg-muted'>
+      <Fixture initialSelected={['a', 'c']} />
+    </div>
+  )
+  const field = screen
+    .getByRole('combobox')
+    .closest('[data-slot=combobox-chips]')
+  expect(field).toHaveClass('bg-field')
+  const chip = screen.getByText('a').closest('[data-slot=combobox-chip]')
+  expect(chip).toHaveClass('bg-chip', 'text-foreground')
+  await user.click(screen.getAllByRole('button')[0])
+  expect(screen.getByLabelText('Selected values')).toHaveTextContent(/^c$/)
+})
+
 describe('multi-select batch paste', () => {
   it.each(['a,b,c', 'a，b，c', 'a\nb\nc', 'a\r\nb\r\nc'])(
     'adds every pasted value including the final item without a trailing separator: %j',

@@ -26,6 +26,7 @@ import {
   SORT_OPTIONS,
   QUOTA_TYPES,
   ENDPOINT_TYPES,
+  DEFAULT_PRICING_PAGE_SIZE,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
   type ViewMode,
@@ -55,6 +56,10 @@ function normalizeViewMode(value: unknown): ViewMode {
 
 export function useFilters(models: PricingModel[]) {
   const search = useSearch({ from: '/pricing/' })
+  const [pagination, setPagination] = useState({
+    pageIndex: (search.page ?? 1) - 1,
+    pageSize: search.pageSize ?? DEFAULT_PRICING_PAGE_SIZE,
+  })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
     sort: search.sort,
@@ -82,6 +87,11 @@ export function useFilters(models: PricingModel[]) {
   const showRechargePrice = filterState.rechargePrice === true
 
   const updateFilters = useCallback((updates: Record<string, unknown>) => {
+    if (!('tokenUnit' in updates || 'rechargePrice' in updates)) {
+      setPagination((prev) =>
+        prev.pageIndex ? { ...prev, pageIndex: 0 } : prev
+      )
+    }
     setFilterState((prev) => {
       const next: Record<string, unknown> = { ...prev, ...updates }
       for (const key of Object.keys(next)) {
@@ -204,6 +214,9 @@ export function useFilters(models: PricingModel[]) {
   }, [updateFilters])
 
   return {
+    pagination,
+    setPagination,
+    filterState,
     searchInput,
     sortBy,
     vendorFilter,

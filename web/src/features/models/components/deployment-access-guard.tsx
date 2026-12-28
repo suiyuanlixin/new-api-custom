@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 type LoadingPhase = 'idle' | 'settings' | 'connection' | 'done'
@@ -74,16 +75,16 @@ function LoadingStep({
       {status === 'loading' && (
         <Loader2 className='text-primary h-5 w-5 animate-spin' />
       )}
-      {status === 'done' && <CheckCircle2 className='h-5 w-5 text-green-500' />}
+      {status === 'done' && <CheckCircle2 className='text-success h-5 w-5' />}
       {status === 'pending' && (
         <Circle className='text-muted-foreground/40 h-5 w-5' />
       )}
       <span
         className={cn(
           'text-sm',
-          status === 'loading' && 'text-foreground font-medium',
-          status === 'done' && 'text-muted-foreground',
-          status === 'pending' && 'text-muted-foreground/60'
+          status === 'loading'
+            ? 'text-foreground font-medium'
+            : 'text-muted-foreground'
         )}
       >
         {label}
@@ -118,7 +119,7 @@ export function DeploymentAccessGuard({
     const connectionStatus = getConnectionStatus(loadingPhase, connectionOk)
 
     return (
-      <div className='mx-auto mt-8 max-w-md'>
+      <Card className='w-full items-center p-4 md:p-6'>
         <div className='flex flex-col items-center justify-center py-12'>
           <Loader2 className='text-primary mb-6 h-10 w-10 animate-spin' />
           <div className='space-y-3'>
@@ -132,23 +133,23 @@ export function DeploymentAccessGuard({
             />
           </div>
         </div>
-      </div>
+      </Card>
     )
   }
 
   // Disabled state
   if (!isEnabled) {
     return (
-      <div className='mx-auto mt-8 max-w-md'>
+      <Card className='w-full items-center p-4 md:p-6'>
         <div className='text-center'>
-          <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900/20'>
-            <Server className='h-8 w-8 text-amber-600 dark:text-amber-400' />
+          <div className='rounded-tile bg-tone-orange mx-auto mb-4 flex size-12 items-center justify-center'>
+            <Server className='text-warning size-6' />
           </div>
-          <h3 className='mb-6 text-xl font-semibold'>
+          <h3 className='text-lg font-semibold'>
             {t('Model deployment service is disabled')}
           </h3>
         </div>
-        <div className='space-y-4'>
+        <div className='w-full max-w-md space-y-4'>
           <Alert variant='default'>
             <AlertCircle className='h-4 w-4' />
             <AlertTitle>{t('Configuration required')}</AlertTitle>
@@ -163,29 +164,27 @@ export function DeploymentAccessGuard({
             {t('Go to settings')}
           </Button>
         </div>
-      </div>
+      </Card>
     )
   }
 
   // Connection error state
   if (connectionOk === false && connectionError) {
     return (
-      <div className='mx-auto mt-8 max-w-md'>
+      <Card className='w-full items-center p-4 md:p-6'>
         <div className='text-center'>
-          <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-900/20'>
-            <WifiOff className='h-8 w-8 text-red-600 dark:text-red-400' />
+          <div className='rounded-tile bg-tone-red mx-auto mb-4 flex size-12 items-center justify-center'>
+            <WifiOff className='text-destructive size-6' />
           </div>
-          <h3 className='mb-6 text-xl font-semibold'>
-            {t('Connection failed')}
-          </h3>
+          <h3 className='text-lg font-semibold'>{t('Connection failed')}</h3>
         </div>
-        <div className='space-y-4'>
+        <div className='w-full max-w-md space-y-4'>
           <Alert variant='destructive'>
             <AlertCircle className='h-4 w-4' />
             <AlertTitle>{t('Connection error')}</AlertTitle>
             <AlertDescription>{t(connectionError)}</AlertDescription>
           </Alert>
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
             <Button variant='outline' onClick={onRetry} className='flex-1'>
               {t('Retry')}
             </Button>
@@ -195,9 +194,9 @@ export function DeploymentAccessGuard({
             </Button>
           </div>
         </div>
-      </div>
+      </Card>
     )
   }
 
-  return <>{children}</>
+  return children
 }

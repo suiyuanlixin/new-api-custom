@@ -126,7 +126,7 @@ function ModelsContent() {
         <SectionPageLayout.Content>
           <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
             <Tabs value={activeSection} onValueChange={handleSectionChange}>
-              <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
+              <TabsList variant='panel' aria-label={t(meta.titleKey)}>
                 {MODELS_SECTION_IDS.map((section) => (
                   <TabsTrigger key={section} value={section}>
                     {t(SECTION_META[section].tabKey)}

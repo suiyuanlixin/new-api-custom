@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { Row, PaginationState } from '@tanstack/react-table'
-import { useState, useCallback } from 'react'
+import type { OnChangeFn, Row, PaginationState } from '@tanstack/react-table'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -34,6 +34,8 @@ import { usePricingColumns } from './pricing-columns'
 
 export interface PricingTableProps {
   models: PricingModel[]
+  pagination?: PaginationState
+  onPaginationChange?: OnChangeFn<PaginationState>
   isLoading?: boolean
   priceRate?: number
   usdExchangeRate?: number
@@ -56,11 +58,6 @@ export function PricingTable(props: PricingTableProps) {
     onModelClick,
   } = props
 
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PRICING_PAGE_SIZE,
-  })
-
   const columns = usePricingColumns({
     tokenUnit,
     priceRate,
@@ -72,10 +69,23 @@ export function PricingTable(props: PricingTableProps) {
   const { table } = useDataTable({
     data: models,
     columns,
-    pageCount: Math.ceil(models.length / pagination.pageSize),
-    pagination,
-    onPaginationChange: setPagination,
+    initialPagination: { pageIndex: 0, pageSize: DEFAULT_PRICING_PAGE_SIZE },
+    pagination: props.pagination,
+    onPaginationChange: props.onPaginationChange,
     manualPagination: false,
+    autoResetPageIndex: false,
+    ensurePageInRange: (pageCount) => {
+      if (
+        props.pagination &&
+        pageCount > 0 &&
+        props.pagination.pageIndex >= pageCount
+      ) {
+        props.onPaginationChange?.({
+          ...props.pagination,
+          pageIndex: pageCount - 1,
+        })
+      }
+    },
     withFilteredRowModel: false,
     withSortedRowModel: false,
     withFacetedRowModel: false,
@@ -105,6 +115,7 @@ export function PricingTable(props: PricingTableProps) {
           <DataTableRow
             key={row.id}
             row={row}
+            cellRenderColumns={table.options.columns}
             className='hover:bg-accent cursor-pointer transition-colors'
             onClick={() => handleRowClick(row.original)}
           />

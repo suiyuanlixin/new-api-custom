@@ -37,6 +37,16 @@ const modelDetailsSearchSchema = z.object({
 })
 
 export const Route = createFileRoute('/pricing/$modelId/')({
+  // Reserve the static comparison URL and escape literal leading tildes
+  // in the same family of names so that every model round-trips.
+  params: {
+    parse: ({ modelId }) => ({
+      modelId: modelId.replace(/^~(?=~*compare$)/i, ''),
+    }),
+    stringify: ({ modelId }) => ({
+      modelId: /^~*compare$/i.test(modelId) ? `~${modelId}` : modelId,
+    }),
+  },
   validateSearch: modelDetailsSearchSchema,
   beforeLoad: async ({ context, location }) => {
     const access = await getModuleAccessForGuard(context.queryClient, 'pricing')

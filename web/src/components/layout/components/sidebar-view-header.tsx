@@ -46,7 +46,7 @@ export function SidebarViewHeader(props: SidebarViewHeaderProps) {
   const { isMobile, setOpenMobile } = useSidebar()
 
   return (
-    <SidebarHeader className='px-3 pt-0 pb-3 group-data-[collapsible=icon]:px-2.5'>
+    <SidebarHeader className='px-0 pt-0 pb-3 group-data-[collapsible=icon]:px-2.5 md:px-3'>
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton

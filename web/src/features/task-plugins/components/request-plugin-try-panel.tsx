@@ -693,7 +693,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
           setMode(value === 'paste' ? 'paste' : 'sample')
         }
       >
-        <TabsList className='w-full'>
+        <TabsList className='bg-field w-full'>
           <TabsTrigger value='sample'>{t('Sample request')}</TabsTrigger>
           <TabsTrigger value='paste'>{t('Paste a request')}</TabsTrigger>
         </TabsList>

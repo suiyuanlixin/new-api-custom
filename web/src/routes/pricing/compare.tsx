@@ -29,6 +29,8 @@ export const Route = createFileRoute('/pricing/compare')({
     second: z.string().optional(),
     firstGroup: z.string().optional(),
     secondGroup: z.string().optional(),
+    page: z.number().int().positive().optional().catch(undefined),
+    pageSize: z.number().int().positive().max(100).optional().catch(undefined),
     search: z.string().optional(),
     sort: z.string().optional(),
     vendor: z.string().optional(),

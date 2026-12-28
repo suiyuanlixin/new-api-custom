@@ -149,6 +149,16 @@ For commercial licensing, please contact support@quantumnous.com
     cursor: pointer;
   }
 
+  /* Hide native number steppers but keep type, limits and keyboard input. */
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
   /* Prevent focus zoom on mobile devices */
   @media screen and (max-width: 767px) {
     input,
