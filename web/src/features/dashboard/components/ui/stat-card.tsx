@@ -44,6 +44,7 @@ interface StatCardProps {
   description?: string
   icon: LucideIcon
   sparkline?: number[]
+  trendLabel?: string
   sparklineVariant?: StatCardSparklineVariant
   details?: StatCardDetail[]
   tone?: StatCardTone
@@ -92,7 +93,9 @@ interface SparklineBucket {
 function normalizeSparkline(values?: number[]): SparklineBucket[] {
   if (!values?.length) return []
 
-  const sanitized = values.map((value) => Math.max(0, Number(value) || 0))
+  const sanitized = values.map((value) =>
+    Number.isFinite(value) ? Math.max(0, value) : 0
+  )
   const max = Math.max(...sanitized)
   if (max <= 0) {
     return sanitized.map((_, position) => ({ position, height: 0 }))
@@ -100,14 +103,16 @@ function normalizeSparkline(values?: number[]): SparklineBucket[] {
 
   return sanitized.map((value, position) => ({
     position,
-    height: Math.max(8, (value / max) * 100),
+    height: (value / max) * 100,
   }))
 }
 
 function buildLineSparkline(values?: number[]) {
   if (!values?.length) return null
 
-  const sanitized = values.map((value) => Math.max(0, Number(value) || 0))
+  const sanitized = values.map((value) =>
+    Number.isFinite(value) ? Math.max(0, value) : 0
+  )
   const width = 160
   const height = 36
   const padding = 3
@@ -119,7 +124,7 @@ function buildLineSparkline(values?: number[]) {
     const x =
       sanitized.length === 1
         ? width / 2
-        : (index / (sanitized.length - 1)) * width
+        : padding + (index / (sanitized.length - 1)) * (width - 2 * padding)
     let normalized = 0
     if (range > 0) {
       normalized = (value - min) / range
@@ -131,8 +136,21 @@ function buildLineSparkline(values?: number[]) {
     return { x, y }
   })
 
+  // Uniformly spaced samples allow a monotone cubic Hermite interpolant.
+  // A zero slope at each turning point keeps the curve within adjacent values.
+  const slopes = points.map((point, index) => {
+    if (index === 0 || index === points.length - 1) return 0
+    const before = point.y - points[index - 1].y
+    const after = points[index + 1].y - point.y
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after)
+  })
   const linePath = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+    .map((point, index) => {
+      if (!index) return `M ${point.x} ${point.y}`
+      const prev = points[index - 1]
+      const dx = (point.x - prev.x) / 3
+      return `C ${prev.x + dx} ${prev.y + slopes[index - 1] / 3} ${point.x - dx} ${point.y - slopes[index] / 3} ${point.x} ${point.y}`
+    })
     .join(' ')
   const firstPoint = points.at(0)
   const lastPoint = points.at(-1)
@@ -140,6 +158,7 @@ function buildLineSparkline(values?: number[]) {
   const areaPath = `${linePath} L ${lastPoint.x} ${height} L ${firstPoint.x} ${height} Z`
 
   return {
+    single: points.length === 1 ? firstPoint : undefined,
     areaPath,
     linePath,
   }
@@ -154,10 +173,7 @@ function LineSparkline(props: { values?: number[]; tone: StatCardTone }) {
 
   return (
     <div
-      className={cn(
-        'relative h-8 overflow-hidden rounded-lg',
-        LINE_TONE_CLASSES[props.tone]
-      )}
+      className={cn('relative h-6 sm:h-8', LINE_TONE_CLASSES[props.tone])}
       aria-hidden='true'
     >
       <svg
@@ -171,6 +187,14 @@ function LineSparkline(props: { values?: number[]; tone: StatCardTone }) {
             <stop offset='100%' stopColor='currentColor' stopOpacity='0' />
           </linearGradient>
         </defs>
+        {paths.single && (
+          <circle
+            cx={paths.single.x}
+            cy={paths.single.y}
+            r={2}
+            fill='currentColor'
+          />
+        )}
         <path d={paths.areaPath} fill={`url(#${gradientId})`} />
         <path
           d={paths.linePath}
@@ -195,7 +219,7 @@ function BarSparkline(props: { values?: number[]; tone: StatCardTone }) {
         <span
           key={bucket.position}
           className={cn(
-            'flex-1 rounded-t-sm bg-linear-to-t',
+            'flex-1 rounded-control bg-linear-to-t',
             bucket.height <= 0 && 'opacity-20',
             TONE_CLASSES[props.tone]
           )}
@@ -319,10 +343,7 @@ export function StatCard(props: StatCardProps) {
           <IconBadge
             tone={iconTone}
             size='stat'
-            className={cn(
-              props.compactMobile &&
-                'size-4 rounded-sm @max-sm/content:hidden [&>svg]:size-2.5 sm:size-7 sm:rounded-md sm:[&>svg]:size-3.5'
-            )}
+            className={cn(props.compactMobile && '@max-sm/content:hidden')}
           >
             <Icon />
           </IconBadge>
@@ -339,7 +360,19 @@ export function StatCard(props: StatCardProps) {
       {valueContent}
 
       {props.showVisualization !== false && (
-        <div className='mt-auto hidden sm:block'>{visualization}</div>
+        <div
+          className={cn(
+            'mt-auto',
+            props.trendLabel ? 'pt-1 sm:pt-0' : 'hidden sm:block'
+          )}
+        >
+          {props.trendLabel && props.sparkline && (
+            <div className='text-muted-foreground mb-1 text-[11px] font-medium'>
+              {props.trendLabel}
+            </div>
+          )}
+          {visualization}
+        </div>
       )}
     </div>
   )

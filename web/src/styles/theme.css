@@ -60,6 +60,9 @@ For commercial licensing, please contact support@quantumnous.com
   --color-tone-violet: var(--tone-violet);
   --color-tone-orange: var(--tone-orange);
   --color-tone-red: var(--tone-red);
+  --color-podium-gold: var(--podium-gold);
+  --color-podium-silver: var(--podium-silver);
+  --color-podium-bronze: var(--podium-bronze);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -147,6 +150,9 @@ For commercial licensing, please contact support@quantumnous.com
   --tone-violet: #ede6fa;
   --tone-orange: #fbebd8;
   --tone-red: #fbe3e6;
+  --podium-gold: #f3dfa7;
+  --podium-silver: #d4dfe9;
+  --podium-bronze: #ebcbb8;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
   /* Auto starts with the browser font, including before JS applies the
@@ -209,6 +215,9 @@ For commercial licensing, please contact support@quantumnous.com
   --tone-violet: #403452;
   --tone-orange: #503d29;
   --tone-red: #512f39;
+  --podium-gold: #614d23;
+  --podium-silver: #485766;
+  --podium-bronze: #654333;
   --background: #141c24;
   --foreground: #eceff1;
   --card: #22303b;

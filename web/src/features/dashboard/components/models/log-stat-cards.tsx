@@ -34,13 +34,19 @@ import type {
 } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 interface LogStatCardsProps {
   filters?: DashboardFilters
-  onDataUpdate?: (data: QuotaDataItem[], loading: boolean) => void
+  onDataUpdate?: (
+    data: QuotaDataItem[],
+    loading: boolean,
+    failed?: boolean
+  ) => void
+  reload?: number
 }
 
 const MAX_INLINE_STAT_CHARS = 7
@@ -101,7 +107,7 @@ export function LogStatCards(props: LogStatCardsProps) {
     void getUserQuotaDates(buildQueryParams(timeRange, filters), isAdmin)
       .then((res) => {
         if (abortController.signal.aborted) return
-        const data = res?.data || []
+        const data = requireServerSuccess(res).data ?? []
         setStats(calculateDashboardStats(data))
         onDataUpdate?.(data, false)
       })
@@ -109,7 +115,7 @@ export function LogStatCards(props: LogStatCardsProps) {
         if (abortController.signal.aborted) return
         setStats(null)
         setError(true)
-        onDataUpdate?.([], false)
+        onDataUpdate?.([], false, true)
       })
       .finally(() => {
         if (!abortController.signal.aborted) {
@@ -120,7 +126,7 @@ export function LogStatCards(props: LogStatCardsProps) {
     return () => {
       abortController.abort()
     }
-  }, [filters, isAdmin, onDataUpdate])
+  }, [filters, isAdmin, onDataUpdate, props.reload])
 
   const adaptedStats = {
     rpm: stats?.totalCount ?? 0,
@@ -205,7 +211,7 @@ export function LogStatCards(props: LogStatCardsProps) {
                 <IconBadge
                   tone={it.iconTone}
                   size='stat'
-                  className='size-4 rounded-sm sm:size-7 sm:rounded-md [&>svg]:size-2.5 sm:[&>svg]:size-3.5'
+                  className='size-4 rounded-sm sm:size-7 sm:rounded-md [&>svg]:size-3 sm:[&>svg]:size-3.5'
                 >
                   <Icon />
                 </IconBadge>

@@ -281,6 +281,17 @@ it.each([true, false])(
     await renderConsole(publicPage)
     const header = screen.getByRole('banner')
     const nav = within(header).getByRole('navigation')
+    expect(nav).toHaveClass(
+      'grid',
+      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+      'px-3',
+      'md:px-4'
+    )
+    const links = within(nav).getByRole('link', { name: 'Docs' }).parentElement
+    expect(links).toHaveClass('justify-self-center', 'w-max')
+    expect(links).not.toContainElement(
+      within(nav).getAllByRole('button', { name: 'Change language' })[0]
+    )
     const width = publicPage ? 'max-w-7xl' : 'max-w-[1800px]'
     expect(header).toHaveClass('fixed', 'bg-background', 'pb-3', 'md:pb-4')
     for (const offset of [0, 80, 0]) {
@@ -529,6 +540,62 @@ it.each([true, false])(
   }
 )
 
+it('collapses a crowded desktop navigation and restores it when the links fit again', async () => {
+  mockMobileViewport(1024)
+  let available = 910
+  const measure = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      if (this.matches('[data-slot=header-links]')) {
+        return new DOMRect(0, 0, 610, 32)
+      }
+      if (this.matches('[data-slot=header-actions]')) {
+        return new DOMRect(0, 0, 166, 36)
+      }
+      if (this.matches('header nav')) return new DOMRect(0, 0, available, 64)
+      return measure.call(this)
+    }
+  )
+  await renderConsole(true)
+  const header = within(screen.getByRole('banner'))
+  const toggle = header.getByRole('button', { name: 'Toggle navigation menu' })
+  expect(header.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument()
+  await userEvent.setup().click(toggle)
+  expect(screen.getByRole('dialog', { name: 'Navigation links' })).toBeVisible()
+  available = 1180
+  fireEvent.resize(window)
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
+  expect(header.getByRole('link', { name: 'Docs' })).toBeVisible()
+})
+
+it.each([390, 1280])(
+  'mounts one set of 36px toolbar buttons with matching 18px icons at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    await renderConsole(true)
+    const header = within(screen.getByRole('banner'))
+    const names = ['Change language', 'Toggle theme', 'Notifications', 'Alice']
+    if (width < 1024) names.push('Toggle navigation menu')
+    for (const name of names) {
+      const control = header.getByRole('button', { name })
+      expect(control).toHaveClass('size-9')
+      expect(control.querySelector('svg')).toHaveClass('size-4.5')
+    }
+    await userEvent
+      .setup()
+      .click(header.getByRole('button', { name: 'Change language' }))
+    const english = screen.getByRole('menuitemradio', { name: 'English' })
+    expect(english).toHaveAttribute('aria-checked', 'true')
+    expect(english).toHaveClass('rounded-control', 'min-h-9')
+    expect(english.closest('[role=menu]')).toHaveClass('rounded-tile')
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Français' })
+    ).toHaveAttribute('aria-checked', 'false')
+  }
+)
+
 it('releases the mobile menu scroll lock when switching to desktop', async () => {
   const resize = mockMobileViewport(390)
   await renderConsole()
@@ -656,9 +723,9 @@ it('offers light, dark and system appearance without reopening the customization
   const user = userEvent.setup()
   await user.click(screen.getAllByRole('button', { name: 'Toggle theme' })[0])
   expect(
-    screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())
+    screen.getAllByRole('menuitemradio').map((item) => item.textContent?.trim())
   ).toEqual(['Light', 'Dark', 'System'])
-  await user.click(screen.getByRole('menuitem', { name: 'Dark' }))
+  await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }))
   await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
   expect(
     screen.queryByRole('button', { name: 'Open theme settings' })

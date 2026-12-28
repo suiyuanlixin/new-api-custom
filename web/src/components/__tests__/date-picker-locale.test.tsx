@@ -41,7 +41,13 @@ async function setInterfaceLanguage(language: string) {
 
 async function openCalendar() {
   await userEvent.click(screen.getByRole('button', { name: /2026-10-11/ }))
-  return screen.findByTestId('calendar-locale')
+  const calendar = await screen.findByTestId('calendar-locale')
+  expect(calendar.closest('[data-slot=popover-content]')).toHaveClass(
+    'rounded-tile',
+    'max-h-(--available-height)',
+    'overflow-y-auto'
+  )
+  return calendar
 }
 
 afterEach(async () => {

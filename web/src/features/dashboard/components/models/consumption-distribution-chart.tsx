@@ -22,7 +22,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
-import { useThemeCustomization } from '@/context/theme-customization-provider'
 import {
   CONSUMPTION_DISTRIBUTION_CHART_OPTIONS,
   DEFAULT_TIME_GRANULARITY,
@@ -33,7 +32,7 @@ import type {
   ConsumptionDistributionChartType,
   QuotaDataItem,
 } from '@/features/dashboard/types'
-import { useThemeRadiusPx } from '@/lib/theme-radius'
+import { toIntlLocale } from '@/i18n/languages'
 import type { TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -43,6 +42,9 @@ import { ChartTypeSelector } from './chart-type-selector'
 interface ConsumptionDistributionChartProps {
   data: QuotaDataItem[]
   loading?: boolean
+  error?: boolean
+  onRetry?: () => void
+  startTimestamp?: number
   timeGranularity?: TimeGranularity
   defaultChartType?: ConsumptionDistributionChartType
 }
@@ -58,13 +60,10 @@ const CHART_TYPE_ICONS: Record<
 export function ConsumptionDistributionChart(
   props: ConsumptionDistributionChartProps
 ) {
-  const { t } = useTranslation()
-  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
-  const { customization } = useThemeCustomization()
-  const chartRadius = useThemeRadiusPx(
-    '--radius-md',
-    `${customization.preset}:${customization.radius}`
-  )
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
+    useDashboardChartTheme()
   const [chartType, setChartType] = useState<ConsumptionDistributionChartType>(
     props.defaultChartType ?? 'bar'
   )
@@ -76,14 +75,24 @@ export function ConsumptionDistributionChart(
 
   const chartData = useMemo(
     () =>
-      processChartData(
-        props.loading ? [] : props.data,
-        timeGranularity,
-        t,
+      processChartData(props.loading ? [] : props.data, timeGranularity, t, {
         chartRadius,
-        palette
-      ),
-    [props.data, props.loading, timeGranularity, t, chartRadius, palette]
+        palette,
+        textColor,
+        locale,
+        startTimestamp: props.startTimestamp,
+      }),
+    [
+      props.data,
+      props.loading,
+      timeGranularity,
+      t,
+      chartRadius,
+      palette,
+      textColor,
+      locale,
+      props.startTimestamp,
+    ]
   )
   const spec = chartType === 'bar' ? chartData.spec_line : chartData.spec_area
   const specType = typeof spec?.type === 'string' ? spec.type : chartType
@@ -93,7 +102,7 @@ export function ConsumptionDistributionChart(
     props.loading ? 'loading' : 'ready',
     props.data.length,
     resolvedTheme,
-    customization.preset,
+    chartRadius,
   ].join('-')
 
   const title = t('Quota Distribution')
@@ -105,13 +114,17 @@ export function ConsumptionDistributionChart(
             <WalletCards />
           </IconBadge>
           {title}
-          <span className='text-muted-foreground text-xs font-normal tabular-nums'>
-            {t('Total:')} {chartData.totalQuotaDisplay}
-          </span>
+          {!props.loading && !props.error && (
+            <span className='text-muted-foreground text-xs font-normal tabular-nums'>
+              {t('Total:')} {chartData.totalQuotaDisplay}
+            </span>
+          )}
         </span>
       }
       contentLabel={title}
       loading={props.loading || !themeReady}
+      error={props.error}
+      onRetry={props.onRetry}
       empty={!props.data.length}
       height='h-[300px] sm:h-96'
       contentClassName='p-2 sm:p-3'

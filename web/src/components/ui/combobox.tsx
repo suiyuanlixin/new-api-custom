@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
 import {
-  ArrowDown01Icon,
+  UnfoldMoreIcon,
   Cancel01Icon,
   Tick02Icon,
 } from '@hugeicons/core-free-icons'
@@ -39,6 +39,14 @@ import {
 } from '@/components/ui/input-group'
 import { usePortalContainer } from '@/components/ui/portal-container'
 import { cn } from '@/lib/utils'
+
+import {
+  popupSurface,
+  popupAnimation,
+  popupOffset,
+  popupItem,
+  popupChoice,
+} from './popup-styles'
 
 type LegacyComboboxProps = {
   options: readonly ComboboxInputOption[]
@@ -89,6 +97,7 @@ function Combobox(
         emptyText={props.emptyText}
         className={props.className}
         popupClassName={props.popupClassName}
+        disabled={props.disabled}
         allowCustomValue={props.allowCustomValue}
         openOnFocus={props.openOnFocus}
       />
@@ -172,7 +181,7 @@ function OptionCombobox(props: LegacyComboboxProps) {
               disabled={option.disabled}
             >
               {option.icon && <span aria-hidden>{option.icon}</span>}
-              <span className='min-w-0 break-words'>
+              <span className='min-w-0 wrap-anywhere'>
                 {option.label}
                 {option.description && (
                   <span className='text-muted-foreground block text-xs break-all'>
@@ -205,7 +214,7 @@ function ComboboxTrigger({
     >
       {children}
       <HugeiconsIcon
-        icon={ArrowDown01Icon}
+        icon={UnfoldMoreIcon}
         strokeWidth={2}
         className='text-muted-foreground pointer-events-none size-4'
       />
@@ -224,7 +233,8 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
       <HugeiconsIcon
         icon={Cancel01Icon}
         strokeWidth={2}
-        className='pointer-events-none'
+        className='pointer-events-none size-4'
+        aria-hidden
       />
     </ComboboxPrimitive.Clear>
   )
@@ -270,7 +280,7 @@ function ComboboxInput({
 function ComboboxContent({
   className,
   side = 'bottom',
-  sideOffset = 6,
+  sideOffset = popupOffset,
   align = 'start',
   alignOffset = 0,
   anchor,
@@ -295,7 +305,9 @@ function ComboboxContent({
           data-slot='combobox-content'
           data-chips={!!anchor}
           className={cn(
-            'group/combobox-content bg-popover text-popover-foreground data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 *:data-[slot=input-group]:bg-field data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+--spacing(7))] origin-(--transform-origin) overflow-hidden rounded-lg shadow-md duration-100 data-[chips=true]:min-w-(--anchor-width) *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-8 *:data-[slot=input-group]:shadow-none',
+            popupSurface,
+            popupAnimation,
+            'group/combobox-content relative w-(--anchor-width) min-w-[min(9rem,var(--available-width))] overflow-hidden *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-8 *:data-[slot=input-group]:bg-field *:data-[slot=input-group]:shadow-none',
             className
           )}
           {...props}
@@ -326,10 +338,7 @@ function ComboboxItem({
   return (
     <ComboboxPrimitive.Item
       data-slot='combobox-item'
-      className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
+      className={cn(popupItem, popupChoice, 'w-full', className)}
       {...props}
     >
       {children}
@@ -341,7 +350,8 @@ function ComboboxItem({
         <HugeiconsIcon
           icon={Tick02Icon}
           strokeWidth={2}
-          className='pointer-events-none'
+          className='pointer-events-none size-4'
+          aria-hidden
         />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
@@ -432,7 +442,7 @@ function ComboboxChip({
     <ComboboxPrimitive.Chip
       data-slot='combobox-chip'
       className={cn(
-        'bg-muted text-foreground flex h-[calc(--spacing(5.25))] w-fit items-center justify-center gap-1 rounded-sm px-1.5 text-xs font-medium whitespace-nowrap has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-disabled:opacity-50 has-data-[slot=combobox-chip-remove]:pr-0',
+        'bg-secondary text-foreground flex min-h-6 w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-disabled:opacity-50 has-data-[slot=combobox-chip-remove]:pr-0',
         className
       )}
       {...props}
@@ -447,7 +457,8 @@ function ComboboxChip({
           <HugeiconsIcon
             icon={Cancel01Icon}
             strokeWidth={2}
-            className='pointer-events-none'
+            className='pointer-events-none size-4'
+            aria-hidden
           />
         </ComboboxPrimitive.ChipRemove>
       )}

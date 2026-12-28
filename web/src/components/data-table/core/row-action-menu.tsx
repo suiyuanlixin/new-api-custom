@@ -54,6 +54,7 @@ export function DataTableRowActionMenu(props: DataTableRowActionMenuProps) {
         aria-label={props.ariaLabel}
       />
       <DropdownMenuContent
+        compact
         align='end'
         className={cn('w-48', props.contentClassName)}
       >

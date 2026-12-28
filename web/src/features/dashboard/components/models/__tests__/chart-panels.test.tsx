@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/features/dashboard'
 import { api } from '@/lib/api'
 
+import { UserCharts } from '../../users/user-charts'
 import { ConsumptionDistributionChart } from '../consumption-distribution-chart'
 import { LogStatCards } from '../log-stat-cards'
 import { ModelCharts } from '../model-charts'
@@ -98,6 +99,9 @@ it('fills short metric rows without clipping labels or shifting cells after load
   const first = screen.getByRole('group', { name: 'Total Count' })
   const last = screen.getByRole('group', { name: 'Average TPM' })
   expect(first).toHaveAttribute('aria-busy', 'true')
+  expect(first.querySelector('[aria-hidden=true]')).toHaveClass(
+    '[&>svg]:size-3'
+  )
   expect(first).toHaveClass('rounded-tile', 'bg-tone-blue')
   expect(last).toHaveClass('rounded-tile', 'bg-tone-orange')
   expect(first).toHaveClass(
@@ -168,4 +172,123 @@ describe.each([
     await user.keyboard(' ')
     expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1)
   })
+})
+
+it('shows a failed business response as unavailable instead of successful zero activity', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: false, message: 'Unavailable', data: [] },
+  })
+  render(<LogStatCards />)
+  await screen.findByText('Requests per minute')
+  expect(screen.getByRole('group', { name: 'Total Count' })).toHaveTextContent(
+    '--'
+  )
+})
+it('shows model call ranking as full-height rows with full text and a separate unranked aggregate', async () => {
+  const rows = Array.from({ length: 22 }, (_, i) => ({
+    created_at: 1700000000,
+    model_name: `model-${i}`,
+    count: 22 - i,
+  }))
+  render(<ModelCharts data={rows} defaultChartTab='top' />)
+  const ranking = await screen.findByRole('list', {
+    name: 'Call Count Ranking',
+  })
+  expect(within(ranking).getAllByRole('listitem')).toHaveLength(20)
+  expect(within(ranking).getByText('model-0').closest('li')).toHaveTextContent(
+    '22'
+  )
+  expect(within(ranking).getByText('model-0').closest('li')).toHaveClass(
+    'rounded-tile'
+  )
+  expect(
+    ranking.parentElement?.closest('.\\@container\\/ranking')
+  ).toBeInTheDocument()
+  const indicator = within(ranking).getByRole('progressbar', {
+    name: 'model-0',
+  })
+  expect(indicator).toHaveClass(
+    'col-span-2',
+    'row-start-2',
+    '@xl/ranking:row-start-1',
+    '@xl/ranking:col-start-3'
+  )
+  expect(indicator.closest('li')).toHaveClass('grid-cols-subgrid')
+  expect(within(ranking).queryByText('Other')).not.toBeInTheDocument()
+  expect(screen.getByText('Other')).toBeVisible()
+  expect(ranking.closest('[tabindex="0"]')).toBeNull()
+  expect(ranking.closest('.overflow-y-auto')).toBeNull()
+})
+
+it.each([5, 10, 20, 50])(
+  'shows the top %i users with normal row heights and no nested scroll',
+  async (limit) => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({
+      created_at: 1700000000,
+      username: `team-${i}`,
+      quota: (52 - i) * 100000,
+    }))
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: rows },
+    })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <UserCharts
+          filters={{
+            timeGranularity: 'hour',
+            selectedRange: 1,
+            topUserLimit: limit,
+          }}
+          onFiltersChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    const ranking = await screen.findByRole('list', {
+      name: 'User Consumption Ranking',
+    })
+    expect(within(ranking).getAllByRole('listitem')).toHaveLength(limit)
+    expect(within(ranking).getByText(`team-${limit - 1}`)).toBeVisible()
+    expect(within(ranking).queryByText(`team-${limit}`)).not.toBeInTheDocument()
+    expect(ranking.closest('.overflow-y-auto')).toBeNull()
+    expect(ranking.closest('[tabindex="0"]')).toBeNull()
+    expect(screen.getAllByText('User Consumption Ranking')).toHaveLength(1)
+    client.clear()
+  }
+)
+
+it('offers retry on failed user requests and shows only successful rows after recovery', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce({
+      data: { success: false, data: [], message: 'Unavailable' },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [
+          { created_at: 1700000000, username: 'Recovered', quota: 500000 },
+        ],
+      },
+    })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <UserCharts
+        filters={{ timeGranularity: 'day', selectedRange: 7, topUserLimit: 5 }}
+        onFiltersChange={vi.fn()}
+      />
+    </QueryClientProvider>
+  )
+  const panel = screen.getByRole('region', { name: 'User Consumption Ranking' })
+  const retry = await within(panel).findByRole('button', { name: 'Retry' })
+  expect(within(panel).queryByText('No data available')).not.toBeInTheDocument()
+  await user.click(retry)
+  expect(await within(panel).findByText('Recovered')).toBeVisible()
+  expect(retry).not.toBeInTheDocument()
+  client.clear()
 })

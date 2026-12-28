@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDownIcon } from 'lucide-react'
+import { Calendar as CalendarIcon, X } from 'lucide-react'
 import * as React from 'react'
 import { enUS, fr, ja, ru, vi, zhCN, zhTW } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
@@ -121,16 +121,24 @@ export function DateTimePicker({
             <Button
               variant='outline'
               className={cn(
-                'flex-1 justify-between font-normal',
+                'bg-field min-w-0 flex-1 justify-between font-normal',
                 !date && 'text-muted-foreground'
               )}
             />
           }
         >
-          {date ? dayjs(date).format('YYYY-MM-DD') : placeholderText}
-          <ChevronDownIcon className='h-4 w-4 opacity-50' />
+          <span className='truncate'>
+            {date ? dayjs(date).format('YYYY-MM-DD') : placeholderText}
+          </span>
+          <CalendarIcon
+            className='text-muted-foreground ms-auto size-4'
+            aria-hidden
+          />
         </PopoverTrigger>
-        <PopoverContent className='w-auto overflow-hidden p-0' align='start'>
+        <PopoverContent
+          className='w-auto overflow-y-auto overscroll-contain p-0'
+          align='start'
+        >
           <Calendar
             mode='single'
             selected={date}
@@ -160,9 +168,9 @@ export function DateTimePicker({
           size='icon'
           onClick={handleClear}
           className='shrink-0'
-          aria-label='Clear'
+          aria-label={t('Clear')}
         >
-          <span aria-hidden='true'>✕</span>
+          <X aria-hidden className='size-4' />
         </Button>
       )}
     </div>

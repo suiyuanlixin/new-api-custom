@@ -61,18 +61,24 @@ export function DatePicker({
           <Button
             variant='outline'
             data-empty={!selected}
-            className='data-[empty=true]:text-muted-foreground w-[240px] justify-start text-start font-normal'
+            className='data-[empty=true]:text-muted-foreground bg-field w-60 max-w-full min-w-0 justify-start text-start font-normal'
           />
         }
       >
         {selected ? (
           dayjs(selected).format('YYYY-MM-DD')
         ) : (
-          <span>{placeholderText}</span>
+          <span className='truncate'>{placeholderText}</span>
         )}
-        <CalendarIcon className='ms-auto h-4 w-4 opacity-50' />
+        <CalendarIcon
+          className='text-muted-foreground ms-auto size-4'
+          aria-hidden
+        />
       </PopoverTrigger>
-      <PopoverContent className='w-auto p-0'>
+      <PopoverContent
+        className='w-auto overflow-y-auto overscroll-contain p-0'
+        align='start'
+      >
         <Calendar
           mode='single'
           captionLayout='dropdown'

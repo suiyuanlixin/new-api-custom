@@ -16,13 +16,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Tick02Icon, UnfoldMoreIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+
+import {
+  popupSurface,
+  popupItem,
+  popupChoice,
+  popupOffset,
+} from './popup-styles'
 
 export type ComboboxInputOption = {
   value: string
@@ -85,6 +93,8 @@ export function ComboboxInput({
     top: number
     left: number
     width: number
+    maxHeight: number
+    side: 'top' | 'bottom'
   } | null>(null)
   const pointerFocusRef = React.useRef(false)
   const selectedOption = React.useMemo(
@@ -128,9 +138,10 @@ export function ComboboxInput({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [open])
 
-  // Position the portaled dropdown under the input and follow scroll/resize.
-  React.useEffect(() => {
-    if (!open) {
+  // A free-entry field must keep its editable value while the list follows
+  // the input, including in a scrolled dialog or above a mobile keyboard.
+  React.useLayoutEffect(() => {
+    if (!open || disabled) {
       setDropdown(null)
       return
     }
@@ -138,23 +149,65 @@ export function ComboboxInput({
     if (!input) return
     const container =
       input.closest<HTMLElement>('[role="dialog"]') ?? document.body
+    const viewport = window.visualViewport
     const measure = () => {
       const rect = input.getBoundingClientRect()
+      const dialog =
+        container === document.body
+          ? undefined
+          : container.getBoundingClientRect()
+      const viewportTop = viewport?.offsetTop ?? 0
+      const viewportLeft = viewport?.offsetLeft ?? 0
+      const edgeTop = Math.max(viewportTop, dialog?.top ?? 0) + 8
+      const edgeBottom =
+        Math.min(
+          viewportTop + (viewport?.height ?? window.innerHeight),
+          dialog?.bottom ?? Infinity
+        ) - 8
+      const edgeLeft = Math.max(viewportLeft, dialog?.left ?? 0) + 8
+      const edgeRight =
+        Math.min(
+          viewportLeft + (viewport?.width ?? window.innerWidth),
+          dialog?.right ?? Infinity
+        ) - 8
+      const below = edgeBottom - rect.bottom - popupOffset
+      const above = rect.top - edgeTop - popupOffset
+      const flip = below < 200 && above > below
+      const width = Math.min(rect.width, Math.max(0, edgeRight - edgeLeft))
+      const left = Math.max(edgeLeft, Math.min(rect.left, edgeRight - width))
+      const top = flip ? rect.top - popupOffset : rect.bottom + popupOffset
+      // A transformed panel establishes the containing block for fixed children.
+      const style = dialog && getComputedStyle(container)
+      const local =
+        style &&
+        [style.transform, style.translate, style.scale].some(
+          (v) => v && v !== 'none'
+        )
       setDropdown({
         container,
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
+        width,
+        maxHeight: Math.max(0, Math.min(200, flip ? above : below)),
+        side: flip ? 'top' : 'bottom',
+        left:
+          local && dialog ? left - dialog.left + container.scrollLeft : left,
+        top: local && dialog ? top - dialog.top + container.scrollTop : top,
       })
     }
     measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(input)
     window.addEventListener('scroll', measure, true)
     window.addEventListener('resize', measure)
+    viewport?.addEventListener('scroll', measure)
+    viewport?.addEventListener('resize', measure)
     return () => {
+      observer.disconnect()
       window.removeEventListener('scroll', measure, true)
       window.removeEventListener('resize', measure)
+      viewport?.removeEventListener('scroll', measure)
+      viewport?.removeEventListener('resize', measure)
     }
-  }, [open])
+  }, [open, disabled])
 
   const handleSelect = (selectedValue: string) => {
     onValueChange(selectedValue)
@@ -176,19 +229,27 @@ export function ComboboxInput({
 
     switch (e.key) {
       case 'ArrowDown':
+      case 'ArrowUp': {
         e.preventDefault()
-        setHighlightedIndex((prev) =>
-          prev < filteredOptions.length - 1 ? prev + 1 : 0
-        )
+        const forward = e.key === 'ArrowDown'
+        const count = filteredOptions.length
+        let index = highlightedIndex
+        if (index < 0 && !forward) index = 0
+        for (let i = 0; i < count; i++) {
+          index = (index + (forward ? 1 : -1) + count) % count
+          if (!filteredOptions[index].disabled) {
+            setHighlightedIndex(index)
+            return
+          }
+        }
         break
-      case 'ArrowUp':
-        e.preventDefault()
-        setHighlightedIndex((prev) =>
-          prev > 0 ? prev - 1 : filteredOptions.length - 1
-        )
-        break
+      }
       case 'Enter':
-        if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
+        if (
+          highlightedIndex >= 0 &&
+          filteredOptions[highlightedIndex] &&
+          !filteredOptions[highlightedIndex].disabled
+        ) {
           e.preventDefault()
           handleSelect(filteredOptions[highlightedIndex].value)
         } else if (allowCustomValue && searchValue.trim()) {
@@ -277,68 +338,79 @@ export function ComboboxInput({
           setSearchValue('')
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
           handleKeyDown(event)
           if (!event.defaultPrevented) onKeyDown?.(event)
         }}
         className={cn('pr-9', className)}
       />
-      <ChevronsUpDown className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
+      <HugeiconsIcon
+        icon={UnfoldMoreIcon}
+        strokeWidth={2}
+        aria-hidden
+        className='text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2'
+      />
 
       {showDropdown &&
         dropdown &&
         createPortal(
           <div
             ref={dropdownRef}
+            data-side={dropdown.side}
             style={{
               position: 'fixed',
               top: dropdown.top,
               left: dropdown.left,
               width: dropdown.width,
+              maxHeight: dropdown.maxHeight,
             }}
             className={cn(
-              'bg-popover text-popover-foreground z-100 rounded-tile shadow-md',
+              popupSurface,
+              'z-100 overflow-y-auto overscroll-contain data-[side=top]:-translate-y-full',
               popupClassName
             )}
           >
             {filteredOptions.length > 0 ? (
-              <ul
-                ref={listRef}
-                id={listId}
-                role='listbox'
-                className='max-h-[200px] overflow-y-auto p-1'
-              >
+              <ul ref={listRef} id={listId} role='listbox' className='p-1'>
                 {filteredOptions.map((option, index) => (
                   <li
                     key={option.value}
                     id={`${listId}-${index}`}
                     role='option'
                     aria-selected={value === option.value}
-                    data-highlighted={index === highlightedIndex}
+                    aria-disabled={option.disabled || undefined}
+                    data-disabled={option.disabled || undefined}
+                    data-highlighted={index === highlightedIndex || undefined}
                     className={cn(
-                      'relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none',
-                      index === highlightedIndex &&
-                        'bg-accent text-accent-foreground',
-                      value === option.value && 'font-medium'
+                      popupItem,
+                      popupChoice,
+                      'aria-selected:bg-accent aria-selected:text-accent-foreground aria-selected:font-medium'
                     )}
-                    onMouseEnter={() => setHighlightedIndex(index)}
+                    onMouseEnter={() => {
+                      if (!option.disabled) setHighlightedIndex(index)
+                    }}
                     onMouseDown={(e) => {
                       e.preventDefault() // Prevent blur
-                      handleSelect(option.value)
+                      if (!option.disabled) handleSelect(option.value)
                     }}
                   >
-                    <Check
-                      className={cn(
-                        'size-4 shrink-0',
-                        value === option.value ? 'opacity-100' : 'opacity-0'
-                      )}
-                    />
                     {option.icon && <span aria-hidden>{option.icon}</span>}
-                    <span className='truncate'>{option.label}</span>
+                    <span className='min-w-0 wrap-anywhere'>
+                      {option.label}
+                    </span>
+                    {value === option.value && (
+                      <HugeiconsIcon
+                        icon={Tick02Icon}
+                        className='absolute right-2 size-4'
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className='px-2 py-6 text-center text-sm'>
+              <div className='px-2 py-6 text-center text-sm wrap-anywhere'>
                 {t(emptyText)}
                 {allowCustomValue && searchValue.trim() && (
                   <div className='text-muted-foreground mt-1 text-xs'>

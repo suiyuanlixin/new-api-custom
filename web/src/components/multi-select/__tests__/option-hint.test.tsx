@@ -44,6 +44,10 @@ test('hinted options show the hint in the dropdown and mark their chips without 
   expect(screen.getAllByTitle('Redirects to upstream')).toHaveLength(1)
 
   await user.click(screen.getByRole('combobox'))
+  expect(screen.getByRole('option', { name: /^alias/ })).toHaveClass(
+    'rounded-control',
+    'min-h-9'
+  )
   expect(screen.getByRole('option', { name: /^alias/ })).toHaveTextContent(
     'Redirects to upstream'
   )

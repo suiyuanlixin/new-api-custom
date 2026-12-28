@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -49,6 +49,84 @@ function Fixture() {
 }
 
 describe('searchable single selection', () => {
+  it('wraps long labels in the same inset list as multi-select options', async () => {
+    render(<Fixture />)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('combobox', { name: 'Provider' }))
+    const option = screen.getByRole('option', { name: 'Google' })
+    expect(option).toHaveClass('rounded-control', 'min-h-9', 'wrap-anywhere')
+    expect(option.closest('[data-slot=combobox-content]')).toHaveClass(
+      'rounded-tile',
+      'max-w-(--available-width)'
+    )
+  })
+  it('keeps the free-entry list open when Enter confirms a composition', async () => {
+    const change = vi.fn()
+    render(
+      <Combobox
+        options={options}
+        allowCustomValue
+        aria-label='Provider'
+        onValueChange={change}
+      />
+    )
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    await userEvent.setup().click(input)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    expect(change).not.toHaveBeenCalled()
+  })
+  it('honors disabled custom inputs and avoids disabled options when navigating by keyboard', async () => {
+    const change = vi.fn()
+    const field = (
+      <Combobox
+        options={options}
+        allowCustomValue
+        aria-label='Provider'
+        onValueChange={change}
+      />
+    )
+    const view = render(
+      <Combobox
+        options={options}
+        allowCustomValue
+        aria-label='Provider'
+        disabled
+        onValueChange={change}
+      />
+    )
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    expect(input).toBeDisabled()
+    view.rerender(field)
+    const user = userEvent.setup()
+    await user.click(input)
+    expect(
+      screen.getByRole('option', { name: 'Unavailable provider' })
+    ).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{ArrowUp}{Enter}')
+    expect(change).toHaveBeenCalledWith('gemini')
+    expect(input).toHaveFocus()
+  })
+  it('moves a free-entry list above a field near the bottom of the viewport', async () => {
+    render(
+      <Combobox
+        options={options}
+        allowCustomValue
+        aria-label='Provider'
+        onValueChange={vi.fn()}
+      />
+    )
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, window.innerHeight - 50, 240, 32)
+    )
+    await userEvent.setup().click(input)
+    const popup = screen.getByRole('listbox').parentElement
+    expect(popup).toHaveAttribute('data-side', 'top')
+    expect(popup).toHaveClass('rounded-tile')
+  })
   it.each(['dialog', 'sheet'] as const)(
     'keeps the options closed when a %s autofocuses the input, then opens on click',
     async (container) => {

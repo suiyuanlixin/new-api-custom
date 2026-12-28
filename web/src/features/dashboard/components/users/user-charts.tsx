@@ -35,32 +35,15 @@ import {
   saveGranularity,
   processUserChartData,
 } from '@/features/dashboard/lib'
-import type {
-  ProcessedUserChartData,
-  UserChartsFilters,
-} from '@/features/dashboard/types'
+import { formatChartQuota } from '@/features/dashboard/lib/charts'
+import type { UserChartsFilters } from '@/features/dashboard/types'
+import { toIntlLocale } from '@/i18n/languages'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
-
-const USER_CHARTS: {
-  value: string
-  labelKey: string
-  specKey: keyof ProcessedUserChartData
-}[] = [
-  {
-    value: 'rank',
-    labelKey: 'User Consumption Ranking',
-    specKey: 'spec_user_rank',
-  },
-  {
-    value: 'trend',
-    labelKey: 'User Consumption Trend',
-    specKey: 'spec_user_trend',
-  },
-]
+import { RankingRows } from '../ui/ranking-rows'
 
 const TOP_USER_LIMIT_OPTIONS = [5, 10, 20, 50]
 
@@ -70,8 +53,10 @@ interface UserChartsProps {
 }
 
 export function UserCharts(props: UserChartsProps) {
-  const { t } = useTranslation()
-  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
+    useDashboardChartTheme()
 
   // The selection is owned by the dashboard parent so it persists across
   // sub-section switches; the rolling window is derived from the chosen range.
@@ -114,7 +99,12 @@ export function UserCharts(props: UserChartsProps) {
     [onFiltersChange, props.filters]
   )
 
-  const { data: userData, isLoading } = useQuery({
+  const {
+    data: userData,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['dashboard', 'user-quota', timeRange],
     queryFn: async () =>
       requireServerSuccess(await getUserQuotaDataByUsers(timeRange)),
@@ -129,10 +119,42 @@ export function UserCharts(props: UserChartsProps) {
         timeGranularity,
         t,
         topUserLimit,
-        palette
+        {
+          palette,
+          chartRadius,
+          textColor,
+          locale,
+          startTimestamp: timeRange.start_timestamp,
+        }
       ),
-    [userData, isLoading, timeGranularity, t, topUserLimit, palette]
+    [
+      userData,
+      isLoading,
+      timeGranularity,
+      t,
+      topUserLimit,
+      palette,
+      chartRadius,
+      textColor,
+      locale,
+      timeRange.start_timestamp,
+    ]
   )
+
+  const common = {
+    empty: !userData?.length,
+    error: isError,
+    onRetry: () => void refetch(),
+  }
+  const rankTitle = t('User Consumption Ranking')
+  const trendTitle = t('User Consumption Trend')
+  const subtotal =
+    !isLoading && !isError && chartData.ranking.length > 0 ? (
+      <span className='text-muted-foreground text-xs font-normal tabular-nums'>
+        {t('Top {{count}} subtotal', { count: chartData.ranking.length })}{' '}
+        {formatChartQuota(chartData.subtotal, locale, 2)}
+      </span>
+    ) : null
 
   return (
     <div className='flex flex-col gap-3 md:gap-4'>
@@ -201,40 +223,56 @@ export function UserCharts(props: UserChartsProps) {
         )}
       </div>
 
-      <div className='grid grid-cols-1 gap-3 md:gap-4'>
-        {USER_CHARTS.map((chart) => {
-          const spec = chartData[chart.specKey]
-
-          return (
-            <PanelWrapper
-              key={chart.value}
-              title={
-                <span className='flex items-center gap-2'>
-                  <IconBadge tone='info' size='sm'>
-                    <Users />
-                  </IconBadge>
-                  {t(chart.labelKey)}
-                </span>
-              }
-              contentLabel={t(chart.labelKey)}
-              loading={isLoading || !themeReady}
-              empty={!userData?.length}
-              height='h-[300px] sm:h-96'
-              contentClassName='p-2 sm:p-3'
-            >
-              <VChart
-                key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
-                spec={{
-                  ...spec,
-                  theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                  background: 'transparent',
-                }}
-                option={VCHART_OPTION}
-              />
-            </PanelWrapper>
-          )
-        })}
-      </div>
+      <PanelWrapper
+        {...common}
+        title={
+          <span className='flex flex-wrap items-center gap-2'>
+            <IconBadge tone='info' size='sm'>
+              <Users />
+            </IconBadge>
+            {rankTitle}
+            {subtotal}
+          </span>
+        }
+        contentLabel={rankTitle}
+        loading={isLoading}
+        height={userData?.length ? 'h-auto' : 'h-[300px] sm:h-96'}
+        contentClassName='px-3 pb-3 md:px-4 md:pb-4'
+      >
+        <RankingRows
+          rows={chartData.ranking}
+          label={rankTitle}
+          metric='quota'
+        />
+      </PanelWrapper>
+      <PanelWrapper
+        {...common}
+        title={
+          <span className='flex flex-wrap items-center gap-2'>
+            <IconBadge tone='info' size='sm'>
+              <Users />
+            </IconBadge>
+            {trendTitle}
+            {subtotal}
+          </span>
+        }
+        contentLabel={trendTitle}
+        loading={isLoading || !themeReady}
+        height='h-[300px] sm:h-96'
+        contentClassName='p-2 sm:p-3'
+      >
+        <VChart
+          key={['user-trend', topUserLimit, resolvedTheme, chartRadius].join(
+            '-'
+          )}
+          spec={{
+            ...chartData.spec_user_trend,
+            theme: resolvedTheme,
+            background: 'transparent',
+          }}
+          option={VCHART_OPTION}
+        />
+      </PanelWrapper>
     </div>
   )
 }

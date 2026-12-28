@@ -32,79 +32,16 @@ import { StaggerContainer, StaggerItem } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
-import type { QuotaDataItem } from '@/features/dashboard/types'
 import { useStatus } from '@/hooks/use-status'
 import { getCurrencyLabel, isCurrencyDisplayEnabled } from '@/lib/currency'
+import dayjs from '@/lib/dayjs'
 import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { StatCard } from '../ui/stat-card'
-
-const SUMMARY_SPARKLINE_BUCKETS = 12
-
-type SummarySparklineKey = 'balance' | 'usage' | 'requests'
-
-function getBucketIndex(
-  timestamp: number,
-  start: number,
-  end: number,
-  bucketCount: number
-): number {
-  if (end <= start) return 0
-  const ratio = (timestamp - start) / (end - start)
-  return Math.min(bucketCount - 1, Math.max(0, Math.floor(ratio * bucketCount)))
-}
-
-function buildSummarySparklines(
-  data: QuotaDataItem[],
-  currentBalance: number,
-  start: number,
-  end: number
-): Record<SummarySparklineKey, number[]> {
-  const usage = Array.from({ length: SUMMARY_SPARKLINE_BUCKETS }, () => 0)
-  const requests = Array.from({ length: SUMMARY_SPARKLINE_BUCKETS }, () => 0)
-
-  for (const item of data) {
-    const timestamp = Number(item.created_at) || start
-    const index = getBucketIndex(
-      timestamp,
-      start,
-      end,
-      SUMMARY_SPARKLINE_BUCKETS
-    )
-    usage[index] += Number(item.quota) || 0
-    requests[index] += Number(item.count) || 0
-  }
-
-  let balance = currentBalance
-  const balanceTrend = Array.from(
-    { length: SUMMARY_SPARKLINE_BUCKETS },
-    () => 0
-  )
-
-  for (let index = SUMMARY_SPARKLINE_BUCKETS - 1; index >= 0; index--) {
-    balanceTrend[index] = Math.max(0, balance)
-    balance += usage[index]
-  }
-
-  return {
-    balance: balanceTrend,
-    usage,
-    requests,
-  }
-}
-
-function getSummarySparkline(
-  key: string,
-  sparklineData: Record<SummarySparklineKey, number[]>
-): number[] | undefined {
-  if (key === 'usage') return sparklineData.usage
-  if (key === 'requests') return sparklineData.requests
-  return undefined
-}
+import { getOverviewTrends } from './summary-trends'
 
 function getRunwayDays(
   remainQuota: number,
@@ -148,7 +85,19 @@ export function SummaryCards() {
   const user = useAuthStore((state) => state.auth.user)
   const { status, loading } = useStatus()
 
-  const summaryTimeRange = useMemo(() => computeTimeRange(1), [])
+  const days = Math.min(7, Math.max(1, status?.log_max_range_days || 7))
+  const summaryTimeRange = useMemo(() => {
+    const now = dayjs()
+    const firstHour = (Math.floor(now.unix() / 3600) - 23) * 3600
+    const firstDate = now
+      .startOf('day')
+      .subtract(days - 1, 'day')
+      .unix()
+    return {
+      start_timestamp: Math.min(firstHour, firstDate),
+      end_timestamp: now.unix(),
+    }
+  }, [days])
   const remainQuota = Number(user?.quota ?? 0)
   const usedQuota = Number(user?.used_quota ?? 0)
   const requestCount = Number(user?.request_count ?? 0)
@@ -158,9 +107,11 @@ export function SummaryCards() {
       'dashboard',
       'overview',
       'summary-sparklines',
+      user?.id,
       summaryTimeRange.start_timestamp,
       summaryTimeRange.end_timestamp,
     ],
+    enabled: !loading && Boolean(user?.id),
     queryFn: async () =>
       requireServerSuccess(
         await getUserQuotaDates({
@@ -192,36 +143,35 @@ export function SummaryCards() {
 
   const sparklineData = useMemo(
     () =>
-      buildSummarySparklines(
+      getOverviewTrends(
         usageTrendQuery.data?.data ?? [],
-        remainQuota,
-        summaryTimeRange.start_timestamp,
-        summaryTimeRange.end_timestamp
+        summaryTimeRange.end_timestamp,
+        days
       ),
-    [
-      remainQuota,
-      summaryTimeRange.end_timestamp,
-      summaryTimeRange.start_timestamp,
-      usageTrendQuery.data?.data,
-    ]
+    [usageTrendQuery.data?.data, summaryTimeRange.end_timestamp, days]
   )
-
-  const recentUsage = useMemo(
-    () =>
-      (usageTrendQuery.data?.data ?? []).reduce(
-        (total, item) => total + (Number(item.quota) || 0),
-        0
-      ),
-    [usageTrendQuery.data?.data]
+  const recentUsage = sparklineData.hourly.reduce(
+    (total, value) => total + value,
+    0
   )
+  const usageReady = usageTrendQuery.isSuccess
+  const trendLabel =
+    days === 7 ? t('Last 7 days') : t('Days shown: {{count}}', { count: days })
+  const trends: Record<string, number[]> = {
+    todayUsage: sparklineData.hourly,
+    usage: sparklineData.usage,
+    requests: sparklineData.requests,
+  }
 
   const healthLevel = getHealthLevel(remainQuota, recentUsage)
   const healthCfg = HEALTH_CONFIG[healthLevel]
   const runwayDays = getRunwayDays(remainQuota, recentUsage)
 
-  const todayUsageDisplay = formatQuota(recentUsage)
+  const todayUsageDisplay = usageReady ? formatQuota(recentUsage) : '—'
   let runwayDisplay: string
-  if (runwayDays !== null) {
+  if (!usageReady) {
+    runwayDisplay = '—'
+  } else if (runwayDays !== null) {
     if (runwayDays < 1) {
       runwayDisplay = t('Less than 1 day left')
     } else if (runwayDays > 999) {
@@ -250,10 +200,8 @@ export function SummaryCards() {
       desc: config.description,
       icon: config.icon,
       tone: tones[index] ?? 'accent-3',
-      sparkline:
-        config.key === 'todayUsage'
-          ? sparklineData.usage
-          : getSummarySparkline(config.key, sparklineData),
+      sparkline: usageReady ? trends[config.key] : undefined,
+      trendLabel: config.key === 'todayUsage' ? t('Hourly trend') : trendLabel,
       sparklineVariant: 'line' as const,
     }
   })
@@ -270,15 +218,22 @@ export function SummaryCards() {
           </p>
         </div>
         <div className='flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3'>
-          <span className='flex items-center gap-1.5'>
-            <span
-              className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
-              aria-hidden='true'
-            />
-            <span className='text-muted-foreground text-[11px] font-medium'>
-              {t(healthCfg.labelKey)}
+          {usageTrendQuery.isError && (
+            <span role='status' className='text-destructive text-xs'>
+              {t('Failed to load')}
             </span>
-          </span>
+          )}
+          {usageReady && (
+            <span className='flex items-center gap-1.5'>
+              <span
+                className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
+                aria-hidden='true'
+              />
+              <span className='text-muted-foreground text-[11px] font-medium'>
+                {t(healthCfg.labelKey)}
+              </span>
+            </span>
+          )}
           <Button className='h-9 gap-2 px-3' render={<Link to='/wallet' />}>
             <span>{t('Wallet')}</span>
             <ArrowRight data-icon='inline-end' />
@@ -304,13 +259,17 @@ export function SummaryCards() {
               tone={it.tone}
               sparkline={it.sparkline}
               sparklineVariant={it.sparklineVariant}
-              loading={loading}
+              loading={
+                loading ||
+                (it.key === 'todayUsage' && usageTrendQuery.isPending)
+              }
+              trendLabel={it.trendLabel}
               compactMobile
             />
           </StaggerItem>
         ))}
-        <StaggerItem className='sm:bg-muted sm:rounded-tile contents sm:flex sm:min-w-0 sm:flex-col sm:gap-3 sm:p-3 @2xl/content:p-4'>
-          <div className='bg-muted rounded-tile min-w-0 p-3 sm:p-0'>
+        <StaggerItem className='bg-muted rounded-tile flex min-w-0 flex-col gap-2 p-3 sm:gap-3 @2xl/content:p-4'>
+          <div className='min-w-0'>
             <StatCard
               title={t('Credit remaining')}
               value={formatQuota(remainQuota)}
@@ -321,11 +280,11 @@ export function SummaryCards() {
               showVisualization={false}
             />
           </div>
-          <div className='col-span-full grid grid-cols-2 gap-x-2 gap-y-1.5 sm:col-auto sm:mt-auto'>
-            <div className='bg-secondary rounded-control row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
+          <div className='mt-auto grid grid-cols-1 gap-x-2 gap-y-1.5 sm:grid-cols-2'>
+            <div className='bg-secondary rounded-control flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
               <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
                 <Flame
-                  className='size-3 shrink-0 sm:@max-7xl/content:hidden'
+                  className='size-3 shrink-0 @max-7xl/content:hidden'
                   aria-hidden='true'
                 />
                 <span className='text-balance wrap-anywhere'>
@@ -339,19 +298,20 @@ export function SummaryCards() {
                 {todayUsageDisplay}
               </div>
             </div>
-            <div className='bg-secondary rounded-control row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
+            <div className='bg-secondary rounded-control flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
               <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
-                {runwayDays !== null && runwayDays < 3 ? (
-                  <TrendingDown
-                    className='size-3 shrink-0 sm:@max-7xl/content:hidden'
-                    aria-hidden='true'
-                  />
-                ) : (
-                  <ShieldCheck
-                    className='size-3 shrink-0 sm:@max-7xl/content:hidden'
-                    aria-hidden='true'
-                  />
-                )}
+                {usageReady &&
+                  (runwayDays !== null && runwayDays < 3 ? (
+                    <TrendingDown
+                      className='size-3 shrink-0 @max-7xl/content:hidden'
+                      aria-hidden='true'
+                    />
+                  ) : (
+                    <ShieldCheck
+                      className='size-3 shrink-0 @max-7xl/content:hidden'
+                      aria-hidden='true'
+                    />
+                  ))}
                 <span className='text-balance wrap-anywhere'>
                   {t('Runway')}
                 </span>

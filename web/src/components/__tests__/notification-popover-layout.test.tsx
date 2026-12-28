@@ -121,5 +121,10 @@ describe('notification popover layout', () => {
       expect(within(panel).getByText('A timeline update.')).toBeVisible()
     )
     expect(panel.querySelector('[data-slot=scroll-area]')).not.toBeNull()
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'max-h-(--available-height)',
+      'rounded-tile',
+      'overflow-y-auto'
+    )
   })
 })

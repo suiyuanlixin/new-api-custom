@@ -20,7 +20,6 @@ import { Activity, Clock3, Zap } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Actions } from '@/components/ai-elements/actions'
 import { CatalogCardHeader } from '@/components/catalog-card-header'
 import { textColorMap } from '@/components/status-badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -193,7 +192,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
     <Card
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
-      className='min-w-0 gap-3'
+      className='rounded-business min-w-0 gap-3'
     >
       <CatalogCardHeader
         heading='h4'
@@ -204,11 +203,26 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
         icon={iconKey ? getLobeIcon(iconKey, 28) : null}
         initial={initial}
       >
-        {selected && status && (
-          <Actions className='max-w-1/2 min-w-0 gap-2'>
+        {status && (
+          <span
+            role='img'
+            aria-label={t(status.labelKey)}
+            title={t(status.labelKey)}
+          >
+            <IconBadge
+              className={`bg-current/10 ${textColorMap[status.variant]}`}
+            >
+              <status.icon />
+            </IconBadge>
+          </span>
+        )}
+      </CatalogCardHeader>
+      <CardContent className='@container flex flex-col gap-3'>
+        {selected ? (
+          <>
             <h5
               aria-label={selected.label}
-              className='max-w-full min-w-0 wrap-anywhere'
+              className='w-full min-w-0 wrap-anywhere'
             >
               <Select
                 value={selected.value}
@@ -217,7 +231,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
               >
                 <SelectTrigger
                   aria-label={t('Select Model')}
-                  className='w-full min-w-0'
+                  className='w-full min-w-0 data-[size=default]:h-9'
                 >
                   <SelectValue className='min-w-0'>
                     <span className='truncate' title={selected.label}>
@@ -226,7 +240,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent
-                  align='end'
+                  align='start'
                   alignItemWithTrigger={false}
                   className='w-max max-w-(--available-width) min-w-(--anchor-width)'
                 >
@@ -246,23 +260,8 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
                 </SelectContent>
               </Select>
             </h5>
-            <span
-              role='img'
-              aria-label={t(status.labelKey)}
-              title={t(status.labelKey)}
-            >
-              <IconBadge
-                className={`bg-current/10 ${textColorMap[status.variant]}`}
-              >
-                <status.icon />
-              </IconBadge>
-            </span>
-          </Actions>
-        )}
-      </CatalogCardHeader>
-      <CardContent className='@container flex flex-col gap-3'>
-        {selected ? (
-          <MonitorDetails monitor={selected.monitor} />
+            <MonitorDetails monitor={selected.monitor} />
+          </>
         ) : (
           <p role='status' className='text-muted-foreground py-3 text-sm'>
             {t('No monitors in this group')}

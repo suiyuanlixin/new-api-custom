@@ -47,7 +47,7 @@ describe('rankings header', () => {
     )
     expect(
       within(periods).getByRole('tab', { selected: true })
-    ).toHaveTextContent('Week')
+    ).toHaveTextContent('Last 7 days')
   })
 
   it('requests the clicked period and keeps the selected period active when clicked again', async () => {
@@ -57,22 +57,22 @@ describe('rankings header', () => {
       <RankingsHero period='week' onPeriodChange={onPeriodChange} />
     )
 
-    await user.click(screen.getByRole('tab', { name: 'Month' }))
+    await user.click(screen.getByRole('tab', { name: 'Last 30 days' }))
     expect(onPeriodChange).toHaveBeenCalledWith('month')
     rerender(<RankingsHero period='month' onPeriodChange={onPeriodChange} />)
-    expect(screen.getByRole('tab', { name: 'Month' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Last 30 days' })).toHaveAttribute(
       'aria-selected',
       'true'
     )
-    expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Last 7 days' })).toHaveAttribute(
       'aria-selected',
       'false'
     )
 
-    await user.click(screen.getByRole('tab', { name: 'Month' }))
+    await user.click(screen.getByRole('tab', { name: 'Last 30 days' }))
     expect(onPeriodChange).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
-      'Month'
+      'Last 30 days'
     )
   })
 
@@ -82,17 +82,17 @@ describe('rankings header', () => {
     render(<RankingsHero period='week' onPeriodChange={onPeriodChange} />)
 
     await user.tab()
-    expect(screen.getByRole('tab', { name: 'Week' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Last 7 days' })).toHaveFocus()
     await user.keyboard('{ArrowRight}')
-    expect(screen.getByRole('tab', { name: 'Month' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Last 30 days' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(onPeriodChange).toHaveBeenLastCalledWith('month')
     await user.keyboard('{End}')
-    expect(screen.getByRole('tab', { name: 'Year' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Last 365 days' })).toHaveFocus()
     await user.keyboard(' ')
     expect(onPeriodChange).toHaveBeenLastCalledWith('year')
     await user.keyboard('{Home}')
-    expect(screen.getByRole('tab', { name: 'Today' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Last 24 hours' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(onPeriodChange).toHaveBeenLastCalledWith('today')
   })

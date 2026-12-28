@@ -32,6 +32,7 @@ import type {
   FlowSummary,
   ProcessedFlowData,
 } from '@/features/dashboard/types'
+import { chartTooltipStyle } from '@/lib/vchart'
 
 import { getDashboardChartColors } from './charts'
 
@@ -102,7 +103,6 @@ const DEFAULT_FLOW_CHART_COLOR = '#1664FF'
 
 // Fallback when the caller does not pass the theme's text color.
 const DEFAULT_FLOW_LABEL_COLOR = '#475569'
-const DEFAULT_FLOW_ACTIVE_STROKE = 'rgba(15, 23, 42, 0.7)'
 
 const FLOW_NODE_KINDS: readonly FlowNodeKind[] = [
   'user',
@@ -1124,12 +1124,10 @@ export function buildFlowSankeySpec(
   title: string,
   valueFormatter: (value: number) => string = formatNumber,
   labels: FlowSankeyLabels = DEFAULT_FLOW_SANKEY_LABELS,
-  // The app theme's text color, so labels and the active node outline match
-  // the surrounding UI in every light/dark mode and theme preset.
-  textColor?: string
+  textColor?: string,
+  radius = 10
 ): VChartSpec {
   const labelColor = textColor ?? DEFAULT_FLOW_LABEL_COLOR
-  const activeStroke = textColor ?? DEFAULT_FLOW_ACTIVE_STROKE
   return {
     type: 'sankey',
     data: [
@@ -1204,7 +1202,7 @@ export function buildFlowSankeySpec(
         `${b.source ?? ''}\u0000${b.target ?? ''}`
       ) ||
       numberValue(a.index) - numberValue(b.index),
-    nodeGap: 14,
+    nodeGap: 18,
     nodeWidth: 16,
     minLinkHeight: 2,
     minNodeHeight: 8,
@@ -1216,7 +1214,8 @@ export function buildFlowSankeySpec(
     label: {
       visible: true,
       position: 'outside',
-      limit: 220,
+      // Leave whitespace where labels from adjacent stages face each other.
+      limit: 75,
       interactive: false,
       style: {
         fill: labelColor,
@@ -1234,25 +1233,19 @@ export function buildFlowSankeySpec(
           if (sankeyDatumFlag(datum, 'highlighted')) return 1
           return 0.92
         },
-        stroke: (datum: Record<string, unknown>) =>
-          sankeyDatumFlag(datum, 'highlighted')
-            ? activeStroke
-            : 'rgba(148, 163, 184, 0.45)',
-        lineWidth: (datum: Record<string, unknown>) =>
-          sankeyDatumFlag(datum, 'highlighted') ? 1.5 : 1,
+        cornerRadius: Math.min(6, radius),
+        lineWidth: 0,
         cursor: 'pointer',
         pickMode: 'accurate',
       },
       state: {
         hover: {
           fillOpacity: 1,
-          stroke: activeStroke,
-          lineWidth: 1.5,
+          lineWidth: 0,
         },
         selected: {
           fillOpacity: 1,
-          stroke: activeStroke,
-          lineWidth: 1.5,
+          lineWidth: 0,
         },
         blur: {
           fillOpacity: 0.22,
@@ -1313,6 +1306,7 @@ export function buildFlowSankeySpec(
     // highlight.
     emphasis: { enable: false },
     tooltip: {
+      style: chartTooltipStyle(radius),
       trigger: 'hover',
       activeType: 'mark',
       dimension: { visible: false },

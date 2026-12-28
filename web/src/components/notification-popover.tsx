@@ -38,7 +38,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatDateTimeObject } from '@/lib/time'
@@ -235,9 +234,9 @@ function AnnouncementsContent({
   }
 
   return (
-    <ScrollArea className='h-[min(52vh,28rem)] pr-3'>
-      <div className='flex flex-col'>
-        {announcements.map((item, idx) => {
+    <ScrollArea className='h-[clamp(8rem,calc(var(--available-height)-13rem),min(52svh,28rem))] pr-3'>
+      <div className='flex flex-col gap-2'>
+        {announcements.map((item) => {
           const announcementKey = getAnnouncementRenderKey(item)
           const publishDate = item.publishDate
             ? new Date(item.publishDate)
@@ -250,31 +249,31 @@ function AnnouncementsContent({
             : ''
 
           return (
-            <div key={announcementKey}>
-              <div className='py-3'>
-                <div className='flex items-start gap-3'>
-                  <AnnouncementDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                    <div className='text-sm'>
-                      <RichContent breaks content={item.content || ''} />
-                    </div>
-
-                    {item.extra ? (
-                      <div className='text-muted-foreground text-xs'>
-                        <RichContent breaks content={item.extra} />
-                      </div>
-                    ) : null}
-
-                    {absoluteTime ? (
-                      <div className='text-muted-foreground text-xs'>
-                        {relativeTime ? `${relativeTime} • ` : null}
-                        {absoluteTime}
-                      </div>
-                    ) : null}
+            <div
+              key={announcementKey}
+              className='bg-muted rounded-control min-w-0 p-3 wrap-anywhere'
+            >
+              <div className='flex items-start gap-3'>
+                <AnnouncementDot type={item.type} />
+                <div className='flex min-w-0 flex-1 flex-col gap-2'>
+                  <div className='text-sm'>
+                    <RichContent breaks content={item.content || ''} />
                   </div>
+
+                  {item.extra ? (
+                    <div className='text-muted-foreground text-xs'>
+                      <RichContent breaks content={item.extra} />
+                    </div>
+                  ) : null}
+
+                  {absoluteTime ? (
+                    <div className='text-muted-foreground text-xs'>
+                      {relativeTime ? `${relativeTime} • ` : null}
+                      {absoluteTime}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-              {idx < announcements.length - 1 ? <Separator /> : null}
             </div>
           )
         })}
@@ -304,13 +303,13 @@ export function NotificationPopover({
         render={
           <Button
             variant='ghost'
-            size='icon'
-            className={cn('relative size-9', className)}
+            size='icon-lg'
+            className={cn('relative', className)}
             aria-label={t('Notifications')}
           />
         }
       >
-        <Bell className='size-[1.2rem]' />
+        <Bell aria-hidden className='size-4.5' />
         {unreadCount > 0 ? (
           <Badge
             variant='destructive'
@@ -325,9 +324,8 @@ export function NotificationPopover({
         align='end'
         sideOffset={8}
         className={cn(
-          'w-[min(26rem,calc(100vw-1rem))] gap-3 p-3',
-          activeTab === 'notice' &&
-            'no-scrollbar max-h-(--available-height) overflow-y-auto overscroll-contain [&>*]:shrink-0'
+          'w-[min(26rem,calc(100vw-1rem))] max-h-(--available-height) overflow-y-auto overscroll-contain gap-3 p-3 [&>*]:shrink-0',
+          activeTab === 'notice' && 'no-scrollbar'
         )}
       >
         <PopoverHeader className='gap-1 px-1'>

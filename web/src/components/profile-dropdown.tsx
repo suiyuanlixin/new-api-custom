@@ -17,14 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
-import {
-  User,
-  UserRound,
-  Wallet,
-  LogOut,
-  Settings,
-  ShieldCheck,
-} from 'lucide-react'
+import { UserRound, Wallet, LogOut, Settings, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { SignOutDialog } from '@/components/sign-out-dialog'
@@ -91,7 +84,7 @@ export function ProfileDropdown() {
           <DropdownMenuSeparator />
 
           <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
-            <User className='size-4' />
+            <UserRound className='size-4' aria-hidden />
             {t('Profile')}
           </DropdownMenuItem>
 

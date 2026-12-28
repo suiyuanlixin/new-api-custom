@@ -16,7 +16,71 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  STACK_FIELD_END,
+  STACK_FIELD_START,
+} from '@visactor/vchart/esm/constant/data'
+
 export const VCHART_OPTION = {
   // 与老前端保持一致（浏览器环境渲染优化）
   mode: 'desktop-browser',
 } as const
+
+// Only move the inner edge of a stacked segment. Keep the baseline, outermost
+// edge and small observations at their original coordinates.
+export function roundedBarStyle(radius = 10) {
+  return {
+    style: {
+      cornerRadius: Math.min(6, radius),
+      lineWidth: 0,
+      fillOpacity: 0.92,
+      y1: (
+        datum: Record<string, unknown>,
+        context: Record<string, unknown>
+      ) => {
+        const scale = context.valueToY as (value: number) => number
+        const start = Number(datum[STACK_FIELD_START] ?? 0)
+        const bottom = scale(start)
+        if (!start) return bottom
+        const top = scale(Number(datum[STACK_FIELD_END] ?? start))
+        const height = top - bottom
+        return Math.abs(height) >= 5 ? bottom + Math.sign(height) : bottom
+      },
+    },
+    state: {
+      hover: { fillOpacity: 1, lineWidth: 0 },
+      selected: { fillOpacity: 1, lineWidth: 0 },
+    },
+  }
+}
+
+export function chartTooltipStyle(radius = 10) {
+  return {
+    panel: {
+      padding: 12,
+      backgroundColor: 'var(--popover)',
+      border: { width: 0, radius: Math.round(radius * 1.6) },
+      shadow: {
+        x: 0,
+        y: 5,
+        blur: 18,
+        spread: 0,
+        color: 'rgba(15, 28, 44, 0.14)',
+      },
+    },
+    titleLabel: {
+      fill: 'var(--popover-foreground)',
+      fontSize: 13,
+      fontWeight: 600,
+    },
+    keyLabel: { fill: 'var(--muted-foreground)', fontSize: 12, maxWidth: 176 },
+    valueLabel: {
+      fill: 'var(--popover-foreground)',
+      fontSize: 12,
+      textAlign: 'right' as const,
+      fontWeight: 600,
+    },
+    spaceRow: 6,
+    shape: { size: 8, spacing: 6, shapeType: 'circle' },
+  }
+}

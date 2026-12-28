@@ -24,12 +24,17 @@ export function resolveThemeRadiusPx(
   if (typeof document === 'undefined') return undefined
 
   const probe = document.createElement('div')
-  probe.style.borderRadius = `var(${cssVariable})`
+  // --radius-md may be inlined by Tailwind. Resolve the theme radius on
+  // the preset host even when the generated stylesheet omits that token.
+  probe.style.borderRadius =
+    cssVariable === '--radius-md'
+      ? 'calc(var(--radius) * 0.625)'
+      : `var(${cssVariable})`
   probe.style.pointerEvents = 'none'
   probe.style.position = 'absolute'
   probe.style.visibility = 'hidden'
 
-  document.documentElement.appendChild(probe)
+  document.body.appendChild(probe)
   const resolvedRadius = getComputedStyle(probe).borderTopLeftRadius
   probe.remove()
 
@@ -44,7 +49,18 @@ export function useThemeRadiusPx(
   const [radius, setRadius] = useState<number | undefined>()
 
   useEffect(() => {
-    setRadius(resolveThemeRadiusPx(cssVariable))
+    const update = () => setRadius(resolveThemeRadiusPx(cssVariable))
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: [
+        'data-theme-preset',
+        'data-theme-radius',
+        'data-theme-scale',
+      ],
+    })
+    return () => observer.disconnect()
   }, [cssVariable, refreshKey])
 
   return radius

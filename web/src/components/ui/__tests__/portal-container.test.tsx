@@ -21,13 +21,22 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { DataTableRowActionMenu } from '@/components/data-table'
+
 import { Combobox } from '../combobox'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+  ContextMenuItem,
+} from '../context-menu'
 import {
   Drawer,
   DrawerContent,
   DrawerDescription,
   DrawerTitle,
 } from '../drawer'
+import { DropdownMenuItem } from '../dropdown-menu'
 import {
   Select,
   SelectContent,
@@ -122,9 +131,12 @@ describe('popups inside a drawer', () => {
     const dialog = screen.getByRole('dialog', { name: 'Filters' })
 
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
-    await user.click(
-      await within(dialog).findByRole('option', { name: 'Google' })
-    )
+    const option = await within(dialog).findByRole('option', { name: 'Google' })
+    expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(
+      option.closest('[data-slot=select-content],[data-slot=combobox-content]')
+    ).toHaveClass('rounded-tile')
+    await user.click(option)
 
     expect(change).toHaveBeenCalledWith('gemini')
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
@@ -141,9 +153,12 @@ describe('popups inside a drawer', () => {
     const dialog = screen.getByRole('dialog', { name: 'Filters' })
 
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
-    await user.click(
-      await within(dialog).findByRole('option', { name: 'Google' })
-    )
+    const option = await within(dialog).findByRole('option', { name: 'Google' })
+    expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(
+      option.closest('[data-slot=select-content],[data-slot=combobox-content]')
+    ).toHaveClass('rounded-tile')
+    await user.click(option)
 
     expect(change).toHaveBeenCalledWith('gemini', expect.anything())
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
@@ -151,6 +166,39 @@ describe('popups inside a drawer', () => {
 })
 
 describe('popups outside a drawer', () => {
+  it('keeps row actions compact without changing their keyboard selection', async () => {
+    const choose = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <DataTableRowActionMenu ariaLabel='Row options'>
+        <DropdownMenuItem onClick={choose}>Open details</DropdownMenuItem>
+      </DataTableRowActionMenu>
+    )
+    await user.click(screen.getByRole('button', { name: 'Row options' }))
+    const menu = await screen.findByRole('menu')
+    expect(menu).toHaveClass('rounded-tile', '[&_[role^=menuitem]]:min-h-8')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(choose).toHaveBeenCalledOnce()
+  })
+  it('uses the standard row size and inherits the page theme in a context menu', async () => {
+    const user = userEvent.setup()
+    render(
+      <ContextMenu>
+        <ContextMenuTrigger>Preview</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem>Open</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+    )
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByText('Preview'),
+    })
+    const item = await screen.findByRole('menuitem', { name: 'Open' })
+    expect(item).toHaveClass('min-h-9', 'rounded-control')
+    expect(item.closest('[role=menu]')).toHaveClass('rounded-tile')
+    expect(item.closest('[role=menu]')).not.toHaveClass('dark')
+  })
   it('portals combobox options to document.body outside the component subtree', async () => {
     const view = render(<ProviderCombobox onValueChange={vi.fn()} />)
     const user = userEvent.setup()

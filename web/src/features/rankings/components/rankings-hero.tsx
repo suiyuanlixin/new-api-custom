@@ -23,13 +23,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import type { RankingPeriod } from '../types'
 
-const PERIODS: { id: RankingPeriod; labelKey: string }[] = [
-  { id: 'today', labelKey: 'Today' },
-  { id: 'week', labelKey: 'Week' },
-  { id: 'month', labelKey: 'Month' },
-  { id: 'year', labelKey: 'Year' },
-]
-
 type RankingsHeroProps = {
   period: RankingPeriod
   onPeriodChange: (period: RankingPeriod) => void
@@ -37,6 +30,12 @@ type RankingsHeroProps = {
 
 export function RankingsHero(props: RankingsHeroProps) {
   const { t } = useTranslation()
+  const periods = [
+    { id: 'today', label: t('Last 24 hours') },
+    { id: 'week', label: t('Last 7 days') },
+    { id: 'month', label: t('Last 30 days') },
+    { id: 'year', label: t('Last 365 days') },
+  ] as const
 
   return (
     <section className='min-w-0'>
@@ -56,7 +55,7 @@ export function RankingsHero(props: RankingsHeroProps) {
         </header>
 
         <Tabs
-          className='min-w-0 lg:shrink-0'
+          className='min-w-0 lg:max-w-[52%] lg:shrink-0'
           value={props.period}
           onValueChange={(value) =>
             props.onPeriodChange(value as RankingPeriod)
@@ -64,15 +63,15 @@ export function RankingsHero(props: RankingsHeroProps) {
         >
           <TabsList
             aria-label={t('Period')}
-            className='rounded-tile max-w-full flex-wrap justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto'
+            className='rounded-tile max-w-full flex-wrap justify-start gap-1 p-1 group-data-horizontal/tabs:h-auto max-sm:grid max-sm:w-full max-sm:grid-cols-2'
           >
-            {PERIODS.map((period) => (
+            {periods.map((period) => (
               <TabsTrigger
                 key={period.id}
                 value={period.id}
-                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-8 min-w-14 px-3 data-active:font-semibold'
+                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-9 min-w-0 px-2 text-xs data-active:font-semibold sm:px-3 sm:text-sm'
               >
-                {t(period.labelKey)}
+                {period.label}
               </TabsTrigger>
             ))}
           </TabsList>

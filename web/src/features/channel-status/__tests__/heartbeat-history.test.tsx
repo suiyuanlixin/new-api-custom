@@ -51,11 +51,13 @@ it.each([
         /(?:hover|focus-visible):(?:bg-|opacity-)/.test(className)
       )
     ).toEqual([])
-    expect(check).toHaveClass(color, 'hover:scale-110')
+    const bar = check.querySelector('[aria-hidden=true]')
+    expect(check).toHaveClass('h-8', 'group/check')
+    expect(bar).toHaveClass(color, 'group-hover/check:scale-y-110')
 
     await user.unhover(check)
     await user.tab()
     expect(check).toHaveFocus()
-    expect(check).toHaveClass(color, 'focus-visible:scale-110')
+    expect(bar).toHaveClass(color, 'group-focus-visible/check:scale-y-110')
   }
 )

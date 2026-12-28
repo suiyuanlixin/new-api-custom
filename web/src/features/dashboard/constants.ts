@@ -40,7 +40,7 @@ export const TIME_RANGE_BY_GRANULARITY = {
 export const TIME_GRANULARITY_OPTIONS = [
   { label: 'Hour', value: 'hour' },
   { label: 'Day', value: 'day' },
-  { label: 'Week', value: 'week' },
+  { label: 'By week', value: 'week' },
 ] as const
 
 export const TIME_RANGE_PRESETS = [

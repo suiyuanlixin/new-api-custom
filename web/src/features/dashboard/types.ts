@@ -255,18 +255,26 @@ export type PingStatusMap = Record<string, PingStatus>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type VChartSpec = Record<string, any>
 
+export interface ChartRank {
+  label: string
+  value: number
+  color: string
+  aggregate?: boolean
+}
+
 export interface ProcessedChartData {
   spec_pie: VChartSpec
   spec_line: VChartSpec
   spec_area: VChartSpec
   spec_model_line: VChartSpec
-  spec_rank_bar: VChartSpec
+  ranking: ChartRank[]
   totalQuotaDisplay: string
   totalCountDisplay: string
 }
 
 export interface ProcessedUserChartData {
-  spec_user_rank: VChartSpec
+  ranking: ChartRank[]
+  subtotal: number
   spec_user_trend: VChartSpec
 }
 

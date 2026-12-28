@@ -741,6 +741,8 @@ it('keeps long category, monitor, and subgroup names readable by wrapping them',
   expect(screen.getByRole('heading', { name })).toHaveClass('wrap-anywhere')
   const selector = screen.getByRole('combobox', { name: 'Select Model' })
   expect(selector).toHaveClass('min-w-0', 'w-full')
+  expect(selector.closest('h5')).toHaveClass('w-full')
+  expect(selector.closest('[data-slot=card-header]')).toBeNull()
   expect(within(selector).getByTitle(name)).toHaveClass('truncate')
   expect(screen.getByText(subgroup)).toHaveClass('wrap-anywhere')
 })
@@ -996,6 +998,10 @@ it('exposes real chronological check statuses and UTC timestamps through keyboar
   })
   const checks = within(history).getAllByRole('button')
   expect(checks).toHaveLength(5)
+  expect(history).toHaveClass('gap-px', '@min-[22rem]:gap-0.5')
+  for (const check of checks) {
+    expect(check).toHaveClass('h-8', 'min-w-0')
+  }
   const statuses = ['Down', 'Operational', 'Pending', 'Maintenance', 'Unknown']
   statuses.forEach((status, index) => {
     expect(checks[index]).toHaveAccessibleName(

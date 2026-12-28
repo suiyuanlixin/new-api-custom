@@ -105,6 +105,8 @@ function RankingsLoading() {
     <div className='flex flex-col gap-3 md:gap-4' aria-busy='true'>
       <Skeleton className='bg-card rounded-business h-80 w-full md:h-96' />
       <Skeleton className='bg-card rounded-business h-80 w-full md:h-96' />
+      <Skeleton className='bg-card rounded-business h-80 w-full md:h-96' />
+      <Skeleton className='bg-card rounded-business h-56 w-full' />
       <Skeleton className='bg-card rounded-business h-40 w-full' />
     </div>
   )

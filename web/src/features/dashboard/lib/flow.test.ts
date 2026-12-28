@@ -738,7 +738,7 @@ describe('dashboard flow data', () => {
     ])
   })
 
-  test('draws labels and the active node outline in the theme text color', () => {
+  test('keeps labels readable and highlights rounded nodes without outlines', () => {
     const result = buildDashboardFlowData(rows.slice(0, 1), 'quota', {
       role: 'root',
       activeNode: { kind: 'user', id: 'user:1' },
@@ -755,9 +755,10 @@ describe('dashboard flow data', () => {
     )
 
     expect(flowSpec.label.style.fill).toBe('rgba(245, 245, 245, 1.00)')
-    expect(flowSpec.node.style.stroke({ datum: aliceNode })).toBe(
-      'rgba(245, 245, 245, 1.00)'
-    )
+    expect(flowSpec.node.style.cornerRadius).toBeGreaterThan(0)
+    expect(flowSpec.node.style.lineWidth).toBe(0)
+    expect(flowSpec.node.style.fillOpacity({ datum: aliceNode })).toBe(1)
+    expect(flowSpec.node.state.hover.lineWidth).toBe(0)
   })
 
   test('maps active flow highlight states into the Sankey spec', () => {

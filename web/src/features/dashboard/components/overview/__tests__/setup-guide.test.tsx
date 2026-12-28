@@ -35,6 +35,7 @@ import { OverviewDashboard } from '../overview-dashboard'
 
 const storageKey = 'dashboard_overview_setup_guide_expanded'
 let client: QueryClient
+let usageFailed: boolean
 let keyLookupError: Error | null
 const animationsDescriptor = Object.getOwnPropertyDescriptor(
   HTMLElement.prototype,
@@ -61,6 +62,7 @@ beforeEach(() => {
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  usageFailed = false
   keyLookupError = null
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     switch (url) {
@@ -88,6 +90,9 @@ beforeEach(() => {
       case '/api/user/models':
         return { data: { success: true, data: ['gpt-4o-mini'] } }
       case '/api/data/self':
+        if (usageFailed) {
+          return { data: { success: false, message: 'Unavailable' } }
+        }
         return { data: { success: true, data: [] } }
       default:
         throw new Error(`Unexpected dashboard request: ${url}`)
@@ -118,6 +123,32 @@ async function renderOverview() {
     </QueryClientProvider>
   )
 }
+
+describe('overview summary', () => {
+  it('identifies both daily trends separately from the hourly usage card', async () => {
+    await renderOverview()
+    expect(await screen.findAllByText('Last 7 days')).toHaveLength(2)
+    const chart = screen.getByText('Hourly trend').closest('.rounded-tile')
+    const curve = chart?.querySelector(
+      'path[vector-effect="non-scaling-stroke"]'
+    )
+    expect(curve?.getAttribute('d')?.match(/C/g)).toHaveLength(23)
+    expect(curve).toHaveAttribute('stroke-linecap', 'round')
+    expect(curve?.closest('svg')?.parentElement?.parentElement).not.toHaveClass(
+      'hidden'
+    )
+    expect(await screen.findByText('No recent usage')).toBeVisible()
+  })
+
+  it('does not report healthy or zero consumption when the usage request fails', async () => {
+    usageFailed = true
+    await renderOverview()
+    expect(await screen.findByText('Failed to load')).toBeVisible()
+    expect(screen.queryByText('Healthy')).not.toBeInTheDocument()
+    expect(screen.queryByText('No recent usage')).not.toBeInTheDocument()
+    expect(screen.getByText('Credit remaining')).toBeVisible()
+  })
+})
 
 describe('overview setup guide', () => {
   it('shows usage first without a Kuma preview when a legacy Kuma setting exists', async () => {
@@ -160,13 +191,17 @@ describe('overview setup guide', () => {
     )
     expect(grid).toContainElement(screen.getByText('Credit remaining'))
     expect(grid).toContainElement(screen.getByText('Request Count'))
-    expect(screen.getByText('Runway').closest('.col-span-full')).toHaveClass(
-      'sm:col-auto'
+    expect(screen.getByText('Runway').closest('.grid')).toHaveClass(
+      'grid-cols-1',
+      'sm:grid-cols-2'
     )
+    expect(
+      screen.getByText('Credit remaining').closest('.rounded-tile')
+    ).toContainElement(screen.getByText('Runway'))
     const wallet = screen.getByText('Wallet').closest('a')
     expect(wallet).toHaveAttribute('href', '/wallet')
     expect(grid).not.toContainElement(wallet)
-    expect(screen.getByText('Healthy')).toBeVisible()
+    expect(await screen.findByText('Healthy')).toBeVisible()
   })
 
   it('wraps the runway label and text status in a narrow balance tile', async () => {
@@ -177,7 +212,7 @@ describe('overview setup guide', () => {
       expect(text).toHaveClass('wrap-anywhere')
       expect(text).not.toHaveClass('truncate')
     }
-    const details = label.closest('.col-span-full')
+    const details = label.closest('.grid')
     const usage = details?.querySelector('.tabular-nums')
     expect(usage).toHaveAttribute('title', usage?.textContent)
   })

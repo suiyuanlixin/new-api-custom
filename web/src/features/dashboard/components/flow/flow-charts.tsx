@@ -73,7 +73,6 @@ import {
   getFlowStages,
 } from '@/features/dashboard/lib'
 import {
-  compactFlowSelectionLabel,
   flowDisplayState,
   requireSuccessfulFlowRows,
 } from '@/features/dashboard/lib/flow-selection'
@@ -257,7 +256,12 @@ function formatFlowMetricNumber(value: number): string {
 
 export function FlowCharts(props: FlowChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
+  const {
+    resolvedTheme,
+    themeReady,
+    palette,
+    chartRadius: radius,
+  } = useDashboardChartTheme()
   const textColor = useThemeColor('--foreground')
   const chartInstanceRef = useRef<IVChart | null>(null)
   const user = useAuthStore((state) => state.auth.user)
@@ -471,10 +475,18 @@ export function FlowCharts(props: FlowChartsProps) {
           requests: t('Requests'),
           share: t('Share'),
         },
-        textColor
+        textColor,
+        radius
       ),
-    [chartTitle, flowData.flow, t, textColor]
+    [chartTitle, flowData.flow, t, textColor, radius]
   )
+  const columnCounts = new Map<FlowNodeKind, number>()
+  for (const node of flowData.flow.nodes) {
+    columnCounts.set(node.kind, (columnCounts.get(node.kind) ?? 0) + 1)
+  }
+  const chartHeight = Math.max(1, ...columnCounts.values()) * 38 + 32
+  // The last two columns face each other and need room for both labels.
+  const chartWidth = Math.max(344, columnCounts.size * 160 + 48)
   const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
     metric,
@@ -665,9 +677,11 @@ export function FlowCharts(props: FlowChartsProps) {
                 onChange={setSelectedUsers}
                 placeholder={t('All users')}
                 emptyText={t('No users')}
-                maxVisibleChips={2}
-                renderSelectedSummary={(values) =>
-                  compactFlowSelectionLabel(values.length)
+                renderSelectedSummary={
+                  selectedUsers.length
+                    ? (values) =>
+                        t('{{count}} selected', { count: values.length })
+                    : undefined
                 }
               />
             </div>
@@ -687,7 +701,7 @@ export function FlowCharts(props: FlowChartsProps) {
             <div className='text-sm font-semibold'>{chartTitle}</div>
           </div>
           <TooltipProvider>
-            <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 @3xl/content:pb-0'>
+            <div className='flex min-w-0 flex-wrap items-center gap-1'>
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -737,8 +751,22 @@ export function FlowCharts(props: FlowChartsProps) {
             </div>
           </TooltipProvider>
         </div>
-        <div className='h-[560px] p-1.5 sm:h-[680px] sm:p-2 2xl:h-[760px]'>
-          {chartContent}
+        <div
+          className='h-[560px] overflow-auto p-1.5 sm:h-[680px] sm:p-2 2xl:h-[760px]'
+          role='region'
+          aria-label={chartTitle}
+          tabIndex={displayState === 'chart' ? 0 : undefined}
+        >
+          <div
+            className='h-full'
+            style={
+              displayState === 'chart'
+                ? { minWidth: chartWidth, minHeight: chartHeight }
+                : undefined
+            }
+          >
+            {chartContent}
+          </div>
         </div>
       </div>
     </div>

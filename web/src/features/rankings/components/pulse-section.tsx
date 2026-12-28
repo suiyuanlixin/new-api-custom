@@ -58,7 +58,7 @@ export function PulseSection(props: PulseSectionProps) {
         {props.movers.length === 0 ? (
           <PulseEmpty label={t('No notable climbers right now')} />
         ) : (
-          <ul className='bg-muted rounded-tile px-3 py-1 md:px-4 md:py-2'>
+          <ul aria-label={t('Trending up')} className='flex flex-col gap-2'>
             {props.movers.map((row) => (
               <MoverRow key={row.model_name} row={row} intent='up' />
             ))}
@@ -78,7 +78,7 @@ export function PulseSection(props: PulseSectionProps) {
         {props.droppers.length === 0 ? (
           <PulseEmpty label={t('No notable drops right now')} />
         ) : (
-          <ul className='bg-muted rounded-tile px-3 py-1 md:px-4 md:py-2'>
+          <ul aria-label={t('Trending down')} className='flex flex-col gap-2'>
             {props.droppers.map((row) => (
               <MoverRow key={row.model_name} row={row} intent='down' />
             ))}
@@ -121,20 +121,22 @@ function PulseEmpty(props: { label: string }) {
 
 function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
   return (
-    <li className='flex items-center gap-3 py-2'>
-      <span className='shrink-0'>{getLobeIcon(props.row.vendor_icon, 20)}</span>
+    <li className='bg-muted rounded-tile focus-within:bg-accent hover:bg-secondary flex min-w-0 items-center gap-3 p-3'>
+      {props.row.vendor_icon && (
+        <span aria-hidden='true' className='shrink-0'>
+          {getLobeIcon(props.row.vendor_icon, 20)}
+        </span>
+      )}
       <div className='min-w-0 flex-1'>
         <ModelLink
           modelName={props.row.model_name}
-          className='text-foreground block truncate font-mono text-xs font-medium'
+          className='text-foreground block truncate font-mono text-sm font-medium'
         >
           {props.row.model_name}
         </ModelLink>
         <p className='text-muted-foreground truncate text-xs'>
           #{props.row.current_rank} ·{' '}
-          <VendorLink vendor={props.row.vendor}>
-            {props.row.vendor.toLowerCase()}
-          </VendorLink>
+          <VendorLink vendor={props.row.vendor}>{props.row.vendor}</VendorLink>
         </p>
       </div>
       <Badge
@@ -151,6 +153,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
         ) : (
           <ArrowDownRight className='size-3' />
         )}
+        <span className='sr-only'>{props.intent === 'up' ? '+' : '−'}</span>
         {Math.abs(props.row.rank_delta)}
       </Badge>
     </li>

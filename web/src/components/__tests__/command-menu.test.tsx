@@ -134,7 +134,12 @@ test('aligns search input edges and result content with the title using roomier 
     '[&_[data-slot=command-group]]:px-0'
   )
   for (const option of within(dialog).getAllByRole('option')) {
-    expect(option).toHaveClass('px-2')
+    expect(option).toHaveClass(
+      'px-2',
+      'min-h-9',
+      'rounded-control',
+      'data-[selected=true]:bg-accent'
+    )
   }
   const group = dialog.querySelector('[data-slot=command-group]')
   expect(group).toHaveClass('**:[[cmdk-group-heading]]:px-2')

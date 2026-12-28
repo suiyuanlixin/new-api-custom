@@ -164,7 +164,10 @@ export function Dashboard() {
     DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
 
   const [modelData, setModelData] = useState<QuotaDataItem[]>([])
-  const [dataLoading, setDataLoading] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
+  const [dataFailed, setDataFailed] = useState(false)
+  const [reload, setReload] = useState(0)
+  const retryModels = () => setReload((value) => value + 1)
   const [chartPreferences, setChartPreferences] =
     useState<DashboardChartPreferences>(() => getSavedChartPreferences())
   const [modelFilters, setModelFilters] = useState<DashboardFilters>(() =>
@@ -191,7 +194,8 @@ export function Dashboard() {
   }, [chartPreferences])
 
   const handleDataUpdate = useCallback(
-    (data: QuotaDataItem[], loading: boolean) => {
+    (data: QuotaDataItem[], loading: boolean, failed = false) => {
+      setDataFailed(failed)
       setModelData(data)
       setDataLoading(loading)
     },
@@ -280,6 +284,9 @@ export function Dashboard() {
       </>
     ) : null
   const sectionActions = modelActions ?? flowActions
+  const startTimestamp = modelFilters.start_timestamp
+    ? Math.floor(modelFilters.start_timestamp.getTime() / 1000)
+    : undefined
 
   if (activeSection === 'overview') {
     return <OverviewDashboard />
@@ -328,6 +335,7 @@ export function Dashboard() {
                 <LogStatCards
                   filters={modelFilters}
                   onDataUpdate={handleDataUpdate}
+                  reload={reload}
                 />
               </FadeIn>
               {isAdmin && (
@@ -342,6 +350,9 @@ export function Dashboard() {
                   <LazyConsumptionDistributionChart
                     data={modelData}
                     loading={dataLoading}
+                    error={dataFailed}
+                    onRetry={retryModels}
+                    startTimestamp={startTimestamp}
                     defaultChartType={
                       chartPreferences.consumptionDistributionChart
                     }
@@ -356,6 +367,9 @@ export function Dashboard() {
                   <LazyModelCharts
                     data={modelData}
                     loading={dataLoading}
+                    error={dataFailed}
+                    onRetry={retryModels}
+                    startTimestamp={startTimestamp}
                     defaultChartTab={chartPreferences.modelAnalyticsChart}
                     timeGranularity={
                       modelFilters.time_granularity || DEFAULT_TIME_GRANULARITY

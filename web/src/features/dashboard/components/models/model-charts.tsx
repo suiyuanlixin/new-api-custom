@@ -22,7 +22,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
-import { useThemeCustomization } from '@/context/theme-customization-provider'
 import {
   DEFAULT_TIME_GRANULARITY,
   MODEL_ANALYTICS_CHART_OPTIONS,
@@ -33,36 +32,29 @@ import type {
   ModelAnalyticsChartTab,
   QuotaDataItem,
 } from '@/features/dashboard/types'
-import { useThemeRadiusPx } from '@/lib/theme-radius'
+import { toIntlLocale } from '@/i18n/languages'
 import type { TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
+import { RankingRows } from '../ui/ranking-rows'
 import { ChartTypeSelector } from './chart-type-selector'
-
-type ChartSpecKey = 'spec_model_line' | 'spec_pie' | 'spec_rank_bar'
-
-const CHART_SPEC_KEYS: Record<ModelAnalyticsChartTab, ChartSpecKey> = {
-  trend: 'spec_model_line',
-  proportion: 'spec_pie',
-  top: 'spec_rank_bar',
-}
 
 interface ModelChartsProps {
   data: QuotaDataItem[]
   loading?: boolean
+  error?: boolean
+  onRetry?: () => void
+  startTimestamp?: number
   timeGranularity?: TimeGranularity
   defaultChartTab?: ModelAnalyticsChartTab
 }
 
 export function ModelCharts(props: ModelChartsProps) {
-  const { t } = useTranslation()
-  const { resolvedTheme, themeReady, palette } = useDashboardChartTheme()
-  const { customization } = useThemeCustomization()
-  const chartRadius = useThemeRadiusPx(
-    '--radius-md',
-    `${customization.preset}:${customization.radius}`
-  )
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
+    useDashboardChartTheme()
   const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(
     props.defaultChartTab ?? 'trend'
   )
@@ -74,17 +66,29 @@ export function ModelCharts(props: ModelChartsProps) {
 
   const chartData = useMemo(
     () =>
-      processChartData(
-        props.loading ? [] : props.data,
-        timeGranularity,
-        t,
+      processChartData(props.loading ? [] : props.data, timeGranularity, t, {
         chartRadius,
-        palette
-      ),
-    [props.data, props.loading, timeGranularity, t, chartRadius, palette]
+        palette,
+        textColor,
+        locale,
+        startTimestamp: props.startTimestamp,
+      }),
+    [
+      props.data,
+      props.loading,
+      timeGranularity,
+      t,
+      chartRadius,
+      palette,
+      textColor,
+      locale,
+      props.startTimestamp,
+    ]
   )
 
-  const spec = chartData[CHART_SPEC_KEYS[activeTab]]
+  const ranking = activeTab === 'top'
+  const spec =
+    activeTab === 'proportion' ? chartData.spec_pie : chartData.spec_model_line
   const specType = typeof spec?.type === 'string' ? spec.type : activeTab
   const chartKey = [
     activeTab,
@@ -92,7 +96,7 @@ export function ModelCharts(props: ModelChartsProps) {
     props.loading ? 'loading' : 'ready',
     props.data.length,
     resolvedTheme,
-    customization.preset,
+    chartRadius,
   ].join('-')
 
   const title = t('Model Call Analytics')
@@ -104,15 +108,19 @@ export function ModelCharts(props: ModelChartsProps) {
             <PieChartIcon />
           </IconBadge>
           {title}
-          <span className='text-muted-foreground text-xs font-normal tabular-nums'>
-            {t('Total:')} {chartData.totalCountDisplay}
-          </span>
+          {!props.loading && !props.error && (
+            <span className='text-muted-foreground text-xs font-normal tabular-nums'>
+              {t('Total:')} {chartData.totalCountDisplay}
+            </span>
+          )}
         </span>
       }
       contentLabel={title}
-      loading={props.loading || !themeReady}
+      loading={props.loading || (!ranking && !themeReady)}
+      error={props.error}
+      onRetry={props.onRetry}
       empty={!props.data.length}
-      height='h-[300px] sm:h-96'
+      height={ranking && props.data.length > 0 ? 'h-auto' : 'h-[300px] sm:h-96'}
       contentClassName='p-2 sm:p-3'
       headerActions={
         <ChartTypeSelector
@@ -123,15 +131,23 @@ export function ModelCharts(props: ModelChartsProps) {
         />
       }
     >
-      <VChart
-        key={chartKey}
-        spec={{
-          ...spec,
-          theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-          background: 'transparent',
-        }}
-        option={VCHART_OPTION}
-      />
+      {ranking ? (
+        <RankingRows
+          label={t('Call Count Ranking')}
+          metric='count'
+          rows={chartData.ranking}
+        />
+      ) : (
+        <VChart
+          key={chartKey}
+          spec={{
+            ...spec,
+            theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+            background: 'transparent',
+          }}
+          option={VCHART_OPTION}
+        />
+      )}
     </PanelWrapper>
   )
 }

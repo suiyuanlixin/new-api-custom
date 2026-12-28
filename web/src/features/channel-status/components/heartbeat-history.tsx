@@ -59,7 +59,7 @@ export function HeartbeatHistory(props: {
   const activeIndex = focusedIndex >= 0 ? focusedIndex : heartbeats.length - 1
 
   return (
-    <div className='space-y-2'>
+    <div className='flex min-w-0 flex-col gap-1'>
       <div className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
         <span>
           {t('Recent {{count}} checks', { count: heartbeats.length })}
@@ -73,14 +73,14 @@ export function HeartbeatHistory(props: {
         role='group'
         aria-label={t('Heartbeat history for {{name}}', { name: props.name })}
         aria-describedby={heartbeats.length > 0 ? helpId : undefined}
-        className='grid h-6 grid-cols-[repeat(60,minmax(0,1fr))] items-end gap-[2px]'
+        className='grid h-8 grid-cols-[repeat(60,minmax(0,1fr))] items-center gap-px @min-[22rem]:gap-0.5'
       >
         {Array.from(
           { length: HISTORY_SLOTS - heartbeats.length },
           (_, index) => (
             <span
               key={`empty-${index}`}
-              className='bg-muted h-5 rounded-[2px]'
+              className='bg-muted h-6 rounded-full'
               aria-hidden='true'
             />
           )
@@ -103,13 +103,18 @@ export function HeartbeatHistory(props: {
                 render={
                   <Button
                     variant={null}
-                    className={cn(
-                      'h-5 w-full min-w-0 origin-bottom rounded-[2px] border-0 p-0 transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 motion-reduce:transition-none',
-                      status.color,
-                      heartbeat.status === 2 && 'h-3.5',
-                      heartbeat.status === 3 && 'h-4'
-                    )}
-                  />
+                    className='group/check h-8 w-full min-w-0 rounded-full p-0 focus-visible:ring-2'
+                  >
+                    <span
+                      aria-hidden='true'
+                      className={cn(
+                        'h-6 w-full rounded-full transition-transform duration-150 group-hover/check:scale-y-110 group-focus-visible/check:scale-y-110 motion-reduce:transition-none',
+                        status.color,
+                        heartbeat.status === 2 && 'h-4',
+                        heartbeat.status === 3 && 'h-5'
+                      )}
+                    />
+                  </Button>
                 }
                 ref={(node) => {
                   buttons.current[index] = node

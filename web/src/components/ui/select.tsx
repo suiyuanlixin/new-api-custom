@@ -32,13 +32,21 @@ import { usePortalContainer } from '@/components/ui/portal-container'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
+import {
+  popupSurface,
+  popupAnimation,
+  popupOffset,
+  popupItem,
+  popupChoice,
+} from './popup-styles'
+
 const Select = SelectPrimitive.Root
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
       data-slot='select-group'
-      className={cn('scroll-my-1 p-1', className)}
+      className={cn('scroll-my-1', className)}
       {...props}
     />
   )
@@ -48,7 +56,7 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   return (
     <SelectPrimitive.Value
       data-slot='select-value'
-      className={cn('flex flex-1 text-left', className)}
+      className={cn('flex min-w-0 flex-1 truncate text-left', className)}
       {...props}
     />
   )
@@ -90,7 +98,7 @@ function SelectContent({
   className,
   children,
   side = 'bottom',
-  sideOffset = 4,
+  sideOffset = popupOffset,
   align = 'center',
   alignOffset = 0,
   alignItemWithTrigger = true,
@@ -116,7 +124,9 @@ function SelectContent({
         data-slot='select-content'
         data-align-trigger={alignItemWithTrigger}
         className={cn(
-          'bg-popover text-popover-foreground data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl shadow-md duration-100 data-[align-trigger=true]:animate-none',
+          popupSurface,
+          popupAnimation,
+          'relative isolate z-50 w-(--anchor-width) min-w-36 overflow-x-hidden overflow-y-auto overscroll-contain p-1 data-[align-trigger=true]:animate-none',
           className
         )}
         {...props}
@@ -146,7 +156,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.GroupLabel
       data-slot='select-label'
-      className={cn('text-muted-foreground px-1.5 py-1 text-xs', className)}
+      className={cn('text-muted-foreground px-2 py-1.5 text-xs', className)}
       {...props}
     />
   )
@@ -160,15 +170,12 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       data-slot='select-item'
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
-        className
-      )}
+      className={cn(popupItem, popupChoice, 'w-full', className)}
       {...props}
     >
       <SelectPrimitive.ItemText
         data-slot='select-item-text'
-        className='flex flex-1 shrink-0 gap-2 whitespace-nowrap'
+        className='flex min-w-0 flex-1 items-center gap-2 wrap-anywhere whitespace-normal'
       >
         {children}
       </SelectPrimitive.ItemText>
@@ -180,7 +187,8 @@ function SelectItem({
         <HugeiconsIcon
           icon={Tick02Icon}
           strokeWidth={2}
-          className='pointer-events-none'
+          className='pointer-events-none size-4'
+          aria-hidden
         />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>

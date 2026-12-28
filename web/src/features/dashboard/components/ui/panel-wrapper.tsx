@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,8 @@ interface PanelWrapperProps {
   description?: ReactNode
   loading?: boolean
   empty?: boolean
+  error?: boolean
+  onRetry?: () => void
   emptyMessage?: string
   height?: string
   className?: string
@@ -70,6 +73,14 @@ export function PanelWrapper(props: PanelWrapperProps) {
   let content = props.children
   if (props.loading) {
     content = <Skeleton className='rounded-tile size-full' />
+  } else if (props.error) {
+    content = (
+      <ErrorState
+        title={t('Failed to load')}
+        className='bg-muted rounded-tile min-h-40'
+        onRetry={props.onRetry}
+      />
+    )
   } else if (props.empty) {
     content = (
       <div className='text-muted-foreground bg-muted rounded-tile flex size-full items-center justify-center p-4 text-center text-sm'>
