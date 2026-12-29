@@ -70,12 +70,14 @@ export function SidebarNavSection({
       aria-labelledby={labelId}
       className='gap-1 px-0 py-0 group-data-[collapsible=icon]:px-2.5 md:px-3'
     >
-      <SidebarGroupLabel
-        id={labelId}
-        className='text-muted-foreground h-auto min-h-8 px-3 py-1.5 text-sm leading-5 font-semibold wrap-anywhere'
-      >
-        {title}
-      </SidebarGroupLabel>
+      <div className='sidebar-caption'>
+        <SidebarGroupLabel
+          id={labelId}
+          className='text-muted-foreground h-auto min-h-0 overflow-hidden px-3 text-sm leading-5 font-semibold wrap-anywhere group-data-[collapsible=icon]:flex'
+        >
+          <span className='py-1.5'>{title}</span>
+        </SidebarGroupLabel>
+      </div>
       <SidebarMenu>{children}</SidebarMenu>
     </SidebarGroup>
   )

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -33,12 +32,10 @@ import {
 import { useSearch } from '@/context/search-provider'
 import { WorkspaceSwitcher } from '@/features/teams/workspaces'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
-import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
 import { checkIsActive } from '../lib/url-utils'
 import { NavGroup } from './nav-group'
 import { SidebarViewHeader } from './sidebar-view-header'
-import { useNavigationMotion } from './use-navigation-motion'
 
 export function AppSidebar() {
   const { t } = useTranslation()
@@ -46,11 +43,9 @@ export function AppSidebar() {
   const { state, isMobile, openMobile, setOpenMobile } = useSidebar()
   const href = useLocation({ select: (location) => location.href })
   const { open: searchOpen, navigationTriggerRef } = useSearch()
-  const shouldReduce = useReducedMotion()
   const compact = state === 'collapsed' && !isMobile
 
   const contentRef = useRef<HTMLDivElement>(null)
-  useNavigationMotion(contentRef, 'sidebar', isMobile ? undefined : href)
 
   useLayoutEffect(() => {
     const viewport = contentRef.current
@@ -73,8 +68,10 @@ export function AppSidebar() {
     revealActiveItem()
     const observer = new ResizeObserver(revealActiveItem)
     observer.observe(viewport)
+    // A group can finish unfolding after the scroll viewport stops resizing.
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
     return () => observer.disconnect()
-  }, [compact, href, isMobile])
+  }, [compact, href, isMobile, key])
 
   // Keep the navigation compact when opening search from its trigger or shortcut.
   useEffect(() => {
@@ -127,20 +124,22 @@ export function AppSidebar() {
       collapsible='icon'
       variant='floating'
       position='inline'
-      wrapperClassName='sticky top-24 h-(--console-page-height) self-start'
+      wrapperClassName='console-sidebar sticky top-24 h-(--console-page-height) self-start'
       className='p-0 group-data-[collapsible=icon]:w-(--sidebar-width-icon) [&>[data-slot=sidebar-inner]]:bg-transparent [&>[data-slot=sidebar-inner]]:shadow-none [&>[data-slot=sidebar-inner]]:ring-0'
     >
       <Card
         data-card-hover='false'
         className='group-data-[collapsible=icon]:rounded-shell min-h-0 gap-0 py-3 group-data-[collapsible=icon]:py-2.5'
       >
-        <CardHeader className='shrink-0 gap-3 px-3 pb-3 group-data-[collapsible=icon]:px-2.5'>
-          <div className='flex items-center justify-between gap-2 ps-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:ps-0'>
+        <CardHeader className='shrink-0 grid-cols-[minmax(0,1fr)] gap-2 px-3 pb-3 group-data-[collapsible=icon]:px-2.5'>
+          <div className='flex min-w-0 items-center justify-end'>
             {!compact && (
-              <h2 className='text-lg font-semibold'>{t('Console')}</h2>
+              <h2 className='me-auto min-w-0 truncate ps-2 text-lg font-semibold'>
+                {t('Console')}
+              </h2>
             )}
             <SidebarTrigger
-              className='rounded-tile size-9 group-data-[collapsible=icon]:size-11 [&_svg]:size-5'
+              className='rounded-tile size-11 [&_svg]:size-5'
               ref={navigationTriggerRef}
               aria-label={t('Toggle sidebar')}
             />
@@ -159,23 +158,13 @@ export function AppSidebar() {
           ref={contentRef}
           className='hover-scrollbar gap-0 py-0'
         >
-          <AnimatePresence mode='wait' initial={false}>
-            <motion.div
-              key={key}
-              initial={
-                shouldReduce ? false : MOTION_VARIANTS.sidebarSlide.initial
-              }
-              animate={MOTION_VARIANTS.sidebarSlide.animate}
-              exit={
-                shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit
-              }
-              transition={MOTION_TRANSITION.fast}
-              className='flex flex-col gap-5 group-data-[collapsible=icon]:gap-3'
-            >
-              <WorkspaceSwitcher compact={compact} />
-              {navigation}
-            </motion.div>
-          </AnimatePresence>
+          <div
+            key={key}
+            className='console-nav flex flex-col gap-5 group-data-[collapsible=icon]:gap-3'
+          >
+            <WorkspaceSwitcher compact={compact} />
+            {navigation}
+          </div>
         </SidebarContent>
       </Card>
     </Sidebar>

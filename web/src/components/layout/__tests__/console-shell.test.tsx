@@ -332,15 +332,16 @@ it.each([false, true])(
     expect(profile).toHaveFocus()
     expect(profile).toHaveAttribute('aria-current', 'page')
     expect(keys).not.toHaveAttribute('data-active')
-    if (reducedMotion) expect(profile).not.toHaveAttribute('data-nav-from')
-    else expect(profile).toHaveAttribute('data-nav-from', 'start')
+    expect(profile).not.toHaveAttribute('data-nav-from')
+    expect(keys).not.toHaveAttribute('aria-current')
 
     await act(() => router.history.back())
     await screen.findByText('Key management content')
     expect(keys).toHaveAttribute('aria-current', 'page')
     expect(profile).not.toHaveAttribute('data-nav-from')
-    if (reducedMotion) expect(keys).not.toHaveAttribute('data-nav-from')
-    else expect(keys).toHaveAttribute('data-nav-from', 'end')
+    expect(keys).not.toHaveAttribute('data-nav-from')
+    expect(profile).not.toHaveAttribute('aria-current')
+    expect(navigation.getAllByRole('link', { current: 'page' })).toHaveLength(1)
   }
 )
 
@@ -809,17 +810,27 @@ it('collapses and expands the console sidebar from its title', async () => {
   const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
   const search = screen.getByRole('button', { name: 'Search console' })
   expect(search.closest('[data-slot=card]')).toContainElement(toggle)
+  const current = () =>
+    within(screen.getByRole('navigation', { name: 'Console' })).getByRole(
+      'link',
+      { name: 'API Keys', current: 'page' }
+    )
+  const previous = current().getAttribute('href')
   await user.click(toggle)
   expect(
     screen.queryByRole('heading', { name: 'Console' })
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Search console' })).toBeVisible()
+  expect(current()).toHaveAttribute('href', previous)
+  expect(toggle).toHaveFocus()
   const viewport = document.querySelector('[data-sidebar=content]')
   expect(viewport).toHaveClass('overflow-y-auto')
   expect(viewport).not.toHaveClass(
     'group-data-[collapsible=icon]:overflow-hidden'
   )
   await user.click(toggle)
+  expect(toggle).toHaveFocus()
+  expect(current()).toHaveAttribute('href', previous)
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
 })
 

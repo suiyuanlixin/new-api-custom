@@ -65,11 +65,6 @@ export const MOTION_VARIANTS = {
     initial: { opacity: 0, y: 8, scale: 0.99 },
     animate: { opacity: 1, y: 0, scale: 1 },
   },
-  sidebarSlide: {
-    initial: { opacity: 0, x: -8 },
-    animate: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: -8 },
-  },
 } as const
 
 export const STAGGER_VARIANTS: Variants = {

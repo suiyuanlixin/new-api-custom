@@ -58,16 +58,14 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-nav-from][data-active] {
-    --nav-highlight: var(--sidebar-accent);
-    --nav-scale: 1 0.62;
-    --nav-origin: center top;
-
+  [data-slot='header-links'] > [data-nav-from][data-active] {
+    --nav-origin: left center;
     background-color: transparent;
     transition-property: color;
 
-    &:where([data-nav-from='end']) {
-      --nav-origin: center bottom;
+    &[data-nav-from='end']:not(:dir(rtl)),
+    &[data-nav-from='start']:dir(rtl) {
+      --nav-origin: right center;
     }
 
     &::before {
@@ -77,29 +75,82 @@ For commercial licensing, please contact support@quantumnous.com
       z-index: -1;
       pointer-events: none;
       border-radius: inherit;
-      background: var(--nav-highlight);
+      background: var(--accent);
       transform-origin: var(--nav-origin);
       animation: nav-highlight-enter var(--motion-standard)
         var(--ease-emphasized);
     }
   }
-
-  [data-slot='header-links'] > [data-nav-from] {
-    --nav-highlight: var(--accent);
-    --nav-scale: 0.62 1;
-    --nav-origin: left center;
-
-    &[data-nav-from='end']:not(:dir(rtl)),
-    &[data-nav-from='start']:dir(rtl) {
-      --nav-origin: right center;
-    }
-  }
 }
-
 @keyframes nav-highlight-enter {
   from {
     opacity: 0.4;
-    scale: var(--nav-scale);
+    scale: 0.62 1;
+  }
+}
+
+/* Reflow the group spacing with the rail. A stable label width prevents
+   multi-line labels pushing the rows apart while the rail is opening. */
+.console-sidebar {
+  --rail-transition: 200ms cubic-bezier(0.24, 0, 0.15, 1);
+
+  .sidebar-caption {
+    display: grid;
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  &[data-state='collapsed'] {
+    .sidebar-caption {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      visibility: hidden;
+    }
+    .console-nav [data-sidebar='group'] {
+      row-gap: 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot='sidebar-container'] {
+      container: sidebar-rail / inline-size;
+      transition: width var(--rail-transition);
+    }
+    /* Reserve the expanded text measure during the width transition.
+       The two levels have different icon and indent allowances. */
+    @container sidebar-rail (width < 16.5rem) {
+      [data-sidebar='group-label'] {
+        white-space: nowrap;
+      }
+      [data-sidebar='menu-button'] > .flex-1 {
+        min-inline-size: calc(var(--sidebar-width) - 5rem);
+      }
+      [data-sidebar='menu-sub-button'] > .flex-1 {
+        min-inline-size: calc(var(--sidebar-width) - 4.25rem);
+      }
+    }
+    .sidebar-caption {
+      transition: grid-template-rows var(--rail-transition);
+    }
+    .console-nav,
+    .console-nav [data-sidebar='group'] {
+      transition: row-gap var(--rail-transition);
+    }
+    &[data-state='expanded'] {
+      [data-slot='card-header'] h2,
+      [data-slot='card-header'] kbd,
+      [data-slot='card-header'] button > span:not(.sr-only),
+      [data-sidebar='menu-button'] > span:not(.sr-only),
+      [data-sidebar='menu-sub'] {
+        @starting-style {
+          opacity: 0;
+        }
+        transition: opacity 100ms 70ms var(--ease-standard);
+      }
+      .sidebar-caption {
+        transition:
+          grid-template-rows var(--rail-transition),
+          opacity 100ms 70ms var(--ease-standard);
+      }
+    }
   }
 }
 

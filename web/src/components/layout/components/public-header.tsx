@@ -46,7 +46,7 @@ import { defaultTopNavLinks } from '../config/top-nav.config'
 import { normalizeHref } from '../lib/url-utils'
 import type { TopNavLink } from '../types'
 import { HeaderLogo } from './header-logo'
-import { useNavigationMotion } from './use-navigation-motion'
+import { useHeaderNavigationMotion } from './use-navigation-motion'
 
 const AUTH_PROMPT_SECONDS = 5
 
@@ -129,11 +129,7 @@ export function PublicHeader(props: PublicHeaderProps) {
     )
   })
 
-  useNavigationMotion(
-    linksRef,
-    'header',
-    compact ? undefined : activeLink?.href
-  )
+  useHeaderNavigationMotion(linksRef, compact ? undefined : activeLink?.href)
 
   let logoContent: ReactNode = (
     <HeaderLogo

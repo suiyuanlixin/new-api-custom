@@ -25,9 +25,8 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 // the previous DOM or its coordinates, so scrolling and resizing are safe.
 const previousDestinations = new WeakMap<object, string>()
 
-export function useNavigationMotion(
+export function useHeaderNavigationMotion(
   ref: RefObject<HTMLElement | null>,
-  surface: 'header' | 'sidebar',
   destination: string | undefined
 ): void {
   const router = useRouter()
@@ -37,8 +36,7 @@ export function useNavigationMotion(
     const container = ref.current
     if (!container) return
 
-    const scope = surface === 'header' ? router : container
-    const previous = previousDestinations.get(scope)
+    const previous = previousDestinations.get(router)
     const selected =
       destination && !reduced
         ? container.querySelector<HTMLElement>('[data-active]')
@@ -49,11 +47,11 @@ export function useNavigationMotion(
     if (marked && marked !== selected) delete marked.dataset.navFrom
     const href = selected?.getAttribute('href')
     if (!selected || !href) {
-      previousDestinations.delete(scope)
+      previousDestinations.delete(router)
       return
     }
 
-    previousDestinations.set(scope, href)
+    previousDestinations.set(router, href)
     if (!previous || previous === href) return
 
     const origin = [...container.querySelectorAll('a[href]')].find(
@@ -64,5 +62,5 @@ export function useNavigationMotion(
       origin.compareDocumentPosition(selected) &
       Node.DOCUMENT_POSITION_FOLLOWING
     selected.dataset.navFrom = following ? 'start' : 'end'
-  }, [destination, reduced, ref, router, surface])
+  }, [destination, reduced, ref, router])
 }
