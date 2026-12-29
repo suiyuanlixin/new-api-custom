@@ -27,7 +27,7 @@ import { formatNumber } from '@/lib/format'
 import type { ChannelBalanceResult, ChannelBalanceWindow } from '../types'
 
 /**
- * Keep the provider’s currency separate from local usage points.
+ * Keep the provider’s currency separate from local USD usage.
  */
 export function formatChannelBalanceAmount(
   amount: number,

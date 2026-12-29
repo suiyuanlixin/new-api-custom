@@ -162,7 +162,7 @@ func LogQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return common.LogText("%d quota points", quota)
 	default: // USD
-		return common.LogText("%s%.6f quota", operation_setting.BillingPointsSymbol, q/common.QuotaPerUnit)
+		return common.LogText("$%.6f quota", q/common.QuotaPerUnit)
 	}
 }
 
@@ -188,7 +188,7 @@ func FormatQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return fmt.Sprintf("%d", quota)
 	default:
-		return fmt.Sprintf("%s%.6f", operation_setting.BillingPointsSymbol, q/common.QuotaPerUnit)
+		return fmt.Sprintf("$%.6f", q/common.QuotaPerUnit)
 	}
 }
 

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -48,7 +48,7 @@ import {
 import {
   getSitePricingCurrency,
   isValidPricingCurrency,
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
 } from './currency'
 import { modelPricingDisplay, pricingFromDraft, pricingRow } from './pricing'
 
@@ -78,14 +78,13 @@ export function ModelPricingPanel(props: {
     return pricingRow(entry.model_name, values)
   }, [entry])
 
-  useEffect(() => {
-    const loaded = query.data?.entries.find(
-      (item) => item.model_name === props.modelName
-    )
-    if (loaded && (!entry || entry.model_name !== props.modelName)) {
-      setEntry(loaded)
-    }
-  }, [query.data, entry, props.modelName])
+  // Keep the editing snapshot stable across background refreshes.
+  if (entry?.model_name !== props.modelName) {
+    const loaded =
+      query.data?.entries.find((item) => item.model_name === props.modelName) ??
+      null
+    if (loaded !== entry) setEntry(loaded)
+  }
 
   const persist = async (reset = false) => {
     if (!entry) return
@@ -134,7 +133,7 @@ export function ModelPricingPanel(props: {
   const currency =
     currencyPreference === 'site' && isValidPricingCurrency(siteCurrency)
       ? siteCurrency
-      : getPointsUnit(t)
+      : USD_PRICING_CURRENCY
   const current = pricingRow(entry.model_name, entry.effective)
   const currentLanes = createInitialLaneState(current)
   const details = buildPreviewRows(

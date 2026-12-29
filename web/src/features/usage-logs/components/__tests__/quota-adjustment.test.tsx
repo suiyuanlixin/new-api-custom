@@ -17,11 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+import { flexRender } from '@tanstack/react-table'
 import { act, render, screen, within } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
@@ -35,6 +31,7 @@ import {
   vi,
 } from 'vitest'
 
+import { useDataTable } from '@/components/data-table/hooks/use-data-table'
 import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import {
@@ -63,10 +60,9 @@ vi.hoisted(() => {
 afterAll(() => vi.unstubAllGlobals())
 
 function QuotaLogPreview(props: { log: UsageLog }) {
-  const table = useReactTable({
+  const { table } = useDataTable({
     data: [props.log],
     columns: useCommonLogsColumns(false, false),
-    getCoreRowModel: getCoreRowModel(),
   })
   const cell = table
     .getRowModel()
@@ -101,29 +97,29 @@ const cases = [
       to: 1000000,
     },
     english:
-      'Increase quota for user “quota-owner” (ID: 42) · Requested quota: Ⓟ1 · Ⓟ1 → Ⓟ2',
-    chinese: '增加用户「quota-owner」的额度（ID: 42） · 请求数额：Ⓟ1 · Ⓟ1 → Ⓟ2',
+      'Increase quota for user “quota-owner” (ID: 42) · Requested quota: $1 · $1 → $2',
+    chinese: '增加用户「quota-owner」的额度（ID: 42） · 请求数额：$1 · $1 → $2',
   },
   {
     action: 'user.quota_add',
     params: { quota: 500000 },
     english:
-      'Increase user quota · Target not recorded · Requested quota: Ⓟ1 · Not recorded → Not recorded',
-    chinese: '增加用户额度 · 目标未记录 · 请求数额：Ⓟ1 · 未记录 → 未记录',
+      'Increase user quota · Target not recorded · Requested quota: $1 · Not recorded → Not recorded',
+    chinese: '增加用户额度 · 目标未记录 · 请求数额：$1 · 未记录 → 未记录',
   },
   {
     action: 'user.quota_subtract',
     params: { quota: 500000 },
     english:
-      'Decrease user quota · Target not recorded · Requested quota: Ⓟ1 · Not recorded → Not recorded',
-    chinese: '减少用户额度 · 目标未记录 · 请求数额：Ⓟ1 · 未记录 → 未记录',
+      'Decrease user quota · Target not recorded · Requested quota: $1 · Not recorded → Not recorded',
+    chinese: '减少用户额度 · 目标未记录 · 请求数额：$1 · 未记录 → 未记录',
   },
   {
     action: 'user.quota_override',
     params: { from: 500000, to: 0 },
     english:
-      'Override user quota · Target not recorded · Requested quota: Ⓟ0 · Ⓟ1 → Ⓟ0',
-    chinese: '覆盖用户额度 · 目标未记录 · 请求数额：Ⓟ0 · Ⓟ1 → Ⓟ0',
+      'Override user quota · Target not recorded · Requested quota: $0 · $1 → $0',
+    chinese: '覆盖用户额度 · 目标未记录 · 请求数额：$0 · $1 → $0',
   },
 ]
 

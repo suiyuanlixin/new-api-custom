@@ -80,26 +80,28 @@ async function renderPricingDisplay(displayMode: 'USD' | 'CNY' | 'CUSTOM') {
 }
 
 test.each([
-  ['USD', '积分换算率'],
-  ['CNY', '每积分对应的人民币金额'],
-  ['CUSTOM', '积分换算率'],
+  ['USD', '美元汇率'],
+  ['CNY', '人民币兑美元汇率'],
+  ['CUSTOM', '美元汇率'],
 ] as const)(
-  '%s display explains the conversion from points in Chinese',
+  '%s display explains the USD conversion in Chinese',
   async (mode, label) => {
     await renderPricingDisplay(mode)
     const rate = await screen.findByRole('spinbutton', { name: label })
     expect(rate).toHaveValue(1)
-    expect(rate).toHaveAccessibleDescription('设置 1 积分对应多少元人民币。')
-    expect(screen.queryByText(/美元|\bUSD\b/)).not.toBeInTheDocument()
+    expect(rate).toHaveAccessibleDescription(
+      '美元与您的支付网关货币之间的实际汇率'
+    )
+    expect(screen.queryByText(/\u24c5/u)).not.toBeInTheDocument()
   }
 )
 
-test('saving the points conversion rate still updates the existing option', async () => {
+test('saving the USD exchange rate still updates the existing option', async () => {
   const save = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ data: { success: true } })
   const i18n = await renderPricingDisplay('USD')
-  const rate = await screen.findByRole('spinbutton', { name: '积分换算率' })
+  const rate = await screen.findByRole('spinbutton', { name: '美元汇率' })
   fireEvent.change(rate, { target: { value: '7.3' } })
   fireEvent.click(screen.getByRole('button', { name: i18n.t('Save Changes') }))
   await waitFor(() =>

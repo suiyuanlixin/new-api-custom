@@ -24,7 +24,7 @@ import { StaticDataTable } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import {
   formatPricingAmount,
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   getSitePricingCurrency,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
@@ -310,7 +310,7 @@ export function DynamicPricingBreakdown({
   const { t, i18n } = useTranslation()
   const expr = billingExpr || ''
   const config = useSystemConfigStore((s) => s.config.currency)
-  const currency = getSitePricingCurrency(config) ?? getPointsUnit(t)
+  const currency = getSitePricingCurrency(config) ?? USD_PRICING_CURRENCY
 
   const { tiers, ruleGroups } = useMemo(() => {
     const split = splitBillingExprAndRequestRules(expr)

@@ -50,7 +50,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import {
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -217,7 +217,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     )}
                   </span>
                   <span className='text-muted-foreground text-[11px] font-normal'>
-                    {(props.currency ?? getPointsUnit(t)).symbol}/
+                    {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
                     {taskUsageUnitLabel(
                       definition,
                       i18n.language,
@@ -244,7 +244,8 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                   )}
                 </span>
                 <span className='text-muted-foreground text-[11px] font-normal'>
-                  {(props.currency ?? getPointsUnit(t)).symbol}/{t('request')}
+                  {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
+                  {t('request')}
                 </span>
               </div>
               <FillColumnPopover

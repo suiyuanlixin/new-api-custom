@@ -30,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { POINTS_SYMBOL } from '@/lib/currency'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 
 import { isValidPricingCurrency, type PricingCurrency } from './currency'
@@ -44,12 +43,7 @@ export function PricingCurrencySelector(props: {
   const setCurrency = usePricingPreferencesStore((state) => state.setCurrency)
   const available = isValidPricingCurrency(props.siteCurrency)
   const value = available && preference === 'site' ? 'site' : 'USD'
-  const items = [
-    {
-      value: 'USD',
-      label: t('Points ({{symbol}})', { symbol: POINTS_SYMBOL }),
-    },
-  ]
+  const items = [{ value: 'USD', label: t('US dollar (USD)') }]
   if (props.siteCurrency) {
     items.push({
       value: 'site',
@@ -62,16 +56,16 @@ export function PricingCurrencySelector(props: {
   return (
     <Field className='mb-4 gap-2'>
       <div className='flex items-center gap-1'>
-        <FieldLabel htmlFor={id}>{t('Pricing unit')}</FieldLabel>
+        <FieldLabel htmlFor={id}>{t('Pricing currency')}</FieldLabel>
         <Dialog
-          title={t('About the pricing unit')}
+          title={t('About pricing currency')}
           contentClassName='sm:max-w-lg'
           trigger={
             <Button
               type='button'
               size='icon-sm'
               variant='ghost'
-              aria-label={t('About the pricing unit')}
+              aria-label={t('About pricing currency')}
             >
               <HelpCircle aria-hidden='true' />
             </Button>
@@ -79,12 +73,12 @@ export function PricingCurrencySelector(props: {
         >
           <p className='text-sm'>
             {t(
-              'Points are the unit for prices and balances on this site. Changing the display unit does not change the points charged.'
+              'The system always bills in USD. Site currency makes entering and converting prices easier; amounts are converted to USD using the site exchange rate. Switching currencies does not change the actual price. Raw billing expressions always use USD.'
             )}
           </p>
           {available && props.siteCurrency && (
             <p className='mt-3 text-sm'>
-              {t('Display conversion: 1 point = {{rate}} {{currency}}', {
+              {t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
                 rate: String(props.siteCurrency.exchangeRate),
                 currency: props.siteCurrency.label,
               })}
@@ -124,7 +118,7 @@ export function PricingCurrencySelector(props: {
       </Select>
       {props.siteCurrency && !available && (
         <p id={`${id}-error`} className='text-muted-foreground text-xs'>
-          {t('The site exchange rate is invalid. Prices are shown in points.')}
+          {t('The site exchange rate is invalid. Prices are shown in USD.')}
         </p>
       )}
     </Field>

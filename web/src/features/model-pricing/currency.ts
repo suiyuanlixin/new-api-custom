@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
-import { getPointsUnit } from '@/lib/currency'
 import type { CurrencyConfig } from '@/stores/system-config-store'
 
 export type PricingCurrency = {
@@ -26,7 +25,11 @@ export type PricingCurrency = {
   exchangeRate: number
 }
 
-export { getPointsUnit }
+export const USD_PRICING_CURRENCY: PricingCurrency = {
+  label: 'USD',
+  symbol: '$',
+  exchangeRate: 1,
+}
 
 export function getSitePricingCurrency(
   config: CurrencyConfig
@@ -57,7 +60,7 @@ export function isValidPricingCurrency(
 
 export function formatPricingAmount(
   value: string | number,
-  currency: PricingCurrency = getPointsUnit(),
+  currency: PricingCurrency = USD_PRICING_CURRENCY,
   formatAmount: (amount: number) => string = formatPricingNumber
 ): string {
   if (value === '') return ''

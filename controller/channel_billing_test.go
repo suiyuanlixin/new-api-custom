@@ -98,19 +98,19 @@ func TestGetDeepSeekBalanceUSD(t *testing.T) {
 			name:            "returns error for non-positive CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: 0,
-			wantMessageKey:  "Points conversion rate must be greater than 0",
+			wantMessageKey:  "USD exchange rate must be greater than 0",
 		},
 		{
 			name:            "rejects NaN CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: math.NaN(),
-			wantMessageKey:  "Points conversion rate must be finite",
+			wantMessageKey:  "USD exchange rate must be finite",
 		},
 		{
 			name:            "rejects positive infinity CNY exchange rate",
 			responseJSON:    `{"balance_infos":[{"currency":"CNY","total_balance":"73.00"}]}`,
 			usdExchangeRate: math.Inf(1),
-			wantMessageKey:  "Points conversion rate must be finite",
+			wantMessageKey:  "USD exchange rate must be finite",
 		},
 		{
 			name:            "rejects CNY conversion overflow",

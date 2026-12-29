@@ -16,14 +16,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useId, useState, type ComponentProps } from 'react'
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
 import { InputGroupInput } from '@/components/ui/input-group'
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
 
-import { getPointsUnit, type PricingCurrency } from './currency'
+import { USD_PRICING_CURRENCY, type PricingCurrency } from './currency'
 
 type PricingAmountInputProps = Omit<
   ComponentProps<'input'>,
@@ -35,7 +41,7 @@ type PricingAmountInputProps = Omit<
   grouped?: boolean
 }
 
-/** The parent stores the canonical price in points; only this input owns the uncommitted display string. */
+/** The parent stores the canonical price in USD; only this input owns the uncommitted display string. */
 export function PricingAmountInput({
   value,
   onChange,
@@ -44,8 +50,14 @@ export function PricingAmountInput({
   ...props
 }: PricingAmountInputProps) {
   const { t } = useTranslation()
-  const currency = selectedCurrency ?? getPointsUnit(t)
+  const currency = selectedCurrency ?? USD_PRICING_CURRENCY
   const errorId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  useImperativeHandle(props.ref, () => {
+    const input = inputRef.current
+    if (!input) throw new Error('Missing pricing input')
+    return input
+  })
   const source = String(value)
   const [draft, setDraft] = useState<{
     text: string
@@ -87,9 +99,8 @@ export function PricingAmountInput({
       <Control
         {...props}
         ref={(element) => {
+          inputRef.current = element
           element?.setCustomValidity(error)
-          if (typeof props.ref === 'function') return props.ref(element)
-          if (props.ref) props.ref.current = element
         }}
         data-pricing-amount=''
         type='text'

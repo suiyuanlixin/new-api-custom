@@ -21,7 +21,7 @@ import * as z from 'zod'
 import type { ModelPricingPluginVariant } from '@/features/model-pricing/api'
 import {
   formatPricingAmount,
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import type {
@@ -267,7 +267,7 @@ export function buildPreviewRows(
   lanePrices: Record<LaneKey, string>,
   laneEnabled: Record<LaneKey, boolean>,
   t: (key: string) => string,
-  currency: PricingCurrency = getPointsUnit(t),
+  currency: PricingCurrency = USD_PRICING_CURRENCY,
   cacheWriteMode?: CacheWriteMode,
   billingDetails?: LegacyBillingDetails
 ): PreviewRow[] {
@@ -277,7 +277,7 @@ export function buildPreviewRows(
       { key: 'mode', label: t('Pricing'), value: t('Expression') },
       {
         key: 'expr',
-        label: `${t('Expression')} (${t('Points')})`,
+        label: `${t('Expression')} (USD)`,
         value: effectiveExpr || t('Empty'),
         multiline: true,
       },

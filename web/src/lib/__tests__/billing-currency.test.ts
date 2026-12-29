@@ -37,28 +37,28 @@ afterEach(() =>
   useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
 )
 
-test('points occupy the original currency position without changing precision, signs or compact notation', () => {
+test('USD uses localized currency formatting without changing precision, signs or compact notation', () => {
   useSystemConfigStore
     .getState()
     .setConfig({ currency: { ...DEFAULT_CURRENCY_CONFIG, usdExchangeRate: 7 } })
-  expect(getCurrencyLabel()).toBe('Points')
-  expect(formatQuotaWithCurrency(500_000, { locale: 'zh-CN' })).toBe('Ⓟ1')
-  expect(formatCurrencyFromUSD(-1234.5, { locale: 'en-US' })).toBe('-Ⓟ1,234.5')
+  expect(getCurrencyLabel()).toBe('USD')
+  expect(formatQuotaWithCurrency(500_000, { locale: 'zh-CN' })).toBe('$1')
+  expect(formatCurrencyFromUSD(-1234.5, { locale: 'en-US' })).toBe('-$1,234.5')
   expect(formatBillingCurrencyFromUSD(12.5, { locale: 'fr-FR' })).toMatch(
-    /^12,5\s+Ⓟ$/u
+    /^12,5\s+\$$/u
   )
   expect(
     formatBillingCurrencyFromUSD(12.5, { locale: 'en-US', showSymbol: false })
   ).toBe('12.5')
   expect(formatCurrencyFromUSD(12000, { locale: 'en-US', compact: true })).toBe(
-    'Ⓟ12K'
+    '$12K'
   )
 })
 
 test.each([
   ['CNY', 'CNY', '¥14', '¥14'],
   ['CUSTOM', '€', '€ 4', '€ 4'],
-  ['TOKENS', 'Tokens', '1000k', 'Ⓟ2'],
+  ['TOKENS', 'Tokens', '1000k', '$2'],
 ] as const)(
   'preserves %s balances and the billing-only fallback',
   (quotaDisplayType, label, balance, price) => {
@@ -77,17 +77,23 @@ test.each([
   }
 )
 
-test('the name is localized, but the symbol does not change with the UI language', async () => {
+test('the USD unit stays stable when switching interface languages', async () => {
   const i18n = createInstance()
   await i18n.init({ lng: 'zhCN', resources: { zhCN: zh, zhTW } })
   for (const [language, name] of [
-    ['zhCN', '积分'],
-    ['zhTW', '積分'],
+    ['zhCN', 'USD'],
+    ['zhTW', 'USD'],
+    ['en', 'USD'],
+    ['fr', 'USD'],
+    ['ja', 'USD'],
+    ['vi', 'USD'],
+    ['ru', 'USD'],
+    ['invalid', 'USD'],
   ]) {
     await i18n.changeLanguage(language)
     expect(getCurrencyLabel(i18n.t)).toBe(name)
     expect(formatQuotaWithCurrency(1, { digitsSmall: 6, t: i18n.t })).toBe(
-      'Ⓟ0.000002'
+      '$0.000002'
     )
   }
 })
@@ -100,17 +106,17 @@ test('normalizes only legacy quota fields, not payment amounts or user text', ()
       { min: '2.000000 pts' },
       'Minimum transfer quota is {{min}}!'
     )
-  ).toEqual({ min: 'Ⓟ2.000000' })
+  ).toEqual({ min: '$2.000000' })
   for (const quota of [
     '$1.250000',
     '＄1.250000',
     '$/￥1.250000',
     '1.250000 pts',
-    'Ⓟ1.250000',
+    '\u24c51.250000',
   ]) {
     expect(
       normalizeQuotaParams({ quota, amount: '$3.00', name: '10 pts' })
-    ).toEqual({ quota: 'Ⓟ1.250000', amount: '$3.00', name: '10 pts' })
+    ).toEqual({ quota: '$1.250000', amount: '$3.00', name: '10 pts' })
   }
   useSystemConfigStore.getState().setConfig({
     currency: {

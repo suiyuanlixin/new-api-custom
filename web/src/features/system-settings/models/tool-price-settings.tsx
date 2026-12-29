@@ -266,7 +266,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           <div>
             {t(
               'Configure per-tool unit prices ({{currency}} per 1K calls). Per-request models do not incur additional tool fees.',
-              { currency: t('Points') }
+              { currency: 'USD' }
             )}
           </div>
           <div>
@@ -343,7 +343,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             {
               id: 'price',
               header: t('Price ({{currency}} per 1K calls)', {
-                currency: t('Points'),
+                currency: 'USD',
               }),
               className: 'w-[200px]',
               cell: (row) => {
@@ -356,7 +356,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                       step={0.0001}
                       value={row.price}
                       aria-invalid={isInvalid}
-                      aria-label={`${t('Price ({{currency}} per 1K calls)', { currency: t('Points') })}: ${row.key || t('Tool identifier')}`}
+                      aria-label={`${t('Price ({{currency}} per 1K calls)', { currency: 'USD' })}: ${row.key || t('Tool identifier')}`}
                       onChange={(e) =>
                         updateRow(row.id, 'price', e.target.value)
                       }

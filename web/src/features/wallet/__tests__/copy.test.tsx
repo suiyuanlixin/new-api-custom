@@ -70,9 +70,9 @@ it('translates billing history statuses and updates them when the language chang
     '成功',
     '待确认',
     '已过期',
-    'Ⓟ12.5',
-    'Ⓟ1',
-    'Ⓟ0',
+    '$12.5',
+    '$1',
+    '$0',
     '查看支付凭证',
     '20',
   ]) {
@@ -145,7 +145,7 @@ it.each([
   ['USD', '$3.00'],
   ['EUR', '€3.00'],
 ] as const)(
-  'shows points separately from the %s cash price at checkout in both languages',
+  'shows USD separately from the %s cash price at checkout in both languages',
   async (currency, price) => {
     render(
       <I18nextProvider i18n={i18n}>
@@ -164,10 +164,10 @@ it.each([
         />
       </I18nextProvider>
     )
-    expect(screen.getByText('Ⓟ1')).toBeVisible()
+    expect(screen.getByText('$1')).toBeVisible()
     expect(screen.getByText(price)).toBeVisible()
     await act(() => i18n.changeLanguage('en'))
-    expect(screen.getByText('Ⓟ1')).toBeVisible()
+    expect(screen.getByText('$1')).toBeVisible()
     expect(screen.getByText(price)).toBeVisible()
   }
 )
@@ -179,18 +179,18 @@ it.each([
   'translates recharge presets and minimum amount without changing precision at price ratio $priceRatio',
   async ({ priceRatio, paid, saved, full }) => {
     render(rechargeForm(priceRatio, 1))
-    expect(screen.getByRole('button', { name: /^Ⓟ100 / })).toHaveTextContent(
-      `Ⓟ100优惠 20%支付 ${paid} • 节省 ${saved}`
+    expect(screen.getByRole('button', { name: /^\$100 / })).toHaveTextContent(
+      `$100优惠 20%支付 ${paid} • 节省 ${saved}`
     )
-    expect(screen.getByRole('button', { name: /^Ⓟ20 / })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: /^\$20 / })).toHaveTextContent(
       `支付 ${full}`
     )
     expect(screen.getByPlaceholderText('最低 1')).toBeVisible()
     await act(() => i18n.changeLanguage('en'))
-    expect(screen.getByRole('button', { name: /^Ⓟ100 / })).toHaveTextContent(
-      `Ⓟ10020% OFFPay ${paid} • Save ${saved}`
+    expect(screen.getByRole('button', { name: /^\$100 / })).toHaveTextContent(
+      `$10020% OFFPay ${paid} • Save ${saved}`
     )
-    expect(screen.getByRole('button', { name: /^Ⓟ20 / })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: /^\$20 / })).toHaveTextContent(
       `Pay ${full}`
     )
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()

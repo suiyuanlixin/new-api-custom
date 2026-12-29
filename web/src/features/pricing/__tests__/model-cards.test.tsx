@@ -219,20 +219,20 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      'Ⓟ1,234.5'
+      '$1,234.5'
     )
     expect(screen.getByText('Image Cache').parentElement).toHaveTextContent(
-      'Ⓟ0'
+      '$0'
     )
   })
-  it('keeps the grouped points amount for a ratio-based cache price', () => {
+  it('keeps the grouped USD amount for a ratio-based cache price', () => {
     render(
       <CachedPriceCell
         model={pricingModel({ model_ratio: 1234.5, cache_ratio: 0.5 })}
         options={{ tokenUnit: 'M' }}
       />
     )
-    expect(screen.getByText('Ⓟ1,234.5')).toBeVisible()
+    expect(screen.getByText('$1,234.5')).toBeVisible()
   })
   it('shows fixed prices per request in both token display units', () => {
     const model = pricingModel({
@@ -242,10 +242,10 @@ describe('model cards', () => {
     const { rerender } = render(
       <ModelCard model={model} onClick={vi.fn()} tokenUnit='K' />
     )
-    expect(screen.getByText('Ⓟ0.01')).toBeVisible()
+    expect(screen.getByText('$0.01')).toBeVisible()
     expect(screen.getByText('/ request')).toBeVisible()
     rerender(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
-    expect(screen.getByText('Ⓟ0.01')).toBeVisible()
+    expect(screen.getByText('$0.01')).toBeVisible()
     expect(screen.queryByText('/ 1M')).not.toBeInTheDocument()
   })
   it('updates the current time tier at a minute boundary and after returning to the page', () => {
@@ -258,14 +258,14 @@ describe('model cards', () => {
     })
     render(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
     expect(screen.getByText('Current period price')).toBeVisible()
-    expect(screen.getByText('Ⓟ1.5')).toBeVisible()
+    expect(screen.getByText('$1.5')).toBeVisible()
     act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getByText('Ⓟ3')).toBeVisible()
+    expect(screen.getByText('$3')).toBeVisible()
     act(() => {
       vi.setSystemTime(new Date('2026-09-07T12:00:00+08:00'))
       fireEvent(document, new Event('visibilitychange'))
     })
-    expect(screen.getByText('Ⓟ1.5')).toBeVisible()
+    expect(screen.getByText('$1.5')).toBeVisible()
   })
 
   it('keeps copy and keyboard-accessible details in the header for long model names', async () => {
@@ -377,23 +377,23 @@ describe('model cards', () => {
     }
     const { rerender } = render(<ModelCard {...props} tokenUnit='M' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Ⓟ3\s*\/\s*1M/
+      /\$3\s*\/\s*1M/
     )
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
-      /Ⓟ9\s*\/\s*1M/
+      /\$9\s*\/\s*1M/
     )
     expect(screen.getByText('Cached').parentElement).toHaveTextContent(
-      /Ⓟ0\s*\/\s*1M/
+      /\$0\s*\/\s*1M/
     )
     rerender(<ModelCard {...props} tokenUnit='K' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Ⓟ0.003\s*\/\s*1K/
+      /\$0.003\s*\/\s*1K/
     )
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
-      /Ⓟ0.009\s*\/\s*1K/
+      /\$0.009\s*\/\s*1K/
     )
     expect(screen.getByText('Cached').parentElement).toHaveTextContent(
-      /Ⓟ0\s*\/\s*1K/
+      /\$0\s*\/\s*1K/
     )
   })
 
@@ -409,7 +409,7 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getByText(/Ⓟ0.6/)).toHaveTextContent(/Ⓟ0.6\s*\/\s*request/)
+    expect(screen.getByText(/\$0.6/)).toHaveTextContent(/\$0.6\s*\/\s*request/)
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
     expect(screen.getAllByText('Per Request')).toHaveLength(1)
     expect(screen.queryByText('Per-request')).not.toBeInTheDocument()
@@ -431,10 +431,10 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Ⓟ0.0045\s*\/\s*1K/
+      /\$0.0045\s*\/\s*1K/
     )
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
-      /Ⓟ0.0225\s*\/\s*1K/
+      /\$0.0225\s*\/\s*1K/
     )
   })
 
@@ -451,13 +451,13 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Ⓟ0.15\s*\/\s*1M/
+      /\$0.15\s*\/\s*1M/
     )
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
-      /Ⓟ0.6\s*\/\s*1M/
+      /\$0.6\s*\/\s*1M/
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      /Ⓟ0.003\s*\/\s*1M/
+      /\$0.003\s*\/\s*1M/
     )
   })
 
@@ -496,7 +496,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      /Ⓟ0.5\s*\/\s*1M/
+      /\$0.5\s*\/\s*1M/
     )
   })
 
@@ -516,7 +516,7 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getByText(/0.4.*0.8/)).toHaveTextContent(/Ⓟ0.4 – Ⓟ0.8/)
+    expect(screen.getByText(/0.4.*0.8/)).toHaveTextContent(/\$0.4 – \$0.8/)
     expect(screen.getByText(/^\/\s*s$/)).toBeVisible()
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
@@ -558,7 +558,7 @@ describe('model cards', () => {
         onClick={vi.fn()}
       />
     )
-    expect(screen.getByText(/^Ⓟ0\.4$/)).toBeVisible()
+    expect(screen.getByText(/^\$0\.4$/)).toBeVisible()
     expect(screen.queryByText('(base)')).not.toBeInTheDocument()
   })
 
@@ -596,8 +596,8 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getByText('Ⓟ42 – Ⓟ70').parentElement).toHaveTextContent(
-      'Ⓟ42 – Ⓟ70 / 1M token'
+    expect(screen.getByText('$42 – $70').parentElement).toHaveTextContent(
+      '$42 – $70 / 1M token'
     )
     expect(screen.getByText(/480p · 5s ≈/)).toBeVisible()
   })

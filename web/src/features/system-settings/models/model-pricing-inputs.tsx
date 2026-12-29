@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import {
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -42,8 +42,7 @@ export function PriceInput(props: {
   disabled?: boolean
   onChange: (value: string) => void
 }) {
-  const { t } = useTranslation()
-  const currency = props.currency ?? getPointsUnit(t)
+  const currency = props.currency ?? USD_PRICING_CURRENCY
   return (
     <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
       <InputGroupAddon>{currency.symbol}</InputGroupAddon>
@@ -113,7 +112,7 @@ export function PriceLane(props: {
         <p className='text-muted-foreground text-xs'>
           {props.enabled
             ? t('{{currency}} price per 1M tokens.', {
-                currency: (props.currency ?? getPointsUnit(t)).label,
+                currency: (props.currency ?? USD_PRICING_CURRENCY).label,
               })
             : t('Disabled lanes are omitted on save.')}
         </p>

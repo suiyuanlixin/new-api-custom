@@ -4,7 +4,6 @@ import "github.com/QuantumNous/new-api/setting/config"
 
 // 额度展示类型
 const (
-	BillingPointsSymbol    = "Ⓟ" // quota display only; not a payment currency
 	QuotaDisplayTypeUSD    = "USD"
 	QuotaDisplayTypeCNY    = "CNY"
 	QuotaDisplayTypeTokens = "TOKENS"
@@ -61,7 +60,7 @@ func GetQuotaDisplayType() string {
 func GetCurrencySymbol() string {
 	switch generalSetting.QuotaDisplayType {
 	case QuotaDisplayTypeUSD:
-		return BillingPointsSymbol
+		return "$"
 	case QuotaDisplayTypeCNY:
 		return "¥"
 	case QuotaDisplayTypeCustom:

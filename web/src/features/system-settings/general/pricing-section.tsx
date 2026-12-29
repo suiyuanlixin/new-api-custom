@@ -40,7 +40,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { POINTS_SYMBOL } from '@/lib/currency'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -139,7 +138,6 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
 
   const displayType = form.watch('general_setting.quota_display_type') ?? 'USD'
   const displayInCurrencyEnabled = form.watch('DisplayInCurrencyEnabled')
-  const pointsLabel = t('Points ({{symbol}})', { symbol: POINTS_SYMBOL })
   const showTokensOnlyOption = displayType === 'TOKENS'
   const showQuotaPerUnit =
     displayType === 'TOKENS' ||
@@ -179,7 +177,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                       />
                     </FormControl>
                     <FormDescription>
-                      {t('Raw quota units per point')}
+                      {t('Number of tokens per unit quota')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -195,10 +193,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                   <FormLabel>{t('Display Mode')}</FormLabel>
                   <Select
                     items={[
-                      {
-                        value: 'USD',
-                        label: pointsLabel,
-                      },
+                      { value: 'USD', label: t('USD') },
                       { value: 'CNY', label: t('CNY') },
                       { value: 'CUSTOM', label: t('Custom Currency') },
                       { value: 'TOKENS', label: t('Tokens Only') },
@@ -213,7 +208,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                     </FormControl>
                     <SelectContent alignItemWithTrigger={false}>
                       <SelectGroup>
-                        <SelectItem value='USD'>{pointsLabel}</SelectItem>
+                        <SelectItem value='USD'>{t('USD')}</SelectItem>
                         <SelectItem value='CNY'>{t('CNY')}</SelectItem>
                         <SelectItem value='CUSTOM'>
                           {t('Custom Currency')}
@@ -242,8 +237,8 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                   <FormItem>
                     <FormLabel>
                       {displayType === 'CNY'
-                        ? t('CNY per point')
-                        : t('Points conversion rate')}
+                        ? t('CNY per USD')
+                        : t('USD Exchange Rate')}
                     </FormLabel>
                     <FormControl>
                       <Input
@@ -253,7 +248,9 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                       />
                     </FormControl>
                     <FormDescription>
-                      {t('Amount in CNY equivalent to 1 point.')}
+                      {t(
+                        'Real exchange rate between USD and your payment gateway currency'
+                      )}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -293,7 +290,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                   name='general_setting.custom_currency_exchange_rate'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Units per point')}</FormLabel>
+                      <FormLabel>{t('Units per USD')}</FormLabel>
                       <FormControl>
                         <Input
                           type='number'
@@ -309,13 +306,11 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                           name={field.name}
                           onBlur={field.onBlur}
                           ref={field.ref}
-                          placeholder={t('e.g. 8 means 1 point = 8 units')}
+                          placeholder={t('e.g. 8 means 1 USD = 8 units')}
                         />
                       </FormControl>
                       <FormDescription>
-                        {t(
-                          'Conversion rate from points to your custom display currency'
-                        )}
+                        {t('Conversion rate from USD to your custom currency')}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

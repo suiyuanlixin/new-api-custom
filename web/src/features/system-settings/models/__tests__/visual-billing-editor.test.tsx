@@ -146,7 +146,7 @@ test('estimates GPT cache writes with matching durations and excludes hidden val
       target: { value: '1000' },
     }
   )
-  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('Ⓟ0.015')
+  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.015')
   expect(estimator.queryByLabelText('Cache Write (1h)')).not.toBeInTheDocument()
 
   view.rerender(<TieredPricingEditor {...props} modelName='claude-model' />)
@@ -160,7 +160,7 @@ test('estimates GPT cache writes with matching durations and excludes hidden val
   expect(
     estimator.queryByLabelText('Cache Write (12h)')
   ).not.toBeInTheDocument()
-  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('Ⓟ0.005')
+  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.005')
 })
 
 test('selects cache categories with the keyboard without adding prices until enabled', async () => {
@@ -346,7 +346,7 @@ test('shows chained tiers as peer rules and edits a later rule without changing 
   }
   await user.click(expand)
   expect(expand).toHaveAttribute('aria-expanded', 'false')
-  expect(expand).toHaveTextContent('Output: Ⓟ10')
+  expect(expand).toHaveTextContent('Output: $10')
   await user.click(expand)
   expect(short.getByRole('textbox', { name: 'Output price' })).toHaveValue('10')
   expect(short.getByRole('textbox', { name: 'Condition value' })).toHaveValue(
@@ -928,7 +928,7 @@ describe('visual time billing editor', () => {
   })
 })
 
-test('the expression prompt asks for token coefficients in points', async () => {
+test('the expression prompt asks for token coefficients in USD', async () => {
   render(
     <TieredPricingEditor
       billingExpr={expression}
@@ -944,11 +944,9 @@ test('the expression prompt asks for token coefficients in points', async () => 
   const prompt = screen.getByDisplayValue<HTMLTextAreaElement>(
     /You are an AI API billing expression design assistant/
   ).value
-  expect(prompt).toContain(
-    'Use points per million tokens for token price coefficients'
-  )
+  expect(prompt).toContain('USD per million tokens')
   expect(prompt).toContain('Do not apply display exchange rates.')
-  expect(prompt).not.toMatch(/\$\/1M|\bUSD\b/)
+  expect(prompt).toMatch(/\$\/1M|\bUSD\b/)
 })
 
 test('keeps exact source and independent request rules through mode and currency changes', async () => {

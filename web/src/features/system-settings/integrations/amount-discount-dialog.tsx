@@ -152,7 +152,7 @@ export function AmountDiscountDialog({
               <FormItem>
                 <FormLabel>
                   {t('Recharge Amount ({{currency}})', {
-                    currency: t('Points'),
+                    currency: 'USD',
                   })}
                 </FormLabel>
                 <FormControl>

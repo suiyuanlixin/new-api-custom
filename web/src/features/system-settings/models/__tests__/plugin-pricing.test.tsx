@@ -26,7 +26,7 @@ import type {
   ModelPricingConfig,
   ModelPricingPluginVariant,
 } from '@/features/model-pricing/api'
-import { getPointsUnit } from '@/features/model-pricing/currency'
+import { USD_PRICING_CURRENCY } from '@/features/model-pricing/currency'
 import { ModelPricingPanel } from '@/features/model-pricing/model-pricing-panel'
 import { pricingOptions } from '@/features/model-pricing/pricing'
 import { api } from '@/lib/api'
@@ -226,7 +226,7 @@ it('keeps long provider names accessible while allowing the tabs to wrap', () =>
       expressions={{}}
       onChange={vi.fn()}
       modelExpression='1'
-      currency={getPointsUnit()}
+      currency={USD_PRICING_CURRENCY}
     >
       <span>Default editor</span>
     </TaskPluginPricingEditor>
@@ -294,7 +294,7 @@ it('shows pending server validation for an expression the browser cannot check',
       expressions={{}}
       onChange={vi.fn()}
       modelExpression='futureFunction()'
-      currency={getPointsUnit()}
+      currency={USD_PRICING_CURRENCY}
     >
       <span>Default editor</span>
     </TaskPluginPricingEditor>
@@ -644,7 +644,7 @@ it.each([
         onChange={vi.fn()}
         modelExpression={testCase.expression}
         modelBillingMode='tiered_expr'
-        currency={getPointsUnit()}
+        currency={USD_PRICING_CURRENCY}
       >
         <span>Default editor</span>
       </TaskPluginPricingEditor>

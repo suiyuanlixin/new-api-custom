@@ -84,7 +84,7 @@ export function formatCurrencyUSD(value: number | null | undefined): string {
 
 /**
  * Format quota into the configured display amount.
- * One point equals `quotaPerUnit` raw accounting units.
+ * One USD equals `quotaPerUnit` raw accounting units.
  */
 export function formatQuota(
   quota: number,

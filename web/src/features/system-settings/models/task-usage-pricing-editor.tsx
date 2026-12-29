@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import {
   formatPricingAmount,
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
@@ -103,7 +103,7 @@ type TaskBillingPreviewProps = {
 
 function TaskBillingPreview(props: TaskBillingPreviewProps) {
   const { t, i18n } = useTranslation()
-  const currency = props.currency ?? getPointsUnit(t)
+  const currency = props.currency ?? USD_PRICING_CURRENCY
   const enumFields = getTaskEnumFields(props.usageSchema)
   const numberFields = getTaskNumberFields(props.usageSchema)
   const result = props.config
@@ -474,8 +474,8 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
       <Alert>
         <AlertDescription className='text-xs'>
           {t(
-            'Prices are in {{currency}}. In raw expressions, enter prices in points.',
-            { currency: (props.currency ?? getPointsUnit(t)).label }
+            'Prices are in {{currency}}. In raw expressions, enter prices in USD.',
+            { currency: (props.currency ?? USD_PRICING_CURRENCY).label }
           )}
         </AlertDescription>
       </Alert>
@@ -554,7 +554,11 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                 className='numeric-value'
                               />
                               <span className='text-muted-foreground shrink-0 text-xs'>
-                                {(props.currency ?? getPointsUnit(t)).symbol}/
+                                {
+                                  (props.currency ?? USD_PRICING_CURRENCY)
+                                    .symbol
+                                }
+                                /
                                 {taskUsageUnitLabel(
                                   definition,
                                   i18n.language,
@@ -596,7 +600,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                             className='numeric-value'
                           />
                           <span className='text-muted-foreground shrink-0 text-xs'>
-                            {(props.currency ?? getPointsUnit(t)).symbol}/
+                            {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
                             {t('request')}
                           </span>
                         </div>

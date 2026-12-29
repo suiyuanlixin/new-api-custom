@@ -21,7 +21,7 @@ func TestQuotaDisplayCurrency(t *testing.T) {
 	common.QuotaPerUnit, operation_setting.USDExchangeRate = 500000, 7
 	settings.CustomCurrencySymbol, settings.CustomCurrencyExchangeRate = "€", 2
 	for _, tc := range []struct{ mode, amount, en, zh string }{
-		{"USD", "Ⓟ1.000000", "Ⓟ1.000000 quota", "Ⓟ1.000000 额度"},
+		{"USD", "$1.000000", "$1.000000 quota", "$1.000000 额度"},
 		{"CNY", "¥7.000000", "¥7.000000 quota", "¥7.000000 额度"},
 		{"CUSTOM", "€2.000000", "€2.000000 quota", "€2.000000 额度"},
 	} {
@@ -33,7 +33,7 @@ func TestQuotaDisplayCurrency(t *testing.T) {
 		assert.Equal(t, tc.zh, LogQuota(500000))
 	}
 	settings.QuotaDisplayType = "USD"
-	assert.Equal(t, "Ⓟ0.000002", FormatQuota(1))
+	assert.Equal(t, "$0.000002", FormatQuota(1))
 	settings.QuotaDisplayType = "TOKENS"
 	assert.Equal(t, "500000", FormatQuota(500000))
 }

@@ -51,7 +51,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import {
   formatPricingAmount,
-  getPointsUnit,
+  USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import { useBillingTime } from '@/features/pricing/hooks/use-billing-time'
@@ -333,7 +333,7 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
           </div>
           <div>
             {t(
-              'Use tier(name, fixed(amount)) for a price in points per request. Group and request multipliers still apply.'
+              'Use tier(name, fixed(amount)) for a USD price per request. Group and request multipliers still apply.'
             )}
           </div>
         </AlertDescription>
@@ -996,7 +996,7 @@ Important: len is NOT affected by auto-exclusion. Tier conditions should use len
 ### Built-in Functions
 
 - tier(name, value) — labels the billing tier; must wrap the cost expression
-- fixed(amount) — a finite non-negative price in points per request, used only as tier("name", fixed(0.01)); replaces token charges in that leaf. Other leaves may still use token prices. Group/request multipliers and existing tool surcharges still apply. Unsupported for task usage expressions and Realtime.
+- fixed(amount) — a finite non-negative USD price per request, used only as tier("name", fixed(0.01)); replaces token charges in that leaf. Other leaves may still use token prices. Group/request multipliers and existing tool surcharges still apply. Unsupported for task usage expressions and Realtime.
 - max(a, b), min(a, b) — maximum/minimum
 - ceil(x), floor(x), abs(x) — ceiling, floor, absolute value
 - header(name) — reads a request header
@@ -1006,7 +1006,7 @@ Important: len is NOT affected by auto-exclusion. Tier conditions should use len
 
 ### Price Coefficients
 
-Token prices are in points per million tokens. For example, p * 2.5 charges 2.5 points per million input tokens.
+Numbers in the expression are $/1M tokens prices. For example, p * 2.5 means input $2.50/1M tokens.
 
 ## Expression Examples
 
@@ -1040,7 +1040,7 @@ len <= 128000
 2. Use English tier names, e.g. "base", "standard", "long_context"
 3. Use len for tier conditions (not p), supports <, <=, >, >=
 4. Multi-tier uses nested ternary: cond1 ? tier(...) : (cond2 ? tier(...) : tier(...))
-5. Use points per million tokens for token price coefficients. One point equals one base billing unit: keep prices quoted in that unit unchanged. Do not apply display exchange rates. For prices in another currency, use an explicitly supplied conversion or ask for it.
+5. Enter prices in USD per million tokens. Do not apply display exchange rates. Convert a price quoted in a different currency to USD exactly once before writing the expression.
 6. If cache/image/audio don't need separate pricing, omit those variables; their tokens are included in p/c automatically
 
 Please generate a billing expression based on the model information and pricing requirements provided.`
@@ -1133,7 +1133,7 @@ function parseTierEditorDocument(source: string): VisualBillingDocument | null {
 }
 
 export const TieredPricingEditor = memo(function TieredPricingEditor({
-  currency: selectedCurrency,
+  currency = USD_PRICING_CURRENCY,
   modelName,
   supportsImages,
   billingExpr: currentExpr,
@@ -1142,7 +1142,6 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
   onRequestRuleExprChange,
 }: TieredPricingEditorProps) {
   const { t } = useTranslation()
-  const currency = selectedCurrency ?? getPointsUnit(t)
   const [visualDocument, setVisualDocument] =
     useState<VisualBillingDocument | null>(() =>
       parseTierEditorDocument(currentExpr)
@@ -1299,7 +1298,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
 
       <p className='text-muted-foreground text-xs'>
         {t(
-          'Expressions and presets use points. Changing the display unit converts only the price fields and previews.'
+          'Raw expressions and presets use USD. Currency selection only converts visual price inputs and monetary previews.'
         )}
       </p>
       <PresetSection applyPreset={applyPreset} />

@@ -22,12 +22,11 @@ import {
   Globe,
   Code,
   Gauge,
+  DollarSign,
   Users,
   HeartHandshake,
   type LucideIcon,
 } from 'lucide-react'
-
-import { POINTS_SYMBOL } from '@/lib/currency'
 
 /**
  * Map of icon names to Lucide icon components
@@ -38,24 +37,18 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Globe,
   Code,
   Gauge,
+  DollarSign,
   Users,
   HeartHandshake,
 }
 
 /**
- * Get the icon used by a home page feature
+ * Get a Lucide icon component by name
  */
 export function getFeatureIcon(
   iconName: string,
   className?: string
 ): React.ReactNode {
-  if (iconName === 'Points') {
-    return (
-      <span aria-hidden='true' className={className}>
-        {POINTS_SYMBOL}
-      </span>
-    )
-  }
   const Icon = ICON_MAP[iconName]
   if (!Icon) {
     // eslint-disable-next-line no-console

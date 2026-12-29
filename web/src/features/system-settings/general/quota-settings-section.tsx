@@ -173,7 +173,7 @@ export function QuotaSettingsSection({
                 <FormItem>
                   <FormLabel>
                     {t('Wallet pre-consume bypass threshold ({{currency}})', {
-                      currency: t('Points'),
+                      currency: 'USD',
                     })}
                   </FormLabel>
                   <FormControl>

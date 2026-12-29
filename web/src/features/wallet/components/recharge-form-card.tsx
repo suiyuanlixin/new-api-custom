@@ -308,7 +308,7 @@ export function RechargeFormCard({
                   {t('Custom Amount')} (
                   {getCurrencyDisplay(t).meta.kind === 'tokens'
                     ? t('Tokens')
-                    : t('Points')}
+                    : 'USD'}
                   )
                 </Label>
                 <div className='grid grid-cols-[minmax(0,1fr)_minmax(110px,0.55fr)] gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center'>

@@ -158,7 +158,7 @@ it('shows placeholders only for confirmed plans while the user subscription requ
   ).not.toBeInTheDocument()
 })
 
-it('labels wallet prices in points and gateway-only prices in the payment currency', async () => {
+it('labels wallet prices in USD and gateway-only prices in the payment currency', async () => {
   renderWalletContent(<SubscriptionPlansCard topupInfo={null} />)
   await act(async () => {
     subscriptions.resolve({ success: true, data: noSubscriptions })
@@ -177,7 +177,7 @@ it('labels wallet prices in points and gateway-only prices in the payment curren
       ],
     })
   })
-  expect(await screen.findByText('Ⓟ10.00')).toBeVisible()
+  expect(await screen.findByText('$10.00')).toBeVisible()
   expect(screen.getByText('10.00 (payment currency)')).toBeVisible()
 })
 
