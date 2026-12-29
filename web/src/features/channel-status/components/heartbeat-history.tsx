@@ -283,7 +283,7 @@ export function HeartbeatHistory(props: {
           {t('No heartbeat history available')}
         </p>
       ) : (
-        <div className='text-muted-foreground flex justify-between text-[10px]'>
+        <div className='text-muted-foreground flex justify-between text-xs'>
           <span>{t('Past')}</span>
           <span>{t('Latest check')}</span>
         </div>

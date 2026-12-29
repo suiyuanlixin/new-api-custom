@@ -251,7 +251,8 @@ function formatFlowMetricNumber(value: number): string {
 export function FlowCharts(props: FlowChartsProps) {
   const { t } = useTranslation()
   const {
-    resolvedTheme,
+    themeKey,
+    chartTheme,
     themeReady,
     palette,
     chartRadius: radius,
@@ -479,7 +480,6 @@ export function FlowCharts(props: FlowChartsProps) {
   const chartHeight = Math.max(1, ...columnCounts.values()) * 38 + 32
   // The last two columns face each other and need room for both labels.
   const chartWidth = Math.max(344, columnCounts.size * 160 + 48)
-  const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
     metric,
     topNodeLimit,
@@ -494,7 +494,7 @@ export function FlowCharts(props: FlowChartsProps) {
     visibleStages.join(','),
     maskSensitive ? 'masked' : 'plain',
     flowRows?.length ?? 0,
-    resolvedTheme,
+    themeKey,
   ].join('-')
   const displayState = flowDisplayState({
     isLoading,

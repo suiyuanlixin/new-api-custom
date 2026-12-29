@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { VChart } from '@visactor/react-vchart'
 import { PieChart as PieChartIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -53,16 +53,12 @@ interface ModelChartsProps {
 export function ModelCharts(props: ModelChartsProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
+  const { themeKey, chartTheme, themeReady, palette, chartRadius, textColor } =
     useDashboardChartTheme()
   const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(
     props.defaultChartTab ?? 'trend'
   )
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
-
-  useEffect(() => {
-    if (props.defaultChartTab) setActiveTab(props.defaultChartTab)
-  }, [props.defaultChartTab])
 
   const chartData = useMemo(
     () =>
@@ -95,7 +91,7 @@ export function ModelCharts(props: ModelChartsProps) {
     specType,
     props.loading ? 'loading' : 'ready',
     props.data.length,
-    resolvedTheme,
+    themeKey,
     chartRadius,
   ].join('-')
 
@@ -144,7 +140,7 @@ export function ModelCharts(props: ModelChartsProps) {
           key={chartKey}
           spec={{
             ...spec,
-            theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+            theme: chartTheme,
             background: 'transparent',
           }}
           option={VCHART_OPTION}

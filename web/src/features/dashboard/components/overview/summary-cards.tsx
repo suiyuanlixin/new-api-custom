@@ -238,7 +238,7 @@ export function SummaryCards() {
                 className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
                 aria-hidden='true'
               />
-              <span className='text-muted-foreground text-[11px] font-medium'>
+              <span className='text-muted-foreground text-xs font-medium'>
                 {t(healthCfg.labelKey)}
               </span>
             </span>
@@ -291,7 +291,7 @@ export function SummaryCards() {
           </div>
           <div className='mt-auto grid grid-cols-1 gap-x-2 gap-y-1.5 sm:grid-cols-2'>
             <div className='bg-secondary rounded-inset flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
-              <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
+              <div className='text-muted-foreground flex items-center gap-1 text-xs leading-4 font-medium'>
                 <Flame
                   className='size-3 shrink-0 @max-7xl/content:hidden'
                   aria-hidden='true'
@@ -308,7 +308,7 @@ export function SummaryCards() {
               </div>
             </div>
             <div className='bg-secondary rounded-inset flex min-w-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:py-2'>
-              <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
+              <div className='text-muted-foreground flex items-center gap-1 text-xs leading-4 font-medium'>
                 {usageReady &&
                   (runwayDays !== null && runwayDays < 3 ? (
                     <TrendingDown

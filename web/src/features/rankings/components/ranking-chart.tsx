@@ -53,8 +53,15 @@ type TooltipRow = {
 export function RankingChart(props: RankingChartProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const { chartRadius, textColor, themeReady, resolvedTheme, colors, series } =
-    props.chart
+  const {
+    chartRadius,
+    textColor,
+    themeReady,
+    themeKey,
+    chartTheme,
+    colors,
+    series,
+  } = props.chart
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const chartGridColor = useThemeColor('--border')
   const byModel = props.kind === 'model'
@@ -101,7 +108,7 @@ export function RankingChart(props: RankingChartProps) {
             (order.get(b.name) ?? series.length)
       )
     const axis = { domainLine: { visible: false }, tick: { visible: false } }
-    const label = { fill: textColor, fontSize: 11 }
+    const label = { fill: textColor, fontSize: 12 }
     const valueFormat = byModel ? formatTokens : formatShare
     const key = (datum: Record<string, unknown>) =>
       datum.name === 'Others' ? t('Other') : String(datum.name ?? '')
@@ -237,7 +244,7 @@ export function RankingChart(props: RankingChartProps) {
         {byModel && (
           <div className='shrink-0 text-right'>
             <div
-              className='text-primary font-mono text-xl font-semibold tabular-nums sm:text-2xl'
+              className='text-primary text-xl font-semibold tabular-nums sm:text-2xl'
               title={formatNumber(total, locale)}
             >
               {formatTokens(total)}
@@ -264,10 +271,10 @@ export function RankingChart(props: RankingChartProps) {
             style={{ minWidth: 80 + labels.size * 15 }}
           >
             <VChart
-              key={`${props.kind}-${resolvedTheme}`}
+              key={`${props.kind}-${themeKey}`}
               spec={{
                 ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                theme: chartTheme,
                 background: 'transparent',
               }}
               option={VCHART_OPTION}

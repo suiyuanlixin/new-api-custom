@@ -72,7 +72,7 @@ export function SidebarNavSection({
     >
       <SidebarGroupLabel
         id={labelId}
-        className='text-muted-foreground px-3 text-[13px] font-medium'
+        className='text-muted-foreground h-auto min-h-8 px-3 py-1.5 text-sm leading-5 font-semibold wrap-anywhere'
       >
         {title}
       </SidebarGroupLabel>
@@ -154,7 +154,9 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
         }
       >
         {item.icon && <item.icon className='shrink-0' />}
-        <span className='min-w-0 flex-1 truncate'>{item.title}</span>
+        <span className='min-w-0 flex-1 leading-snug wrap-anywhere'>
+          {item.title}
+        </span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -197,7 +199,9 @@ function SidebarMenuCollapsible({
         render={<SidebarMenuButton tooltip={item.title} />}
       >
         {item.icon && <item.icon className='shrink-0' />}
-        <span className='min-w-0 flex-1 truncate'>{item.title}</span>
+        <span className='min-w-0 flex-1 leading-snug wrap-anywhere'>
+          {item.title}
+        </span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
         <ChevronRight className='ms-auto hidden size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
       </CollapsibleTrigger>
@@ -217,7 +221,9 @@ function SidebarMenuCollapsible({
                 }
               >
                 {subItem.icon && <subItem.icon className='shrink-0' />}
-                <span className='min-w-0 flex-1 truncate'>{subItem.title}</span>
+                <span className='min-w-0 flex-1 leading-snug wrap-anywhere'>
+                  {subItem.title}
+                </span>
                 {subItem.badge && <NavBadge>{subItem.badge}</NavBadge>}
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>
@@ -251,7 +257,9 @@ function SidebarMenuCollapsedDropdown({
           }
         >
           {item.icon && <item.icon className='shrink-0' />}
-          <span className='min-w-0 flex-1 truncate'>{item.title}</span>
+          <span className='min-w-0 flex-1 leading-snug wrap-anywhere'>
+            {item.title}
+          </span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
           <ChevronRight className='ms-auto hidden size-4 shrink-0 transition-transform duration-200 group-data-[popup-open]/dropdown-trigger:rotate-90' />
         </DropdownMenuTrigger>

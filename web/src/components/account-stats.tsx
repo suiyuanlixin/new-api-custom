@@ -86,13 +86,13 @@ export function AccountStats(props: AccountStatsProps) {
                   <item.icon />
                 </IconBadge>
                 <div
-                  className='text-muted-foreground min-w-0 truncate text-[11px] font-medium sm:text-xs'
+                  className='text-muted-foreground min-w-0 truncate text-xs font-medium'
                   title={item.label}
                 >
                   {item.label}
                 </div>
               </div>
-              <div className='text-foreground mt-1.5 font-mono text-sm font-bold tracking-tight wrap-anywhere tabular-nums sm:mt-2 sm:text-xl @2xl/content:text-2xl'>
+              <div className='text-foreground mt-1.5 text-sm font-semibold tracking-tight wrap-anywhere tabular-nums sm:mt-2 sm:text-xl @2xl/content:text-2xl'>
                 {item.value}
               </div>
               <div className='text-muted-foreground mt-1 hidden text-xs md:block'>

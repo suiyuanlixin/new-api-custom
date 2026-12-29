@@ -53,20 +53,20 @@ function StatCard(props: {
   const Icon = props.icon
   return (
     <div className='bg-muted rounded-tile flex min-w-0 flex-col gap-1 p-3'>
-      <span className='text-muted-foreground inline-flex items-center gap-1.5 text-[10px] font-medium tracking-wider uppercase'>
+      <span className='text-muted-foreground inline-flex items-center gap-1.5 text-xs font-medium'>
         <Icon className='size-3' />
         {props.label}
       </span>
       <span
         className={cn(
-          'text-foreground font-mono text-lg font-semibold tabular-nums',
+          'text-foreground text-lg font-semibold tabular-nums',
           props.valueClassName
         )}
       >
         {props.value}
       </span>
       {props.hint && (
-        <span className='text-muted-foreground text-[11px]'>{props.hint}</span>
+        <span className='text-muted-foreground text-xs'>{props.hint}</span>
       )}
     </div>
   )

@@ -130,7 +130,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
       <div className='min-w-0 flex-1'>
         <ModelLink
           modelName={props.row.model_name}
-          className='text-foreground block truncate font-mono text-sm font-medium'
+          className='text-foreground block truncate text-sm font-medium'
         >
           {props.row.model_name}
         </ModelLink>
@@ -142,7 +142,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
       <Badge
         variant='ghost'
         className={cn(
-          'h-6 font-mono font-semibold tabular-nums',
+          'h-6 font-semibold tabular-nums',
           props.intent === 'up'
             ? 'bg-tone-green text-success'
             : 'bg-tone-red text-destructive'

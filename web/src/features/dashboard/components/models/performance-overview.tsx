@@ -159,7 +159,7 @@ function InlineMetric(props: {
       <IconBadge tone={props.tone} size='xs'>
         <Icon />
       </IconBadge>
-      <span className='text-muted-foreground text-[11px]'>{props.label}</span>
+      <span className='text-muted-foreground text-xs'>{props.label}</span>
       <span
         className={cn(
           'tabular-nums text-xs font-semibold',
@@ -177,9 +177,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
 
   return (
     <span className='bg-muted inline-flex items-center gap-1.5 rounded-full px-2.5 py-1'>
-      <span className='max-w-[10rem] truncate font-mono text-[11px]'>
-        {model.model_name}
-      </span>
+      <span className='max-w-[10rem] truncate text-xs'>{model.model_name}</span>
       <span
         className={cn(
           'size-1.5 rounded-full',
@@ -189,7 +187,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
       />
       <span
         className={cn(
-          'tabular-nums text-[11px] font-semibold',
+          'tabular-nums text-xs font-semibold',
           getSuccessRateTextClass(model.success_rate)
         )}
       >

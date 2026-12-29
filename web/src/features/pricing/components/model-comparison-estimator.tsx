@@ -55,8 +55,10 @@ export function ModelComparisonEstimator(props: {
   const expressions = props.models.map((model) =>
     getComparisonExpression(model)
   )
-  const firstTime = useBillingTime(expressions[0])
-  const secondTime = useBillingTime(expressions[1])
+  const billingTimes = [
+    useBillingTime(expressions[0]),
+    useBillingTime(expressions[1]),
+  ]
   const extras = Object.fromEntries(
     COMPARISON_TOKEN_FIELDS.map((field) => [
       (field.field ?? '').replace('Price', 'Tokens'),
@@ -80,7 +82,7 @@ export function ModelComparisonEstimator(props: {
       Number(completion),
       extras,
       { ...props.options, selectedGroup: props.selectedGroups[index] },
-      new Date((index === 0 ? firstTime : secondTime) ?? Date.now()),
+      billingTimes[index] == null ? undefined : new Date(billingTimes[index]),
       length.trim() ? Number(length) : undefined
     )
   )
@@ -181,7 +183,7 @@ export function ModelComparisonEstimator(props: {
                 lower ? 'bg-tone-green' : 'bg-muted'
               )}
             >
-              <h3 className='font-mono text-sm break-all'>
+              <h3 className='text-sm break-all'>
                 {props.models[index].model_name}
               </h3>
               <p className='text-muted-foreground text-xs'>
@@ -194,7 +196,7 @@ export function ModelComparisonEstimator(props: {
               ) : (
                 <p
                   className={cn(
-                    'font-mono text-2xl font-semibold tabular-nums',
+                    'text-2xl font-semibold tabular-nums',
                     lower && 'text-success'
                   )}
                 >

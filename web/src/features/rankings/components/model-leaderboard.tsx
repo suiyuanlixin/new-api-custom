@@ -62,8 +62,8 @@ export function ModelLeaderboard(props: ModelLeaderboardProps) {
               modelName={row.model_name}
               className={
                 compact
-                  ? 'block truncate font-mono text-xs font-medium'
-                  : 'block truncate font-mono text-sm font-semibold'
+                  ? 'block truncate text-xs font-medium'
+                  : 'block truncate text-sm font-semibold'
               }
             />
             <VendorLink
@@ -72,7 +72,7 @@ export function ModelLeaderboard(props: ModelLeaderboardProps) {
             />
           </div>
           <div className='shrink-0 text-right'>
-            <div className='font-mono text-sm font-semibold tabular-nums'>
+            <div className='text-sm font-semibold tabular-nums'>
               {formatTokens(row.total_tokens)}{' '}
               {!compact && (
                 <span className='text-muted-foreground text-xs font-normal max-sm:sr-only'>

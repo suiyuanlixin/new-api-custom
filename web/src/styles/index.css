@@ -19,17 +19,23 @@ For commercial licensing, please contact support@quantumnous.com
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/public-sans';
-/* Editorial serif (Lora) backing the `serif` font axis and the Anthropic
- * preset's default typography. See `--font-serif` in theme.css for the
- * full Latin + CJK fallback stack and `theme-presets.css` for the cascade
- * that activates it. Loaded globally so font-switching is instantaneous
- * with no FOUT once the variable is fetched. */
-@import '@fontsource-variable/lora';
+@import '@fontsource-variable/noto-sans';
 
 @import './theme.css';
 @import './theme-presets.css';
 @import './data-table.css';
+
+/* Use tabular digits consistently across regional fonts. */
+@font-face {
+  font-family: 'Noto Site Figures';
+  src: url('../assets/fonts/noto-sans-sc-figures.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  font-feature-settings: 'kern' 1;
+  unicode-range:
+    U+0024, U+002B-002E, U+0030-0039, U+00A0, U+00A5, U+20AC, U+2212, U+FFE5;
+}
 
 @layer base {
   :root {
@@ -113,9 +119,6 @@ For commercial licensing, please contact support@quantumnous.com
   }
   body {
     @apply bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar min-h-svh w-full;
-    /* Font is driven by the theme's font axis via `--font-body`
-     * (defined in theme.css, swapped by `[data-theme-font='...']` blocks
-     * in theme-presets.css). Defaults to the browser's sans-serif. */
     font-family: var(--font-body);
   }
 

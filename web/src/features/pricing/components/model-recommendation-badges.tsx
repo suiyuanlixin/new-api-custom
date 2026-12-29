@@ -28,7 +28,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
-const badgeClass = 'bg-card gap-1.5 text-[11px] font-semibold'
+const badgeClass = 'bg-card gap-1.5 text-xs font-semibold'
 const usageMedals = [
   { icon: TrophyIcon, ink: 'text-medal-gold', labelKey: 'Gold medal' },
   { icon: Medal01Icon, ink: 'text-medal-silver', labelKey: 'Silver medal' },

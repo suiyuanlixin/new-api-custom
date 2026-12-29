@@ -105,7 +105,7 @@ import { ModelDetailsApi } from './model-details-api'
 
 function SectionTitle(props: { children: React.ReactNode }) {
   return (
-    <h2 className='text-muted-foreground mb-3 text-xs font-semibold tracking-wider uppercase'>
+    <h2 className='text-muted-foreground mb-3 text-xs font-semibold'>
       {props.children}
     </h2>
   )
@@ -243,12 +243,12 @@ function OverviewMetric(props: {
     <div className='bg-muted rounded-tile flex min-w-0 items-center gap-2 px-3 py-3'>
       <Icon className='text-muted-foreground size-3.5 shrink-0' />
       <div className='min-w-0 flex-1'>
-        <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
+        <div className='text-muted-foreground truncate text-xs font-medium'>
           {props.label}
         </div>
         <div
           className={cn(
-            'text-foreground truncate font-mono text-sm font-semibold tabular-nums',
+            'text-foreground truncate text-sm font-semibold tabular-nums',
             props.valueClassName
           )}
         >
@@ -316,7 +316,7 @@ function CatalogTextValue(props: { children: React.ReactNode }) {
 function CatalogInfoCell(props: { label: string; children: React.ReactNode }) {
   return (
     <div className='bg-muted rounded-tile flex min-w-0 flex-col gap-1 px-3 py-3'>
-      <span className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
+      <span className='text-muted-foreground text-xs font-medium'>
         {props.label}
       </span>
       {props.children}
@@ -423,7 +423,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
             key={stat.key}
             className='bg-muted rounded-tile flex min-w-0 flex-col gap-1 px-3 py-3'
           >
-            <span className='text-muted-foreground inline-flex min-w-0 items-center gap-1 text-[10px] font-medium tracking-wider uppercase'>
+            <span className='text-muted-foreground inline-flex min-w-0 items-center gap-1 text-xs font-medium'>
               <Icon className='size-3 shrink-0' />
               <span className='truncate'>{stat.label}</span>
             </span>
@@ -431,7 +431,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
               {stat.value}
             </span>
             {stat.hint && (
-              <span className='text-muted-foreground truncate text-[10px]'>
+              <span className='text-muted-foreground truncate text-xs'>
                 {stat.hint}
               </span>
             )}
@@ -594,7 +594,7 @@ function ModelHeader(props: { model: PricingModel }) {
     <header className='w-full min-w-0 md:flex-1'>
       <div className='flex items-center gap-2.5'>
         {modelIcon}
-        <h1 className='min-w-0 font-mono text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl'>
+        <h1 className='min-w-0 text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl'>
           {model.model_name}
         </h1>
         <CopyButton
@@ -723,7 +723,7 @@ function PriceSection(props: {
               )}
             </p>
             <div className='mt-3'>
-              <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
+              <div className='text-muted-foreground mb-1 text-xs font-medium'>
                 {t('Raw expression')}
               </div>
               <code className='text-foreground bg-secondary rounded-control block max-h-28 overflow-auto px-2 py-1.5 font-mono text-xs break-all'>
@@ -772,7 +772,7 @@ function PriceSection(props: {
                   <div className='text-muted-foreground text-xs'>
                     <DynamicPriceEntryLabel entry={entry} />
                   </div>
-                  <div className='text-foreground mt-1 font-mono text-base font-semibold tabular-nums'>
+                  <div className='text-foreground mt-1 text-base font-semibold tabular-nums'>
                     {entry.formattedRange ?? entry.formatted}
                     <span className='text-muted-foreground ml-1 text-xs font-normal'>
                       / {unitLabel}
@@ -807,7 +807,7 @@ function PriceSection(props: {
                     <span className='text-muted-foreground text-sm'>
                       <DynamicPriceEntryLabel entry={entry} />
                     </span>
-                    <span className='text-muted-foreground font-mono text-sm tabular-nums'>
+                    <span className='text-muted-foreground text-sm tabular-nums'>
                       {entry.formattedRange ?? entry.formatted}
                       <span className='text-muted-foreground ml-1 text-xs font-normal'>
                         / {unitLabel}
@@ -840,7 +840,7 @@ function PriceSection(props: {
           <span className='text-muted-foreground text-sm'>
             {t('Per request')}
           </span>
-          <span className='text-foreground font-mono text-sm font-semibold tabular-nums'>
+          <span className='text-foreground text-sm font-semibold tabular-nums'>
             {formatFixedPrice(
               props.model,
               baseGroupKey,
@@ -884,7 +884,7 @@ function PriceSection(props: {
             className='bg-secondary rounded-control min-w-0 p-3 wrap-anywhere'
           >
             <div className='text-muted-foreground text-xs'>{item.label}</div>
-            <div className='text-foreground mt-1 font-mono text-base font-semibold tabular-nums'>
+            <div className='text-foreground mt-1 text-base font-semibold tabular-nums'>
               {renderPrice(item.type)}
             </div>
           </div>
@@ -901,7 +901,7 @@ function PriceSection(props: {
                 <span className='text-muted-foreground text-sm'>
                   {item.label}
                 </span>
-                <span className='text-muted-foreground font-mono text-sm tabular-nums'>
+                <span className='text-muted-foreground text-sm tabular-nums'>
                   {renderPrice(item.type)}
                 </span>
               </div>
@@ -1166,7 +1166,7 @@ function ProviderGroupPricingSection(
               )}
             </p>
             <div className='mt-3'>
-              <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
+              <div className='text-muted-foreground mb-1 text-xs font-medium'>
                 {t('Raw expression')}
               </div>
               <code className='text-foreground bg-secondary rounded-control block max-h-28 overflow-auto px-2 py-1.5 font-mono text-xs break-all'>
@@ -1304,7 +1304,7 @@ function ProviderGroupPricingSection(
                           fieldLabel
                         ),
                         className: `${thClass} text-right`,
-                        cellClassName: 'py-2.5 text-right font-mono',
+                        cellClassName: 'py-2.5 text-right tabular-nums',
                         cell: (tier: (typeof dynamicTiers)[number]) =>
                           formattedPricesByTier
                             .get(tier)
@@ -1315,7 +1315,7 @@ function ProviderGroupPricingSection(
                 />
                 {usageExampleRows.length > 0 ? (
                   <div className='pt-3'>
-                    <div className='text-muted-foreground px-3 pt-2 text-[10px] font-medium tracking-wider uppercase'>
+                    <div className='text-muted-foreground px-3 pt-2 text-xs font-medium'>
                       {t('Price examples')}
                     </div>
                     <StaticDataTable
@@ -1336,7 +1336,7 @@ function ProviderGroupPricingSection(
                           id: 'price',
                           header: t('Example price'),
                           className: `${thClass} text-right`,
-                          cellClassName: 'py-2.5 text-right font-mono',
+                          cellClassName: 'py-2.5 text-right tabular-nums',
                           cell: (row) =>
                             `≈ ${formatTaskUsageUnitPrice(row.total, {
                               tokenUnit: props.tokenUnit,
@@ -1348,7 +1348,7 @@ function ProviderGroupPricingSection(
                         },
                       ]}
                     />
-                    <p className='text-muted-foreground px-3 pb-2 text-[10px]'>
+                    <p className='text-muted-foreground px-3 pb-2 text-xs'>
                       {t('Approximate prices for common specs.')}
                     </p>
                   </div>
@@ -1356,7 +1356,7 @@ function ProviderGroupPricingSection(
               </div>
             )
           })}
-          <p className='text-muted-foreground mt-1.5 text-[10px]'>
+          <p className='text-muted-foreground mt-1.5 text-xs'>
             {dynamicTiers.some(
               (tier) => 'unitPrices' in tier || tier.billingUnit === 'request'
             )
@@ -1424,7 +1424,7 @@ function ProviderGroupPricingSection(
             id: 'ratio',
             header: t('Ratio'),
             className: thClass,
-            cellClassName: 'text-muted-foreground py-2.5 font-mono',
+            cellClassName: 'text-muted-foreground py-2.5',
             cell: (group) => `${props.groupRatio[group] || 1}x`,
           },
           ...(isTokenBased
@@ -1433,21 +1433,21 @@ function ProviderGroupPricingSection(
                   id: 'input',
                   header: t('Input'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName: 'py-2.5 text-right tabular-nums',
                   cell: (group: string) => renderGroupPrice(group, 'input'),
                 },
                 {
                   id: 'output',
                   header: t('Output'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName: 'py-2.5 text-right tabular-nums',
                   cell: (group: string) => renderGroupPrice(group, 'output'),
                 },
                 ...extraPriceTypes.map((ep) => ({
                   id: ep.type,
                   header: ep.label,
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName: 'py-2.5 text-right tabular-nums',
                   cell: (group: string) => renderGroupPrice(group, ep.type),
                 })),
               ]
@@ -1456,7 +1456,7 @@ function ProviderGroupPricingSection(
                   id: 'price',
                   header: t('Price'),
                   className: `${thClass} text-right`,
-                  cellClassName: 'py-2.5 text-right font-mono',
+                  cellClassName: 'py-2.5 text-right tabular-nums',
                   cell: renderFixedGroupPrice,
                 },
               ]),

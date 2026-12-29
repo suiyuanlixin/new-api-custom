@@ -20,26 +20,9 @@ For commercial licensing, please contact support@quantumnous.com
 
 @theme inline {
   --font-sans: var(--font-ui-sans);
-  --font-public-sans: 'Public Sans Variable', 'Public Sans', sans-serif;
-  /* Editorial serif token — the body face used by the `serif` font axis
-   * and by presets that opt in (currently Anthropic). Lora carries only
-   * Latin glyphs, so the stack walks through CJK serifs (Noto / Source Han
-   * / Songti / SimSun) before the generic `serif` fallback. Without these
-   * explicit CJK fonts the browser's generic-serif pick on Windows is
-   * non-deterministic at small sizes and often appears sans-like. */
-  --font-serif:
-    'Lora Variable', 'Lora', 'Source Serif Pro', 'Source Serif 4',
-    'Noto Serif SC', 'Noto Serif TC', 'Noto Serif JP', 'Noto Serif KR',
-    'Source Han Serif SC', 'Source Han Serif TC', 'Source Han Serif',
-    'Songti SC', 'STSong', 'STSongti-SC-Regular', 'PingFang SC', 'SimSun',
-    'NSimSun', '宋体', 'FangSong', '仿宋', 'KaiTi', '楷体', Georgia,
-    'Times New Roman', Cambria, 'Liberation Serif', serif;
-  --font-inter:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  --font-manrope:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  --font-mono:
+    ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono',
+    var(--font-cjk-sans), monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -149,9 +132,11 @@ For commercial licensing, please contact support@quantumnous.com
   --podium-bronze: #efdfd4;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
-  /* Auto starts with the browser font, including before JS applies the
-   * saved preference. Explicit Sans selects Public Sans in theme-presets.css. */
-  --font-ui-sans: sans-serif;
+  /* Match the regional face loaded by i18n. System fonts cover the first paint. */
+  --font-cjk-sans: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei';
+  --font-ui-sans:
+    'Noto Site Figures', 'Noto Sans Variable', var(--font-cjk-sans), system-ui,
+    sans-serif;
   --font-body: var(--font-ui-sans);
   /* Pale blue surfaces with muted lavender and low-chroma status colors. */
   --background: #eff5fb;
@@ -285,4 +270,19 @@ For commercial licensing, please contact support@quantumnous.com
     var(--foreground) 20%,
     var(--card)
   );
+}
+
+:root:lang(zh-TW) {
+  --font-cjk-sans: 'Noto Sans TC Variable', 'PingFang TC', 'Microsoft JhengHei';
+}
+
+:root:lang(ja) {
+  --font-cjk-sans:
+    'Noto Sans JP Variable', 'Hiragino Sans', 'Yu Gothic', Meiryo;
+}
+
+/* Preserve the natural spacing of full-width CJK glyphs. */
+:root:lang(zh),
+:root:lang(ja) {
+  --tracking-tight: 0em;
 }

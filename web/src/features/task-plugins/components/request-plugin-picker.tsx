@@ -72,7 +72,7 @@ export function RequestPluginPicker(props: RequestPluginPickerProps) {
                   </span>
                 )}
               </ItemTitle>
-              <ItemDescription className='line-clamp-2 text-[13px]'>
+              <ItemDescription className='line-clamp-2 text-sm'>
                 {resolveLocalizedText(plugin.description, i18n.language)}
               </ItemDescription>
               <RequestPluginRunLine plugin={plugin} className='pt-1.5' />

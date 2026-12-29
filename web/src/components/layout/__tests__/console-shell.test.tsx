@@ -317,6 +317,23 @@ it('opens channel status from the mobile header without leaving a sidebar or men
   ).not.toBeInTheDocument()
 })
 
+it('keeps sidebar section labels and links on the same typography scale', async () => {
+  await renderConsole()
+  const navigation = screen.getByRole('navigation', { name: 'Console' })
+  const labels = navigation.querySelectorAll('[data-slot=sidebar-group-label]')
+  expect(
+    within(navigation).getByRole('group', { name: 'Workbench' })
+  ).toBeVisible()
+  for (const label of labels) {
+    expect(label).toHaveClass('text-sm', 'leading-5', 'font-semibold')
+  }
+  const links = navigation.querySelectorAll('[data-sidebar=menu-button]')
+  expect(links.length).toBeGreaterThan(0)
+  for (const link of links) {
+    expect(link).toHaveClass('text-base')
+  }
+})
+
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {
   await renderConsole()
   expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
@@ -333,7 +350,7 @@ it('uses a sidebar title and documentation search field while exposing only the 
     screen.getByRole('heading', { name: 'Console' })
   )
   expect(document.querySelector('[data-sidebar=menu-button]')).toHaveClass(
-    'h-11',
+    'min-h-11',
     'text-base'
   )
   expect(search).toHaveClass(

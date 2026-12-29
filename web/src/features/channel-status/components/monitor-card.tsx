@@ -58,7 +58,7 @@ const uptimeTone = {
 const metricRowClassName =
   'rounded-tile col-start-1 grid min-h-10 min-w-0 content-center gap-x-1 gap-y-0.5 p-2 wrap-anywhere @min-[19rem]:grid-cols-[minmax(0,1fr)_auto] @min-[19rem]:items-center @min-[21rem]:gap-x-2 @min-[21rem]:px-3'
 const metricValueClassName =
-  'font-mono tabular-nums text-sm font-semibold @min-[19rem]:text-end'
+  'tabular-nums text-sm font-semibold @min-[19rem]:text-end'
 
 const MonitorDetails = memo(function MonitorDetails(props: {
   monitor: UptimeMonitor
@@ -137,7 +137,7 @@ const MonitorDetails = memo(function MonitorDetails(props: {
             <Activity className='size-3 shrink-0' aria-hidden='true' />
             <span>{t('24h uptime')}</span>
           </dt>
-          <dd className='self-start font-mono text-base leading-none font-semibold whitespace-nowrap tabular-nums @min-[16rem]:text-xl @min-[22rem]:text-2xl'>
+          <dd className='self-start text-base leading-none font-semibold whitespace-nowrap tabular-nums @min-[16rem]:text-xl @min-[22rem]:text-2xl'>
             {hasUptime ? percent.format(monitor.uptime) : '—'}
           </dd>
         </div>

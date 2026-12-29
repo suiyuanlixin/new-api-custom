@@ -45,7 +45,7 @@ export function CatalogCardHeader(props: {
       <div className='min-w-0 flex-1'>
         <Heading
           title={props.title}
-          className='line-clamp-2 font-mono text-[15px] leading-snug font-semibold wrap-anywhere'
+          className='line-clamp-2 text-base leading-snug font-semibold wrap-anywhere'
         >
           {props.title}
         </Heading>

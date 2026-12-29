@@ -59,7 +59,7 @@ export function UserCharts(props: UserChartsProps) {
   const uid = useAuthStore((s) => s.auth.user?.id)
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
+  const { themeKey, chartTheme, themeReady, palette, chartRadius, textColor } =
     useDashboardChartTheme()
 
   // The selection is owned by the dashboard parent so it persists across
@@ -268,12 +268,10 @@ export function UserCharts(props: UserChartsProps) {
         contentClassName='p-2 sm:p-3'
       >
         <VChart
-          key={['user-trend', topUserLimit, resolvedTheme, chartRadius].join(
-            '-'
-          )}
+          key={['user-trend', topUserLimit, themeKey, chartRadius].join('-')}
           spec={{
             ...chartData.spec_user_trend,
-            theme: resolvedTheme,
+            theme: chartTheme,
             background: 'transparent',
           }}
           option={VCHART_OPTION}

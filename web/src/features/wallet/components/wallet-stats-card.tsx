@@ -128,7 +128,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
             </IconBadge>
             <div
               className={cn(
-                'text-muted-foreground min-w-0 text-[11px] font-medium tracking-wider uppercase sm:text-xs',
+                'text-muted-foreground min-w-0 text-xs font-medium',
                 teamStats ? 'wrap-anywhere' : 'truncate'
               )}
             >
@@ -136,7 +136,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
             </div>
           </div>
 
-          <div className='text-foreground mt-1.5 text-sm font-bold break-all tabular-nums sm:mt-2.5 sm:text-2xl'>
+          <div className='text-foreground mt-1.5 text-sm font-semibold break-all tabular-nums sm:mt-2.5 sm:text-2xl'>
             {item.value}
           </div>
           <div

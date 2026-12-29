@@ -1182,7 +1182,7 @@ export function buildFlowSankeySpec(
       interactive: false,
       style: {
         fill: labelColor,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 600,
       },
     },

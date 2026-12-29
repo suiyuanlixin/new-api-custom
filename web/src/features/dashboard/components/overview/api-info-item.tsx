@@ -54,7 +54,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <div className='flex items-baseline gap-2'>
             <span
-              className='min-w-0 truncate font-mono text-sm font-semibold'
+              className='min-w-0 truncate text-sm font-semibold'
               title={item.route}
             >
               {item.route}
@@ -84,7 +84,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
               variant='success'
               label={`${status.latency}${t('ms')}`}
               className={cn(
-                'font-mono font-medium',
+                'tabular-nums font-medium',
                 getLatencyColorClass(status.latency)
               )}
               copyable={false}

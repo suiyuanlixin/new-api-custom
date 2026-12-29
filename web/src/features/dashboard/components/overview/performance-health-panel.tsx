@@ -122,7 +122,7 @@ export function PerformanceHealthPanel() {
             ) : (
               hasData && (
                 <div>
-                  <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
+                  <span className='text-muted-foreground mb-1 block text-xs font-medium'>
                     {t('Top models by traffic')}
                   </span>
                   <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
@@ -131,7 +131,7 @@ export function PerformanceHealthPanel() {
                         key={model.model_name}
                         className='rounded-control bg-muted flex items-center justify-between gap-2 px-3 py-2.5'
                       >
-                        <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
+                        <span className='min-w-0 flex-1 truncate text-xs'>
                           {model.model_name}
                         </span>
                         <span className='inline-flex shrink-0 items-center gap-1'>
@@ -144,7 +144,7 @@ export function PerformanceHealthPanel() {
                           />
                           <span
                             className={cn(
-                              'tabular-nums text-[11px] font-semibold',
+                              'tabular-nums text-xs font-semibold',
                               getSuccessRateTextClass(model.success_rate)
                             )}
                           >
@@ -175,7 +175,7 @@ function MetricCell(props: {
   const Icon = props.icon
   return (
     <div className='bg-muted rounded-tile p-3'>
-      <div className='text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium'>
+      <div className='text-muted-foreground flex items-center gap-1.5 text-xs font-medium'>
         <IconBadge tone={props.tone} size='xs'>
           <Icon />
         </IconBadge>

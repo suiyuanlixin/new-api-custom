@@ -182,7 +182,7 @@ export function LogStatCards(props: LogStatCardsProps) {
               <>
                 <div
                   className={cn(
-                    'mt-1 max-w-full truncate font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-xl',
+                    'mt-1 max-w-full truncate text-base leading-tight font-semibold tracking-tight tabular-nums sm:mt-2 sm:text-xl',
                     error ? 'text-muted-foreground' : 'text-foreground'
                   )}
                   title={error ? undefined : it.fullValue}
@@ -222,7 +222,7 @@ export function LogStatCards(props: LogStatCardsProps) {
                   <Icon />
                 </IconBadge>
                 <div
-                  className='text-muted-foreground truncate text-[11px] leading-4 font-medium sm:text-xs'
+                  className='text-muted-foreground truncate text-xs leading-4 font-medium'
                   title={it.title}
                 >
                   {it.title}

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 /**
  * Resolve a theme color token (e.g. `--foreground`) to an `rgba()` string a
@@ -49,23 +49,30 @@ export function resolveThemeColor(cssVariable: string): string | undefined {
  * this hook's, so the color is re-resolved when either attribute changes.
  */
 export function useThemeColor(cssVariable: string): string | undefined {
-  const [color, setColor] = useState<string | undefined>()
+  return useThemeValue(
+    useCallback(() => resolveThemeColor(cssVariable), [cssVariable])
+  )
+}
 
+/** Theme providers publish their CSS attributes after rendering their children. */
+export function useThemeValue<T>(
+  read: () => T,
+  { root = 'class', body = 'data-theme-preset' } = {}
+): T | undefined {
+  const [value, setValue] = useState<T>()
   useEffect(() => {
-    const update = () => setColor(resolveThemeColor(cssVariable))
+    const update = () => setValue(read())
     update()
-
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class'],
+      attributeFilter: [root],
     })
     observer.observe(document.body, {
       attributes: true,
-      attributeFilter: ['data-theme-preset'],
+      attributeFilter: [body],
     })
     return () => observer.disconnect()
-  }, [cssVariable])
-
-  return color
+  }, [read, root, body])
+  return value
 }

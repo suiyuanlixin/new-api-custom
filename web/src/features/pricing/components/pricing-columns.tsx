@@ -77,7 +77,7 @@ export function usePricingColumns(
                 {modelIcon}
                 <span
                   title={model.model_name}
-                  className='truncate font-mono text-sm font-medium'
+                  className='truncate text-sm font-medium'
                 >
                   {model.model_name}
                 </span>

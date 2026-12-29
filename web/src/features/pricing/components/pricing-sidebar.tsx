@@ -117,7 +117,7 @@ function FilterChip(props: {
       {(props.option.suffix || props.option.count != null) && (
         <span
           className={cn(
-            'rounded-md px-1.5 py-0.5 text-[11px] tabular-nums',
+            'rounded-md px-1.5 py-0.5 text-xs tabular-nums',
             props.active
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground'

@@ -48,7 +48,7 @@ export function DocsNavigation(props: DocsNavigationProps) {
     >
       {groups.map((group) => (
         <section key={group}>
-          <h2 className='text-muted-foreground px-3 py-1.5 text-xs font-medium'>
+          <h2 className='text-muted-foreground px-3 py-1.5 text-sm leading-5 font-semibold'>
             {group}
           </h2>
           <ul className='space-y-1'>
@@ -77,7 +77,7 @@ export function DocsNavigation(props: DocsNavigationProps) {
         </section>
       ))}
       <section>
-        <h2 className='text-muted-foreground px-3 py-1.5 text-xs font-medium'>
+        <h2 className='text-muted-foreground px-3 py-1.5 text-sm leading-5 font-semibold'>
           {t('Legal')}
         </h2>
         <ul className='space-y-1'>

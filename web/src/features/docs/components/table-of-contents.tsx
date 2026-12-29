@@ -70,7 +70,7 @@ export function TableOfContents(props: {
               onClick={() => setActiveId(section.id)}
               aria-current={activeId === section.id ? 'location' : undefined}
               className={cn(
-                'text-muted-foreground hover:bg-muted hover:text-foreground block rounded-tile px-3 py-1.5 text-xs leading-6 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
+                'text-muted-foreground hover:bg-muted hover:text-foreground block rounded-tile px-3 py-1.5 text-sm leading-6 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
                 activeId === section.id &&
                   'bg-sidebar-accent text-sidebar-accent-foreground font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
               )}

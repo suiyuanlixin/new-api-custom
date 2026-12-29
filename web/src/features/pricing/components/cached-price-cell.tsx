@@ -110,7 +110,7 @@ export function CachedPriceCell(props: {
             <span className='text-sm tabular-nums'>{entry.formatted}</span>
           </div>
         ))}
-        <div className='text-muted-foreground/50 text-[10px]'>
+        <div className='text-muted-foreground/50 text-xs'>
           / {tokenUnitLabel}
         </div>
       </div>
@@ -140,9 +140,7 @@ export function CachedPriceCell(props: {
   return (
     <div className='max-w-full min-w-0'>
       <span className='text-sm tabular-nums'>{cachedPrice}</span>
-      <div className='text-muted-foreground/50 text-[10px]'>
-        / {tokenUnitLabel}
-      </div>
+      <div className='text-muted-foreground/50 text-xs'>/ {tokenUnitLabel}</div>
     </div>
   )
 }

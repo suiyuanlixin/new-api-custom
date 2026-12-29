@@ -30,7 +30,7 @@ export function AnnouncementBody({
       <RichContent
         breaks
         content={content ?? ''}
-        className='text-[13px] leading-6 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
+        className='text-sm leading-6 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0'
       />
       {extra ? (
         <div className='text-muted-foreground mt-2 ps-3 text-xs leading-5'>

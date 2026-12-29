@@ -168,7 +168,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
                             </span>
                             <span className='text-muted-foreground flex shrink-0 items-center gap-1 text-xs'>
                               <span>{props.metricLabel}</span>
-                              <span className='font-mono'>
+                              <span className='tabular-nums'>
                                 {metricValueLabel}
                               </span>
                             </span>

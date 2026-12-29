@@ -16,9 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
+import { useFontRevision } from '@/context/font-provider'
 import { useTheme } from '@/context/theme-provider'
+
+import { useThemeValue } from './theme-color'
 
 /**
  * Lazy-load VChart's `ThemeManager` and switch its theme to follow the
@@ -29,12 +32,19 @@ let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
 > | null = null
 
+// Canvas cannot resolve CSS variables or inherit the body's font on its own.
+function readChartTypography() {
+  return {
+    family: getComputedStyle(document.body).fontFamily,
+    language: document.documentElement.lang,
+  }
+}
+
 export function useChartTheme() {
   const { resolvedTheme } = useTheme()
   const [themeReady, setThemeReady] = useState(false)
-  const themeRef = useRef<
-    (typeof import('@visactor/vchart'))['ThemeManager'] | null
-  >(null)
+  const font = useThemeValue(readChartTypography, { root: 'lang' })
+  const revision = useFontRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -47,8 +57,7 @@ export function useChartTheme() {
       }
       const ThemeManager = await themeManagerPromise
       if (cancelled) return
-      themeRef.current = ThemeManager
-      ThemeManager.setCurrentTheme(resolvedTheme === 'dark' ? 'dark' : 'light')
+      ThemeManager.setCurrentTheme(resolvedTheme)
       setThemeReady(true)
     }
     updateTheme()
@@ -57,5 +66,11 @@ export function useChartTheme() {
     }
   }, [resolvedTheme])
 
-  return { resolvedTheme, themeReady }
+  return {
+    // VChart caches text metrics on its canvas; remount if the actual face changes.
+    resolvedTheme,
+    themeKey: `${resolvedTheme}:${font?.language}:${font?.family}:${revision}`,
+    themeReady: themeReady && Boolean(font?.family),
+    chartTheme: { type: resolvedTheme, fontFamily: font?.family },
+  }
 }

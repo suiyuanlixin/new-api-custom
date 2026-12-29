@@ -40,7 +40,7 @@ export function RankingRow(props: {
       <Badge
         variant='secondary'
         className={cn(
-          'text-foreground size-7 rounded-control p-0 font-mono text-xs font-semibold tabular-nums',
+          'text-foreground size-7 rounded-control p-0 text-xs font-semibold tabular-nums',
           podium[props.rank]
         )}
       >

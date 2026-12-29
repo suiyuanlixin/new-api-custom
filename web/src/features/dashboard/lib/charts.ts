@@ -194,7 +194,7 @@ function chartAxes(options: ChartOptions, format: (value: number) => string) {
     tick: { visible: false },
     grid: { visible: false },
   }
-  const style = { fontSize: 11, fill: options.textColor }
+  const style = { fontSize: 12, fill: options.textColor }
   return [
     {
       ...baseline,

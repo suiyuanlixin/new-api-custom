@@ -94,7 +94,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
                   vendor={row.vendor}
                   className='min-w-0 flex-1 truncate text-sm font-semibold'
                 />
-                <div className='shrink-0 text-right font-mono tabular-nums'>
+                <div className='shrink-0 text-right tabular-nums'>
                   <div className='text-sm font-semibold'>
                     {formatTokens(row.total_tokens)}
                   </div>

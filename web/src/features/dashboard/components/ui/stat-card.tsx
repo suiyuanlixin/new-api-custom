@@ -238,7 +238,7 @@ function StatCardDetails(props: { details: StatCardDetail[] }) {
           key={detail.label}
           className='bg-secondary rounded-control min-w-0 px-2.5 py-2'
         >
-          <div className='text-muted-foreground truncate text-[11px] leading-none font-medium'>
+          <div className='text-muted-foreground truncate text-xs leading-4 font-medium'>
             {detail.label}
           </div>
           <div
@@ -284,14 +284,14 @@ export function StatCard(props: StatCardProps) {
   } else if (props.error) {
     valueContent = (
       <div className='flex flex-col gap-1 max-sm:mt-auto'>
-        <div className='text-muted-foreground mt-0.5 font-mono text-base font-bold tracking-tight break-all tabular-nums sm:text-xl @2xl/content:text-2xl'>
+        <div className='text-muted-foreground mt-0.5 text-base font-semibold tracking-tight break-all tabular-nums sm:text-xl @2xl/content:text-2xl'>
           --
         </div>
         {props.description && (
           <p
             title={props.description}
             className={cn(
-              'text-muted-foreground truncate text-[11px] sm:text-xs',
+              'text-muted-foreground truncate text-xs',
               props.compactMobile && 'hidden sm:block'
             )}
           >
@@ -303,14 +303,14 @@ export function StatCard(props: StatCardProps) {
   } else {
     valueContent = (
       <div className='flex flex-col gap-1 max-sm:mt-auto'>
-        <div className='text-foreground font-mono text-base font-semibold tracking-tight break-all tabular-nums sm:text-xl @2xl/content:text-2xl'>
+        <div className='text-foreground text-base font-semibold tracking-tight break-all tabular-nums sm:text-xl @2xl/content:text-2xl'>
           {props.value}
         </div>
         {props.description && (
           <p
             title={props.description}
             className={cn(
-              'text-muted-foreground truncate text-[11px] leading-relaxed sm:text-xs',
+              'text-muted-foreground truncate text-xs leading-relaxed',
               props.compactMobile && 'hidden sm:block'
             )}
           >
@@ -339,7 +339,7 @@ export function StatCard(props: StatCardProps) {
       )}
     >
       <div className='flex items-start justify-between gap-1'>
-        <div className='text-muted-foreground flex min-w-0 items-center gap-1 text-[11px] font-medium sm:min-h-7 sm:gap-2 sm:text-xs'>
+        <div className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs font-medium sm:min-h-7 sm:gap-2'>
           <IconBadge
             tone={iconTone}
             size='stat'
@@ -367,7 +367,7 @@ export function StatCard(props: StatCardProps) {
           )}
         >
           {props.trendLabel && props.sparkline && (
-            <div className='text-muted-foreground mb-1 text-[11px] font-medium'>
+            <div className='text-muted-foreground mb-1 text-xs font-medium'>
               {props.trendLabel}
             </div>
           )}
