@@ -98,6 +98,7 @@ type GroupRatioVisualEditorProps = {
   groupRatio: string
   topupGroupRatio: string
   userUsableGroups: string
+  groupTags: string
   groupGroupRatio: string
   userGroupRatio?: string
   autoGroups: string
@@ -113,6 +114,7 @@ type GroupPricingRow = {
   topupRatio: string
   selectable: boolean
   description: string
+  tag: string
 }
 
 type RegistryEntry = {
@@ -120,7 +122,7 @@ type RegistryEntry = {
   ratio: number
 }
 
-const sectionCardClassName = 'bg-muted rounded-tile min-w-0 shadow-none'
+const sectionCardClassName = 'min-w-0 shadow-none'
 const sectionHeaderClassName = 'gap-2'
 
 let groupPricingIdCounter = 0
@@ -148,6 +150,13 @@ function parseUsableMap(value: string): Record<string, string> {
   })
 }
 
+function parseTagMap(value: string): Record<string, string> {
+  return safeJsonParse<Record<string, string>>(value, {
+    fallback: {},
+    silent: true,
+  })
+}
+
 function parseNestedRatioMap(
   value: string
 ): Record<string, Record<string, number>> {
@@ -157,11 +166,12 @@ function parseNestedRatioMap(
   })
 }
 
-function buildGroupPricingRows(
+function parseGroupTable(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
-): GroupPricingRow[] {
+  topupGroupRatio: string,
+  groupTags: string
+) {
   const ratioMap = parseRatioMap(groupRatio)
   const usableMap = parseUsableMap(userUsableGroups)
   const topupMap = parseRatioMap(topupGroupRatio)
@@ -170,6 +180,25 @@ function buildGroupPricingRows(
     ...Object.keys(usableMap),
     ...Object.keys(topupMap),
   ])
+  // A tag left for a group that no longer exists must not bring the group back.
+  const tagMap = Object.fromEntries(
+    Object.entries(parseTagMap(groupTags)).filter(([name]) => names.has(name))
+  )
+  return { ratioMap, usableMap, topupMap, names, tagMap }
+}
+
+function buildGroupPricingRows(
+  groupRatio: string,
+  userUsableGroups: string,
+  topupGroupRatio: string,
+  groupTags: string
+): GroupPricingRow[] {
+  const { ratioMap, usableMap, topupMap, names, tagMap } = parseGroupTable(
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    groupTags
+  )
 
   return [...names].map((name) => ({
     _id: createGroupPricingId(),
@@ -178,6 +207,7 @@ function buildGroupPricingRows(
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
+    tag: String(tagMap[name] ?? ''),
   }))
 }
 
@@ -185,6 +215,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   const groupRatio: Record<string, number> = {}
   const userUsableGroups: Record<string, string> = {}
   const topupGroupRatio: Record<string, number> = {}
+  const groupTags: Record<string, string> = {}
 
   for (const row of rows) {
     const name = row.name.trim()
@@ -197,12 +228,17 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
     if (topup !== '' && Number.isFinite(Number(topup))) {
       topupGroupRatio[name] = Number(topup)
     }
+    const tag = row.tag.trim()
+    if (tag !== '') {
+      groupTags[name] = tag
+    }
   }
 
   return {
     GroupRatio: JSON.stringify(groupRatio, null, 2),
     UserUsableGroups: JSON.stringify(userUsableGroups, null, 2),
     TopupGroupRatio: JSON.stringify(topupGroupRatio, null, 2),
+    GroupTags: JSON.stringify(groupTags, null, 2),
   }
 }
 
@@ -212,18 +248,27 @@ function groupPricingSignature(rows: GroupPricingRow[]): string {
     groupRatio: parseRatioMap(serialized.GroupRatio),
     userUsableGroups: parseUsableMap(serialized.UserUsableGroups),
     topupGroupRatio: parseRatioMap(serialized.TopupGroupRatio),
+    groupTags: parseTagMap(serialized.GroupTags),
   })
 }
 
 function sourceGroupPricingSignature(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
+  topupGroupRatio: string,
+  groupTags: string
 ): string {
+  const { ratioMap, usableMap, topupMap, tagMap } = parseGroupTable(
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    groupTags
+  )
   return JSON.stringify({
-    groupRatio: parseRatioMap(groupRatio),
-    userUsableGroups: parseUsableMap(userUsableGroups),
-    topupGroupRatio: parseRatioMap(topupGroupRatio),
+    groupRatio: ratioMap,
+    userUsableGroups: usableMap,
+    topupGroupRatio: topupMap,
+    groupTags: tagMap,
   })
 }
 
@@ -275,6 +320,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   groupRatio,
   topupGroupRatio,
   userUsableGroups,
+  groupTags,
   groupGroupRatio,
   userGroupRatio = '{}',
   autoGroups,
@@ -373,6 +419,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
           groupRatio={groupRatio}
           userUsableGroups={userUsableGroups}
           topupGroupRatio={topupGroupRatio}
+          groupTags={groupTags}
           onChange={onChange}
           onShowDetail={setDetailGroup}
         />
@@ -457,10 +504,9 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
                 </Reorder.Group>
               )}
             </div>
-            <div className='bg-secondary rounded-tile flex min-w-0 flex-col gap-4 self-start p-4'>
+            <div className='rounded-tile bg-muted flex min-w-0 flex-col gap-4 self-start py-4'>
               {autoSettingsFields}
               {defaultUseAutoGroupField}
-
               {maxTokenAutoGroupsField}
             </div>
           </CardContent>
@@ -487,6 +533,7 @@ type GroupPricingTableProps = {
   groupRatio: string
   userUsableGroups: string
   topupGroupRatio: string
+  groupTags: string
   onChange: (field: string, value: string) => void
   onShowDetail: (name: string) => void
 }
@@ -495,20 +542,27 @@ function GroupPricingTable({
   groupRatio,
   userUsableGroups,
   topupGroupRatio,
+  groupTags,
   onChange,
   onShowDetail,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
-    buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
+    buildGroupPricingRows(
+      groupRatio,
+      userUsableGroups,
+      topupGroupRatio,
+      groupTags
+    )
   )
 
   useEffect(() => {
     const incomingSignature = sourceGroupPricingSignature(
       groupRatio,
       userUsableGroups,
-      topupGroupRatio
+      topupGroupRatio,
+      groupTags
     )
     setRows((currentRows) => {
       if (groupPricingSignature(currentRows) === incomingSignature) {
@@ -517,10 +571,11 @@ function GroupPricingTable({
       return buildGroupPricingRows(
         groupRatio,
         userUsableGroups,
-        topupGroupRatio
+        topupGroupRatio,
+        groupTags
       )
     })
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+  }, [groupRatio, userUsableGroups, topupGroupRatio, groupTags])
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -529,6 +584,7 @@ function GroupPricingTable({
       onChange('GroupRatio', serialized.GroupRatio)
       onChange('UserUsableGroups', serialized.UserUsableGroups)
       onChange('TopupGroupRatio', serialized.TopupGroupRatio)
+      onChange('GroupTags', serialized.GroupTags)
     },
     [onChange]
   )
@@ -563,6 +619,7 @@ function GroupPricingTable({
         topupRatio: '',
         selectable: true,
         description: '',
+        tag: '',
       },
       ...rows,
     ])
@@ -592,7 +649,8 @@ function GroupPricingTable({
     (row) =>
       !query ||
       row.name.toLowerCase().includes(query) ||
-      row.description.toLowerCase().includes(query)
+      row.description.toLowerCase().includes(query) ||
+      row.tag.toLowerCase().includes(query)
   )
 
   return (
@@ -750,6 +808,22 @@ function GroupPricingTable({
                       -
                     </span>
                   ),
+              },
+              {
+                id: 'tag',
+                header: t('Tag'),
+                className: 'w-36',
+                cell: (row) => (
+                  <Input
+                    value={row.tag}
+                    maxLength={24}
+                    aria-label={t('Group tag')}
+                    placeholder={t('Group tag')}
+                    onChange={(event) =>
+                      updateRow(row._id, 'tag', event.target.value)
+                    }
+                  />
+                ),
               },
               {
                 id: 'actions',
@@ -972,8 +1046,8 @@ function GroupOverrideRules({
           {groupGroupRatioList.length > 0 && (
             <div className='space-y-3'>
               {groupGroupRatioList.map((userGroupData) => (
-                <Collapsible key={userGroupData.userGroup} defaultOpen>
-                  <div className='bg-secondary rounded-tile'>
+                <Collapsible key={userGroupData.userGroup}>
+                  <div className='rounded-tile bg-muted'>
                     <div className='flex items-center justify-between gap-2 p-3'>
                       <CollapsibleTrigger
                         render={
@@ -1035,9 +1109,9 @@ function GroupOverrideRules({
                     </div>
                     <CollapsibleContent>
                       {userGroupData.overrides.length > 0 && (
-                        <div className='p-2'>
+                        <div className='bg-muted rounded-tile'>
                           <StaticDataTable
-                            className='rounded-none border-0'
+                            className='border-0'
                             data={userGroupData.overrides}
                             getRowKey={(override) => override.targetGroup}
                             columns={[
@@ -1496,7 +1570,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.incomingOverrides.map((item) => (
                     <li
                       key={item.userGroup}
-                      className='bg-muted rounded-row flex justify-between px-3 py-2'
+                      className='bg-muted flex justify-between rounded-md px-3 py-1.5'
                     >
                       <span>
                         {t('Users in {{group}}', { group: item.userGroup })}
@@ -1519,7 +1593,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.outgoingOverrides.map((item) => (
                     <li
                       key={item.targetGroup}
-                      className='bg-muted rounded-row flex justify-between px-3 py-2'
+                      className='bg-muted flex justify-between rounded-md px-3 py-1.5'
                     >
                       <span>
                         {t('When billed as {{group}}', {
@@ -1544,7 +1618,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   {detail.visibilityRules.map((rule) => (
                     <li
                       key={`${rule.userGroup}-${rule.visible}`}
-                      className='bg-muted rounded-row flex items-center justify-between px-3 py-2'
+                      className='bg-muted flex items-center justify-between rounded-md px-3 py-1.5'
                     >
                       <span>
                         {rule.visible

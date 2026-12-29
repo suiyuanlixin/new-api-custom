@@ -31,19 +31,16 @@ func SetUpLogger(server *gin.Engine) {
 			if tag == "" {
 				tag = "web"
 			}
-			path := param.Path
-			// OAuth callbacks carry one-time codes and state in the query string.
-			// Redact the log value only; the handler still needs the original query.
-			if strings.HasPrefix(path, "/api/oauth/") || strings.HasPrefix(path, "/oauth/") {
-				path, _, _ = strings.Cut(path, "?")
-			} else if param.Request.URL.RawQuery != "" {
-				query := param.Request.URL.Query().Encode()
-				path = param.Request.URL.EscapedPath() + relaycommon.SanitizeURLForLog("?"+query)
-			} else {
-				// param.Path keeps the query the request arrived with, including a
-				// credential a handler took out of it, as the Gemini API routes do
-				// with ?key=.
-				path = param.Request.URL.Path
+			// Use the handler's current URL. The original path can retain credentials
+			// that a handler already removed. Drop account and OAuth queries entirely.
+			path := param.Request.URL.Path
+			switch path {
+			case "/api/verification", "/api/reset_password", "/reset", "/user/reset":
+			default:
+				if param.Request.URL.RawQuery != "" && !strings.HasPrefix(path, "/api/oauth/") && !strings.HasPrefix(path, "/oauth/") {
+					query := param.Request.URL.Query().Encode()
+					path = param.Request.URL.EscapedPath() + relaycommon.SanitizeURLForLog("?"+query)
+				}
 			}
 			return fmt.Sprintf("[GIN] %s | %s | %s | %3d | %13v | %15s | %7s %s\n",
 				param.TimeStamp.Format("2006/01/02 - 15:04:05"),

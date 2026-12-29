@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { MemberEdit } from '@/features/teams/api'
 import type { AuthBundle } from '@/stores/auth-store'
 
 export type VerificationMethod =
@@ -38,6 +39,7 @@ export type SecurityProofScope =
   | 'account.binding.unbind'
   | 'account.password.set'
   | 'account.password.change'
+  | 'team.operation'
   | 'account.delete'
   | 'admin.user.create'
   | 'admin.user.update'
@@ -51,6 +53,21 @@ export type SecurityProofScope =
 export type AdminUserManageAction = 'disable' | 'enable' | 'promote' | 'demote'
 
 export type VerificationOperation =
+  | {
+      scope: 'team.operation'
+      context: {
+        team_id: number
+        action: string
+        generation?: string
+        target_id?: number
+        amount?: number
+        reference?: string
+        group?: string
+        edit?: MemberEdit
+        confirmed_name?: string
+        confirmed_balance?: number
+      }
+    }
   | { scope: 'channel.key.read'; context: { channel_id: number } }
   | {
       scope: 'account.binding.bind'

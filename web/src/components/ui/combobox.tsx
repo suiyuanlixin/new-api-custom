@@ -142,7 +142,7 @@ function OptionCombobox(props: LegacyComboboxProps) {
       }}
       isItemEqualToValue={(item, value) => item.value === value.value}
     >
-      <div ref={anchor} className={cn('min-w-0', props.className)}>
+      <div ref={anchor} className='min-w-0'>
         <ComboboxInput
           ref={props.ref}
           id={props.id}
@@ -161,7 +161,7 @@ function OptionCombobox(props: LegacyComboboxProps) {
             props.searchPlaceholder ?? props.placeholder ?? t('Search...')
           }
           triggerAriaLabel={props['aria-label'] ?? t('Open')}
-          className='h-full min-h-8 w-full'
+          className={cn('h-8 w-full', props.className)}
         >
           {props.showSelectedIcon && !open && selected?.icon && (
             <InputGroupAddon align='inline-start' aria-hidden='true'>
@@ -257,7 +257,7 @@ function ComboboxInput({
   return (
     <InputGroup className={cn('w-auto', className)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        render={<InputGroupInput className='h-full' disabled={disabled} />}
         {...props}
       />
       <InputGroupAddon align='inline-end'>
@@ -436,9 +436,11 @@ function ComboboxChip({
   className,
   children,
   showRemove = true,
+  removeLabel,
   ...props
 }: ComboboxPrimitive.Chip.Props & {
   showRemove?: boolean
+  removeLabel?: string
 }) {
   return (
     <ComboboxPrimitive.Chip
@@ -455,6 +457,7 @@ function ComboboxChip({
           render={<Button variant='ghost' size='icon-xs' />}
           className='-ml-1 opacity-50 hover:opacity-100'
           data-slot='combobox-chip-remove'
+          aria-label={removeLabel}
         >
           <HugeiconsIcon
             icon={Cancel01Icon}

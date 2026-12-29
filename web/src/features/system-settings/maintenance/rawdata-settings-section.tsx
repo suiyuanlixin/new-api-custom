@@ -45,6 +45,7 @@ import { getEnabledModels, getGroups } from '@/features/channels/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import {
+  SettingsControlGroup,
   SettingsForm,
   SettingsFormGrid,
   SettingsSwitchContent,
@@ -97,25 +98,23 @@ export function RawdataSettingsSection(props: { value: string }) {
   }
   return (
     <SettingsSection title={t('Rawdata logs')}>
-      <div className='bg-tone-blue rounded-tile flex min-w-0 flex-col gap-2 p-4'>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Save upstream requests and responses as individual JSON files or size-rotated JSONL files. Streaming responses retain their SSE text. API keys are always redacted.'
-          )}
-        </p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Files are stored in the rawdata subdirectory of the server log directory, grouped by date. Default: ./logs/rawdata. Files remain until removed by the server operator.'
-          )}
-        </p>
-        {!saved && (
-          <p role='alert' className='text-destructive text-sm'>
-            {t('Invalid Rawdata settings')}
-          </p>
+      <p className='text-muted-foreground text-sm'>
+        {t(
+          'Save upstream requests and responses as individual JSON files or size-rotated JSONL files. Streaming responses retain their SSE text. API keys are always redacted.'
         )}
-      </div>
+      </p>
+      <p className='text-muted-foreground text-sm'>
+        {t(
+          'Files are stored in the rawdata subdirectory of the server log directory, grouped by date. Default: ./logs/rawdata. Files remain until removed by the server operator.'
+        )}
+      </p>
+      {!saved && (
+        <p role='alert' className='text-destructive text-sm'>
+          {t('Invalid Rawdata settings')}
+        </p>
+      )}
       <Form {...form}>
-        <SettingsForm grouped onSubmit={submit}>
+        <SettingsForm onSubmit={submit}>
           <SettingsPageFormActions
             onSave={submit}
             onReset={handleReset}
@@ -123,26 +122,25 @@ export function RawdataSettingsSection(props: { value: string }) {
             isSaveDisabled={!isDirty}
             isResetDisabled={!isDirty}
           />
-          <section className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'>
-            <FormField
-              control={form.control}
-              name='enabled'
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Enable Rawdata logging')}</FormLabel>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={isSubmitting}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-
+          <FormField
+            control={form.control}
+            name='enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Enable Rawdata logging')}</FormLabel>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={isSubmitting}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          <SettingsControlGroup className='space-y-4 p-4'>
             <div className='space-y-1'>
               <h4 className='text-sm font-medium'>{t('Recording scope')}</h4>
               <p className='text-muted-foreground text-xs'>
@@ -214,14 +212,13 @@ export function RawdataSettingsSection(props: { value: string }) {
                 )}
               </p>
             )}
-
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Only users who allow conversation data collection are recorded. Users can change this under Security & Access > Privacy.'
-              )}
-            </p>
-          </section>
-          <section className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-4 p-4 md:p-5'>
+          </SettingsControlGroup>
+          <p className='text-muted-foreground text-sm'>
+            {t(
+              'Only users who allow conversation data collection are recorded. Users can change this under Security & Access > Privacy.'
+            )}
+          </p>
+          <SettingsControlGroup className='space-y-4 p-4'>
             <h4 className='text-sm font-medium'>{t('File storage')}</h4>
             <SettingsFormGrid className='items-start'>
               <FormField
@@ -290,39 +287,36 @@ export function RawdataSettingsSection(props: { value: string }) {
                 />
               )}
             </SettingsFormGrid>
-
-            <FormField
-              control={form.control}
-              name='max_body_mb'
-              render={({ field }) => (
-                <FormItem data-settings-form-span='full'>
-                  <FormLabel>{t('Maximum body size (MiB)')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      max={1024}
-                      step={1}
-                      className='max-w-48'
-                      {...safeNumberFieldProps(field)}
-                      disabled={isSubmitting}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t(
-                      'Applied separately to request and response. Oversized bodies are omitted and marked; interrupted streams are marked incomplete. Unsupported compressed bodies are omitted to prevent credential leaks.'
-                    )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </section>
+          </SettingsControlGroup>
+          <FormField
+            control={form.control}
+            name='max_body_mb'
+            render={({ field }) => (
+              <FormItem data-settings-form-span='full'>
+                <FormLabel>{t('Maximum body size (MiB)')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={1}
+                    max={1024}
+                    step={1}
+                    className='max-w-48'
+                    {...safeNumberFieldProps(field)}
+                    disabled={isSubmitting}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Applied separately to request and response. Oversized bodies are omitted and marked; interrupted streams are marked incomplete. Unsupported compressed bodies are omitted to prevent credential leaks.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </SettingsForm>
       </Form>
-
       <RawdataFiles />
-
       <RawdataUsers />
     </SettingsSection>
   )

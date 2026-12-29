@@ -52,7 +52,7 @@ export function LegalConsent({
   return (
     <div
       className={cn(
-        'bg-muted flex items-start gap-3 rounded-tile p-3',
+        'bg-muted/40 flex items-start gap-3 rounded-md p-3',
         className
       )}
     >

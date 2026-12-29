@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
  * Utility functions for usage logs feature
  */
 import {
+  getTeamLogs,
   getAllLogs,
   getUserLogs,
   getAllMidjourneyLogs,
@@ -31,8 +32,10 @@ import {
   LOG_TYPES,
   DISPLAYABLE_LOG_TYPES,
   TIMING_LOG_TYPES,
+  EMPTY_FAILURE_LOG_DISPLAY,
 } from '../constants'
 import type {
+  LogOtherData,
   GetLogsParams,
   GetLogsResponse,
   FetchLogsConfig,
@@ -61,9 +64,11 @@ export function isTimingLogType(type: number): boolean {
 }
 
 /**
- * Get log type configuration by type number
+ * Get the label and color a log row shows for its type. A no-output upstream
+ * failure gets its own warning label so it stands apart from other errors.
  */
-export function getLogTypeConfig(type: number) {
+export function getLogTypeConfig(type: number, other?: LogOtherData | null) {
+  if (other?.empty_failure) return EMPTY_FAILURE_LOG_DISPLAY
   return LOG_TYPES.find((t) => t.value === type) || LOG_TYPES[0]
 }
 
@@ -254,6 +259,9 @@ export async function fetchLogsByCategory(
       columnFilters,
       isAdmin,
     })
+    if (config.teamId) {
+      return getTeamLogs(config.teamId, 'logs', params, isAdmin)
+    }
     return isAdmin ? await getAllLogs(params) : await getUserLogs(params)
   }
 
@@ -275,6 +283,9 @@ export async function fetchLogsByCategory(
       : {}),
   }
 
+  if (config.teamId) {
+    return getTeamLogs(config.teamId, 'tasks', paramsWithFilter, isAdmin)
+  }
   if (logCategory === 'drawing') {
     return isAdmin
       ? await getAllMidjourneyLogs(paramsWithFilter as GetMidjourneyLogsParams)

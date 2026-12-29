@@ -172,7 +172,7 @@ export function MarketplaceCapabilities(props: MarketplaceCapabilitiesProps) {
           title={t('Some plugin information could not be read')}
           description={t('Retry, or read the plugin code below.')}
           onRetry={props.onRetry}
-          className='bg-tone-red rounded-tile min-h-0 p-3'
+          className='bg-muted rounded-tile min-h-0 p-3'
         />
       )}
       <section className='min-w-0 space-y-3' aria-label={t('Supported models')}>
@@ -190,7 +190,7 @@ export function MarketplaceCapabilities(props: MarketplaceCapabilitiesProps) {
         </PreviewFact>
       </section>
       <section
-        className='bg-muted rounded-tile min-w-0 p-3 sm:p-4'
+        className='rounded-tile bg-muted min-w-0 p-4'
         aria-label={t('Supported interfaces')}
       >
         <PluginEndpoints
@@ -222,7 +222,7 @@ export function MarketplaceCapabilities(props: MarketplaceCapabilitiesProps) {
       </section>
       <section className='space-y-3' aria-label={t('Connection settings')}>
         <h3 className='text-sm font-medium'>{t('Connection settings')}</h3>
-        <dl className='bg-muted rounded-tile grid gap-x-6 gap-y-4 p-3 sm:grid-cols-2 sm:p-4'>
+        <dl className='rounded-tile bg-muted grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2'>
           {connections.map((connection, index) => (
             <div
               key={connection.title}

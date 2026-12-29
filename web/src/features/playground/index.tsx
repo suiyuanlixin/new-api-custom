@@ -126,3 +126,5 @@ export function Playground() {
     </div>
   )
 }
+
+export { Playground as PlaygroundPage }

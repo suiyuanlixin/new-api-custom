@@ -38,6 +38,7 @@ type SettingsControlGroupProps = ComponentProps<'div'>
 type SettingsControlChildrenProps = ComponentProps<'div'>
 type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
   controlId?: string
+  switchClassName?: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   label: ReactNode
@@ -112,6 +113,7 @@ export function SettingsSwitchRow({
 
 export function SettingsSwitchField({
   controlId,
+  switchClassName,
   checked,
   onCheckedChange,
   label,
@@ -137,6 +139,7 @@ export function SettingsSwitchField({
       </SettingsSwitchContent>
       <Switch
         id={controlId}
+        className={switchClassName}
         aria-describedby={
           controlId && description ? `${controlId}-description` : undefined
         }

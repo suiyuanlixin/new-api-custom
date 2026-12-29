@@ -16,12 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { SkipToMain } from '@/components/skip-to-main'
+import { cn } from '@/lib/utils'
+
 import type { TopNavLink } from '../types'
 import { PublicHeader, type PublicHeaderProps } from './public-header'
 
 type PublicLayoutProps = {
   children: React.ReactNode
   showMainContainer?: boolean
+  frame?: 'default' | 'wide' | 'unframed'
+  mainClassName?: string
+  footer?: React.ReactNode
+  overlayHeader?: boolean
   navContent?: React.ReactNode
   headerProps?: Omit<PublicHeaderProps, 'navContent'>
   navLinks?: TopNavLink[]
@@ -33,8 +40,15 @@ type PublicLayoutProps = {
 }
 
 export function PublicLayout(props: PublicLayoutProps) {
+  const frame = props.frame ?? 'default'
   return (
-    <div className='bg-background text-foreground relative min-h-svh overflow-x-clip'>
+    <div
+      className={cn(
+        'relative flex min-h-svh flex-col overflow-x-clip bg-background text-foreground',
+        !props.overlayHeader && frame === 'unframed' && 'pt-20'
+      )}
+    >
+      <SkipToMain />
       <PublicHeader
         navContent={props.navContent}
         navLinks={props.navLinks}
@@ -46,13 +60,25 @@ export function PublicLayout(props: PublicLayoutProps) {
         {...props.headerProps}
       />
 
-      {props.showMainContainer !== false ? (
-        <main className='mx-auto w-full max-w-7xl px-4 pt-20 pb-6 max-md:max-w-none md:px-6 md:pt-24 xl:px-8'>
+      {props.showMainContainer === false ? (
+        props.children
+      ) : (
+        <main
+          id='content'
+          tabIndex={-1}
+          className={cn(
+            'mx-auto w-full min-w-0 scroll-mt-20 focus:outline-none',
+            frame === 'default' &&
+              'max-w-7xl px-4 pt-20 pb-6 max-md:max-w-none md:px-6 md:pt-24 xl:px-8',
+            frame === 'wide' &&
+              'max-w-[1800px] px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8',
+            props.mainClassName
+          )}
+        >
           {props.children}
         </main>
-      ) : (
-        props.children
       )}
+      {props.footer}
     </div>
   )
 }

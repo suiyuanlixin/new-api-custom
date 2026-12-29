@@ -30,10 +30,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatLocalCurrencyAmount } from '@/lib/currency'
 
 import { DEFAULT_DISCOUNT_RATE } from '../../constants'
-import { formatCurrency, getPaymentIcon } from '../../lib'
+import { formatCurrency, formatTopupCredit, getPaymentIcon } from '../../lib'
 import type { PaymentMethod } from '../../types'
 
 interface PaymentConfirmDialogProps {
@@ -46,7 +45,6 @@ interface PaymentConfirmDialogProps {
   calculating: boolean
   processing: boolean
   discountRate?: number
-  usdExchangeRate?: number
 }
 
 export function PaymentConfirmDialog({
@@ -59,7 +57,6 @@ export function PaymentConfirmDialog({
   calculating,
   processing,
   discountRate = DEFAULT_DISCOUNT_RATE,
-  usdExchangeRate = 1,
 }: PaymentConfirmDialogProps) {
   const { t } = useTranslation()
   const hasDiscount = discountRate > 0 && discountRate < 1 && paymentAmount > 0
@@ -78,28 +75,24 @@ export function PaymentConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className='flex min-w-0 flex-col gap-2 py-3'>
-          <div className='bg-muted rounded-tile flex flex-wrap items-center justify-between gap-2 p-3'>
+        <div className='space-y-3 py-3 sm:space-y-4 sm:py-4'>
+          <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>
               {t('Topup Amount')}
             </span>
             <span className='text-lg font-semibold'>
-              {formatLocalCurrencyAmount(topupAmount * usdExchangeRate, {
-                digitsLarge: 2,
-                digitsSmall: 2,
-                abbreviate: false,
-              })}
+              {formatTopupCredit(topupAmount, t)}
             </span>
           </div>
 
-          <div className='bg-tone-blue rounded-tile flex flex-wrap items-center justify-between gap-2 p-3'>
+          <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>
               {t('You Pay')}
             </span>
             {calculating ? (
-              <Skeleton className='bg-secondary h-6 w-24' />
+              <Skeleton className='h-6 w-24' />
             ) : (
-              <div className='flex flex-wrap items-baseline gap-2'>
+              <div className='flex items-baseline gap-2'>
                 <span className='text-2xl font-semibold'>
                   {formatCurrency(paymentAmount)}
                 </span>
@@ -113,7 +106,7 @@ export function PaymentConfirmDialog({
           </div>
 
           {hasDiscount && !calculating && (
-            <div className='bg-tone-green rounded-tile p-3'>
+            <div className='bg-muted/50 rounded-lg p-3'>
               <div className='flex items-center justify-between text-sm'>
                 <span className='text-muted-foreground'>{t('You save')}</span>
                 <span className='text-success font-semibold'>
@@ -123,7 +116,7 @@ export function PaymentConfirmDialog({
             </div>
           )}
 
-          <div className='bg-muted rounded-tile p-3'>
+          <div className='pt-4'>
             <div className='flex items-center justify-between'>
               <span className='text-muted-foreground text-sm'>
                 {t('Payment Method')}

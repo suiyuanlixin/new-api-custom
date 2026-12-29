@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowUpDown, Check, Filter } from 'lucide-react'
+import { ArrowUpDown, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,18 +27,19 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { cn } from '@/lib/utils'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 
 import {
-  getSortLabels,
+  PRICING_SORT_MODES,
   PRICING_TOGGLE_CLASS_NAME,
-  type SortOption,
+  type PricingSortMode,
   type ViewMode,
 } from '../constants'
 import type { PricingModel, PricingVendor, TokenUnit } from '../types'
@@ -47,12 +48,10 @@ import { PricingSidebar } from './pricing-sidebar'
 export interface PricingToolbarProps {
   filteredCount: number
   totalCount?: number
-  sortBy: string
-  onSortChange: (value: string) => void
+  sortBy: PricingSortMode
+  onSortChange: (value: PricingSortMode) => void
   tokenUnit: TokenUnit
   onTokenUnitChange: (value: TokenUnit) => void
-  showRechargePrice: boolean
-  onRechargePriceChange: (value: boolean) => void
   viewMode: ViewMode
   onViewModeChange: (value: ViewMode) => void
   quotaTypeFilter: string
@@ -76,20 +75,23 @@ export interface PricingToolbarProps {
 }
 
 export function PricingToolbar(props: PricingToolbarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-  const sortLabels = getSortLabels(t)
+  const sortLabels = {
+    recommended: t('Pinned recommendations'),
+    name: t('Sort by name'),
+  }
 
   return (
-    <div className='bg-card rounded-panel shadow-panel p-3 md:p-4'>
+    <div className='rounded-panel bg-card p-3 md:p-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div className='flex items-center gap-2'>
           <Button
             type='button'
             variant='outline'
-            size='sm'
             onClick={() => setMobileFiltersOpen(true)}
-            className='h-8 gap-1.5 xl:hidden'
+            className='gap-1.5 xl:hidden'
           >
             <Filter className='size-4' />
             {t('Filter')}
@@ -102,34 +104,19 @@ export function PricingToolbar(props: PricingToolbarProps) {
 
           <div className='text-muted-foreground flex items-baseline gap-1 text-sm'>
             <span className='text-foreground font-semibold tabular-nums'>
-              {props.filteredCount.toLocaleString()}
+              {formatNumber(props.filteredCount, locale)}
             </span>
             <span>{props.filteredCount === 1 ? t('model') : t('models')}</span>
             {props.totalCount != null &&
               props.filteredCount !== props.totalCount && (
-                <span className='text-muted-foreground text-xs'>
-                  / {props.totalCount.toLocaleString()}
+                <span className='text-muted-foreground/60 text-xs'>
+                  / {formatNumber(props.totalCount, locale)}
                 </span>
               )}
           </div>
         </div>
 
-        <div className='flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:[&_[data-slot=toggle-group-item]]:grow max-sm:[&>[data-slot=toggle-group]]:grow'>
-          <ToggleGroup
-            value={[props.showRechargePrice ? 'recharge' : 'standard']}
-            onValueChange={(values) => {
-              if (values.length > 0) {
-                props.onRechargePriceChange(values[0] === 'recharge')
-              }
-            }}
-            spacing={1}
-            size='sm'
-            className={PRICING_TOGGLE_CLASS_NAME}
-            aria-label={t('Price display mode')}
-          >
-            <ToggleGroupItem value='standard'>{t('Standard')}</ToggleGroupItem>
-            <ToggleGroupItem value='recharge'>{t('Recharge')}</ToggleGroupItem>
-          </ToggleGroup>
+        <div className='flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full'>
           <ToggleGroup
             value={[props.tokenUnit]}
             onValueChange={(values) => {
@@ -146,50 +133,45 @@ export function PricingToolbar(props: PricingToolbarProps) {
             <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
           </ToggleGroup>
 
-          <div className='flex max-w-full min-w-0 items-center gap-2 max-sm:w-full'>
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='h-8 min-w-0 shrink gap-1.5 px-2 text-xs max-sm:grow sm:px-3'
-                  />
-                }
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='outline'
+                  aria-label={`${t('Sort')}: ${sortLabels[props.sortBy]}`}
+                  className='min-w-0 shrink text-xs max-sm:grow'
+                />
+              }
+            >
+              <ArrowUpDown aria-hidden='true' className='size-3.5' />
+              <span className='truncate'>{sortLabels[props.sortBy]}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='w-max max-w-(--available-width) min-w-(--anchor-width)'
+            >
+              <DropdownMenuRadioGroup
+                value={props.sortBy}
+                onValueChange={(value) => {
+                  const sort = PRICING_SORT_MODES.find((mode) => mode === value)
+                  if (sort) props.onSortChange(sort)
+                }}
               >
-                <ArrowUpDown className='size-3.5' />
-                <span className='truncate'>
-                  {sortLabels[props.sortBy as SortOption] || t('Sort')}
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-44'>
-                <DropdownMenuGroup>
-                  {Object.entries(sortLabels).map(([value, label]) => (
-                    <DropdownMenuItem
-                      key={value}
-                      onClick={() => props.onSortChange(value)}
-                      className='gap-2'
-                    >
-                      <Check
-                        className={cn(
-                          'size-4 shrink-0',
-                          props.sortBy === value ? 'opacity-100' : 'opacity-0'
-                        )}
-                      />
-                      {label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {PRICING_SORT_MODES.map((mode) => (
+                  <DropdownMenuRadioItem key={mode} value={mode} closeOnClick>
+                    {sortLabels[mode]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-            <DataTableViewModeToggle
-              className='shrink-0'
-              value={props.viewMode}
-              onChange={props.onViewModeChange}
-            />
-          </div>
+          <DataTableViewModeToggle
+            className='shrink-0'
+            value={props.viewMode}
+            onChange={props.onViewModeChange}
+          />
         </div>
       </div>
 

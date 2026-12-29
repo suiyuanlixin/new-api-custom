@@ -161,11 +161,6 @@ describe('OAuth settings saves', () => {
     await renderSettings({
       'oidc.well_known': 'provider.example.com/discovery',
     })
-    expect(screen.getByRole('tablist')).toHaveClass(
-      'grid-cols-2',
-      '@3xl/content:grid-cols-6'
-    )
-    expect(screen.getByRole('tabpanel')).toHaveClass('bg-card', 'rounded-panel')
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
 
     expect(infoToast).toHaveBeenCalledWith('No changes to save')

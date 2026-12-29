@@ -163,8 +163,7 @@ describe('PluginCard layout', () => {
 
     const label = screen.getByText('Enabled')
     const footer = label.parentElement
-    expect(footer).toHaveClass('mt-auto', 'bg-secondary', 'rounded-control')
-    expect(footer).not.toHaveClass('border-t')
+    expect(footer).toHaveClass('mt-auto')
     expect(screen.getByText('enabled-switch')).toBeInTheDocument()
   })
 })
@@ -214,10 +213,7 @@ test.each(['override', 'factory', 'override_over_factory'] as const)(
     expect(
       screen.queryByRole('button', { name: 'Select version' })
     ).not.toBeInTheDocument()
-    const install = screen.getByRole('button', { name: 'Install' })
-    expect(install.closest('.rounded-tile')).toHaveClass('bg-muted')
-    expect(install.parentElement).not.toHaveClass('border-t')
-    await user.click(install)
+    await user.click(screen.getByRole('button', { name: 'Install' }))
     expect(onInstall).toHaveBeenCalledOnce()
     expect(
       screen.queryByText('Updates with the system')

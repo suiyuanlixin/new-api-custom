@@ -30,6 +30,7 @@ export interface SearchBarProps {
   value: string
   onChange: (value: string) => void
   onClear: () => void
+  ariaLabel?: string
   placeholder?: string
   className?: string
 }
@@ -76,7 +77,7 @@ export function SearchBar(props: SearchBarProps) {
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className={searchFieldControlClassName}
-        aria-label={t('Search models')}
+        aria-label={props.ariaLabel ?? t('Search models')}
       />
     </SearchField>
   )

@@ -46,7 +46,7 @@ export function Rankings() {
     ? (search.period as RankingPeriod)
     : 'week'
 
-  const rankingsQuery = useRankings(period)
+  const rankingsQuery = useRankings(period, { errorToast: false })
   const snapshot = rankingsQuery.data?.data
 
   const handlePeriodChange = (next: RankingPeriod) => {
@@ -67,6 +67,8 @@ export function Rankings() {
             <ErrorState
               className='bg-card rounded-business shadow-panel wrap-anywhere'
               title={t('Unable to load rankings')}
+              onRetry={() => void rankingsQuery.refetch()}
+              retrying={rankingsQuery.isFetching}
               description={
                 rankingsQuery.error instanceof Error
                   ? rankingsQuery.error.message

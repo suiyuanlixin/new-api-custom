@@ -79,12 +79,8 @@ export function ModelComparison() {
     [data.models]
   )
   const tokenUnit = search.tokenUnit ?? DEFAULT_TOKEN_UNIT
-  const showRechargePrice = search.rechargePrice ?? false
   const options = {
     tokenUnit,
-    showRechargePrice,
-    priceRate: data.priceRate,
-    usdExchangeRate: data.usdExchangeRate,
   }
   const backSearch = {
     page: search.page,
@@ -98,7 +94,6 @@ export function ModelComparison() {
     view: search.view,
     group: search.group,
     tokenUnit,
-    rechargePrice: showRechargePrice,
   }
 
   return (
@@ -274,31 +269,6 @@ export function ModelComparison() {
                 contentClassName='space-y-3 md:space-y-4'
                 action={
                   <div className='flex flex-wrap gap-2'>
-                    <ToggleGroup
-                      spacing={1}
-                      size='sm'
-                      className={PRICING_TOGGLE_CLASS_NAME}
-                      aria-label={t('Price display mode')}
-                      value={[showRechargePrice ? 'recharge' : 'standard']}
-                      onValueChange={(values) => {
-                        if (values.length) {
-                          void navigate({
-                            search: (previous) => ({
-                              ...previous,
-                              rechargePrice: values[0] === 'recharge',
-                            }),
-                            replace: true,
-                          })
-                        }
-                      }}
-                    >
-                      <ToggleGroupItem value='standard'>
-                        {t('Standard')}
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value='recharge'>
-                        {t('Recharge')}
-                      </ToggleGroupItem>
-                    </ToggleGroup>
                     <ToggleGroup
                       spacing={1}
                       size='sm'

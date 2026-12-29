@@ -79,7 +79,6 @@ export function UserAuthForm({
   useEffect(() => () => passkeyOperation.current?.abort(), [])
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
-  const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
   const loginFailedMessage = t('Login failed')
 
@@ -97,16 +96,16 @@ export function UserAuthForm({
       false) === true
   const {
     isTurnstileEnabled,
-    turnstileSiteKey,
-    turnstileToken,
-    setTurnstileToken,
-    validateTurnstile,
+    turnstileWidgetKey,
+    turnstileProps,
+    consumeTurnstileToken,
   } = useTurnstile()
   const { handleLoginResult } = useAuthRedirect()
 
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
   const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
   const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
+  if (!requiresLegalConsent && agreedToLegal) setAgreedToLegal(false)
   const passkeyButtonDisabled =
     isPasskeyLoading ||
     !passkeySupported ||
@@ -122,14 +121,6 @@ export function UserAuthForm({
   )
   const hasAlternativeLogin =
     passkeyLoginEnabled || hasWeChatLogin || hasOAuthLogin
-
-  useEffect(() => {
-    if (requiresLegalConsent) {
-      setAgreedToLegal(false)
-    } else {
-      setAgreedToLegal(true)
-    }
-  }, [requiresLegalConsent])
 
   useEffect(() => {
     detectPasskeySupport()
@@ -165,13 +156,8 @@ export function UserAuthForm({
       return
     }
 
-    if (!validateTurnstile()) return
-
-    const submittedTurnstileToken = turnstileToken
-    if (isTurnstileEnabled) {
-      setTurnstileToken('')
-      setTurnstileWidgetKey((current) => current + 1)
-    }
+    const submittedTurnstileToken = consumeTurnstileToken()
+    if (submittedTurnstileToken === null) return
 
     setIsLoading(true)
     try {
@@ -308,7 +294,7 @@ export function UserAuthForm({
             variant='outline'
             disabled={passkeyButtonDisabled}
             onClick={handlePasskeyLogin}
-            className='h-11 w-full justify-center gap-2 rounded-lg'
+            className='h-11 w-full justify-center gap-2'
           >
             {isPasskeyLoading ? (
               <Loader2 className='h-4 w-4 animate-spin' />
@@ -408,12 +394,7 @@ export function UserAuthForm({
             {/* Turnstile */}
             {isTurnstileEnabled && (
               <div className='mt-2'>
-                <Turnstile
-                  key={turnstileWidgetKey}
-                  siteKey={turnstileSiteKey}
-                  onVerify={setTurnstileToken}
-                  onExpire={() => setTurnstileToken('')}
-                />
+                <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
               </div>
             )}
           </>
@@ -474,7 +455,7 @@ export function UserAuthForm({
               <img
                 src={wechatQrCodeUrl}
                 alt={t('WeChat login QR code')}
-                className='rounded-tile size-40 bg-white object-contain p-1'
+                className='bg-muted h-40 w-40 rounded-md object-contain'
               />
             </div>
           ) : (

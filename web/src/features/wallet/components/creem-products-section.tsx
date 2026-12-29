@@ -18,9 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatNumber } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 
 import { formatCreemPrice } from '../lib/format'
 import type { CreemProduct } from '../types'
@@ -40,9 +40,9 @@ export function CreemProductsSection({
 
   if (loading) {
     return (
-      <div className='grid grid-cols-2 gap-2 @lg/recharge:grid-cols-3 @lg/recharge:gap-3'>
-        {['first', 'second', 'third'].map((key) => (
-          <Skeleton key={key} className='rounded-tile h-28' />
+      <div className='grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3'>
+        {['first', 'second', 'third'].map((slot) => (
+          <Skeleton key={slot} className='h-24 rounded-lg' />
         ))}
       </div>
     )
@@ -53,22 +53,24 @@ export function CreemProductsSection({
   }
 
   return (
-    <div className='grid grid-cols-2 gap-2 @lg/recharge:grid-cols-3 @lg/recharge:gap-3'>
+    <div className='grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3'>
       {products.map((product) => (
-        <Button
+        <Card
           key={product.productId}
-          variant='ghost'
-          className='bg-tone-blue rounded-tile hover:bg-secondary h-auto min-h-28 min-w-0 flex-col gap-1.5 p-3 text-center wrap-anywhere whitespace-normal'
+          data-card-hover='false'
+          className='cursor-pointer'
           onClick={() => onProductSelect(product)}
         >
-          <span className='text-base font-medium'>{product.name}</span>
-          <span className='text-muted-foreground text-sm'>
-            {t('Quota')}: {formatNumber(product.quota)}
-          </span>
-          <span className='text-primary text-lg font-semibold'>
-            {formatCreemPrice(product.price, product.currency)}
-          </span>
-        </Button>
+          <CardContent className='p-3 text-center sm:p-4'>
+            <div className='mb-2 text-lg font-medium'>{product.name}</div>
+            <div className='text-muted-foreground mb-2 text-sm'>
+              {t('Quota')}: {formatQuota(product.quota, t)}
+            </div>
+            <div className='text-primary text-lg font-semibold'>
+              {formatCreemPrice(product.price, product.currency)}
+            </div>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )

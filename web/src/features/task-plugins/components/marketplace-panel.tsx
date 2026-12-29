@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw, TriangleAlert } from 'lucide-react'
+import { ListRestart, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,12 +32,15 @@ import {
 } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 
 import { listMarketplaceSources, listTaskPlugins } from '../api'
 import {
   COMMUNITY_MARKETPLACE_INDEX_URL,
   deriveInstallState,
   fetchMarketplaceIndex,
+  getMarketplaceUpdates,
   indexHasIntegrityHashes,
   marketplaceSourceKind,
 } from '../lib/marketplace'
@@ -59,6 +62,10 @@ import {
 import { MarketplacePluginCard } from './marketplace-plugin-card'
 import { MarketplaceSourceMenu } from './marketplace-source-menu'
 import { MarketplaceSourcesDialog } from './marketplace-sources-dialog'
+import {
+  MarketplaceUpdatesDialog,
+  type MarketplaceUpdateSelection,
+} from './marketplace-updates-dialog'
 import { PluginCodeLookup, type PluginCodeMatch } from './plugin-code-lookup'
 import {
   PluginKindSwitch,
@@ -79,13 +86,16 @@ const marketplacePluginParts = (plugin: MarketplacePlugin) =>
 type MarketplaceGroup = 'official' | 'community'
 
 export function MarketplacePanel(props: MarketplacePanelProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [group, setGroup] = useState<MarketplaceGroup | null>(null)
   const [selectedSourceUrl, setSelectedSourceUrl] = useState('')
   const [installTarget, setInstallTarget] =
     useState<MarketplaceInstallTarget | null>(null)
   const [codeMatch, setCodeMatch] = useState<PluginCodeMatch | null>(null)
+  const [updateSelection, setUpdateSelection] =
+    useState<MarketplaceUpdateSelection | null>(null)
 
   const sourcesQuery = useQuery({
     queryKey: ['task-plugin-marketplace-sources'],
@@ -128,6 +138,14 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
     },
   })
   const indexPlugins = indexQuery.data?.plugins
+  const updates = useMemo(
+    () =>
+      indexQuery.data && installedQuery.data
+        ? getMarketplaceUpdates(indexQuery.data, installedQuery.data)
+        : [],
+    [indexQuery.data, installedQuery.data]
+  )
+  const updateCount = updates.filter((item) => !item.skip).length
   const kindCounts = useMemo(
     () => countPluginKinds((indexPlugins ?? []).map(marketplacePluginParts)),
     [indexPlugins]
@@ -147,9 +165,9 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
 
   return (
     <>
-      <div className='bg-card rounded-business shadow-panel h-full min-w-0 space-y-3 overflow-y-auto p-3 md:space-y-4 md:p-4'>
+      <div className='h-full space-y-4 overflow-y-auto'>
         {/* What to browse on the left, finding a plugin by its code on the right. */}
-        <div className='flex flex-wrap items-start justify-between gap-x-6 gap-y-2'>
+        <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-2.5'>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <ToggleGroup
               value={[activeGroup]}
@@ -204,7 +222,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
         )}
 
         {!sourcesQuery.isLoading && groupSources.length === 0 && (
-          <Empty className='bg-muted rounded-tile'>
+          <Empty className='bg-muted rounded-control'>
             <EmptyHeader>
               <EmptyTitle>{t('No marketplace sources configured.')}</EmptyTitle>
               <EmptyDescription>
@@ -213,7 +231,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   : t('Add a source to browse its plugins.')}
               </EmptyDescription>
               {activeGroup === 'community' && (
-                <code className='bg-secondary rounded-control px-2 py-1 font-mono text-xs break-all'>
+                <code className='bg-muted rounded px-2 py-1 font-mono text-xs break-all'>
                   {COMMUNITY_MARKETPLACE_INDEX_URL}
                 </code>
               )}
@@ -244,7 +262,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   </Badge>
                 )}
               </div>
-              <div className='flex max-w-full items-center gap-2'>
+              <div className='flex max-w-full flex-wrap items-center gap-2'>
                 <MarketplaceSourceMenu
                   sources={groupSources}
                   selected={selectedSource}
@@ -260,6 +278,30 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   <RefreshCw />
                   {t('Refresh')}
                 </Button>
+                {updates.length > 0 && (
+                  <Button
+                    size='sm'
+                    variant={updateCount ? 'default' : 'outline'}
+                    disabled={
+                      indexQuery.isError ||
+                      installedQuery.isError ||
+                      indexQuery.isFetching ||
+                      installedQuery.isFetching
+                    }
+                    onClick={() =>
+                      setUpdateSelection({ source: selectedSource, updates })
+                    }
+                  >
+                    <ListRestart aria-hidden='true' />
+                    {updateCount
+                      ? t('Update all ({{total}})', {
+                          total: formatNumber(updateCount, locale),
+                        })
+                      : t('Skipped ({{total}})', {
+                          total: formatNumber(updates.length, locale),
+                        })}
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -293,6 +335,12 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
         open={sourcesOpen}
         onOpenChange={setSourcesOpen}
       />
+      {updateSelection && (
+        <MarketplaceUpdatesDialog
+          {...updateSelection}
+          onClose={() => setUpdateSelection(null)}
+        />
+      )}
       <MarketplaceInstallDialog
         key={`${installTarget?.plugin.key ?? ''}-${installTarget?.version ?? ''}`}
         target={installTarget}
@@ -419,10 +467,10 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
   return (
     <>
       {props.isLoading && (
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
-          <Skeleton className='rounded-tile h-40 w-full' />
-          <Skeleton className='rounded-tile h-40 w-full' />
-          <Skeleton className='rounded-tile h-40 w-full' />
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+          <Skeleton className='h-40 w-full' />
+          <Skeleton className='h-40 w-full' />
+          <Skeleton className='h-40 w-full' />
         </div>
       )}
 

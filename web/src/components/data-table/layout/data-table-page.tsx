@@ -21,6 +21,7 @@ import type {
   Row,
   Table as TanstackTable,
 } from '@tanstack/react-table'
+import { Search } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -40,8 +41,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
 import { PageFooterPortal } from '@/components/layout/components/page-footer'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
@@ -91,6 +96,14 @@ export type DataTablePageProps<TData> = {
    * Refetch / background loading — dims the table without removing rows.
    */
   isFetching?: boolean
+  /** Use an inline error instead of treating a failed request as an empty list. */
+  loadError?: {
+    title?: string
+    onRetry: () => void
+    showExistingData?: boolean
+  }
+  /** Includes any server-side filters held outside the table's state. */
+  filtered?: boolean
 
   /**
    * Empty-state title (used for both desktop {@link TableEmpty} and mobile fallback).
@@ -314,6 +327,7 @@ export type DataTablePageProps<TData> = {
  * `toolbar` / `mobile` / `renderRow` slots instead of the `*Props` variants.
  */
 export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
+  const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const showMobile = isMobile && !props.hideMobile
 
@@ -335,10 +349,33 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   ) : undefined
 
   const toolbarNode = renderToolbar(props, viewToggle)
-  const mobileNode = renderMobile(props, showMobile, cardViewActive, viewMode)
-  const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
+  const failed = props.loadError != null && !props.loadError.showExistingData
+  const noMatches =
+    props.filtered && !props.isLoading && !props.table.getRowModel().rows.length
+  let resultContent: React.ReactNode
+  if (failed) {
+    resultContent = (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <ErrorState
+          title={props.loadError?.title}
+          onRetry={props.loadError?.onRetry}
+          retrying={props.isFetching}
+        />
+      </div>
+    )
+  } else if (noMatches) {
+    resultContent = (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <EmptyState icon={Search} title={t('No matching results')} />
+      </div>
+    )
+  } else if (showMobile) {
+    resultContent = renderMobile(props, showMobile, cardViewActive, viewMode)
+  } else {
+    resultContent = renderDesktop(props, showMobile, cardViewActive, viewMode)
+  }
+
   const results = React.useRef<HTMLDivElement>(null)
-  const paginationNode = renderPagination(props, results)
   // A native table contributes another 6px (8px on mobile) of row spacing
   // above the header and below the last row. Offset only the vertical inset.
   const standaloneCards =
@@ -346,6 +383,8 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   return (
     <>
       <div
+        data-slot='data-table-page'
+        aria-busy={Boolean(props.isLoading || props.isFetching) || undefined}
         className={cn(
           'flex min-w-0 flex-col gap-3 md:gap-4',
           props.fixedHeight && 'h-full min-h-0',
@@ -357,11 +396,19 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
             data-slot='table-toolbar'
             className={cn(
               'min-w-0 shrink-0',
-              !props.fixedHeight && 'bg-card rounded-panel p-3 md:p-4'
+              'bg-card rounded-panel p-3 md:p-4',
+              props.fixedHeight && 'max-h-[40%] overflow-auto'
             )}
           >
             {toolbarNode}
           </div>
+        )}
+        {props.loadError?.showExistingData && (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {t('Refresh failed. Showing the last successfully fetched data.')}
+            </AlertDescription>
+          </Alert>
         )}
         <div
           ref={results}
@@ -370,22 +417,22 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
           className={cn(
             'min-w-0 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
             props.fixedHeight && 'flex min-h-0 flex-1 flex-col',
-            !props.fixedHeight &&
-              !standaloneCards &&
+            !standaloneCards &&
               'bg-card rounded-panel p-3 md:p-3.5 has-[[data-page-table]]:py-1 md:has-[[data-page-table]]:py-2'
           )}
         >
-          {mobileNode}
-          {desktopNode}
+          {resultContent}
         </div>
-        {props.afterTable}
+        {!failed && props.afterTable}
       </div>
 
       {/* Bulk actions are typically a fixed-position toolbar; let the consumer
           handle its own visibility, we just gate it to non-mobile. */}
-      {(!showMobile || props.showMobileBulkActions) && props.bulkActions}
+      {!failed &&
+        (!showMobile || props.showMobileBulkActions) &&
+        props.bulkActions}
 
-      {paginationNode}
+      {!failed && <TablePagePagination options={props} results={results} />}
     </>
   )
 }
@@ -413,10 +460,13 @@ function renderToolbar<TData>(
   return null
 }
 
-function renderPagination<TData>(
-  props: DataTablePageProps<TData>,
+function TablePagePagination<TData>({
+  options: props,
+  results,
+}: {
+  options: DataTablePageProps<TData>
   results: React.RefObject<HTMLDivElement | null>
-): React.ReactNode {
+}): React.ReactNode {
   if (props.showPagination === false) {
     return null
   }

@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/gin-gonic/gin"
@@ -25,7 +28,6 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/setup",
 	"POST /api/setup",
 	"GET /api/status",
-	"GET /api/uptime/status",
 	"GET /api/notice",
 	"GET /api/user-agreement",
 	"GET /api/privacy-policy",
@@ -140,6 +142,149 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 		require.True(t, ok, key)
 		assert.Equal(t, "scope", rule.Kind(), key)
 		assert.Equal(t, service.AccessTokenScopeOf(permission), rule.Scope(), key)
+	}
+}
+
+// A dashboard request with a scoped PAT at the supplied role (zero is a guest).
+func dashboardScopeRequest(t *testing.T, method, path string, role int, scope string) *http.Request {
+	t.Helper()
+	req := httptest.NewRequest(method, path, nil)
+	if role == 0 {
+		return req
+	}
+	name := strconv.Itoa(role) + "-" + strings.ReplaceAll(scope, ":", "-")
+	user := model.User{Username: name, AffCode: name, Role: role, Group: common.DefaultGroup, Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&user).Error)
+	suffix, err := common.GenerateRandomCharsKey(43)
+	require.NoError(t, err)
+	raw := model.AccessTokenPrefix + suffix
+	token := model.UserAccessToken{Name: name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+	require.NoError(t, token.SetScopes([]string{scope}))
+	require.NoError(t, model.CreateUserAccessToken(user.Id, &token, service.AccessTokenMaxPerUser))
+	req.Header.Set("Authorization", "Bearer "+raw)
+	return req
+}
+
+func TestDashboardPerfMetricsRequiresAdminReadAccess(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.PerfMetric{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	for _, tc := range []struct {
+		name, scope string
+		role, want  int
+	}{
+		{"guest", "", 0, http.StatusUnauthorized},
+		{"member", "log:read", common.RoleCommonUser, http.StatusForbidden},
+		{"admin-profile", "profile:read", common.RoleAdminUser, http.StatusForbidden},
+		{"admin-log", "log:read", common.RoleAdminUser, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := dashboardScopeRequest(t, http.MethodGet, "/api/data/perf-metrics/summary", tc.role, tc.scope)
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			assert.Equal(t, tc.want, recorder.Code)
+			assert.Contains(t, recorder.Header().Get("Cache-Control"), "no-store")
+		})
+	}
+}
+
+func TestPersonalAccessTokenCannotEnterTeamWorkspaceOrAuthorizeTeamOperation(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.TwoFA{}, &model.PasskeyCredential{}))
+	old := common.TeamWorkspacesEnabled
+	t.Cleanup(func() { common.TeamWorkspacesEnabled = old })
+	common.TeamWorkspacesEnabled = true
+	engine := gin.New()
+	SetApiRouter(engine)
+	identity := dashboardScopeRequest(t, http.MethodGet, "/api/teams", common.RoleRootUser, "wallet:write")
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/teams"},
+		{http.MethodGet, "/api/teams/1/console/keys"},
+		{http.MethodPost, "/api/teams/1/console/keys/search"},
+		{http.MethodPost, "/api/teams/1/keys"},
+	} {
+		req := httptest.NewRequest(route.method, route.path, nil)
+		req.Header.Set("Authorization", identity.Header.Get("Authorization"))
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusForbidden, rec.Code, route.path)
+		assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED", route.path)
+	}
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodGet, "/api/verify/methods?scope=team.operation", common.RoleRootUser, "account_security:write"))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Contains(t, rec.Body.String(), "SECURITY_ACTION_FORBIDDEN")
+}
+
+func TestContentModerationRequiresRootBrowserSession(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	identity := dashboardScopeRequest(t, http.MethodGet, "/api/content_moderation/settings", common.RoleRootUser, "option:write")
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/content_moderation/settings"},
+		{http.MethodPut, "/api/content_moderation/settings"},
+		{http.MethodGet, "/api/content_moderation/violations"},
+		{http.MethodGet, "/api/content_moderation/violations/1"},
+	} {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			req := httptest.NewRequest(route.method, route.path, nil)
+			req.Header.Set("Authorization", identity.Header.Get("Authorization"))
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusForbidden, rec.Code)
+			assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED")
+		})
+	}
+}
+
+func TestModelSquareOrderRequiresRootWriteAccess(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	for _, tc := range []struct {
+		role  int
+		scope string
+		want  int
+	}{
+		{0, "", http.StatusUnauthorized},
+		{common.RoleAdminUser, "option:write", http.StatusForbidden},
+		{common.RoleRootUser, "option:read", http.StatusForbidden},
+		// An authorized request reaches order validation (its body is empty).
+		{common.RoleRootUser, "option:write", http.StatusBadRequest},
+	} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, dashboardScopeRequest(t, http.MethodPatch, "/api/option/model_square_order", tc.role, tc.scope))
+		assert.Equal(t, tc.want, rec.Code, rec.Body.String())
+		if tc.want == http.StatusBadRequest {
+			assert.Contains(t, rec.Body.String(), "Invalid model square order setting")
+		}
+	}
+}
+
+func TestRootAccessTokenCannotReadOrDeleteRawdata(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+	user := model.User{Username: "rawdata-root", AffCode: "raw-root", Role: common.RoleRootUser, Group: common.DefaultGroup, Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&user).Error)
+	suffix, err := common.GenerateRandomCharsKey(43)
+	require.NoError(t, err)
+	raw := model.AccessTokenPrefix + suffix
+	token := model.UserAccessToken{Name: "test", TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+	require.NoError(t, token.SetScopes([]string{"option:read", "option:write"}))
+	require.NoError(t, model.CreateUserAccessToken(user.Id, &token, service.AccessTokenMaxPerUser))
+	engine := gin.New()
+	SetApiRouter(engine)
+	for _, route := range []struct{ method, path string }{{http.MethodGet, "users"}, {http.MethodGet, "files"}, {http.MethodGet, "file"}, {http.MethodDelete, "files"}} {
+		req := httptest.NewRequest(route.method, "/api/option/rawdata/"+route.path, nil)
+		req.Header.Set("Authorization", "Bearer "+raw)
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusForbidden, rec.Code)
+		assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED")
 	}
 }
 

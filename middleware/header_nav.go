@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/console_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -15,6 +16,9 @@ type headerNavAccess struct {
 }
 
 func getHeaderNavAccess(module string) headerNavAccess {
+	if module == "channelStatus" && !console_setting.GetConsoleSetting().UptimeKumaEnabled {
+		return headerNavAccess{}
+	}
 	fallback := headerNavAccess{
 		Enabled:     true,
 		RequireAuth: false,
@@ -24,12 +28,13 @@ func getHeaderNavAccess(module string) headerNavAccess {
 	raw := common.OptionMap["HeaderNavModules"]
 	common.OptionMapRWMutex.RUnlock()
 
-	if strings.TrimSpace(raw) == "" {
-		return fallback
-	}
-
+	// A missing module can occur during an upgrade or when migration fails.
+	// Keep access closed until the owner has a valid configuration.
 	var parsed map[string]any
-	if err := common.Unmarshal([]byte(raw), &parsed); err != nil {
+	if common.UnmarshalJsonStr(raw, &parsed) != nil || parsed[module] == nil {
+		if module == "channelStatus" {
+			return headerNavAccess{}
+		}
 		return fallback
 	}
 

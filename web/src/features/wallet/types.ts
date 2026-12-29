@@ -39,8 +39,6 @@ export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
   url?: string
 }
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
-export type AffiliateCodeResponse = ApiResponse<string>
-export type AffiliateTransferResponse = ApiResponse
 export type CreemPaymentResponse = ApiResponse<{ checkout_url: string }>
 export type WaffoPaymentResponse = ApiResponse<
   { payment_url?: string } | string
@@ -213,14 +211,6 @@ export interface AmountRequest {
 }
 
 /**
- * Affiliate quota transfer request
- */
-export interface AffiliateTransferRequest {
-  /** Quota amount to transfer */
-  quota: number
-}
-
-/**
  * User wallet data
  */
 export interface UserWalletData {
@@ -234,12 +224,6 @@ export interface UserWalletData {
   used_quota: number
   /** Total request count */
   request_count: number
-  /** Affiliate quota (pending rewards) */
-  aff_quota: number
-  /** Total affiliate quota earned (historical) */
-  aff_history_quota: number
-  /** Number of successful affiliate invites */
-  aff_count: number
   /** User group */
   group: string
 }
@@ -253,16 +237,18 @@ export type TopupStatus = 'success' | 'pending' | 'expired'
  * Topup billing record
  */
 export interface TopupRecord {
+  team_id?: number
   /** Record ID */
   id: number
   /** User ID */
   user_id: number
-  /** Topup amount (quota) */
+  /** Base credit amount, raw Creem quota, or Stripe checkout quantity */
   amount: number
-  /** Payment amount (actual money paid) */
+  /** Payment amount, or base wallet credit for a Stripe top-up */
   money: number
   /** Trade/order number */
   trade_no: string
+  payment_provider?: string
   /** Payment method type */
   payment_method: string
   /** Creation timestamp */

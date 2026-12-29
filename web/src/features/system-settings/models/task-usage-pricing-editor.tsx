@@ -103,6 +103,7 @@ type TaskBillingPreviewProps = {
 
 function TaskBillingPreview(props: TaskBillingPreviewProps) {
   const { t, i18n } = useTranslation()
+  const currency = props.currency ?? USD_PRICING_CURRENCY
   const enumFields = getTaskEnumFields(props.usageSchema)
   const numberFields = getTaskNumberFields(props.usageSchema)
   const result = props.config
@@ -111,7 +112,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
 
   const formulaParts = (result?.parts ?? []).map((part) => {
     if (part.kind === 'constant') {
-      return `${t('Additional charge')}: ${formatPricingAmount(part.amount, props.currency)}`
+      return `${t('Additional charge')}: ${formatPricingAmount(part.amount, currency)}`
     }
 
     const definition = props.usageSchema[part.field ?? '']
@@ -131,16 +132,16 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
       definition?.unit === 'second'
         ? `${formatPricingNumber(part.quantity)}${quantityUnitLabel}`
         : `${formatPricingNumber(part.quantity)} ${quantityUnitLabel}`
-    return `${taskPriceLabel(definition?.description, part.field ?? '', i18n.language)}: ${quantityLabel} × ${formatPricingAmount(part.unitPrice ?? 0, props.currency)}/${priceUnitLabel}`
+    return `${taskPriceLabel(definition?.description, part.field ?? '', i18n.language)}: ${quantityLabel} × ${formatPricingAmount(part.unitPrice ?? 0, currency)}/${priceUnitLabel}`
   })
   const formulaLeft =
     formulaParts.length > 0
       ? formulaParts.join(' + ')
-      : formatPricingAmount(0, props.currency)
-  const formula = `${formulaLeft} = ${formatPricingAmount(result?.total ?? 0, props.currency)}`
+      : formatPricingAmount(0, currency)
+  const formula = `${formulaLeft} = ${formatPricingAmount(result?.total ?? 0, currency)}`
 
   return (
-    <div className='bg-muted rounded-tile flex flex-col gap-3 p-3'>
+    <div className='bg-muted/30 flex flex-col gap-3 rounded-md p-3'>
       <div className='flex flex-col gap-1'>
         <h4 className='text-sm font-medium'>{t('Cost calculator')}</h4>
         <p className='text-muted-foreground text-xs'>
@@ -237,7 +238,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
                       Number.isFinite(value) && value >= 0 ? value : 0
                     )
                   }}
-                  className='font-mono'
+                  className='tabular-nums'
                 />
                 <span className='text-muted-foreground shrink-0 text-xs'>
                   {taskUsageUnitLabel(
@@ -252,7 +253,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
         </div>
       ) : null}
       {result ? (
-        <div className='bg-tone-blue rounded-tile flex flex-col gap-2 p-3 text-sm'>
+        <div className='bg-primary/10 flex flex-col gap-2 rounded-md p-3 text-sm'>
           <Badge variant='outline' className='text-xs'>
             {t('Current pricing conditions')}:{' '}
             {taskPricingConditions(
@@ -473,13 +474,13 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
       <Alert>
         <AlertDescription className='text-xs'>
           {t(
-            'Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.',
+            'Prices are in {{currency}}. In raw expressions, enter prices in USD.',
             { currency: (props.currency ?? USD_PRICING_CURRENCY).label }
           )}
         </AlertDescription>
       </Alert>
 
-      <div className='bg-muted rounded-tile space-y-3 p-3'>
+      <div className='bg-muted/30 space-y-3 rounded-md p-3'>
         {editorMode === 'visual' ? (
           <>
             {enumFields.length > 0 ? (
@@ -501,7 +502,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
             ) : (
               <>
                 {allRowsFree ? (
-                  <Alert className='bg-tone-orange text-warning'>
+                  <Alert className='bg-warning/10 text-warning'>
                     <AlertTriangle aria-hidden='true' />
                     <AlertDescription className='text-xs text-current'>
                       {t(
@@ -550,7 +551,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                     },
                                   })
                                 }}
-                                className='font-mono'
+                                className='tabular-nums'
                               />
                               <span className='text-muted-foreground shrink-0 text-xs'>
                                 {
@@ -596,7 +597,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
                                     : 0,
                               })
                             }}
-                            className='font-mono'
+                            className='tabular-nums'
                           />
                           <span className='text-muted-foreground shrink-0 text-xs'>
                             {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
@@ -621,7 +622,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
               onSampleReplace={setPreviewSample}
             />
 
-            <Field className='bg-secondary rounded-tile gap-2 p-3'>
+            <Field className='gap-2 pt-3'>
               <FieldLabel>{t('Request rule pricing')}</FieldLabel>
               <Textarea
                 value={props.requestRuleExpr}

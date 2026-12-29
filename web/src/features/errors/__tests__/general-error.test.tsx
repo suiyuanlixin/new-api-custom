@@ -26,11 +26,35 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { GeneralError } from '../general-error'
+import { MaintenanceError } from '../maintenance-error'
 
 const reload = vi.fn()
+
+test('provides a way out of a directly opened maintenance page', async () => {
+  const root = createRootRoute({ component: Outlet })
+  const home = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    component: () => <p>Home content</p>,
+  })
+  const maintenance = createRoute({
+    getParentRoute: () => root,
+    path: '/503',
+    component: MaintenanceError,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([home, maintenance]),
+    history: createMemoryHistory({ initialEntries: ['/503'] }),
+  })
+  await router.load()
+  render(<RouterProvider router={router} />)
+  await userEvent.click(screen.getByRole('link', { name: 'Back to Home' }))
+  expect(await screen.findByText('Home content')).toBeVisible()
+})
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -131,8 +155,11 @@ test.each([undefined, 429, 500])(
     await act(() => router.navigate({ to: '/wallet' }))
     if (status) {
       expect(
-        await screen.findByRole('heading', { name: String(status) })
+        await screen.findByText(String(status), { exact: true })
       ).toBeVisible()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        status === 429 ? 'Too many requests' : 'Oops! Something went wrong'
+      )
     } else {
       expect(screen.queryByText('500')).not.toBeInTheDocument()
     }

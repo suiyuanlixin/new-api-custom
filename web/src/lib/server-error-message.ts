@@ -20,6 +20,8 @@ import { isCancelledError } from '@tanstack/react-query'
 import { isCancel } from 'axios'
 import i18next from 'i18next'
 
+import { normalizeQuotaParams } from './currency'
+
 export const safeServerErrorMessage = Symbol('safeServerErrorMessage')
 
 const serverErrorMessageKeys = {
@@ -164,7 +166,9 @@ export function getServerMessage(value: unknown): string | undefined {
   if (typeof value.message_key === 'string' && value.message_key) {
     return i18next.t(
       value.message_key,
-      isRecord(value.message_params) ? value.message_params : undefined
+      isRecord(value.message_params)
+        ? normalizeQuotaParams(value.message_params, value.message_key)
+        : undefined
     )
   }
   return messageText(value.message)

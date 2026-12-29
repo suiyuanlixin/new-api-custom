@@ -44,8 +44,11 @@ import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import { ModelRecommendationBadges } from './model-recommendation-badges'
 
 export interface ModelCardProps {
+  usageRank?: number
+  pinned?: boolean
   model: PricingModel
   onClick?: (modelName: string) => void
   compact?: boolean
@@ -352,6 +355,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             !props.compact && 'bg-muted rounded-tile p-3'
           )}
         >
+          <ModelRecommendationBadges
+            usageRank={props.usageRank}
+            pinned={props.pinned}
+          />
           <ModelBillingModeBadge model={props.model} appearance='caption' />
           {dynamicSummary?.providerCount && (
             <span className='text-muted-foreground text-xs break-words'>

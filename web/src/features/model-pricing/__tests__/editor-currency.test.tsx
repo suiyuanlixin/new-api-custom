@@ -27,7 +27,9 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
 import { createRef } from 'react'
+import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { evaluateBillingExpression } from '@/features/pricing/lib/billing-expression/runtime'
@@ -39,6 +41,7 @@ import {
   type ModelPricingEditorPanelHandle,
   type ModelRatioData,
 } from '@/features/system-settings/models/model-pricing-sheet'
+import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import {
@@ -47,6 +50,7 @@ import {
 } from '@/stores/system-config-store'
 
 import { previewModelPricing } from '../api'
+import { PricingCurrencySelector } from '../pricing-currency-selector'
 
 const clients: QueryClient[] = []
 
@@ -188,10 +192,10 @@ it('previews legacy conversion in the selected currency and applies only after c
   expect(within(after).queryByText('Image input price')).not.toBeInTheDocument()
   expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument()
   expect(
-    within(before).queryByText('Cache write price')
+    within(before).queryByText('Standard cache write price')
   ).not.toBeInTheDocument()
   expect(
-    within(after).queryByText('Cache create price')
+    within(after).queryByText('Standard cache write price')
   ).not.toBeInTheDocument()
   expect(
     within(dialog).queryByText('Cache create (1h) price')
@@ -300,12 +304,9 @@ it.each([
     })
     for (const side of ['Before conversion', 'After conversion']) {
       const panel = within(dialog).getByRole('region', { name: side })
-      let label =
-        side === 'Before conversion'
-          ? 'Cache write price'
-          : 'Cache create price'
-      if (fixture.mode === 'claude_ttl') label = 'Cache Creation (5m)'
-      if (fixture.mode === 'openai_ttl') label = 'Cache Creation (30m)'
+      let label = 'Standard cache write price'
+      if (fixture.mode === 'claude_ttl') label = 'Cache create (5m) price'
+      if (fixture.mode === 'openai_ttl') label = 'Cache create (30m) price'
       expect(
         within(panel).getByText(label).nextElementSibling
       ).toHaveTextContent(`$${fixture.ratio * 2} / 1M token`)
@@ -643,7 +644,9 @@ it('opens currency help by keyboard and restores focus after Escape', async () =
     name: 'About pricing currency',
   })
   expect(
-    within(dialog).getByText(/The system always bills in USD/)
+    within(dialog).getByText(
+      /Switching currencies does not change the actual price/
+    )
   ).toBeVisible()
   expect(
     within(dialog).getByText('Current exchange rate: 1 USD = 7 CNY')
@@ -1050,4 +1053,22 @@ it('preserves time billing on direct save and blocks incomplete local conditions
     billingExpr: expression.replace('>= 9', '>= 10'),
     requestRuleExpr,
   })
+})
+
+it('labels the default pricing currency in Chinese without changing the saved preference', async () => {
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'zh',
+    resources: { zh },
+    interpolation: { escapeValue: false },
+  })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <PricingCurrencySelector siteCurrency={null} />
+    </I18nextProvider>
+  )
+  expect(screen.getByRole('combobox', { name: '定价货币' })).toHaveTextContent(
+    '美元（USD）'
+  )
+  expect(usePricingPreferencesStore.getState().currency).toBe('USD')
 })

@@ -24,7 +24,14 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  within,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -59,7 +66,6 @@ function toolbarProps(): PricingToolbarProps {
     totalCount: 2,
     sortBy: 'name',
     tokenUnit: 'M',
-    showRechargePrice: false,
     viewMode: 'card',
     quotaTypeFilter: 'all',
     endpointTypeFilter: 'all',
@@ -68,7 +74,6 @@ function toolbarProps(): PricingToolbarProps {
     tagFilter: 'all',
     onSortChange: vi.fn(),
     onTokenUnitChange: vi.fn(),
-    onRechargePriceChange: vi.fn(),
     onViewModeChange: vi.fn(),
     onQuotaTypeChange: vi.fn(),
     onEndpointTypeChange: vi.fn(),
@@ -141,6 +146,14 @@ describe('pricing controls', () => {
             completion_ratio: 1,
             enable_groups: ['default'],
           },
+          {
+            id: 2,
+            model_name: 'unrelated-model',
+            quota_type: 0,
+            model_ratio: 1,
+            completion_ratio: 1,
+            enable_groups: ['default'],
+          },
         ],
         vendors: [],
         group_ratio: { default: 1 },
@@ -176,9 +189,12 @@ describe('pricing controls', () => {
         </QueryClientProvider>
       )
       const user = userEvent.setup()
+      expect(await screen.findByText('unrelated-model')).toBeVisible()
       await user.type(await screen.findByRole('textbox'), 'provider/')
+      await waitFor(() =>
+        expect(screen.queryByText('unrelated-model')).toBeNull()
+      )
       await user.click(screen.getByRole('button', { name: '/1K' }))
-      await user.click(screen.getByRole('button', { name: 'Recharge' }))
       if (view === 'card') {
         await user.click(screen.getByRole('button', { name: 'Details' }))
       } else {
@@ -200,7 +216,6 @@ describe('pricing controls', () => {
         view,
         group: 'default',
         tokenUnit: 'K',
-        rechargePrice: true,
       })
       expect(within(main).getAllByRole('tab')).toHaveLength(2)
       expect(
@@ -222,10 +237,6 @@ describe('pricing controls', () => {
       ).toBeVisible()
       expect(screen.getByRole('textbox')).toHaveValue('provider/')
       expect(screen.getByRole('button', { name: '/1K' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
         'aria-pressed',
         'true'
       )
@@ -623,23 +634,6 @@ describe('pricing controls', () => {
     expect(props.onTokenUnitChange).toHaveBeenCalledTimes(1)
   })
 
-  it('changes the recharge display mode with an accessible selected state', async () => {
-    const props = toolbarProps()
-    const user = userEvent.setup()
-    const { rerender } = render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Recharge' }))
-    expect(props.onRechargePriceChange).toHaveBeenCalledWith(true)
-    rerender(<PricingToolbar {...props} showRechargePrice />)
-    expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-  })
-
   it('switches to table view with the keyboard and exposes the selected view', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
@@ -657,8 +651,8 @@ describe('pricing controls', () => {
   })
 
   it('keeps the selected sort label within the toolbar beside the view switch on a phone', () => {
-    render(<PricingToolbar {...toolbarProps()} sortBy='input-price-low' />)
-    const label = screen.getByText('Input Price: Low to High')
+    render(<PricingToolbar {...toolbarProps()} sortBy='recommended' />)
+    const label = screen.getByText('Pinned recommendations')
     expect(label).toHaveClass('truncate')
     expect(label.closest('button')).toHaveClass(
       'min-w-0',
@@ -673,15 +667,15 @@ describe('pricing controls', () => {
     )
   })
 
-  it('selects price sorting from the shared dropdown', async () => {
+  it('selects recommendation sorting from the shared dropdown', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
     render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Name' }))
+    await user.click(screen.getByRole('button', { name: 'Sort: Sort by name' }))
     await user.click(
-      screen.getByRole('menuitem', { name: 'Input Price: Low to High' })
+      screen.getByRole('menuitemradio', { name: 'Pinned recommendations' })
     )
-    expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
+    expect(props.onSortChange).toHaveBeenCalledWith('recommended')
   })
 
   it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {

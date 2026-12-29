@@ -72,6 +72,7 @@ type ChannelMeta struct {
 	ChannelSetting       dto.ChannelSettings
 	ChannelOtherSettings dto.ChannelOtherSettings
 	UpstreamModelName    string
+	overrideModelForLog  string // actual model in the overridden body; never used for routing or billing
 	IsModelMapped        bool
 	SupportStreamOptions bool // 是否支持流式选项
 }
@@ -82,6 +83,8 @@ type TokenCountMeta struct {
 }
 
 type RelayInfo struct {
+	TeamID            int
+	TeamKeyID         int
 	TokenId           int
 	TokenKey          string
 	TokenGroup        string
@@ -337,7 +340,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
 		!channelMeta.ChannelSetting.PassThroughBodyEnabled &&
 		c.Request != nil && c.Request.URL != nil {
-		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(c.Request.URL.Path, info.OriginModelName)
+		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(common.NormalizeRelayPath(c.Request.URL.Path), info.OriginModelName)
 		if matched && route.PassThroughBodyEnabled {
 			channelMeta.ChannelSetting.PassThroughBodyEnabled = true
 		}
@@ -638,7 +641,8 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		Request:         request,
 		ReasoningEffort: reasoningEffort,
 
-		RequestId:  reqId,
+		RequestId: reqId,
+		TeamID:    c.GetInt("team_id"), TeamKeyID: c.GetInt("team_key_id"),
 		UserId:     common.GetContextKeyInt(c, constant.ContextKeyUserId),
 		UsingGroup: common.GetContextKeyString(c, constant.ContextKeyUsingGroup),
 		UserGroup:  common.GetContextKeyString(c, constant.ContextKeyUserGroup),
@@ -1015,6 +1019,10 @@ func (info *RelayInfo) ConvOptions() *convmeta.Options {
 		info.convOptions = options
 	}
 	return options
+}
+
+func (info *RelayInfo) IsFirstResponsePending() bool {
+	return info != nil && info.isFirstResponse
 }
 
 func (info *RelayInfo) SetFirstResponseTime() {

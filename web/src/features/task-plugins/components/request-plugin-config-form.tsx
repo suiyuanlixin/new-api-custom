@@ -72,7 +72,7 @@ export function RequestPluginConfigForm(props: RequestPluginConfigFormProps) {
   }
 
   return (
-    <div className='flex min-w-0 flex-col gap-3'>
+    <div className='space-y-2'>
       {entries.map(([name, field]) => {
         // A hidden field keeps its value for when it shows again.
         if (!requestPluginFieldVisible(field, properties, props.draft)) {
@@ -84,7 +84,7 @@ export function RequestPluginConfigForm(props: RequestPluginConfigFormProps) {
           return (
             <RequestPluginConfigModelValues
               key={name}
-              className='bg-muted rounded-tile min-w-0 p-3 sm:p-4'
+              className='bg-muted rounded-tile p-3 md:p-4'
               id={id}
               name={name}
               field={field}
@@ -100,7 +100,7 @@ export function RequestPluginConfigForm(props: RequestPluginConfigFormProps) {
           return (
             <RequestPluginConfigRows
               key={name}
-              className='bg-muted rounded-tile min-w-0 p-3 sm:p-4'
+              className='bg-muted rounded-tile p-3 md:p-4'
               id={id}
               name={name}
               field={field}
@@ -112,7 +112,7 @@ export function RequestPluginConfigForm(props: RequestPluginConfigFormProps) {
           )
         }
         return (
-          <div key={name} className='bg-muted rounded-tile min-w-0 p-3 sm:p-4'>
+          <div key={name} className='bg-muted rounded-tile p-3 md:p-4'>
             <RequestPluginConfigField
               id={id}
               name={name}

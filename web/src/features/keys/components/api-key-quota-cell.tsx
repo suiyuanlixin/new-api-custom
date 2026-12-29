@@ -37,7 +37,7 @@ type ApiKeyQuotaCellProps = {
 export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
-  const { meta: currency } = getCurrencyDisplay()
+  const { meta: currency } = getCurrencyDisplay(t)
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const used = props.apiKey.used_quota
   const remaining = props.apiKey.remain_quota
@@ -61,7 +61,7 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     (props.apiKey.expired_time !== -1 &&
       props.apiKey.expired_time * 1000 <= props.now)
   let progressColor = 'text-success'
-  if (isInactive) progressColor = 'text-muted-foreground'
+  if (isInactive) progressColor = 'text-muted-foreground/60'
   else if (percentage <= 10) progressColor = 'text-destructive'
   else if (percentage <= 30) progressColor = 'text-warning'
   const usageDescription = `${t('Used amount')} ${formattedUsed}`

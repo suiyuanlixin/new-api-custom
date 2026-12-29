@@ -1198,7 +1198,12 @@ function TestStatusCell({ result }: { result?: TestResult }) {
 
   if (!result || result.status === 'idle') {
     return (
-      <StatusBadge label={t('Not tested')} variant='neutral' copyable={false} />
+      <StatusBadge
+        showDot
+        label={t('Not tested')}
+        variant='neutral'
+        copyable={false}
+      />
     )
   }
 

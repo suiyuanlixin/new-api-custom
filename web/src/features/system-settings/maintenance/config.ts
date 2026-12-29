@@ -25,6 +25,7 @@ export type HeaderNavModulesConfig = {
   home: boolean
   console: boolean
   pricing: HeaderNavAccessConfig
+  channelStatus: HeaderNavAccessConfig
   rankings: HeaderNavAccessConfig
   docs: boolean
   about: boolean
@@ -45,6 +46,7 @@ export const HEADER_NAV_DEFAULT: HeaderNavModulesConfig = {
     enabled: true,
     requireAuth: false,
   },
+  channelStatus: { enabled: true, requireAuth: false },
   rankings: {
     enabled: true,
     requireAuth: false,
@@ -62,7 +64,6 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   console: {
     enabled: true,
     detail: true,
-    channel_status: true,
     token: true,
     log: true,
     audit: true,
@@ -71,6 +72,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   },
   personal: {
     enabled: true,
+    tickets: true,
     topup: true,
     personal: true,
     security: true,
@@ -79,6 +81,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     enabled: true,
     channel: true,
     models: true,
+    tickets: true,
     redemption: true,
     user: true,
     setting: true,
@@ -100,6 +103,7 @@ const toBoolean = (value: unknown, fallback: boolean): boolean => {
 const cloneHeaderNavDefault = (): HeaderNavModulesConfig => ({
   ...HEADER_NAV_DEFAULT,
   pricing: { ...HEADER_NAV_DEFAULT.pricing },
+  channelStatus: { ...HEADER_NAV_DEFAULT.channelStatus },
   rankings: { ...HEADER_NAV_DEFAULT.rankings },
 })
 
@@ -148,16 +152,13 @@ export function parseHeaderNavModules(
     const result: HeaderNavModulesConfig = {
       ...base,
       pricing: { ...base.pricing },
+      channelStatus: { ...base.channelStatus },
       rankings: { ...base.rankings },
     }
 
     Object.entries(parsed).forEach(([key, raw]) => {
-      if (key === 'pricing') {
-        result.pricing = parseAccessModule(raw, base.pricing)
-        return
-      }
-      if (key === 'rankings') {
-        result.rankings = parseAccessModule(raw, base.rankings)
+      if (key === 'pricing' || key === 'rankings' || key === 'channelStatus') {
+        result[key] = parseAccessModule(raw, base[key])
         return
       }
 
@@ -207,7 +208,12 @@ export function parseSidebarModulesAdmin(
 
       Object.entries(raw as Record<string, unknown>).forEach(
         ([moduleKey, moduleValue]) => {
-          if (moduleKey === 'enabled') return
+          if (
+            moduleKey === 'enabled' ||
+            (sectionKey === 'console' && moduleKey === 'channel_status')
+          ) {
+            return
+          }
           sectionConfig[moduleKey] = toBoolean(
             moduleValue,
             defaultSection[moduleKey] ?? true

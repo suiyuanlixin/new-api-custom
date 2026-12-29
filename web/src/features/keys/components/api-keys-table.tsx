@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
+import {
+  flexRender,
+  type ColumnFiltersState,
+  type Table as TanstackTable,
+} from '@tanstack/react-table'
 import { Database } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,9 +44,11 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getApiKeys, searchApiKeys } from '../api'
 import {
@@ -64,7 +70,8 @@ import { useApiKeys } from './api-keys-provider'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { DataTableRowActions } from './data-table-row-actions'
 
-const route = getRouteApi('/_authenticated/keys/')
+const personalRoute = getRouteApi('/_authenticated/keys/')
+const teamRoute = getRouteApi('/_authenticated/teams/$teamId/$section')
 const API_KEYS_COLUMN_VISIBILITY_STORAGE_KEY = 'api-keys:column-visibility'
 const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
   { length: 5 },
@@ -77,12 +84,9 @@ function isDisabledApiKeyRow(apiKey: ApiKey) {
 
 function ApiKeysMobileSkeleton() {
   return (
-    <div className='flex min-w-0 flex-col gap-2'>
+    <div className='min-w-0 space-y-3'>
       {API_KEYS_MOBILE_SKELETON_IDS.map((id) => (
-        <div
-          key={id}
-          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-2 p-3'
-        >
+        <div key={id} className='rounded-tile bg-muted space-y-2 px-3 py-3.5'>
           <div className='flex items-center justify-between'>
             <Skeleton className='h-4 w-32' />
             <Skeleton className='h-5 w-16 rounded-md' />
@@ -114,7 +118,7 @@ function ApiKeysMobileList({
 
   if (!rows.length) {
     return (
-      <div className='bg-muted rounded-row p-6'>
+      <div className='rounded-tile bg-muted px-3 py-8'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -133,7 +137,7 @@ function ApiKeysMobileList({
   }
 
   return (
-    <div className='flex min-w-0 flex-col gap-2'>
+    <div className='min-w-0 space-y-3'>
       {rows.map((row) => {
         const apiKey = row.original
         const statusConfig = API_KEY_STATUSES[apiKey.status]
@@ -147,9 +151,8 @@ function ApiKeysMobileList({
         return (
           <div
             key={row.id}
-            data-slot='api-key-row'
             className={cn(
-              'bg-muted rounded-row min-w-0 space-y-2 p-3 text-xs leading-4',
+              'rounded-tile bg-muted min-w-0 px-3 space-y-2 py-3.5 text-xs leading-4',
               isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
             )}
           >
@@ -218,6 +221,14 @@ function ApiKeysMobileList({
 
 export function ApiKeysTable() {
   const { t } = useTranslation()
+  const workspace = useTeamWorkspace()
+  const teamId = workspace?.team.id
+  const [privateSearch, setPrivateSearch] = useState<{
+    filters: ColumnFiltersState
+    key: string
+  }>({ filters: [], key: '' })
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const route = teamId ? teamRoute : personalRoute
   const { refreshTrigger } = useApiKeys()
   const [now, setNow] = useState(() => Date.now())
   const columns = useApiKeysColumns(now)
@@ -254,35 +265,58 @@ export function ApiKeysTable() {
     inputValue: tokenFilterInput,
     setInputValue: setTokenFilterInput,
   } = useDebouncedColumnFilter({
-    columnFilters,
+    columnFilters: teamId ? privateSearch.filters : columnFilters,
     columnId: '_tokenSearch',
-    onColumnFiltersChange,
+    onColumnFiltersChange: teamId
+      ? (updater) => {
+          const filters =
+            typeof updater === 'function'
+              ? updater(privateSearch.filters)
+              : updater
+          setPrivateSearch({ filters, key: crypto.randomUUID() })
+          if (pagination.pageIndex !== 0) {
+            onPaginationChange({ ...pagination, pageIndex: 0 })
+          }
+        }
+      : onColumnFiltersChange,
   })
   const shouldSearch = Boolean(globalFilter?.trim() || tokenFilter.trim())
 
   // Fetch data with React Query
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: [
       'keys',
+      uid,
+      teamId,
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
-      tokenFilter,
+      teamId ? privateSearch.key : tokenFilter,
+      workspace?.role,
       refreshTrigger,
     ],
+    gcTime: teamId ? 0 : undefined,
+    refetchInterval: teamId ? 30000 : false,
+    meta: { errorToast: false },
     queryFn: async () => {
       const result = shouldSearch
-        ? await searchApiKeys({
-            keyword: globalFilter,
-            token: tokenFilter,
-            p: pagination.pageIndex + 1,
-            size: pagination.pageSize,
-          })
-        : await getApiKeys({
-            p: pagination.pageIndex + 1,
-            size: pagination.pageSize,
-          })
+        ? await searchApiKeys(
+            {
+              keyword: globalFilter,
+              token: tokenFilter,
+              p: pagination.pageIndex + 1,
+              size: pagination.pageSize,
+            },
+            teamId
+          )
+        : await getApiKeys(
+            {
+              p: pagination.pageIndex + 1,
+              size: pagination.pageSize,
+            },
+            teamId
+          )
 
       if (!result.success) {
         throw createServerError(
@@ -300,10 +334,16 @@ export function ApiKeysTable() {
         total: result.data?.total || 0,
       }
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, prev) =>
+      prev &&
+      prev.queryKey[1] === uid &&
+      prev.queryKey[2] === teamId &&
+      prev.queryKey[7] === workspace?.role
+        ? previousData
+        : undefined,
   })
 
-  const apiKeys = data?.items || []
+  const apiKeys = (teamId && isError ? undefined : data?.items) || []
 
   const { table } = useDataTable({
     data: apiKeys,
@@ -345,6 +385,18 @@ export function ApiKeysTable() {
       columns={columns}
       isLoading={isLoading}
       isFetching={isFetching}
+      filtered={
+        shouldSearch || columnFilters.some((filter) => filter.id === 'status')
+      }
+      loadError={
+        isError
+          ? {
+              title: t(ERROR_MESSAGES.LOAD_FAILED),
+              onRetry: () => void refetch(),
+              showExistingData: !teamId && data !== undefined,
+            }
+          : undefined
+      }
       emptyTitle={t('No API Keys Found')}
       emptyDescription={t(
         'No API keys available. Create your first API key to get started.'

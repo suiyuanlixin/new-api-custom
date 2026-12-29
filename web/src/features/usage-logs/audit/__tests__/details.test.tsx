@@ -580,7 +580,7 @@ it('shows failed quota attempts without claiming a balance change', async () => 
 
 it('distinguishes unchanged zero quota from missing or legacy balance metadata', async () => {
   const i18n = createInstance()
-  await i18n.init({ lng: 'en' })
+  await i18n.init({ lng: 'en', interpolation: { escapeValue: false } })
   const unchanged = buildAuditDetails(
     {
       ...entry,

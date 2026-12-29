@@ -50,7 +50,11 @@ import {
   updateBillingPreference,
 } from '@/features/subscriptions/api'
 import { SubscriptionPurchaseDialog } from '@/features/subscriptions/components/dialogs/subscription-purchase-dialog'
-import { formatDuration, formatResetPeriod } from '@/features/subscriptions/lib'
+import {
+  formatPlanPrice,
+  formatDuration,
+  formatResetPeriod,
+} from '@/features/subscriptions/lib'
 import type {
   PlanRecord,
   UserSubscriptionRecord,
@@ -101,6 +105,7 @@ export function SubscriptionPlansCard({
 }: SubscriptionPlansCardProps) {
   const { t } = useTranslation()
 
+  const [now, setNow] = useState(() => Date.now() / 1000)
   const [plans, setPlans] = useState<PlanRecord[]>([])
   const [activeSubscriptions, setActiveSubscriptions] = useState<
     UserSubscriptionRecord[]
@@ -144,6 +149,7 @@ export function SubscriptionPlansCard({
         setBillingPreference(
           res.data.billing_preference || 'subscription_first'
         )
+        setNow(Date.now() / 1000)
         setActiveSubscriptions(res.data.subscriptions || [])
         setAllSubscriptions(res.data.all_subscriptions || [])
       }
@@ -221,10 +227,15 @@ export function SubscriptionPlansCard({
     return map
   }, [plans])
 
+  useEffect(() => {
+    if (!hasAny) return
+    const timer = window.setInterval(() => setNow(Date.now() / 1000), 60_000)
+    return () => window.clearInterval(timer)
+  }, [hasAny])
+
   const getRemainingDays = (sub: UserSubscriptionRecord) => {
     const endTime = sub?.subscription?.end_time || 0
     if (!endTime) return 0
-    const now = Date.now() / 1000
     return Math.max(0, Math.ceil((endTime - now) / 86400))
   }
 
@@ -242,18 +253,15 @@ export function SubscriptionPlansCard({
   if (loading) {
     return (
       <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='px-4 pt-4 sm:px-5 sm:pt-5'>
+        <CardHeader className='p-3 !pb-3 sm:p-5 sm:!pb-5'>
           <Skeleton className='h-6 w-32' />
         </CardHeader>
-        <CardContent className='@container/plans flex flex-col gap-4 p-2.5 md:p-3'>
-          <Skeleton className='rounded-tile h-20 w-full' />
+        <CardContent className='space-y-4 p-3 sm:p-5'>
+          <Skeleton className='h-20 w-full' />
           {plans.length > 0 && (
-            <div className='grid grid-cols-1 gap-3 @lg/plans:grid-cols-2'>
+            <div className='grid grid-cols-1 gap-3 2xl:grid-cols-2 2xl:gap-4'>
               {plans.map((record) => (
-                <Skeleton
-                  key={record.plan.id}
-                  className='rounded-tile h-48 w-full'
-                />
+                <Skeleton key={record.plan.id} className='h-48 w-full' />
               ))}
             </div>
           )}
@@ -270,11 +278,11 @@ export function SubscriptionPlansCard({
         icon={<Crown className='h-4 w-4' />}
         iconTone='warning'
         disableHoverEffect
-        contentClassName='@container/plans flex flex-col gap-4 p-2.5 sm:gap-5 sm:p-2.5 md:p-3'
+        contentClassName='space-y-4 sm:space-y-5'
       >
         {/* My subscriptions & billing preference */}
-        <div className='bg-muted rounded-tile p-2'>
-          <div className='flex flex-wrap items-center justify-between gap-2.5 px-1 pt-1 sm:gap-3 sm:px-2 sm:pt-2'>
+        <div className='rounded-tile bg-muted px-3 py-3 sm:py-4'>
+          <div className='flex flex-wrap items-center justify-between gap-2.5 sm:gap-3'>
             <div className='flex min-w-0 flex-wrap items-center gap-2'>
               <span className='text-sm font-medium'>
                 {t('My Subscriptions')}
@@ -298,7 +306,7 @@ export function SubscriptionPlansCard({
                 )}
                 {allSubscriptions.length > activeSubscriptions.length && (
                   <>
-                    <span className='text-muted-foreground'>·</span>
+                    <span className='text-muted-foreground/30'>·</span>
                     <span className='text-muted-foreground'>
                       {allSubscriptions.length - activeSubscriptions.length}{' '}
                       {t('expired')}
@@ -399,7 +407,7 @@ export function SubscriptionPlansCard({
           )}
 
           {hasAny && (
-            <div className='mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto'>
+            <div className='max-h-64 space-y-3 overflow-y-auto pr-1'>
               {allSubscriptions.map((sub) => {
                 const subscription = sub.subscription
                 const totalAmount = Number(subscription?.amount_total || 0)
@@ -409,7 +417,6 @@ export function SubscriptionPlansCard({
                 const planTitle = planTitleMap.get(subscription?.plan_id) || ''
                 const remainDays = getRemainingDays(sub)
                 const usagePercent = getUsagePercent(sub)
-                const now = Date.now() / 1000
                 const isExpired = (subscription?.end_time || 0) < now
                 const isCancelled = subscription?.status === 'cancelled'
                 const isActive = subscription?.status === 'active' && !isExpired
@@ -449,11 +456,11 @@ export function SubscriptionPlansCard({
                 return (
                   <div
                     key={subscription?.id}
-                    className='bg-secondary rounded-inset shrink-0 p-3 text-xs'
+                    className='rounded-tile bg-muted px-3 py-3 text-xs'
                   >
-                    <div className='flex flex-wrap items-center justify-between gap-2'>
-                      <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                        <span className='font-medium wrap-anywhere'>
+                    <div className='flex items-center justify-between'>
+                      <div className='flex items-center gap-2'>
+                        <span className='font-medium'>
                           {planTitle
                             ? `${planTitle} · ${t('Subscription')} #${subscription?.id}`
                             : `${t('Subscription')} #${subscription?.id}`}
@@ -522,12 +529,11 @@ export function SubscriptionPlansCard({
 
         {/* Available plans grid */}
         {plans.length > 0 ? (
-          <div className='grid grid-cols-1 gap-3 @lg/plans:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-3 2xl:grid-cols-2 2xl:gap-4'>
             {plans.map((p, index) => {
               const plan = p?.plan
               if (!plan) return null
               const totalAmount = Number(plan.total_amount || 0)
-              const price = Number(plan.price_amount || 0).toFixed(2)
               const isPopular = index === 0 && plans.length > 1
               const limit = Number(plan.max_purchase_per_user || 0)
               const count = planPurchaseCountMap.get(plan.id) || 0
@@ -551,62 +557,54 @@ export function SubscriptionPlansCard({
                 <Card
                   key={plan.id}
                   data-card-hover='false'
-                  className={cn(
-                    'rounded-tile min-w-0 py-0 shadow-none',
-                    isPopular ? 'bg-tone-violet' : 'bg-muted'
-                  )}
+                  className={cn(isPopular && 'bg-tone-blue')}
                 >
-                  <CardContent className='flex h-full flex-col p-2'>
-                    <div className='flex flex-1 flex-col p-1.5 pb-0 sm:p-2 sm:pb-0'>
-                      <div className='mb-2 flex items-start justify-between gap-3'>
-                        <div className='min-w-0'>
-                          <h4 className='truncate font-semibold'>
-                            {plan.title || t('Subscription Plans')}
-                          </h4>
-                          {plan.subtitle && (
-                            <p className='text-muted-foreground truncate text-xs'>
-                              {plan.subtitle}
-                            </p>
-                          )}
-                        </div>
-                        {isPopular && (
-                          <StatusBadge
-                            variant='info'
-                            copyable={false}
-                            className='shrink-0'
-                          >
-                            <Sparkles className='h-3 w-3' />
-                            {t('Recommended')}
-                          </StatusBadge>
+                  <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
+                    <div className='mb-2 flex items-start justify-between gap-3'>
+                      <div className='min-w-0'>
+                        <h4 className='truncate font-semibold'>
+                          {plan.title || t('Subscription Plans')}
+                        </h4>
+                        {plan.subtitle && (
+                          <p className='text-muted-foreground truncate text-xs'>
+                            {plan.subtitle}
+                          </p>
                         )}
                       </div>
-
-                      <div className='py-2'>
-                        <span className='text-primary text-2xl font-bold'>
-                          ${price}
-                        </span>
-                      </div>
-
-                      <div className='flex-1 space-y-1.5 pb-3'>
-                        {benefits.map((label) => (
-                          <div
-                            key={label}
-                            className='text-muted-foreground flex items-center gap-2 text-xs'
-                          >
-                            <Check className='text-primary h-3 w-3 shrink-0' />
-                            <span>{label}</span>
-                          </div>
-                        ))}
-                      </div>
+                      {isPopular && (
+                        <StatusBadge
+                          variant='info'
+                          copyable={false}
+                          className='shrink-0'
+                        >
+                          <Sparkles className='h-3 w-3' />
+                          {t('Recommended')}
+                        </StatusBadge>
+                      )}
                     </div>
+
+                    <div className='py-2'>
+                      <span className='text-primary text-2xl font-bold'>
+                        {formatPlanPrice(plan, t)}
+                      </span>
+                    </div>
+
+                    <div className='flex-1 space-y-1.5 pb-3'>
+                      {benefits.map((label) => (
+                        <div
+                          key={label}
+                          className='text-muted-foreground flex items-center gap-2 text-xs'
+                        >
+                          <Check className='text-primary h-3 w-3 shrink-0' />
+                          <span>{label}</span>
+                        </div>
+                      ))}
+                    </div>
+
                     {reached ? (
                       <Tooltip>
                         <TooltipTrigger render={<div />}>
-                          <Button
-                            variant='outline'
-                            className='rounded-inset w-full'
-                            disabled
-                          >
+                          <Button variant='outline' className='w-full' disabled>
                             {t('Limit Reached')}
                           </Button>
                         </TooltipTrigger>
@@ -617,7 +615,7 @@ export function SubscriptionPlansCard({
                     ) : (
                       <Button
                         variant='outline'
-                        className='rounded-inset w-full'
+                        className='w-full'
                         onClick={() => {
                           setSelectedPlan(p)
                           setPurchaseOpen(true)

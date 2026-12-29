@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,6 +28,8 @@ import type {
   SidebarBadges,
 } from '@/components/layout/types'
 import { useModelPricingIssueBadge } from '@/features/system-settings/models/pricing-issues'
+import { useTeamData, type TeamOverview } from '@/features/teams/api'
+import { teamIdFromPath, teamPages } from '@/features/teams/workspace'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -35,6 +38,75 @@ import { useSidebarData } from './use-sidebar-data'
 
 /** Sentinel key used for the root navigation in animation `key=` props */
 const ROOT_VIEW_KEY = '__root'
+
+// Reorganize already-visible entries without changing the persisted sidebar
+// modules, role checks, or personal-to-team route mapping.
+function groupWorkspaceNavigation(
+  groups: NavGroup[],
+  t: TFunction
+): NavGroup[] {
+  const byId = new Map(groups.map((group) => [group.id, group]))
+  const general = byId.get('general')?.items ?? []
+  const workbench: NavGroup = {
+    id: 'workbench',
+    title: t('Workbench'),
+    items: [],
+  }
+  const logs: NavGroup = { id: 'logs', title: t('Logs'), items: [] }
+  for (const item of general) {
+    const url = item.url
+    const isLog =
+      typeof url === 'string' &&
+      (url.startsWith('/usage-logs/') ||
+        /^\/teams\/\d+\/(logs|audit|tasks)$/.test(url))
+    if (isLog) logs.items.push(item)
+    else workbench.items.push(item)
+  }
+
+  const chat = byId.get('chat')
+  const account = byId.get('personal')
+  const gateway: NavGroup = {
+    id: 'gateway',
+    title: t('Gateway Management'),
+    items: [],
+  }
+  const operations: NavGroup = {
+    id: 'user-operations',
+    title: t('Users & Operations'),
+    items: [],
+  }
+  const system: NavGroup = {
+    id: 'system-management',
+    title: t('System Management'),
+    items: [],
+  }
+  for (const item of byId.get('admin')?.items ?? []) {
+    switch (item.url) {
+      case '/channels':
+      case '/models/metadata':
+      case '/task-plugins':
+      case '/request-processing':
+        gateway.items.push(item)
+        break
+      case '/system-info':
+      case '/system-settings/site':
+        system.items.push(item)
+        break
+      default:
+        operations.items.push(item)
+    }
+  }
+
+  return [
+    workbench,
+    logs,
+    ...(chat ? [{ ...chat, title: t('AI Tools') }] : []),
+    ...(account ? [account] : []),
+    gateway,
+    operations,
+    system,
+  ].filter((group) => group.items.length > 0)
+}
 
 /**
  * Resolve the active sidebar view for the current location.
@@ -53,7 +125,8 @@ export function useSidebarView(): ResolvedSidebarView {
   const { t } = useTranslation()
   const pathname = useLocation({ select: (l) => l.pathname })
   const userRole = useAuthStore((s) => s.auth.user?.role)
-  const modelPricingBadge = useModelPricingIssueBadge()
+  const teamId = teamIdFromPath(pathname)
+  const modelPricingBadge = useModelPricingIssueBadge(!teamId)
   const badges: SidebarBadges = { modelPricing: modelPricingBadge }
   const rootSidebarData = useSidebarData(badges)
   const configFilteredRoot = useSidebarConfig(rootSidebarData.navGroups)
@@ -71,6 +144,68 @@ export function useSidebarView(): ResolvedSidebarView {
       })
   }, [configFilteredRoot, userRole])
 
+  const { data: info, isError } = useTeamData<TeamOverview>(
+    `/${teamId}/view/overview`,
+    !!teamId
+  )
+  if (teamId) {
+    const groups = configFilteredRoot
+      .map((group) => ({
+        ...group,
+        items: group.items.flatMap((item) => {
+          const section = Object.keys(teamPages).find(
+            (key) => teamPages[key] === item.url
+          )
+          if (
+            !section ||
+            (section === 'members' && (isError || !info?.can_manage_members))
+          ) {
+            return []
+          }
+          const titles: Record<string, string> = {
+            members: t('Team members'),
+            settings: t('Team settings'),
+            tickets: t('Team tickets'),
+          }
+          const root = `/teams/${teamId}/`
+          return [
+            {
+              ...item,
+              url: root + section,
+              items: undefined,
+              type: undefined,
+              activeUrls:
+                section === 'analytics'
+                  ? [`${root}flow`, `${root}users`]
+                  : undefined,
+              title: titles[section] ?? item.title,
+            },
+          ]
+        }),
+      }))
+      .filter((group) => group.items.length)
+    const team: NavGroup = {
+      id: 'personal',
+      title: t('Team'),
+      items: [
+        ...(groups.find((group) => group.id === 'personal')?.items ?? []),
+        ...(groups.find((group) => group.id === 'admin')?.items ?? []),
+      ],
+    }
+    return {
+      key: `team-${teamId}`,
+      view: null,
+      navGroups: groupWorkspaceNavigation(
+        [
+          ...groups.filter(
+            (group) => group.id !== 'personal' && group.id !== 'admin'
+          ),
+          team,
+        ],
+        t
+      ),
+    }
+  }
   const view = resolveSidebarView(pathname)
 
   if (view) {
@@ -84,6 +219,6 @@ export function useSidebarView(): ResolvedSidebarView {
   return {
     key: ROOT_VIEW_KEY,
     view: null,
-    navGroups: rootNavGroups,
+    navGroups: groupWorkspaceNavigation(rootNavGroups, t),
   }
 }

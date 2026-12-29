@@ -81,7 +81,7 @@ export async function requestPaymentAmount(
   return Number.parseFloat(response.data)
 }
 
-export function usePayment() {
+export function usePayment(teamId?: number) {
   const [amount, setAmount] = useState<number>(0)
   const [calculating, setCalculating] = useState(false)
   const [processing, setProcessing] = useState(false)
@@ -93,7 +93,15 @@ export function usePayment() {
         setCalculating(true)
         const calculatedAmount = await requestPaymentAmount(
           topupAmount,
-          paymentType
+          paymentType,
+          teamId === undefined
+            ? defaultPaymentAmountCalculators
+            : {
+                regular: (r) => calculateAmount(r, teamId),
+                stripe: (r) => calculateStripeAmount(r, teamId),
+                waffo: (r) => calculateWaffoAmount(r, teamId),
+                waffoPancake: (r) => calculateWaffoPancakeAmount(r, teamId),
+              }
         )
         setAmount(calculatedAmount)
         return calculatedAmount
@@ -104,7 +112,7 @@ export function usePayment() {
         setCalculating(false)
       }
     },
-    []
+    [teamId]
   )
 
   // Process payment
@@ -117,14 +125,20 @@ export function usePayment() {
         const amount = Math.floor(topupAmount)
 
         const response = isStripe
-          ? await requestStripePayment({
-              amount,
-              payment_method: 'stripe',
-            })
-          : await requestPayment({
-              amount,
-              payment_method: paymentType,
-            })
+          ? await requestStripePayment(
+              {
+                amount,
+                payment_method: 'stripe',
+              },
+              teamId
+            )
+          : await requestPayment(
+              {
+                amount,
+                payment_method: paymentType,
+              },
+              teamId
+            )
 
         if (!isApiSuccess(response)) {
           handleServerError(response, i18next.t('Payment request failed'))
@@ -156,7 +170,7 @@ export function usePayment() {
         setProcessing(false)
       }
     },
-    []
+    [teamId]
   )
 
   return {

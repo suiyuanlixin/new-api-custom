@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { batchDeleteApiKeys } from '../api'
@@ -40,6 +41,7 @@ export function ApiKeysMultiDeleteDialog<TData>({
   onOpenChange,
   table,
 }: ApiKeysMultiDeleteDialogProps<TData>) {
+  const teamId = useTeamWorkspace()?.team.id
   const { t } = useTranslation()
   const { triggerRefresh } = useApiKeys()
   const [isDeleting, setIsDeleting] = useState(false)
@@ -49,7 +51,7 @@ export function ApiKeysMultiDeleteDialog<TData>({
     setIsDeleting(true)
     try {
       const ids = selectedRows.map((row) => (row.original as ApiKey).id)
-      const result = await batchDeleteApiKeys(ids)
+      const result = await batchDeleteApiKeys(ids, teamId)
 
       if (result.success) {
         const count = result.data || ids.length

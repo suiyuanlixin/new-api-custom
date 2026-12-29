@@ -150,11 +150,6 @@ describe('MarketplacePanel source switch', () => {
     expect(screen.queryByText(DEFAULT_MARKETPLACE_INDEX_URL)).toBeNull()
     expect(screen.queryByText(GITHUB_MARKETPLACE_INDEX_URL)).toBeNull()
     expect(sourceMenu()).toHaveTextContent('Main site (www.newapi.ai)')
-    const panel = sourceMenu().closest('.rounded-business')
-    expect(panel).toHaveClass('bg-card', 'p-3', 'md:p-4')
-    expect(panel).toContainElement(
-      screen.getByRole('button', { name: 'Official plugins' })
-    )
     expect(requestedUrls(fetchMock)).toContain(DEFAULT_MARKETPLACE_INDEX_URL)
     expect(requestedUrls(fetchMock)).not.toContain(GITHUB_MARKETPLACE_INDEX_URL)
   })

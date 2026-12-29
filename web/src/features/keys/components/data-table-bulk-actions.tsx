@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Table } from '@tanstack/react-table'
+import type { Table } from '@tanstack/react-table'
 import { Copy, Trash2, Loader2 } from 'lucide-react'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 
-import { type ApiKey } from '../types'
+import type { ApiKey } from '../types'
 import { ApiKeysMultiDeleteDialog } from './api-keys-multi-delete-dialog'
 import { useApiKeys } from './api-keys-provider'
 
@@ -47,6 +47,9 @@ export function DataTableBulkActions<TData>({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
   const selectedRows = table.getFilteredSelectedRowModel().rows
+  const canDelete = selectedRows.every(
+    (row) => (row.original as ApiKey).can_manage !== false
+  )
 
   const handleBatchCopy = useCallback(async () => {
     if (selectedRows.length === 0) return
@@ -91,7 +94,12 @@ export function DataTableBulkActions<TData>({
                 size='icon'
                 className='size-8'
                 onClick={handleBatchCopy}
-                disabled={isCopying}
+                disabled={
+                  isCopying ||
+                  selectedRows.some(
+                    (r) => (r.original as ApiKey).can_read === false
+                  )
+                }
                 aria-label={t('Copy selected keys')}
               />
             }
@@ -107,25 +115,27 @@ export function DataTableBulkActions<TData>({
           </TooltipContent>
         </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant='destructive'
-                size='icon'
-                onClick={() => setShowDeleteConfirm(true)}
-                className='size-8'
-                aria-label={t('Delete selected API keys')}
-              />
-            }
-          >
-            <Trash2 />
-            <span className='sr-only'>{t('Delete selected API keys')}</span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>{t('Delete selected API keys')}</p>
-          </TooltipContent>
-        </Tooltip>
+        {canDelete && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='destructive'
+                  size='icon'
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className='size-8'
+                  aria-label={t('Delete selected API keys')}
+                />
+              }
+            >
+              <Trash2 />
+              <span className='sr-only'>{t('Delete selected API keys')}</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>{t('Delete selected API keys')}</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
       </BulkActionsToolbar>
 
       <ApiKeysMultiDeleteDialog

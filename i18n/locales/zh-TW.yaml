@@ -24,6 +24,7 @@ distributor.model_name_required: "未指定模型名稱，模型名稱不能為�
 distributor.invalid_playground_request: "無效的playground請求，{{.Error}}"
 distributor.group_access_denied: "無權存取該分組"
 distributor.get_channel_failed: "獲取分組 {{.Group}} 下模型 {{.Model}} 的可用管道失敗（distributor）：{{.Error}}"
+distributor.model_not_found: "目前請求可用的分組中未設定模型 {{.Model}}"
 distributor.no_available_channel: "分組 {{.Group}} 下模型 {{.Model}} 無可用管道（distributor）"
 distributor.no_available_channel_task_plugin: "分組 {{.Group}} 下模型 {{.Model}} 無可用管道：該模型由任務插件認領，但目前沒有啟用的管道可服務此模型（distributor）"
 distributor.invalid_request_parse_model: "無法解析模型"
@@ -44,6 +45,7 @@ relay.access_token_unsupported: "暫不支援使用 access token"
 relay.request_rejected: "請求被策略拒絕"
 relay.request_plugin_failed: "請求處理插件執行失敗"
 relay.response_rejected: "回覆被策略中止"
+relay.upstream_no_output: "上游沒有回傳任何內容就結束了回應"
 
 # Emails and the name of the token created at registration
 user.default_token_name: "{{.Username}}的初始令牌"
@@ -98,3 +100,9 @@ channel.upstream_update_failed_channels: "失敗管道 ID（顯示 {{.Shown}}/{{
 channel.upstream_update_more_omitted: "（其餘 {{.Count}} 個已省略）"
 
 channel.notify_scheduled_subject: "渠道「{{.Name}}」(#{{.Id}}) 外掛通知"
+
+team.unsupported_transport: "此介面不支援團隊金鑰，未扣除個人餘額。"
+team.invalid_price: "無法計算團隊這次請求的最高費用。"
+team.insufficient_member_allowance: "你的團隊可用額度為 {{.Available}}，本次請求需要預留 {{.Maximum}}。請求未送出。"
+team.insufficient_budget: "團隊餘額或預算不足以涵蓋這次請求的最高費用（{{.Maximum}}），請求未送出。"
+team.reserve_failed: "團隊金鑰或預留額度已不可用。"

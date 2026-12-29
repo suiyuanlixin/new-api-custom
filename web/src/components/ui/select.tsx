@@ -76,7 +76,8 @@ function SelectTrigger({
       data-slot='select-trigger'
       data-size={size}
       className={cn(
-        "focus-visible:ring-ring aria-invalid:ring-destructive/60 data-placeholder:text-muted-foreground dark:aria-invalid:ring-destructive/40 flex w-fit items-center justify-between gap-1.5 rounded-control bg-field py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-md *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "focus-visible:ring-ring aria-invalid:ring-destructive/60 data-placeholder:text-muted-foreground dark:aria-invalid:ring-destructive/40 flex w-fit items-center justify-between gap-1.5 rounded-control bg-field py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        size === 'sm' ? 'h-7 rounded-md' : 'h-8',
         className
       )}
       {...props}
@@ -102,7 +103,7 @@ function SelectContent({
   sideOffset = popupOffset,
   align = 'center',
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
@@ -149,6 +150,43 @@ function SelectContent({
     <SelectPrimitive.Portal container={container}>
       {content}
     </SelectPrimitive.Portal>
+  )
+}
+
+/** Controlled, flat options. Forward form labels, refs and focus events to the trigger. */
+function SelectField<Value extends string | number>({
+  items,
+  value,
+  onValueChange,
+  ...triggerProps
+}: Omit<React.ComponentProps<typeof SelectTrigger>, 'children' | 'value'> & {
+  items: readonly { value: Value; label: string }[]
+  value: Value
+  onValueChange: (value: Value) => void
+}) {
+  return (
+    <Select<Value>
+      items={items}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next)
+      }}
+    >
+      <SelectTrigger {...triggerProps}>
+        <SelectValue className='min-w-0 truncate' />
+      </SelectTrigger>
+      <SelectContent className='w-max min-w-(--anchor-width)'>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              <span className='wrap-anywhere whitespace-normal'>
+                {item.label}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -250,6 +288,7 @@ function SelectScrollDownButton({
 export {
   Select,
   SelectContent,
+  SelectField,
   SelectGroup,
   SelectItem,
   SelectLabel,

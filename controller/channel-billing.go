@@ -321,10 +321,10 @@ func getDeepSeekBalanceUSD(response DeepSeekUsageResponse, usdExchangeRate float
 		return 0, errors.New("currency USD or CNY not found")
 	}
 	if math.IsNaN(usdExchangeRate) || math.IsInf(usdExchangeRate, 0) {
-		return 0, errors.New("USD exchange rate must be finite")
+		return 0, common.NewMessage("USD exchange rate must be finite")
 	}
 	if usdExchangeRate <= 0 {
-		return 0, errors.New("USD exchange rate must be greater than zero")
+		return 0, common.NewMessage("USD exchange rate must be greater than 0")
 	}
 
 	balanceCNY, err := strconv.ParseFloat(*cnyBalance, 64)
@@ -762,7 +762,7 @@ func UpdateChannelBalance(c *gin.Context) {
 		response["balance"] = result.Balance
 		response["balance_detail"] = result.Detail
 	} else {
-		response["raw_response"] = result.RawResponse
+		response["raw_response"] = common.PublicErrorFieldsJSON(result.RawResponse)
 	}
 	c.JSON(http.StatusOK, response)
 }

@@ -34,6 +34,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetClose,
@@ -100,27 +101,22 @@ export function AccessTokensCard() {
 
   let content: ReactNode
   if (access.list.isPending) {
-    content = (
-      <div role='status'>
-        <LoadingState size='sm' className='min-h-24' />
-      </div>
-    )
+    content = <LoadingState size='sm' className='min-h-24' />
   } else if (access.list.isError || !list) {
     content = (
-      <div role='alert'>
-        <ErrorState
-          className='min-h-40'
-          title={t('Failed to load access tokens')}
-          onRetry={() => void access.list.refetch()}
-        />
-      </div>
+      <ErrorState
+        className='min-h-40'
+        title={t('Failed to load access tokens')}
+        onRetry={() => void access.list.refetch()}
+        retrying={access.list.isFetching}
+      />
     )
   } else {
     const legacy = list.legacy
     content = (
       <div className='space-y-3'>
         {legacy && (
-          <div className='rounded-tile bg-muted space-y-2 p-3'>
+          <div className='bg-muted space-y-2 rounded-md p-3'>
             <div className='flex flex-wrap items-center gap-2'>
               <Badge variant='outline'>{t('Legacy token')}</Badge>
               <code className='text-muted-foreground text-xs'>
@@ -177,9 +173,10 @@ export function AccessTokensCard() {
             title={t('No access tokens')}
           />
         ) : (
-          <div className='flex flex-col gap-3'>
-            {list.items.map((token) => (
-              <div key={token.id} className='rounded-tile bg-muted px-3'>
+          <div className='flex flex-col'>
+            {list.items.map((token, index) => (
+              <div key={token.id}>
+                {index > 0 && <Separator />}
                 <AccessTokenItem
                   token={token}
                   resourceLabels={resourceLabels}

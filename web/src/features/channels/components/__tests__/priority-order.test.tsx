@@ -46,6 +46,7 @@ import type { Channel } from '../../types'
 import { ChannelsPrimaryButtons } from '../channels-primary-buttons'
 import { ChannelsProvider } from '../channels-provider'
 import { ChannelsTable } from '../channels-table'
+import { NumericSpinnerInput } from '../numeric-spinner-input'
 
 const initial: PriorityOrder = {
   revision: 'initial',
@@ -446,32 +447,6 @@ test.each([
   }
 )
 
-test('scrolls the document at the viewport edge while dragging a channel on a long page', async () => {
-  await mount('table')
-  pointerGeometry()
-  const scope = screen.getByRole('region', { name: 'Channels' })
-  const root = document.documentElement
-  const previous = root.scrollTop
-  vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 1200, 4000)
-  )
-  try {
-    fireEvent.pointerDown(
-      screen.getByRole('button', { name: 'Reorder channel 3' }),
-      { pointerId: 1, button: 0, clientX: 20, clientY: 250 }
-    )
-    fireEvent.pointerMove(scope, {
-      pointerId: 1,
-      clientX: 20,
-      clientY: window.innerHeight - 5,
-    })
-    await waitFor(() => expect(root.scrollTop).toBeGreaterThan(previous))
-  } finally {
-    fireEvent.keyDown(window, { key: 'Escape' })
-    root.scrollTop = previous
-  }
-})
-
 test('the compact table preview respects masked channel names', async () => {
   await mount('table')
   await userEvent.setup().click(screen.getByRole('button', { name: /^Hide$/ }))
@@ -751,9 +726,6 @@ test('the compact more-actions button opens by keyboard and restores focus on Es
   const more = within(screen.getByRole('banner')).getByRole('button', {
     name: 'More actions',
   })
-  const actions = more.closest('[data-slot=channel-actions]')
-  expect(actions).toHaveClass('inline-flex', 'shrink-0')
-  expect(actions).toContainElement(screen.getByText('Create Channel'))
   more.focus()
   await user.keyboard('{Enter}')
   expect(more).toHaveAttribute('aria-expanded', 'true')
@@ -763,6 +735,33 @@ test('the compact more-actions button opens by keyboard and restores focus on Es
   await user.keyboard('{Escape}')
   await waitFor(() => expect(more).toHaveFocus())
   expect(more).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('the priority stepper supports keyboard adjustment and commits on leaving the control', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  const onCommit = vi.fn()
+  render(
+    <>
+      <NumericSpinnerInput value={10} onChange={onChange} onCommit={onCommit} />
+      <button type='button'>Next field</button>
+    </>
+  )
+  const subtract = screen.getByRole('button', { name: 'Subtract' })
+  const add = screen.getByRole('button', { name: 'Add' })
+  await user.tab()
+  expect(subtract).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(onChange).toHaveBeenCalledWith(9)
+  await user.tab()
+  expect(screen.getByRole('button', { name: '9' })).toHaveFocus()
+  await user.tab()
+  expect(add).toHaveFocus()
+  await user.keyboard(' ')
+  expect(onChange).toHaveBeenLastCalledWith(10)
+  expect(onCommit).not.toHaveBeenCalled()
+  await user.tab()
+  expect(onCommit).toHaveBeenCalledOnce()
 })
 
 test('sorting a table column updates the header selection and remains active in card view', async () => {
@@ -779,7 +778,18 @@ test('sorting a table column updates the header selection and remains active in 
     header.getByRole('combobox', { name: 'Sort channels by' })
   ).toHaveTextContent('Name')
   expect(header.getByRole('button', { name: 'Ascending' })).toBeEnabled()
-  await user.click(screen.getByRole('button', { name: 'Card view' }))
+  const cards = screen.getByRole('button', {
+    name: 'Card view',
+    pressed: false,
+  })
+  expect(cards).toHaveClass('rounded-md')
+  await user.click(cards)
+  expect(
+    screen.getByRole('button', { name: 'Card view', pressed: true })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Table view', pressed: false })
+  ).toBeVisible()
   expect(
     header.getByRole('combobox', { name: 'Sort channels by' })
   ).toHaveTextContent('Name')

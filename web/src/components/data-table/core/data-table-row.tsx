@@ -101,6 +101,7 @@ const MemoizedDataTableRow = React.memo(DataTableRowInner, (prev, next) => {
   // resolver are part of the render identity and must be compared too.
   return (
     prev.row === next.row &&
+    prev.onClick === next.onClick &&
     prev.className === next.className &&
     prev.isSelected === next.isSelected &&
     prev.visibleColumnIds === next.visibleColumnIds &&

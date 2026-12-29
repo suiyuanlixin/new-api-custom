@@ -24,6 +24,7 @@ import { StaticDataTable } from '@/components/data-table/static/static-data-tabl
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { formatBaseBillingAmount } from '@/lib/currency'
 
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isObjectRecord } from '../utils/json-validators'
@@ -59,7 +60,9 @@ export function AmountDiscountVisualEditor({
         discountRate:
           typeof rate === 'number' ? rate : Number.parseFloat(String(rate)),
       }))
-      .filter((item) => !isNaN(item.amount) && !isNaN(item.discountRate))
+      .filter(
+        (item) => !Number.isNaN(item.amount) && !Number.isNaN(item.discountRate)
+      )
       .sort((a, b) => a.amount - b.amount)
   }, [value])
 
@@ -109,7 +112,7 @@ export function AmountDiscountVisualEditor({
 
   const formatPercentage = (rate: number) => {
     if (rate >= 1) return '0%'
-    const discount = Math.round((1 - rate) * 100)
+    const discount = Math.round((1 - rate) * 1000) / 10
     return `${discount}%`
   }
 
@@ -135,16 +138,16 @@ export function AmountDiscountVisualEditor({
       </div>
 
       {discounts.length === 0 ? (
-        <div className='bg-muted rounded-tile text-muted-foreground p-6 text-center text-sm'>
+        <div className='text-muted-foreground rounded-tile bg-muted p-6 text-center text-sm'>
           {t(
             'No discount tiers configured. Click "Add discount tier" to get started.'
           )}
         </div>
       ) : (
-        <div className='min-w-0'>
+        <div className='bg-muted rounded-md'>
           {/* Desktop table view */}
           <StaticDataTable
-            className='hidden rounded-none border-0 sm:block'
+            className='hidden border-0 sm:block'
             data={discounts}
             getRowKey={(discount) => discount.amount}
             columns={[
@@ -152,7 +155,9 @@ export function AmountDiscountVisualEditor({
                 id: 'amount',
                 header: t('Recharge Amount'),
                 cell: (discount) => (
-                  <span className='font-mono text-sm'>${discount.amount}</span>
+                  <span className='text-sm tabular-nums'>
+                    {formatBaseBillingAmount(discount.amount)}
+                  </span>
                 ),
               },
               {
@@ -160,7 +165,7 @@ export function AmountDiscountVisualEditor({
                 header: t('Discount Rate'),
                 cell: (discount) => (
                   <code className='bg-muted rounded px-1.5 py-0.5 text-sm'>
-                    {discount.discountRate.toFixed(2)}
+                    {discount.discountRate.toFixed(3)}
                   </code>
                 ),
               },
@@ -170,7 +175,7 @@ export function AmountDiscountVisualEditor({
                 cell: (discount) => (
                   <StatusBadge
                     variant={discount.discountRate < 1 ? 'info' : 'neutral'}
-                    className='font-mono'
+                    className='tabular-nums'
                     copyable={false}
                   >
                     {formatPercentage(discount.discountRate)} {t('off')}
@@ -196,20 +201,17 @@ export function AmountDiscountVisualEditor({
           />
 
           {/* Mobile card view */}
-          <div className='flex flex-col gap-2 sm:hidden'>
+          <div className='space-y-2 sm:hidden'>
             {discounts.map((discount) => (
-              <div
-                key={discount.amount}
-                className='bg-muted rounded-tile min-w-0 p-4'
-              >
+              <div key={discount.amount} className='p-4'>
                 <div className='mb-3 flex items-start justify-between'>
                   <div className='flex-1'>
-                    <div className='mb-2 font-mono text-base font-medium'>
-                      ${discount.amount}
+                    <div className='mb-2 text-base font-medium tabular-nums'>
+                      {formatBaseBillingAmount(discount.amount)}
                     </div>
                     <StatusBadge
                       variant={discount.discountRate < 1 ? 'info' : 'neutral'}
-                      className='font-mono'
+                      className='tabular-nums'
                       copyable={false}
                     >
                       {formatPercentage(discount.discountRate)} {t('off')}
@@ -247,7 +249,7 @@ export function AmountDiscountVisualEditor({
                     {t('Discount Rate:')}{' '}
                   </span>
                   <code className='bg-muted rounded px-1.5 py-0.5 text-xs'>
-                    {discount.discountRate.toFixed(2)}
+                    {discount.discountRate.toFixed(3)}
                   </code>
                 </div>
               </div>

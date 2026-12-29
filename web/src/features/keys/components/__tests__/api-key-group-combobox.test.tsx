@@ -21,6 +21,24 @@ import { describe, expect, test } from 'vitest'
 
 import zh from '@/i18n/locales/zh.json'
 
+import type { ApiKeyGroupOption } from '../api-key-group-combobox'
+
+let shouldReduceMotion = false
+const reducedMotionMediaQuery = window.matchMedia('(prefers-reduced-motion)')
+Object.defineProperty(reducedMotionMediaQuery, 'matches', {
+  configurable: true,
+  get: () => shouldReduceMotion,
+})
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  value: () => reducedMotionMediaQuery,
+})
+
+function setReducedMotion(value: boolean) {
+  shouldReduceMotion = value
+  reducedMotionMediaQuery.dispatchEvent(new Event('change'))
+}
+
 const { useState } = await import('react')
 const { createInstance } = await import('i18next')
 const { I18nextProvider, initReactI18next } = await import('react-i18next')
@@ -53,7 +71,10 @@ const options = [
   { value: 'vip', label: 'vip', desc: 'Priority group', ratio: 3 },
 ]
 
-function Harness(props: { initialValue: string; groups?: typeof options }) {
+function Harness(props: {
+  initialValue: string
+  groups?: ApiKeyGroupOption[]
+}) {
   const [value, setValue] = useState(props.initialValue)
 
   return (
@@ -82,7 +103,7 @@ function getCommandItem(label: string): HTMLElement {
   return item
 }
 
-describe('API key group combobox', () => {
+describe('API key group combobox Auto effect', () => {
   test.each([0, 0.8, 3])(
     'keeps the selected multiplier %s visible on mobile and lets long group descriptions shrink',
     (ratio) => {
@@ -100,7 +121,7 @@ describe('API key group combobox', () => {
         />
       )
       const trigger = getTrigger()
-      const badge = trigger.querySelector('[data-slot=badge]')
+      const badge = trigger.querySelector('[data-slot="group-ratio"]')
       expect(badge).toHaveTextContent(`${ratio}x`)
       expect(badge?.parentElement).not.toHaveClass('hidden')
       expect(badge?.parentElement).toHaveClass('shrink-0')
@@ -137,6 +158,7 @@ describe('API key group combobox', () => {
   })
 
   test('pins only the built-in Auto option first and leaves manually named groups ordinary', () => {
+    setReducedMotion(false)
     render(
       <Harness
         initialValue='auto'
@@ -158,13 +180,10 @@ describe('API key group combobox', () => {
       />
     )
     const trigger = getTrigger()
-    expect(trigger).toHaveClass('bg-muted')
+    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
     fireEvent.click(trigger)
     const choices = [...document.querySelectorAll('[data-slot=command-item]')]
     expect(choices[0]).not.toHaveAttribute('data-auto-group-effect')
-    expect(choices[0].closest('[data-slot=command-group]')).toHaveClass(
-      '[&_[cmdk-group-items]]:gap-1'
-    )
     expect(choices[0]).toHaveTextContent('Global automatic routing')
     for (const description of [
       'Ordinary lower-case group',
@@ -175,29 +194,54 @@ describe('API key group combobox', () => {
       expect(item.querySelector('[data-auto-group-flow-border]')).toBeNull()
     }
     fireEvent.click(getCommandItem('Ordinary title-case group'))
-    expect(trigger).toHaveClass('bg-muted')
+    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
     expect(screen.getByTestId('selected-group')).toHaveTextContent('Auto')
   })
 
-  test('uses the compact table capsules in the selected group and dropdown options', () => {
+  test('uses the frameless multiplier figure in the selected group and dropdown options', () => {
+    setReducedMotion(false)
     render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveClass('bg-accent', 'rounded-tile')
-    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
+    expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
+    expect(trigger).not.toHaveClass('bg-linear-to-r', 'overflow-hidden')
+    expect(trigger).toHaveClass('overflow-visible')
 
-    const triggerRatio = trigger.querySelector('[data-slot="badge"]')
+    const triggerFlowBorder = trigger.querySelector<HTMLElement>(
+      '[data-auto-group-flow-border]'
+    )
+    expect(triggerFlowBorder).toHaveAttribute('aria-hidden', 'true')
+    expect(triggerFlowBorder).toHaveClass(
+      'pointer-events-none',
+      'auto-group-flow-border'
+    )
+
+    const triggerRatio = trigger.querySelector('[data-slot="group-ratio"]')
     expect(triggerRatio).toHaveTextContent('Auto')
     expect(triggerRatio).not.toHaveTextContent('Ratio')
     expect(triggerRatio).not.toHaveTextContent('x')
     expect(trigger).not.toHaveTextContent('自动')
     expect(triggerRatio).toHaveClass(
-      'bg-primary',
-      'text-primary-foreground',
+      'relative',
       'h-5',
-      'min-w-12'
+      'min-w-12',
+      'shrink-0',
+      'justify-end',
+      'text-primary'
     )
+    expect(triggerRatio).not.toHaveClass(
+      'rounded-full',
+      'border-primary/40',
+      'bg-primary/10',
+      'overflow-visible'
+    )
+    expect(
+      triggerRatio?.querySelector('[data-auto-group-flow-underline]')
+    ).toBeNull()
+    expect(
+      triggerRatio?.querySelector('[aria-hidden="true"].bg-primary')
+    ).not.toBeNull()
 
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -207,11 +251,11 @@ describe('API key group combobox', () => {
     expect(autoOption).toHaveAttribute('aria-selected', 'true')
     expect(autoOption).not.toHaveClass('bg-linear-to-r')
     expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBeNull()
-    const optionRatio = autoOption.querySelector('[data-slot="badge"]')
+    const optionRatio = autoOption.querySelector('[data-slot="group-ratio"]')
     expect(optionRatio).toHaveTextContent('Auto')
     expect(optionRatio).not.toHaveTextContent('Ratio')
     expect(
-      optionRatio?.querySelector('[data-auto-group-flow-border]')
+      optionRatio?.querySelector('[data-auto-group-flow-underline]')
     ).toBeNull()
 
     const defaultOption = getCommandItem('User group')
@@ -219,16 +263,22 @@ describe('API key group combobox', () => {
     expect(defaultOption.querySelector('[data-auto-group-flow-border]')).toBe(
       null
     )
-    const defaultRatio = within(defaultOption)
-      .getByText('1x')
-      .closest('[data-slot="badge"]')
+    const defaultFigure = within(defaultOption).getByText('1x')
+    const defaultRatio = defaultFigure.closest('[data-slot="group-ratio"]')
     expect(defaultRatio).toHaveClass(
       'h-5',
       'min-w-12',
-      'rounded-full',
-      'tabular-nums',
-      'bg-secondary'
+      'shrink-0',
+      'justify-end',
+      'text-muted-foreground'
     )
+    expect(defaultFigure).toHaveClass('tabular-nums')
+    expect(
+      [...(defaultRatio?.classList ?? [])].some(
+        (className) =>
+          className.startsWith('border') || className.startsWith('bg-')
+      )
+    ).toBe(false)
     expect(defaultRatio).not.toHaveTextContent('Ratio')
     expect(
       defaultOption.querySelector('[data-auto-group-effect="ratio"]')
@@ -236,6 +286,7 @@ describe('API key group combobox', () => {
   })
 
   test('keeps search and selection behavior while leaving normal groups unstyled', async () => {
+    setReducedMotion(false)
     const { container } = render(<Harness initialValue='@Auto' />)
 
     const trigger = getTrigger()
@@ -260,11 +311,30 @@ describe('API key group combobox', () => {
       'vip'
     )
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveClass('bg-muted')
+    expect(trigger).not.toHaveAttribute('data-auto-group-effect')
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
   })
 
-  test('switches the selected treatment from muted to accent only after choosing Auto', () => {
+  test('preserves the static Auto treatment but omits moving layers for reduced motion', async () => {
+    setReducedMotion(true)
+    render(<Harness initialValue='@Auto' />)
+
+    const trigger = getTrigger()
+    expect(trigger).toHaveAttribute('data-auto-group-effect', 'trigger')
+    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBe(null)
+    expect(trigger.querySelector('[data-auto-group-flow-underline]')).toBe(null)
+    expect(within(trigger).getAllByText('Auto')).toHaveLength(2)
+
+    fireEvent.click(trigger)
+    const autoOption = getCommandItem('Global automatic routing')
+    expect(autoOption).not.toHaveAttribute('data-auto-group-effect')
+    expect(autoOption.querySelector('[data-auto-group-flow-border]')).toBe(null)
+    expect(within(autoOption).getAllByText('Auto')).toHaveLength(2)
+    setReducedMotion(false)
+  })
+
+  test('shows the moving border only after choosing Auto, never inside the dropdown', () => {
+    setReducedMotion(false)
     render(<Harness initialValue='default' />)
     const trigger = getTrigger()
     expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
@@ -276,7 +346,58 @@ describe('API key group combobox', () => {
 
     expect(screen.getByTestId('selected-group')).toHaveTextContent('@Auto')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger).toHaveClass('bg-accent')
-    expect(trigger.querySelector('[data-auto-group-flow-border]')).toBeNull()
+    expect(
+      trigger.querySelector('[data-auto-group-flow-border]')
+    ).not.toBeNull()
+  })
+})
+
+describe('API key group combobox group tags', () => {
+  const taggedGroups: ApiKeyGroupOption[] = [
+    { value: 'default', label: 'default', desc: 'User group', ratio: 1 },
+    {
+      value: 'vip',
+      label: 'vip',
+      desc: 'Priority group',
+      ratio: 3,
+      tag: 'Ultra Fast',
+    },
+  ]
+
+  test('shows the tag beside the group name in the selected card and the dropdown', () => {
+    render(<Harness initialValue='vip' groups={taggedGroups} />)
+
+    const trigger = getTrigger()
+    expect(
+      within(trigger).getByText('Ultra Fast').closest('[data-slot="badge"]')
+    ).not.toBeNull()
+
+    fireEvent.click(trigger)
+    expect(
+      within(getCommandItem('Priority group'))
+        .getByText('Ultra Fast')
+        .closest('[data-slot="badge"]')
+    ).not.toBeNull()
+    expect(
+      getCommandItem('User group').querySelector('[data-slot="badge"]')
+    ).toBeNull()
+  })
+
+  test('finds a group by its tag and leaves an untagged group out of that search', () => {
+    render(<Harness initialValue='default' groups={taggedGroups} />)
+
+    fireEvent.click(getTrigger())
+    const search = screen.getByPlaceholderText('Search...')
+    fireEvent.change(search, { target: { value: 'ultra' } })
+    expect([
+      ...document.querySelectorAll('[data-slot="command-item"]'),
+    ]).toHaveLength(1)
+    expect(getCommandItem('Priority group')).toHaveTextContent('Ultra Fast')
+
+    fireEvent.change(search, { target: { value: 'user group' } })
+    expect([
+      ...document.querySelectorAll('[data-slot="command-item"]'),
+    ]).toHaveLength(1)
+    expect(getCommandItem('User group')).not.toHaveTextContent('Ultra Fast')
   })
 })

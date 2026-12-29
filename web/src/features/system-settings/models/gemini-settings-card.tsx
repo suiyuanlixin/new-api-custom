@@ -36,10 +36,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
-import { SettingsCard } from '../components/settings-card'
 import {
   SettingsForm,
-  SettingsFormGrid,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
@@ -238,213 +236,202 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
   return (
     <SettingsSection title={t('Gemini')}>
       <Form {...form}>
-        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <SettingsCard title={t('General Settings')}>
-            <SettingsFormGrid>
-              <FormField
-                control={form.control}
-                name='gemini.safety_settings'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Safety Settings')}</FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        aria-invalid={Boolean(
-                          form.formState.errors.gemini?.safety_settings
-                        )}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='gemini.version_settings'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Version Overrides')}</FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        aria-invalid={Boolean(
-                          form.formState.errors.gemini?.version_settings
-                        )}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Map model identifiers to Gemini API versions. A `default` entry applies when no specific match is found.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='gemini.supported_imagine_models'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Supported Imagine Models')}</FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        placeholder={imaginePlaceholder}
-                        heightClassName='h-40 min-h-40 max-h-40'
-                        aria-invalid={Boolean(
-                          form.formState.errors.gemini?.supported_imagine_models
-                        )}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Accepts a JSON array of model identifiers that support the Imagine API.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsFormGrid>
-          </SettingsCard>
-          <SettingsCard title={t('Advanced Settings')}>
-            <SettingsFormGrid>
-              <SettingsControlGroup>
-                <FormField
-                  control={form.control}
-                  name='gemini.thinking_adapter_enabled'
-                  render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
-                        <FormDescription>
-                          {t('Supports `-thinking`, `-thinking-')}
-                          {'{{budget}}'}
-                          {t(
-                            '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name='gemini.thinking_adapter_budget_tokens_percentage'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          value={String(field.value ?? '')}
-                          onChange={(event) =>
-                            field.onChange(event.target.value)
-                          }
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Budget tokens = max tokens × ratio. Accepts a decimal between 0.002 and 1. Recommended to keep aligned with upstream billing.'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {!isAdapterEnabled && (
-                  <p className='text-muted-foreground text-sm'>
-                    {t(
-                      'Gemini will continue to auto-detect thinking mode even with the adapter disabled. Enable this only when you need finer control over pricing and budgeting.'
+          <FormField
+            control={form.control}
+            name='gemini.safety_settings'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Safety Settings')}</FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    aria-invalid={Boolean(
+                      form.formState.errors.gemini?.safety_settings
                     )}
-                  </p>
-                )}
-              </SettingsControlGroup>
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <FormField
-                control={form.control}
-                name='gemini.function_call_thought_signature_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>
-                        {t('Enable FunctionCall thoughtSignature Fill')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
+          <FormField
+            control={form.control}
+            name='gemini.version_settings'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Version Overrides')}</FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    aria-invalid={Boolean(
+                      form.formState.errors.gemini?.version_settings
+                    )}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Map model identifiers to Gemini API versions. A `default` entry applies when no specific match is found.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <FormField
-                control={form.control}
-                name='gemini.remove_function_response_id_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>
-                        {t('Remove functionResponse.id field')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
+          <FormField
+            control={form.control}
+            name='gemini.supported_imagine_models'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Supported Imagine Models')}</FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    placeholder={imaginePlaceholder}
+                    heightClassName='h-40 min-h-40 max-h-40'
+                    aria-invalid={Boolean(
+                      form.formState.errors.gemini?.supported_imagine_models
+                    )}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Accepts a JSON array of model identifiers that support the Imagine API.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <SettingsControlGroup>
+            <FormField
+              control={form.control}
+              name='gemini.thinking_adapter_enabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
+                    <FormDescription>
+                      {t('Supports `-thinking`, `-thinking-')}
+                      {'{{budget}}'}
+                      {t(
+                        '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='gemini.thinking_adapter_budget_tokens_percentage'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={String(field.value ?? '')}
+                      onChange={(event) => field.onChange(event.target.value)}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Budget tokens = max tokens × ratio. Accepts a decimal between 0.002 and 1. Recommended to keep aligned with upstream billing.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {!isAdapterEnabled && (
+              <p className='text-muted-foreground text-sm'>
+                {t(
+                  'Gemini will continue to auto-detect thinking mode even with the adapter disabled. Enable this only when you need finer control over pricing and budgeting.'
                 )}
-              />
-            </SettingsFormGrid>
-          </SettingsCard>
+              </p>
+            )}
+          </SettingsControlGroup>
+
+          <FormField
+            control={form.control}
+            name='gemini.function_call_thought_signature_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>
+                    {t('Enable FunctionCall thoughtSignature Fill')}
+                  </FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Fill thoughtSignature only for Gemini/Vertex channels using the OpenAI format'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='gemini.remove_function_response_id_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Remove functionResponse.id field')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Vertex AI does not support functionResponse.id. Enable this to remove the field automatically.'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
         </SettingsForm>
       </Form>
     </SettingsSection>

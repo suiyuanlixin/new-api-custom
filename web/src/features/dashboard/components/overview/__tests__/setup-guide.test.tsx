@@ -263,9 +263,10 @@ describe('overview setup guide', () => {
     const route = await screen.findByText('West route')
     expect(route.closest('.rounded-tile')).toHaveClass('bg-tone-blue')
     expect(route.closest('[role=region]')).toHaveClass('px-1.5', 'md:px-2')
-    expect(
-      screen.getByRole('button', { name: /Scheduled maintenance/ })
-    ).toHaveClass('bg-tone-orange', 'rounded-tile')
+    expect(screen.getByText('Scheduled maintenance').closest('li')).toHaveClass(
+      'bg-tone-orange',
+      'rounded-tile'
+    )
     const question = screen.getByRole('button', {
       name: /Which route is available/,
     })
@@ -345,7 +346,7 @@ describe('overview setup guide', () => {
       faq_enabled: false,
     })
     client.setQueryData(
-      ['dashboard', 'overview', 'user-models'],
+      ['dashboard', 'overview', 'user-models', 1, undefined],
       ['team "Blue" model']
     )
     const user = userEvent.setup()

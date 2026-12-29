@@ -178,3 +178,30 @@ func TestRetiredThemeOptionIsPersistedButNotPublished(t *testing.T) {
 	_, published := common.OptionMap[retiredThemeOptionKey]
 	assert.False(t, published)
 }
+
+func TestChannelStatusAccessUpgrade(t *testing.T) {
+	for _, tt := range []struct {
+		name                  string
+		installed             bool
+		sidebar, header, want string
+	}{
+		{"fresh", false, "", "", `{"channelStatus":{"enabled":true,"requireAuth":false}}`},
+		{"signed-in", true, "", `{"pricing":false}`, `{"pricing":false,"channelStatus":{"enabled":true,"requireAuth":true}}`},
+		{"disabled module", true, `{"console":{"channel_status":false}}`, "", `{"channelStatus":{"enabled":false,"requireAuth":true}}`},
+		{"disabled console", true, `{"console":{"enabled":false}}`, "", `{"channelStatus":{"enabled":false,"requireAuth":true}}`},
+		{"published", true, `{"console":{"channel_status":false}}`, `{"channelStatus":{"enabled":true,"requireAuth":false}}`, `{"channelStatus":{"enabled":true,"requireAuth":false}}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			db := useFrontendOptionMigrationDB(t)
+			if tt.sidebar != "" {
+				require.NoError(t, db.Create(&Option{Key: "SidebarModulesAdmin", Value: tt.sidebar}).Error)
+			}
+			if tt.header != "" {
+				require.NoError(t, db.Create(&Option{Key: "HeaderNavModules", Value: tt.header}).Error)
+			}
+			require.NoError(t, migrateChannelStatusAccess(tt.installed))
+			require.NoError(t, migrateChannelStatusAccess(true))
+			assert.JSONEq(t, tt.want, requireOptionValue(t, db, "HeaderNavModules"))
+		})
+	}
+}

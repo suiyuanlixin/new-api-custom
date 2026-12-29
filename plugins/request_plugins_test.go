@@ -568,6 +568,9 @@ func runModeration(t *testing.T, config map[string]any, format, path, body strin
 	plugin, found := jsplugin.DefaultRegistry.Generation().Get("content-moderation")
 	require.True(t, found)
 	config = maps.Clone(config)
+	if _, hasMode := config["mode"]; !hasMode {
+		config["mode"] = "external"
+	}
 	config["url"] = server.URL + "/v1/moderations"
 	raw, err := common.Marshal(config)
 	require.NoError(t, err)
@@ -584,6 +587,56 @@ func runModeration(t *testing.T, config map[string]any, format, path, body strin
 		Config:   validated,
 	}, jsplugin.TransformRequest{Body: json.RawMessage(body)})
 	return result, calls, err
+}
+
+func TestContentModerationLocalRules(t *testing.T) {
+	plugin, found := jsplugin.DefaultRegistry.Generation().Get("content-moderation")
+	require.True(t, found)
+	configJSON, err := common.Marshal(map[string]any{
+		"mode":           "local",
+		"local_violence": "bomb\nDangerous phrase",
+		"local_hate":     "slur",
+	})
+	require.NoError(t, err)
+	config, err := plugin.ValidateConfig(configJSON)
+	require.NoError(t, err)
+
+	call := func(body string) jsplugin.TransformResult {
+		result, callErr := plugin.CallTransform(t.Context(), jsplugin.TransformContext{
+			Stage:    "ingress",
+			Format:   "openai",
+			Path:     "/v1/chat/completions",
+			Model:    "gpt-test",
+			Group:    "default",
+			Instance: jsplugin.TransformInstance{ID: "local_rules_test", Name: "local rules"},
+			Config:   config,
+		}, jsplugin.TransformRequest{Body: json.RawMessage(body)})
+		require.NoError(t, callErr)
+		return result
+	}
+
+	t.Run("case-insensitive phrase matches local category", func(t *testing.T) {
+		result := call(`{"messages":[{"role":"user","content":"This is a DANGEROUS PHRASE"}]}`)
+		assert.Equal(t, "reject", result.Action)
+		assert.Equal(t, "violence", result.RuleID)
+		assert.Equal(t, []jsplugin.TransformFinding{{Rule: "violence", Category: "violence", Path: "/messages/0", Count: 1}}, result.Findings)
+	})
+
+	t.Run("a different category maps to its configured rule", func(t *testing.T) {
+		result := call(`{"messages":[{"role":"user","content":"the slur was quoted"}]}`)
+		assert.Equal(t, "hate", result.RuleID)
+		assert.Equal(t, "hate", result.Findings[0].Category)
+	})
+
+	t.Run("unconfigured categories pass", func(t *testing.T) {
+		result := call(`{"messages":[{"role":"user","content":"ordinary request"}]}`)
+		assert.Equal(t, "continue", result.Action)
+	})
+
+	t.Run("system instructions are not scanned", func(t *testing.T) {
+		result := call(`{"messages":[{"role":"system","content":"bomb"},{"role":"user","content":"hello"}]}`)
+		assert.Equal(t, "continue", result.Action)
+	})
 }
 
 // moderationResult is a moderation API reply with one result per categories
@@ -625,9 +678,9 @@ func TestContentModerationPlugin(t *testing.T) {
 			RuleID:  "hate",
 			Message: "The request was flagged by content moderation",
 			Findings: []jsplugin.TransformFinding{
-				{Rule: "hate", Category: "hate", Count: 1},
-				{Rule: "violence", Category: "violence", Count: 1},
-				{Rule: "violence/graphic", Category: "violence/graphic", Count: 1},
+				{Rule: "hate", Category: "hate", Path: "/messages/3", Count: 1},
+				{Rule: "violence", Category: "violence", Path: "/messages/3", Count: 1},
+				{Rule: "violence/graphic", Category: "violence/graphic", Path: "/messages/3", Count: 1},
 			},
 		}, result)
 		require.Len(t, calls, 1)
@@ -652,14 +705,17 @@ func TestContentModerationPlugin(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "reject", result.Action)
 		assert.Equal(t, "violence", result.RuleID)
-		assert.Equal(t, []jsplugin.TransformFinding{{Rule: "violence", Category: "violence", Count: 1}}, result.Findings)
+		assert.Equal(t, []jsplugin.TransformFinding{{Rule: "violence", Category: "violence", Path: "/messages/3", Count: 1}}, result.Findings)
 	})
 	t.Run("all user messages", func(t *testing.T) {
 		config := map[string]any{"scope": "all_user", "model": ""}
 		reply := moderationResult(map[string]bool{"violence": true}, map[string]bool{"violence": true, "hate": false})
 		result, calls, err := runModeration(t, config, "openai", "/v1/chat/completions", chat, http.StatusOK, reply)
 		require.NoError(t, err)
-		assert.Equal(t, []jsplugin.TransformFinding{{Rule: "violence", Category: "violence", Count: 2}}, result.Findings)
+		assert.Equal(t, []jsplugin.TransformFinding{
+			{Rule: "violence", Category: "violence", Path: "/messages/1", Count: 1},
+			{Rule: "violence", Category: "violence", Path: "/messages/3", Count: 1},
+		}, result.Findings)
 		require.Len(t, calls, 1)
 		assert.Equal(t, map[string]any{"input": []any{"first question", "second\nquestion"}}, calls[0].Body, "an empty model is left out")
 	})
@@ -682,6 +738,17 @@ func TestContentModerationPlugin(t *testing.T) {
 			require.Len(t, calls, 1, tc.body)
 			assert.Equal(t, tc.input, calls[0].Body["input"], tc.body)
 		}
+	})
+	t.Run("task findings retain only checked prompt fields", func(t *testing.T) {
+		body := `{"prompt":"a bomb in the sky","negative_prompt":"leave out gore","lyrics":"a quiet song"}`
+		result, calls, err := runModeration(t, map[string]any{"mode": "external"}, "task", "/v1/videos", body, http.StatusOK, moderationResult(map[string]bool{"violence": true}))
+		require.NoError(t, err)
+		require.Len(t, calls, 1)
+		assert.Equal(t, "a bomb in the sky\na quiet song", calls[0].Body["input"])
+		assert.Equal(t, []jsplugin.TransformFinding{
+			{Rule: "violence", Category: "violence", Path: "/prompt", Count: 1},
+			{Rule: "violence", Category: "violence", Path: "/lyrics", Count: 1},
+		}, result.Findings)
 	})
 	t.Run("no call without user text", func(t *testing.T) {
 		for _, tc := range []struct{ format, path, body string }{
@@ -722,6 +789,16 @@ func runReplyHook(t *testing.T, key, config string, stream, final bool, text str
 	t.Helper()
 	plugin, found := jsplugin.DefaultRegistry.Generation().Get(key)
 	require.True(t, found, key)
+	if key == "content-moderation" {
+		var values map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(config, &values))
+		if _, exists := values["mode"]; !exists {
+			values["mode"] = "external"
+			encoded, err := common.Marshal(values)
+			require.NoError(t, err)
+			config = string(encoded)
+		}
+	}
 	validated, err := plugin.ValidateConfig(json.RawMessage(config))
 	require.NoError(t, err)
 	ctx := jsplugin.WithFetcher(t.Context(), service.RequestPluginFetcher(plugin, validated))
@@ -1127,6 +1204,12 @@ func dryRunBuiltInAs(t *testing.T, key, format, path string, config map[string]a
 	t.Helper()
 	plugin, found := jsplugin.DefaultRegistry.Generation().Get(key)
 	require.True(t, found, key)
+	if key == "content-moderation" {
+		config = maps.Clone(config)
+		if _, exists := config["mode"]; !exists {
+			config["mode"] = "external"
+		}
+	}
 	raw, err := common.Marshal(config)
 	require.NoError(t, err)
 	validated, err := plugin.ValidateConfig(raw)

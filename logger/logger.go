@@ -73,6 +73,23 @@ func SetupLogger() {
 	}
 }
 
+// CloseLogFile releases the last rotated file after the server has stopped.
+func CloseLogFile() {
+	setupLogLock.Lock()
+	defer setupLogLock.Unlock()
+	currentLogPathMu.Lock()
+	file := currentLogFile
+	currentLogFile, currentLogPath = nil, ""
+	currentLogPathMu.Unlock()
+	if file == nil {
+		return
+	}
+	common.LogWriterMu.Lock()
+	defer common.LogWriterMu.Unlock()
+	gin.DefaultWriter, gin.DefaultErrorWriter = os.Stdout, os.Stderr
+	_ = file.Close()
+}
+
 func LogInfo(ctx context.Context, msg string) {
 	logHelper(ctx, loggerINFO, msg)
 }
@@ -145,7 +162,7 @@ func LogQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return common.LogText("%d quota points", quota)
 	default: // USD
-		return common.LogText("＄%.6f quota", q/common.QuotaPerUnit)
+		return common.LogText("$%.6f quota", q/common.QuotaPerUnit)
 	}
 }
 
@@ -171,7 +188,7 @@ func FormatQuota(quota int) string {
 	case operation_setting.QuotaDisplayTypeTokens:
 		return fmt.Sprintf("%d", quota)
 	default:
-		return fmt.Sprintf("＄%.6f", q/common.QuotaPerUnit)
+		return fmt.Sprintf("$%.6f", q/common.QuotaPerUnit)
 	}
 }
 

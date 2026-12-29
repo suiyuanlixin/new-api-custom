@@ -20,6 +20,18 @@ import { api } from '@/lib/api'
 
 import type { PerformanceMetricsData, PerfSummaryAllData } from './types'
 
+export async function getDashboardPerfMetricsSummary(
+  hours = 24
+): Promise<PerfSummaryAllData> {
+  const res = await api.get<PerfSummaryAllData>(
+    '/api/data/perf-metrics/summary',
+    {
+      params: { hours },
+    }
+  )
+  return res.data
+}
+
 export async function getPerfMetricsSummary(
   hours = 24,
   recentModels?: string[]
@@ -33,9 +45,12 @@ export async function getPerfMetricsSummary(
 
 export async function getPerfMetrics(
   modelName: string,
-  hours = 24
+  hours = 24,
+  signal?: AbortSignal
 ): Promise<PerformanceMetricsData> {
   const res = await api.get<PerformanceMetricsData>('/api/perf-metrics', {
+    signal,
+    disableDuplicate: true,
     params: {
       model: modelName,
       hours,

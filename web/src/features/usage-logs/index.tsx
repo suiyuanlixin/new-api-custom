@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,8 +39,8 @@ import {
   USAGE_LOGS_DEFAULT_SECTION,
   type UsageLogsSectionId,
 } from './section-registry'
+import { useLogsRoute } from './workspace-route'
 
-const route = getRouteApi('/_authenticated/usage-logs/$section')
 const TASK_LOG_SECTIONS = ['drawing', 'task'] as const
 
 const SECTION_META: Record<UsageLogsSectionId, { titleKey: string }> = {
@@ -58,11 +58,15 @@ const SECTION_META: Record<UsageLogsSectionId, { titleKey: string }> = {
 function UsageLogsContent() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const route = useLogsRoute()
   const params = route.useParams()
-  const activeCategory: UsageLogsSectionId =
-    params.section && isUsageLogsSectionId(params.section)
-      ? params.section
-      : USAGE_LOGS_DEFAULT_SECTION
+  const { canManageScope, viewScope, setViewScope, teamId } = useLogsViewScope()
+  let activeCategory: UsageLogsSectionId = USAGE_LOGS_DEFAULT_SECTION
+  if (teamId) {
+    activeCategory = params.section === 'tasks' ? 'task' : 'common'
+  } else if (params.section && isUsageLogsSectionId(params.section)) {
+    activeCategory = params.section
+  }
   const {
     selectedUserId,
     userInfoDialogOpen,
@@ -71,7 +75,6 @@ function UsageLogsContent() {
     affinityDialogOpen,
     setAffinityDialogOpen,
   } = useUsageLogsContext()
-  const { canManageScope, viewScope, setViewScope } = useLogsViewScope()
   const tabNavGroups = useMemo<NavGroup[]>(
     () => [
       {
@@ -120,18 +123,18 @@ function UsageLogsContent() {
   const pageMeta =
     activeCategory === 'common' ? SECTION_META.common : SECTION_META.task
   const showTaskSwitcher =
-    activeCategory !== 'common' && visibleSections.length > 1
+    !teamId && activeCategory !== 'common' && visibleSections.length > 1
 
   return (
     <>
-      <SectionPageLayout>
+      <SectionPageLayout fixedContent>
         <SectionPageLayout.Title>
           {t(pageMeta.titleKey)}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           {canManageScope && (
             <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
-              <TabsList aria-label={t('View scope')}>
+              <TabsList>
                 <TabsTrigger value='all'>{t('All')}</TabsTrigger>
                 <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
               </TabsList>
@@ -139,10 +142,10 @@ function UsageLogsContent() {
           )}
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
+          <div className='flex h-full min-h-0 flex-col gap-4'>
             {showTaskSwitcher && (
               <Tabs value={activeCategory} onValueChange={handleSectionChange}>
-                <TabsList variant='panel' aria-label={t(pageMeta.titleKey)}>
+                <TabsList variant='panel'>
                   {visibleSections.map((section) => (
                     <TabsTrigger key={section} value={section}>
                       {t(SECTION_META[section].titleKey)}
@@ -151,34 +154,40 @@ function UsageLogsContent() {
                 </TabsList>
               </Tabs>
             )}
-            <UsageLogsTable logCategory={activeCategory} />
+            <div className='min-h-0 flex-1'>
+              <UsageLogsTable logCategory={activeCategory} />
+            </div>
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
 
-      <UserInfoDialog
-        userId={selectedUserId}
-        open={userInfoDialogOpen}
-        onOpenChange={setUserInfoDialogOpen}
-      />
+      {!teamId && (
+        <>
+          <UserInfoDialog
+            userId={selectedUserId}
+            open={userInfoDialogOpen}
+            onOpenChange={setUserInfoDialogOpen}
+          />
 
-      <CacheStatsDialog
-        open={affinityDialogOpen}
-        onOpenChange={setAffinityDialogOpen}
-        target={
-          affinityTarget
-            ? {
-                rule_name: affinityTarget.rule_name || '',
-                using_group:
-                  affinityTarget.using_group ||
-                  affinityTarget.selected_group ||
-                  '',
-                key_hint: affinityTarget.key_hint || '',
-                key_fp: affinityTarget.key_fp || '',
-              }
-            : null
-        }
-      />
+          <CacheStatsDialog
+            open={affinityDialogOpen}
+            onOpenChange={setAffinityDialogOpen}
+            target={
+              affinityTarget
+                ? {
+                    rule_name: affinityTarget.rule_name || '',
+                    using_group:
+                      affinityTarget.using_group ||
+                      affinityTarget.selected_group ||
+                      '',
+                    key_hint: affinityTarget.key_hint || '',
+                    key_fp: affinityTarget.key_fp || '',
+                  }
+                : null
+            }
+          />
+        </>
+      )}
     </>
   )
 }

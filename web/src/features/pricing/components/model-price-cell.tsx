@@ -53,7 +53,7 @@ export function ModelPriceCell(props: {
   const model = useMemo(() => withBasePricing(props.model), [props.model])
   const currency = useSystemConfigStore((state) => state.config.currency)
   const currencyLabel =
-    currency.quotaDisplayType === 'TOKENS' ? 'USD' : getCurrencyLabel()
+    currency.quotaDisplayType === 'TOKENS' ? 'USD' : getCurrencyLabel(t)
   const options = props.options ?? {}
   const tokenUnit = options.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
@@ -248,7 +248,7 @@ export function ModelPriceCell(props: {
               {metric.label}
             </span>
             <span
-              className='min-w-0 font-mono text-sm break-words whitespace-normal tabular-nums'
+              className='min-w-0 text-sm break-words whitespace-normal tabular-nums'
               title={metric.value}
             >
               {metric.value}

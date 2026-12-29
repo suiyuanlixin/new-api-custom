@@ -145,7 +145,8 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 				return nil, "", fmt.Errorf("%s does not support ClickHouse; use SQLite, MySQL, or PostgreSQL for the primary database and LOG_SQL_DSN for ClickHouse logs", envName)
 			}
 			common.SysLog(common.LogText("using ClickHouse as log database"))
-			db, err := gorm.Open(clickhouse.Open(normalizeClickHouseDSN(dsn)), newGormConfig(false))
+			dialect := clickHouseDialector{&clickhouse.Dialector{Config: &clickhouse.Config{DSN: normalizeClickHouseDSN(dsn)}}}
+			db, err := openDatabase(dialect, false)
 			return db, common.DatabaseTypeClickHouse, err
 		}
 		if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
@@ -153,15 +154,15 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 			common.SysLog(common.LogText("using PostgreSQL as database"))
 			// 同时关闭 pgx 隐式与 GORM 显式预处理语句:命名 prepared statement 与
 			// 事务池代理(PgBouncer/Neon/Supabase)不兼容,会触发 FATAL 08P01/42P05。
-			db, err := gorm.Open(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{
+			db, err := openDatabase(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{
 				DSN:                  dsn,
 				PreferSimpleProtocol: true,
-			}}}, newGormConfig(false))
+			}}}, false)
 			return db, common.DatabaseTypePostgreSQL, err
 		}
 		if strings.HasPrefix(dsn, "local") {
 			common.SysLog(common.LogText("SQL_DSN not set, using SQLite as database"))
-			db, err := gorm.Open(sqlite.Open(common.SQLitePath), newGormConfig(true))
+			db, err := openDatabase(sqliteDialector{sqlite.Dialector{DSN: common.SQLitePath}}, true)
 			return db, common.DatabaseTypeSQLite, err
 		}
 		// Use MySQL
@@ -174,12 +175,12 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 				dsn += "?parseTime=true"
 			}
 		}
-		db, err := gorm.Open(mysqlMigrationDialector{mysql.Dialector{Config: &mysql.Config{DSN: dsn}}}, newGormConfig(true))
+		db, err := openDatabase(mysqlMigrationDialector{mysql.Dialector{Config: &mysql.Config{DSN: dsn}}}, true)
 		return db, common.DatabaseTypeMySQL, err
 	}
 	// Use SQLite
 	common.SysLog(common.LogText("SQL_DSN not set, using SQLite as database"))
-	db, err := gorm.Open(sqlite.Open(common.SQLitePath), newGormConfig(true))
+	db, err := openDatabase(sqliteDialector{sqlite.Dialector{DSN: common.SQLitePath}}, true)
 	return db, common.DatabaseTypeSQLite, err
 }
 
@@ -335,6 +336,9 @@ func migrateDB() error {
 	if err := migrateTokenModelLimitsToText(); err != nil {
 		return err
 	}
+	if err := migrateChannelGroupLength(); err != nil {
+		return err
+	}
 	if err := migrateOptionPrimaryKey(DB); err != nil {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
@@ -376,6 +380,11 @@ func migrateDB() error {
 		&CasbinRule{},
 		&AuthzRole{},
 		&UserAccessToken{},
+		&Team{}, &TeamMember{}, &TeamRequest{}, &TeamEvent{}, &TeamKey{}, &TeamKeyGrant{}, &TeamEntry{}, &TeamUsage{}, &TeamPeriod{},
+		&SupportTicket{},
+		&SupportTicketMessage{},
+		&SupportTicketAttachment{},
+		&ModerationViolation{},
 	)
 	if err != nil {
 		return err
@@ -637,6 +646,66 @@ func migrateTokenModelLimitsToText() error {
 	return nil
 }
 
+const channelGroupColumnLength = 1024
+
+// migrateChannelGroupLength widens existing channel group lists. GORM AutoMigrate
+// does not reliably expand varchar columns across the supported SQL dialects.
+func migrateChannelGroupLength() error {
+	if common.UsingMainDatabase(common.DatabaseTypeSQLite) ||
+		!DB.Migrator().HasTable(&Channel{}) ||
+		!DB.Migrator().HasColumn(&Channel{}, "group") {
+		return nil
+	}
+
+	var column struct {
+		DataType               string  `gorm:"column:data_type"`
+		CharacterMaximumLength int64   `gorm:"column:character_maximum_length"`
+		IsNullable             string  `gorm:"column:is_nullable"`
+		ColumnDefault          *string `gorm:"column:column_default"`
+	}
+	var err error
+	switch {
+	case common.UsingMainDatabase(common.DatabaseTypePostgreSQL):
+		err = DB.Raw(`SELECT data_type, character_maximum_length, is_nullable, column_default
+			FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`,
+			"channels", "group").Scan(&column).Error
+	case common.UsingMainDatabase(common.DatabaseTypeMySQL):
+		err = DB.Raw(`SELECT data_type, character_maximum_length, is_nullable, column_default
+			FROM information_schema.columns
+			WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+			"channels", "group").Scan(&column).Error
+	default:
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("query channels.group column before widening: %w", err)
+	}
+	if column.DataType == "text" || column.CharacterMaximumLength >= channelGroupColumnLength {
+		return nil
+	}
+
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		err = DB.Exec(`ALTER TABLE channels ALTER COLUMN "group" TYPE varchar(1024)`).Error
+	} else {
+		nullability := " NULL"
+		if column.IsNullable == "NO" {
+			nullability = " NOT NULL"
+		}
+		defaultValue := ""
+		if column.ColumnDefault != nil {
+			defaultValue = " DEFAULT '" + strings.ReplaceAll(*column.ColumnDefault, "'", "''") + "'"
+		}
+		alterSQL := "ALTER TABLE channels MODIFY COLUMN `group` VARCHAR(1024)" + nullability + defaultValue
+		err = DB.Exec(alterSQL).Error
+	}
+	if err != nil {
+		return fmt.Errorf("widen channels.group to varchar(%d): %w", channelGroupColumnLength, err)
+	}
+	common.SysLog(common.LogText("Successfully widened channels.group to varchar(%d)", channelGroupColumnLength))
+	return nil
+}
+
 // migrateSubscriptionPlanPriceAmount migrates price_amount column from float/double to decimal(10,6)
 // This is safe to run multiple times - it checks the column type first
 func migrateSubscriptionPlanPriceAmount() {
@@ -824,13 +893,13 @@ func PingDB() error {
 	sqlDB, err := DB.DB()
 	if err != nil {
 		log.Print(common.LogText("Error getting sql.DB from GORM: %v", err))
-		return err
+		return protectDatabaseError(err)
 	}
 
 	err = sqlDB.Ping()
 	if err != nil {
 		log.Print(common.LogText("Error pinging DB: %v", err))
-		return err
+		return protectDatabaseError(err)
 	}
 
 	lastPingTime = time.Now()

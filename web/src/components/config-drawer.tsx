@@ -54,9 +54,7 @@ import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { useTheme } from '@/context/theme-provider'
 import {
   type ContentLayout,
-  resolveThemeFont,
   THEME_PRESETS,
-  type ThemeFont,
   type ThemePreset,
   type ThemeRadius,
   type ThemeScale,
@@ -108,7 +106,6 @@ export function ConfigDrawer() {
         <div className={sideDrawerFormClassName()}>
           <ThemeConfig />
           <PresetConfig />
-          <FontConfig />
           <RadiusConfig />
           <ScaleConfig />
           <SidebarConfig />
@@ -177,8 +174,8 @@ function RadioGroupItem(props: {
     >
       <div
         className={cn(
-          'bg-field relative rounded-control',
-          'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
+          'ring-border relative rounded-control ring-[1px]',
+          'group-data-checked:ring-primary group-data-checked:shadow-sm',
           'group-focus-visible:ring-2'
         )}
         role='img'
@@ -269,17 +266,20 @@ function PresetConfig() {
           >
             <div
               className={cn(
-                'bg-field relative h-12 rounded-control transition-colors',
-                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
+                'ring-border relative h-12 rounded-control ring-[1px] transition',
+                'group-data-checked:ring-primary group-data-checked:shadow-sm',
                 'group-focus-visible:ring-2',
-                'group-hover:bg-secondary'
+                'group-hover:ring-primary/60'
               )}
             >
               <div
                 aria-hidden='true'
-                className='absolute inset-0 rounded-md'
+                className='rounded-control absolute inset-0'
                 style={{
-                  background: `linear-gradient(135deg, ${preset.swatches[0]} 0%, ${preset.swatches[1] ?? preset.swatches[0]} 100%)`,
+                  background:
+                    preset.value === 'default'
+                      ? 'linear-gradient(135deg, oklch(0.68 0.2 25) 0%, oklch(0.8 0.17 85) 25%, oklch(0.72 0.18 155) 50%, oklch(0.66 0.19 245) 75%, oklch(0.68 0.2 315) 100%)'
+                      : `linear-gradient(135deg, ${preset.swatches[0]} 0%, ${preset.swatches[1] ?? preset.swatches[0]} 100%)`,
                 }}
               />
               <CircleCheck
@@ -293,82 +293,6 @@ function PresetConfig() {
             <div className='mt-1.5 truncate text-center text-xs'>
               {t(`preset.${preset.value}`)}
             </div>
-          </Item>
-        ))}
-      </Radio>
-    </div>
-  )
-}
-
-/**
- * Font options shown in the theme drawer.
- *
- * Each option previews the font it will select, including Auto when the
- * user currently has an explicit font selected.
- */
-const FONT_OPTIONS: {
-  value: ThemeFont
-  label: string
-  // Auto resolves its preview from the active preset.
-  preview?: string
-}[] = [
-  { value: 'default', label: 'Auto', preview: undefined },
-  { value: 'sans', label: 'Sans', preview: 'var(--font-public-sans)' },
-  { value: 'serif', label: 'Serif', preview: 'var(--font-serif)' },
-]
-
-function FontConfig() {
-  const { t } = useTranslation()
-  const { defaults, customization, setFont } = useThemeCustomization()
-  const autoFont = resolveThemeFont('default', customization.preset)
-  const autoFontFamily =
-    autoFont === 'serif' ? 'var(--font-serif)' : 'sans-serif'
-  return (
-    <div>
-      <SectionTitle
-        title={t('Font')}
-        showReset={customization.font !== defaults.font}
-        onReset={() => setFont(defaults.font)}
-      />
-      <Radio
-        value={customization.font}
-        onValueChange={(v) => setFont(v as ThemeFont)}
-        className='grid w-full grid-cols-3 gap-4'
-        aria-label={t('Select body font')}
-      >
-        {FONT_OPTIONS.map((option) => (
-          <Item
-            key={option.value}
-            value={option.value}
-            className='group flex flex-col items-stretch outline-none'
-            aria-label={
-              option.value === 'default' ? t('System default') : option.label
-            }
-          >
-            <div
-              className={cn(
-                'bg-field relative h-12 rounded-control transition-colors',
-                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
-                'group-focus-visible:ring-2',
-                'group-hover:bg-secondary'
-              )}
-            >
-              <CircleCheck
-                className={cn(
-                  'fill-primary absolute top-0 right-0 z-10 size-5 translate-x-1/2 -translate-y-1/2 stroke-white',
-                  'group-data-unchecked:hidden'
-                )}
-                aria-hidden='true'
-              />
-              <span
-                aria-hidden='true'
-                className='text-foreground absolute inset-0 flex items-center justify-center text-lg leading-none font-medium'
-                style={{ fontFamily: option.preview ?? autoFontFamily }}
-              >
-                Aa
-              </span>
-            </div>
-            <div className='mt-1.5 text-center text-xs'>{option.label}</div>
           </Item>
         ))}
       </Radio>
@@ -417,10 +341,10 @@ function RadiusConfig() {
           >
             <div
               className={cn(
-                'bg-field relative h-12 rounded-control transition-colors',
-                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
+                'ring-border relative h-12 rounded-control ring-[1px] transition',
+                'group-data-checked:ring-primary group-data-checked:shadow-sm',
                 'group-focus-visible:ring-2',
-                'group-hover:bg-secondary'
+                'group-hover:ring-primary/60'
               )}
             >
               <CircleCheck
@@ -432,7 +356,7 @@ function RadiusConfig() {
               />
               <span
                 aria-hidden='true'
-                className='border-foreground/70 absolute top-2.5 left-2.5 size-3.5 border-t-[1.5px] border-l-[1.5px]'
+                className='absolute top-2.5 left-2.5 size-3.5 border-t-[1.5px] border-l-[1.5px]'
                 style={{ borderTopLeftRadius: option.preview }}
               />
             </div>
@@ -504,10 +428,10 @@ function ScaleConfig() {
           >
             <div
               className={cn(
-                'bg-field relative h-12 rounded-control transition-colors',
-                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
+                'ring-border relative h-12 rounded-control ring-[1px] transition',
+                'group-data-checked:ring-primary group-data-checked:shadow-sm',
                 'group-focus-visible:ring-2',
-                'group-hover:bg-secondary'
+                'group-hover:ring-primary/60'
               )}
             >
               <CircleCheck
@@ -645,10 +569,10 @@ function ContentLayoutConfig() {
           >
             <div
               className={cn(
-                'bg-field relative h-12 rounded-control transition-colors',
-                'group-data-checked:bg-accent group-data-checked:text-accent-foreground',
+                'ring-border relative h-12 rounded-control ring-[1px] transition',
+                'group-data-checked:ring-primary group-data-checked:shadow-sm',
                 'group-focus-visible:ring-2',
-                'group-hover:bg-secondary'
+                'group-hover:ring-primary/60'
               )}
             >
               <CircleCheck

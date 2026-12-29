@@ -369,26 +369,8 @@ export function useChannelPriorityDrag(options: DragOptions) {
         const origin = current.slotsByID.get(current.id)?.rect
         if (!origin) return
         current.table = current.source.tagName === 'TR'
+        current.scrollBounds = current.scroller.getBoundingClientRect()
         current.rootBounds = root.current.getBoundingClientRect()
-        if (current.scroller === document.documentElement) {
-          // The document's box grows with the list. Dragging near an edge
-          // should scroll the visible viewport, below the fixed navigation.
-          const inset =
-            Number.parseFloat(
-              getComputedStyle(current.scroller).scrollPaddingTop
-            ) || 0
-          const headerHeight =
-            current.source.closest('table')?.tHead?.offsetHeight ?? 0
-          const top = inset + headerHeight
-          current.scrollBounds = new DOMRect(
-            current.rootBounds.left,
-            top,
-            current.rootBounds.width,
-            Math.max(0, window.innerHeight - top)
-          )
-        } else {
-          current.scrollBounds = current.scroller.getBoundingClientRect()
-        }
         current.scrollTop = current.scroller.scrollTop
         current.scrollLeft = current.scroller.scrollLeft
         current.horizontal =
@@ -449,7 +431,7 @@ export function useChannelPriorityDrag(options: DragOptions) {
           height: current.table ? 'auto' : `${origin.height}px`,
           pointerEvents: 'none',
           background: 'var(--card)',
-          borderRadius: 'var(--radius)',
+          borderRadius: 'var(--corner-control)',
           boxShadow: '0 12px 28px #0003',
           outline: '1px solid var(--primary)',
           overflow: 'hidden',
@@ -526,8 +508,6 @@ export function useChannelPriorityDrag(options: DragOptions) {
       const scrollY = current.scroller.scrollTop - current.scrollTop
       const pointerX = current.x + scrollX
       const pointerY = current.y + scrollY
-      const rootY =
-        current.scroller === document.documentElement ? pointerY : current.y
       let hitIndex = -1
       let distance = Infinity
       for (const [index, slot] of current.slots.entries()) {
@@ -549,8 +529,8 @@ export function useChannelPriorityDrag(options: DragOptions) {
         pointerY <= slot.rect.bottom + 8 &&
         current.x >= current.rootBounds.left &&
         current.x <= current.rootBounds.right &&
-        rootY >= current.rootBounds.top &&
-        rootY <= current.rootBounds.bottom
+        current.y >= current.rootBounds.top &&
+        current.y <= current.rootBounds.bottom
       ) {
         if (current.table) {
           current.hitIndex = hitIndex

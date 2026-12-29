@@ -32,6 +32,7 @@ import type {
   QuotaDataItem,
   DashboardFilters,
 } from '@/features/dashboard/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -77,7 +78,8 @@ export function LogStatCards(props: LogStatCardsProps) {
   const { i18n } = useTranslation()
   const statCardsConfig = useModelStatCardsConfig()
   const user = useAuthStore((state) => state.auth.user)
-  const isAdmin = !!(user?.role && user.role >= 10)
+  const teamId = useTeamWorkspace()?.team.id
+  const isAdmin = !teamId && !!(user?.role && user.role >= 10)
   const [stats, setStats] = useState<ReturnType<
     typeof calculateDashboardStats
   > | null>(null)
@@ -104,7 +106,11 @@ export function LogStatCards(props: LogStatCardsProps) {
     const timeDiff = (timeRange.end_timestamp - timeRange.start_timestamp) / 60
     setTimeRangeMinutes(timeDiff)
 
-    void getUserQuotaDates(buildQueryParams(timeRange, filters), isAdmin)
+    void getUserQuotaDates(
+      buildQueryParams(timeRange, filters),
+      isAdmin,
+      teamId
+    )
       .then((res) => {
         if (abortController.signal.aborted) return
         const data = requireServerSuccess(res).data ?? []
@@ -126,7 +132,7 @@ export function LogStatCards(props: LogStatCardsProps) {
     return () => {
       abortController.abort()
     }
-  }, [filters, isAdmin, onDataUpdate, props.reload])
+  }, [filters, isAdmin, onDataUpdate, props.reload, teamId, user?.id])
 
   const adaptedStats = {
     rpm: stats?.totalCount ?? 0,

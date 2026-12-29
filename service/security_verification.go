@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -35,6 +36,7 @@ const (
 	VerificationScopeAccountUnbind       = "account.binding.unbind"
 	VerificationScopePasswordSet         = "account.password.set"
 	VerificationScopePasswordChange      = "account.password.change"
+	VerificationScopeTeamOperation       = "team.operation"
 	VerificationScopeAccountDelete       = "account.delete"
 	// Administrative step-up scopes bind the managed user into the proof so a
 	// proof issued for one account cannot be replayed against another.
@@ -68,6 +70,19 @@ type VerificationOperation struct {
 	Context json.RawMessage `json:"context,omitempty"`
 }
 
+// TeamOperationContext binds the proof to the exact team action and its details.
+type TeamOperationContext struct {
+	Generation       string                `json:"generation,omitempty"`
+	Edit             *model.TeamMemberEdit `json:"edit,omitempty"`
+	Group            string                `json:"group,omitempty"`
+	TeamID           int                   `json:"team_id"`
+	Action           string                `json:"action"`
+	TargetID         int                   `json:"target_id,omitempty"`
+	Amount           int                   `json:"amount,omitempty"`
+	Reference        string                `json:"reference,omitempty"`
+	ConfirmedName    string                `json:"confirmed_name,omitempty"`
+	ConfirmedBalance *int                  `json:"confirmed_balance,omitempty"`
+}
 type ChannelKeyReadContext struct {
 	ChannelID int `json:"channel_id"`
 }
@@ -163,6 +178,41 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 	}
 	var normalized any
 	switch operation.Scope {
+	case VerificationScopeTeamOperation:
+		var context TeamOperationContext
+		if common.Unmarshal(operation.Context, &context) != nil || context.TeamID <= 0 {
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		switch context.Action {
+		case "pricing":
+			if len(fields) != 3 || context.Group == "" || len(context.Group) > 64 {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "deposit", "withdraw":
+			if len(fields) != 4 || context.Amount <= 0 || context.Amount > common.MaxWalletQuota || len(context.Reference) < 16 || len(context.Reference) > 64 {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "edit_member":
+			if len(fields) != 4 || context.TargetID <= 0 || context.Edit == nil || !context.Edit.Valid() {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "disable", "enable", "remove", "transfer", "accept", "promote", "demote", "restrict_members", "grant_members", "restrict_logs", "grant_logs":
+			if len(fields) != 4 || context.TargetID <= 0 || context.Generation == "" || len(context.Generation) > 32 {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "dissolve":
+			if len(fields) != 4 || context.ConfirmedName == "" || utf8.RuneCountInString(context.ConfirmedName) > model.TeamNameMaxLength ||
+				context.ConfirmedBalance == nil || *context.ConfirmedBalance < 0 || *context.ConfirmedBalance > common.MaxWalletQuota {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		case "cancel":
+			if len(fields) != 2 {
+				return VerificationBinding{}, ErrVerificationContextInvalid
+			}
+		default:
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		normalized = context
 	case VerificationScopeChannelKeyRead:
 		var context ChannelKeyReadContext
 		if len(fields) != 1 || common.Unmarshal(fields["channel_id"], &context.ChannelID) != nil || context.ChannelID <= 0 {
@@ -327,7 +377,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 	case VerificationScopePasskeyRegister, VerificationScopeTwoFASetup,
 		VerificationScopeAccessTokenGenerate, VerificationScopeAccessTokenUpdate, VerificationScopeAccessTokenRevoke,
 		VerificationScopeAccountBind, VerificationScopeAccountUnbind,
-		VerificationScopePasswordSet, VerificationScopePasswordChange, VerificationScopeAccountDelete,
+		VerificationScopePasswordSet, VerificationScopePasswordChange, VerificationScopeAccountDelete, VerificationScopeTeamOperation,
 		VerificationScopeAdminUserCreate, VerificationScopeAdminUserUpdate, VerificationScopeAdminUserDelete,
 		VerificationScopeAdminUserManage, VerificationScopeAdminUserPasskeyReset,
 		VerificationScopeAdminUserTwoFADisable, VerificationScopeAdminUserBindingClear:
@@ -392,7 +442,7 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	for i := range methods {
 		if methods[i].Method == VerificationMethodPassword && !common.PasswordLoginEnabled {
 			switch scope {
-			case VerificationScopeAccountBind, VerificationScopeAccountUnbind, VerificationScopePasswordSet, VerificationScopePasswordChange, VerificationScopeAccountDelete,
+			case VerificationScopeAccountBind, VerificationScopeAccountUnbind, VerificationScopePasswordSet, VerificationScopePasswordChange, VerificationScopeAccountDelete, VerificationScopeTeamOperation,
 				VerificationScopeAdminUserCreate, VerificationScopeAdminUserUpdate, VerificationScopeAdminUserDelete,
 				VerificationScopeAdminUserManage, VerificationScopeAdminUserPasskeyReset,
 				VerificationScopeAdminUserTwoFADisable, VerificationScopeAdminUserBindingClear:

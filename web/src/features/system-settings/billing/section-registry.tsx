@@ -45,6 +45,7 @@ const getGroupDefaults = (settings: BillingSettings) => ({
   TopupGroupRatio: settings.TopupGroupRatio,
   GroupRatio: settings.GroupRatio,
   UserUsableGroups: settings.UserUsableGroups,
+  GroupTags: settings.GroupTags ?? '{}',
   GroupGroupRatio: settings.GroupGroupRatio,
   UserGroupRatio: settings.UserGroupRatio ?? '{}',
   AutoGroups: settings.AutoGroups,
@@ -59,7 +60,6 @@ const getGroupDefaults = (settings: BillingSettings) => ({
 const BILLING_SECTIONS = [
   {
     id: 'quota',
-    grouped: true,
     titleKey: 'Quota Settings',
     build: (settings: BillingSettings) => (
       <QuotaSettingsSection
@@ -85,7 +85,6 @@ const BILLING_SECTIONS = [
   },
   {
     id: 'currency',
-    grouped: true,
     titleKey: 'Currency & Display',
     build: (settings: BillingSettings) => (
       <PricingSection
@@ -110,7 +109,6 @@ const BILLING_SECTIONS = [
   {
     id: 'model-pricing',
     titleKey: 'Model Pricing',
-    fixedContent: true,
     build: (settings: BillingSettings) => (
       <RatioSettingsCard
         titleKey='Model Pricing'
@@ -136,7 +134,6 @@ const BILLING_SECTIONS = [
   },
   {
     id: 'payment',
-    grouped: true,
     titleKey: 'Payment Gateway',
     build: (settings: BillingSettings) => (
       <PaymentSettingsSection

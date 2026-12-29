@@ -33,6 +33,15 @@ func (r *ResponseModel) Mismatch() bool {
 	return r != nil && r.ReturnedModel != "" && !r.matches(r.ReturnedModel)
 }
 
+// UpstreamModelForLog reports the model sent on this attempt, including a
+// channel parameter override. Do not use this diagnostic for routing or pricing.
+func (info *RelayInfo) UpstreamModelForLog() string {
+	if info != nil && info.ChannelMeta != nil && info.overrideModelForLog != "" {
+		return info.overrideModelForLog
+	}
+	return info.GetUpstreamModelName()
+}
+
 // ObserveResponseModel retains the first differing model for inspection, with
 // mismatches taking priority over provider-path, prefix, or case-only
 // differences. A later matching or empty event cannot erase it. Only observe
@@ -44,7 +53,7 @@ func (info *RelayInfo) ObserveResponseModel(model string) {
 	if info.ResponseModel == nil {
 		info.ResponseModel = &ResponseModel{
 			RequestedModel: info.OriginModelName,
-			UpstreamModel:  info.GetUpstreamModelName(),
+			UpstreamModel:  info.UpstreamModelForLog(),
 		}
 	}
 	observation := info.ResponseModel

@@ -45,7 +45,6 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
   console: {
     enabled: true,
     detail: true,
-    channel_status: true,
     token: true,
     log: true,
     audit: true,
@@ -54,6 +53,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
   },
   personal: {
     enabled: true,
+    tickets: true,
     topup: true,
     personal: true,
     security: true,
@@ -62,6 +62,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     enabled: true,
     channel: true,
     models: true,
+    tickets: true,
     redemption: true,
     user: true,
     setting: true,
@@ -103,13 +104,14 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/dashboard/overview': { section: 'console', module: 'detail' },
   '/dashboard/models': { section: 'console', module: 'detail' },
   '/dashboard/users': { section: 'console', module: 'detail' },
-  '/channel-status': { section: 'console', module: 'channel_status' },
   '/keys': { section: 'console', module: 'token' },
   '/usage-logs': { section: 'console', module: 'log' },
   '/usage-logs/common': { section: 'console', module: 'log' },
   '/usage-logs/audit': { section: 'console', module: 'audit' },
   '/usage-logs/drawing': { section: 'console', module: 'midjourney' },
   '/usage-logs/task': { section: 'console', module: 'task' },
+  '/tickets': { section: 'personal', module: 'tickets' },
+  '/manage-tickets': { section: 'admin', module: 'tickets' },
   '/wallet': { section: 'personal', module: 'topup' },
   '/profile': { section: 'personal', module: 'personal' },
   '/security': { section: 'personal', module: 'security' },
@@ -150,7 +152,7 @@ function parseSidebarConfig(
  * invalid, or otherwise unusable — the caller treats null as "do not narrow",
  * so legacy users with an empty sidebar_modules field keep the full admin view.
  */
-function parseUserSidebarConfig(
+export function parseUserSidebarConfig(
   value: string | null | undefined
 ): SidebarModulesUserConfig {
   if (!value || value.trim() === '') {

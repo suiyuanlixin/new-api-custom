@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -98,20 +99,20 @@ func newWaffoPancakeClientFromCreds(merchantID, privateKey string) (*pancake.Cli
 // attributable even if the buyer edits the email on Waffo's checkout form.
 func CreateWaffoPancakeCheckoutSession(ctx context.Context, params *WaffoPancakeCreateSessionParams) (*WaffoPancakeCheckoutSession, error) {
 	if params == nil {
-		return nil, fmt.Errorf("missing checkout params")
+		return nil, fmt.Errorf("%w: missing checkout params", ErrCheckoutRejected)
 	}
 	if strings.TrimSpace(params.BuyerIdentity) == "" {
-		return nil, fmt.Errorf("missing buyer identity")
+		return nil, fmt.Errorf("%w: missing buyer identity", ErrCheckoutRejected)
 	}
 	if strings.TrimSpace(params.OrderMerchantExternalID) == "" {
-		return nil, fmt.Errorf("missing order merchant external id")
+		return nil, fmt.Errorf("%w: missing order merchant external id", ErrCheckoutRejected)
 	}
 	if strings.TrimSpace(setting.WaffoPancakeStoreID) == "" {
-		return nil, fmt.Errorf("missing Waffo Pancake store id")
+		return nil, fmt.Errorf("%w: missing Waffo Pancake store id", ErrCheckoutRejected)
 	}
 	client, err := newWaffoPancakeClient()
 	if err != nil {
-		return nil, fmt.Errorf("build Waffo Pancake client: %w", err)
+		return nil, fmt.Errorf("%w: build Waffo Pancake client: %w", ErrCheckoutRejected, err)
 	}
 
 	sdkParams := pancake.AuthenticatedCheckoutParams{
@@ -133,6 +134,10 @@ func CreateWaffoPancakeCheckoutSession(ctx context.Context, params *WaffoPancake
 
 	session, err := client.Checkout.Authenticated.Create(ctx, sdkParams)
 	if err != nil {
+		var apiErr *pancake.Error
+		if errors.As(err, &apiErr) {
+			return nil, CheckoutHTTPError(apiErr.Status, err)
+		}
 		return nil, err
 	}
 	if session == nil || strings.TrimSpace(session.CheckoutURL) == "" || strings.TrimSpace(session.SessionID) == "" {

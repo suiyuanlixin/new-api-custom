@@ -78,6 +78,7 @@ import {
   type PricingConversionPreview,
 } from '@/features/model-pricing/pricing-conversion-dialog'
 import { PricingCurrencySelector } from '@/features/model-pricing/pricing-currency-selector'
+import { ENDPOINT_TYPES } from '@/features/pricing/constants'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { combineBillingExpr } from '@/features/pricing/lib/billing-expr'
 import { pluginExpressionsEqual } from '@/features/pricing/lib/plugin-pricing'
@@ -310,32 +311,17 @@ export const ModelPricingEditorPanel = forwardRef<
   })
   const effectivePreview =
     previewRequest === debouncedPreviewRequest ? pricePreview.data : undefined
-  const usageSchemaByModel = useMemo(
-    () =>
-      new Map(
-        pricingModels.map((model) => [
-          model.model_name,
-          model.billing_usage_schema,
-        ])
-      ),
+  const modelsByName = useMemo(
+    () => new Map(pricingModels.map((model) => [model.model_name, model])),
     [pricingModels]
   )
-  const usageExamplesByModel = useMemo(
-    () =>
-      new Map(
-        pricingModels.map((model) => [
-          model.model_name,
-          model.billing_usage_examples,
-        ])
-      ),
-    [pricingModels]
-  )
+  const pricingModel = modelsByName.get(watchedValues.name.trim())
   const taskUsageSchema =
     usageSchema ??
     pluginVariants?.find((variant) => !variant.stale)?.usage_schema ??
-    usageSchemaByModel.get(watchedValues.name.trim())
+    pricingModel?.billing_usage_schema
   const taskUsageExamples =
-    usageExamplesByModel.get(watchedValues.name.trim()) ??
+    pricingModel?.billing_usage_examples ??
     pluginVariants?.find((variant) => !variant.stale)?.usage_examples
   const usesTaskPricing =
     ordinaryPricingModel !== watchedValues.name &&
@@ -859,6 +845,9 @@ export const ModelPricingEditorPanel = forwardRef<
         currency={currency}
         key={editorReloadToken}
         modelName={watchedValues.name}
+        supportsImages={pricingModel?.supported_endpoint_types?.includes(
+          ENDPOINT_TYPES.IMAGE_GENERATION
+        )}
         billingExpr={billingExpr}
         requestRuleExpr={requestRuleExpr}
         onBillingExprChange={setBillingExpr}
@@ -871,7 +860,7 @@ export const ModelPricingEditorPanel = forwardRef<
   return (
     <div
       className={cn(
-        'bg-muted rounded-tile flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+        'rounded-tile bg-muted flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
         className
       )}
     >
@@ -982,7 +971,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     </TabsList>
 
                     {pricingMode !== 'tiered_expr' && (
-                      <Alert className='bg-tone-orange text-warning p-4'>
+                      <Alert className='bg-warning/10 text-warning p-4'>
                         <AlertTriangle aria-hidden='true' className='size-5' />
                         <AlertDescription className='space-y-3 text-sm text-inherit'>
                           <p className='font-medium'>
@@ -1075,7 +1064,7 @@ export const ModelPricingEditorPanel = forwardRef<
                         <Field
                           className={cn(
                             'min-w-0',
-                            embedded && 'bg-secondary rounded-tile p-3'
+                            embedded && 'rounded-tile bg-muted px-3 py-3'
                           )}
                         >
                           <FieldLabel htmlFor={promptPriceId}>
@@ -1186,7 +1175,7 @@ export const ModelPricingEditorPanel = forwardRef<
 
               <aside
                 aria-label={t('Preview')}
-                className='bg-secondary rounded-tile min-w-0 @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
+                className='bg-card rounded-tile min-w-0 @min-[960px]/pricing-editor:sticky @min-[960px]/pricing-editor:top-0'
               >
                 <div className='px-3 py-2'>
                   <div className='text-sm font-medium'>
@@ -1196,7 +1185,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     {t('Preview')}
                   </div>
                 </div>
-                <div className='flex flex-col gap-2 px-2 pb-2'>
+                <div className='space-y-2'>
                   {pricingMode === 'per-token' && !effectivePreview && (
                     <p
                       className='text-muted-foreground px-3 py-2 text-xs'
@@ -1209,10 +1198,7 @@ export const ModelPricingEditorPanel = forwardRef<
                   )}
                   {(pricingMode !== 'per-token' || effectivePreview) &&
                     previewRows.map((row) => (
-                      <div
-                        key={row.key}
-                        className='bg-muted rounded-inset grid gap-1 px-3 py-2.5'
-                      >
+                      <div key={row.key} className='grid gap-1 px-3 py-2.5'>
                         <span className='text-muted-foreground text-xs'>
                           {row.label}
                         </span>
@@ -1233,7 +1219,7 @@ export const ModelPricingEditorPanel = forwardRef<
             </div>
           </div>
           {showActions && (
-            <div className='bg-secondary shrink-0 p-3'>
+            <div className='bg-card shrink-0 p-3'>
               <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
                 {onSave && (
                   <Button

@@ -20,7 +20,6 @@ import { flexRender, type Cell, type Table } from '@tanstack/react-table'
 import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { StatusBadgeTypeContext } from '@/components/status-badge'
 import {
   Empty,
   EmptyDescription,
@@ -33,15 +32,14 @@ import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ENUM } from '../constants'
 import type { UsageLog } from '../data/schema'
+import { parseLogOther } from '../lib/format'
 import { TASK_MOBILE_SUMMARY_FIELDS } from '../lib/task-mobile-layout'
 import type { LogCategory } from '../types'
 import { CommonLogMobileCard } from './common-log-mobile-card'
 
-const logTypeRowTint: Record<number, string> = {
-  [LOG_TYPE_ENUM.ERROR]:
-    'bg-[color-mix(in_oklch,var(--destructive)_7%,var(--muted))]',
-  [LOG_TYPE_ENUM.REFUND]:
-    'bg-[color-mix(in_oklch,var(--info)_7%,var(--muted))]',
+const logTypeMarker: Record<number, string> = {
+  [LOG_TYPE_ENUM.ERROR]: 'bg-tone-red',
+  [LOG_TYPE_ENUM.REFUND]: 'bg-tone-blue',
 }
 
 interface UsageLogsMobileListProps<TData> {
@@ -50,21 +48,26 @@ interface UsageLogsMobileListProps<TData> {
   emptyTitle?: string
   emptyDescription?: string
   logCategory: LogCategory
+  isRoot: boolean
 }
 
-function UsageLogsMobileSkeleton() {
+function UsageLogsMobileSkeleton(props: { separate: boolean }) {
   const { t } = useTranslation()
   return (
     <div
       role='status'
       aria-label={t('Loading')}
       aria-busy='true'
-      className='flex min-w-0 flex-col gap-2'
+      className='min-w-0 space-y-3'
     >
       {[1, 2, 3].map((i) => (
         <div
           key={i}
-          className='bg-muted rounded-row [&_[data-slot=skeleton]]:bg-secondary space-y-3 p-3'
+          className={
+            props.separate
+              ? 'bg-muted rounded-tile space-y-3 p-3'
+              : 'bg-muted rounded-tile space-y-2.5 p-3'
+          }
         >
           <div className='flex items-center justify-between gap-3'>
             <Skeleton className='h-5 w-40 rounded-md' />
@@ -107,20 +110,9 @@ function CompactCell<TData>({
       {cell ? (
         flexRender(cell.column.columnDef.cell, cell.getContext())
       ) : (
-        <span className='text-muted-foreground'>{fallback}</span>
+        <span className='text-muted-foreground/50'>{fallback}</span>
       )}
     </div>
-  )
-}
-
-function JobStatusCell<TData>(props: { cell?: Cell<TData, unknown> }) {
-  return (
-    <StatusBadgeTypeContext value='text'>
-      <CompactCell
-        cell={props.cell}
-        className='max-w-1/2 shrink-0 text-right [&_[data-slot=status-badge]]:ml-0 [&_span]:wrap-anywhere [&_span]:whitespace-normal'
-      />
-    </StatusBadgeTypeContext>
   )
 }
 
@@ -140,13 +132,7 @@ function SummaryField<TData>({
   if (!cell) return null
 
   return (
-    <div
-      className={cn(
-        'bg-secondary min-w-0 rounded-control px-2 py-1.5',
-        cell.column.id === 'submit_time' && 'col-span-2',
-        className
-      )}
-    >
+    <div className={cn('min-w-0 py-1.5', className)}>
       {label != null && label !== '' && (
         <div className='text-muted-foreground mb-1 text-[11px] leading-none font-medium select-none'>
           {label}
@@ -175,7 +161,7 @@ function TaskLogsCard<TData>({
     <div className='space-y-2.5'>
       <div className='flex min-w-0 items-start justify-between gap-3'>
         <CompactCell cell={taskIdCell} className='flex-1' />
-        <JobStatusCell cell={statusCell} />
+        <CompactCell cell={statusCell} className='shrink-0 text-right' />
       </div>
 
       <div className='grid grid-cols-2 gap-1.5'>
@@ -212,7 +198,7 @@ function DrawingLogsCard<TData>({
     <div className='space-y-2.5'>
       <div className='flex min-w-0 items-start justify-between gap-3'>
         <CompactCell cell={actionCell} className='flex-1' />
-        <JobStatusCell cell={codeCell} />
+        <CompactCell cell={codeCell} className='shrink-0 text-right' />
       </div>
 
       <div className='grid grid-cols-2 gap-1.5'>
@@ -250,6 +236,7 @@ export function UsageLogsMobileList<TData>({
   emptyTitle,
   emptyDescription,
   logCategory,
+  isRoot,
 }: UsageLogsMobileListProps<TData>) {
   const { t } = useTranslation()
 
@@ -259,14 +246,14 @@ export function UsageLogsMobileList<TData>({
     t('No usage logs available. Logs will appear here once API calls are made.')
 
   if (isLoading) {
-    return <UsageLogsMobileSkeleton />
+    return <UsageLogsMobileSkeleton separate={logCategory === 'common'} />
   }
 
   const rows = table.getRowModel().rows
 
   if (!rows || rows.length === 0) {
     return (
-      <div className='bg-muted rounded-row p-6'>
+      <div className='bg-muted rounded-tile py-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
@@ -281,29 +268,31 @@ export function UsageLogsMobileList<TData>({
   }
 
   return (
-    <div className='flex min-w-0 flex-col gap-2'>
+    <div className='min-w-0 space-y-3'>
       {rows.map((row) => {
         const cells = new Map(
           row.getVisibleCells().map((cell) => [cell.column.id, cell])
         )
 
-        const logType = (row.original as Record<string, unknown>).type as
-          | number
-          | undefined
-        const tintClass = logType != null ? (logTypeRowTint[logType] ?? '') : ''
+        const log = logCategory === 'common' ? (row.original as UsageLog) : null
+        const other = log ? parseLogOther(log.other) : null
+        const marker = other?.empty_failure
+          ? 'bg-tone-orange'
+          : log && logTypeMarker[log.type]
 
         return (
           <div
             key={row.id}
-            data-slot='log-row'
             className={cn(
-              'bg-muted rounded-row min-w-0 p-3 transition-colors',
-              tintClass
+              'bg-muted rounded-tile min-w-0 p-3 transition-colors',
+              marker
             )}
           >
-            {logCategory === 'common' && (
+            {log && (
               <CommonLogMobileCard
-                log={row.original as UsageLog}
+                isRoot={isRoot}
+                log={log}
+                other={other}
                 cells={cells}
               />
             )}

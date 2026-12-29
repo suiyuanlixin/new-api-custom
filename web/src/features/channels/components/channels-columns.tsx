@@ -47,11 +47,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
-import {
-  formatCurrencyFromUSD,
-  formatQuotaWithCurrency,
-  getCurrencyLabel,
-} from '@/lib/currency'
+import { formatQuotaWithCurrency, getCurrencyLabel } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
@@ -358,10 +354,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const balanceQueryable = useChannelBalanceQueryable(channel)
   const detail = channel.balance_detail
   const usedPercent = getChannelBalanceUsedPercent(detail?.windows)
-  const ownCurrency =
-    detail?.amount != null &&
-    Boolean(detail.currency?.trim()) &&
-    detail.currency?.trim().toUpperCase() !== 'USD'
   const [isUpdating, setIsUpdating] = useState(false)
   const [rawBalanceResponse, setRawBalanceResponse] = useState<string | null>(
     null
@@ -369,7 +361,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const [codexUsageOpen, setCodexUsageOpen] = useState(false)
   const [codexUsageResponse, setCodexUsageResponse] =
     useState<CodexUsageDialogData | null>(null)
-  const currencyLabel = getCurrencyLabel()
+  const currencyLabel = getCurrencyLabel(t)
   const tokenSuffix = currencyLabel === 'Tokens' ? ' Tokens' : ''
   const withSuffix = (value: string) =>
     tokenSuffix && value !== '-' ? `${value}${tokenSuffix}` : value
@@ -400,41 +392,16 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           })
         )
       : usedFull
-  let remainingFull = withSuffix(
-    formatCurrencyFromUSD(balance, balanceFormatOptions)
-  )
-  let remainingDisplay =
+  const remainingFull = balanceQueryable
+    ? formatChannelBalanceSummary(detail, balance, {
+        ...balanceFormatOptions,
+        locale,
+      })
+    : '-'
+  const remainingDisplay =
     remainingFull.length > MAX_INLINE_BALANCE_CHARS
-      ? withSuffix(
-          formatCurrencyFromUSD(balance, {
-            compact: true,
-            locale,
-            showSymbol: layout !== 'card',
-          })
-        )
+      ? formatChannelBalanceSummary(detail, balance, { compact: true, locale })
       : remainingFull
-  if (!balanceQueryable) {
-    remainingFull = '-'
-    remainingDisplay = '-'
-  } else if (
-    detail?.unlimited ||
-    ownCurrency ||
-    (detail?.amount == null && usedPercent !== null)
-  ) {
-    // The upstream's own currency, an unlimited balance or its limits
-    // replace the USD amount when the upstream reports them.
-    remainingFull = formatChannelBalanceSummary(detail, balance, {
-      ...balanceFormatOptions,
-      locale,
-    })
-    remainingDisplay =
-      remainingFull.length > MAX_INLINE_BALANCE_CHARS
-        ? formatChannelBalanceSummary(detail, balance, {
-            compact: true,
-            locale,
-          })
-        : remainingFull
-  }
   const usedLabel = `${t('Used:')} ${usedFull}`
   const remainingLabel = `${t('Remaining:')} ${remainingFull}`
   const maskedUsedLabel = `${t('Used:')} ${SENSITIVE_MASK}`
@@ -600,7 +567,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-auto rounded-full p-0'
+                  className='h-auto p-0'
                   aria-haspopup='dialog'
                   onClick={handleClickUpdate}
                 >
@@ -795,7 +762,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='h-3.5 w-3.5 flex-shrink-0 text-amber-500' />
+                            <AlertTriangle className='text-warning h-3.5 w-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -893,7 +860,7 @@ export function useChannelsColumns(
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className='bg-secondary text-secondary-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-md' />
+                        <span className='bg-muted text-primary inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md' />
                       }
                     >
                       <MultiKeyModeIcon className='h-3 w-3' />
@@ -1135,11 +1102,13 @@ export function useChannelsColumns(
                 <StatusBadge
                   key={model}
                   label={model}
+                  copyable
                   autoColor={model}
                   size='sm'
                   className='font-mono'
                 />
               ))}
+              expandable
             />
           )
         },
@@ -1194,6 +1163,7 @@ export function useChannelsColumns(
           return (
             <StatusBadge
               label={tag}
+              copyable
               autoColor={tag}
               size='sm'
               className='-ml-1.5'
@@ -1285,7 +1255,7 @@ export function useChannelsColumns(
                   }
                 />
                 <TooltipContent side='top'>
-                  <p className='font-mono text-sm'>{fullDate}</p>
+                  <p className='text-sm tabular-nums'>{fullDate}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

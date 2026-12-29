@@ -69,6 +69,32 @@ async function renderPruneRules(
   return onSave
 }
 
+test('marks the active mode and restores saved rules when the editor reopens', async () => {
+  const user = userEvent.setup()
+  const props = {
+    value: JSON.stringify({
+      operations: [{ mode: 'set', path: 'saved', value: 1 }],
+    }),
+    onSave: vi.fn(),
+    onOpenChange: vi.fn(),
+  }
+  const { rerender } = render(<ParamOverrideEditorDialog {...props} open />)
+  expect(
+    await screen.findByRole('button', { name: 'Visual', pressed: true })
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'JSON Text' }))
+  expect(
+    screen.getByRole('button', { name: 'JSON Text', pressed: true })
+  ).toBeVisible()
+  rerender(<ParamOverrideEditorDialog {...props} open={false} />)
+  rerender(<ParamOverrideEditorDialog {...props} open />)
+  expect(
+    await screen.findByRole('button', { name: 'Visual', pressed: true })
+  ).toBeVisible()
+  expect(screen.getByDisplayValue('saved')).toBeVisible()
+  expect(props.onSave).not.toHaveBeenCalled()
+})
+
 test('clearing and retyping a prune path keeps focus on that row and leaves the next rule unchanged', async () => {
   const user = userEvent.setup()
   const onSave = await renderPruneRules([

@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	commonRelay "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"gorm.io/gorm"
 )
 
 type TaskStatus string
@@ -110,6 +112,8 @@ func (m Properties) Value() (driver.Value, error) {
 }
 
 type TaskPrivateData struct {
+	TeamID         int    `json:"team_id,omitempty"`
+	TeamRequest    string `json:"team_request,omitempty"`
 	Key            string `json:"key,omitempty"`
 	UpstreamTaskID string `json:"upstream_task_id,omitempty"` // 上游真实 task ID
 	ResultURL      string `json:"result_url,omitempty"`       // 任务成功后的结果 URL（视频地址等）
@@ -132,10 +136,8 @@ type TaskPrivateData struct {
 	PluginState json.RawMessage `json:"plugin_state,omitempty"`
 	// PollFailures counts consecutive unrecognized or transient poll outcomes.
 	PollFailures int `json:"poll_failures,omitempty"`
-	// ResultDiscarded marks an immediate terminal result whose submit route
-	// declared retainResult: false. The upstream snapshot was never written
-	// and every retrieval surface treats the task as not found. The zero
-	// value keeps historical rows retained and retrievable.
+	// ResultDiscarded marks an immediate result delivered inline by openai_image
+	// or a route with retainResult: false. Retrieval treats the task as missing.
 	ResultDiscarded bool `json:"result_discarded,omitempty"`
 	// CredentialAccount is the account of the plugin credential that
 	// submitted the task, which polls the task and fetches its content.
@@ -218,9 +220,39 @@ func (t *Task) GetUpstreamTaskID() string {
 // 新数据存在 PrivateData.ResultURL 中；旧数据回退到 FailReason（历史兼容）
 func (t *Task) GetResultURL() string {
 	if t.PrivateData.ResultURL != "" {
+		if t.Status == TaskStatusFailure && common.PublicErrorText(t.PrivateData.ResultURL) != t.PrivateData.ResultURL {
+			return ""
+		}
 		return t.PrivateData.ResultURL
 	}
-	return t.FailReason
+	if t.HasLegacyResultURL() {
+		return t.FailReason
+	}
+	return ""
+}
+
+func (t *Task) HasLegacyResultURL() bool {
+	if t.Status == TaskStatusFailure {
+		return false
+	}
+	scheme, rest, ok := strings.Cut(strings.TrimSpace(t.FailReason), ":")
+	return ok && (strings.EqualFold(scheme, "data") || strings.HasPrefix(rest, "//") &&
+		(strings.EqualFold(scheme, "https") || strings.EqualFold(scheme, "http")))
+}
+
+// Older successful tasks use FailReason for their result URL.
+func (t *Task) PublicFailReason() string {
+	if t.Status == TaskStatusSuccess && t.HasLegacyResultURL() {
+		return t.FailReason
+	}
+	return common.PublicErrorText(t.FailReason)
+}
+
+func (t *Task) PublicData() json.RawMessage {
+	if t.Status == TaskStatusFailure && len(t.Data) > 0 {
+		return json.RawMessage(common.PublicErrorFieldsJSON(string(t.Data)))
+	}
+	return t.Data
 }
 
 // GenerateTaskID 生成对外暴露的 task_xxxx 格式 ID
@@ -238,7 +270,12 @@ func (p *TaskPrivateData) Scan(val any) error {
 }
 
 func (p TaskPrivateData) Value() (driver.Value, error) {
-	if p.Key == "" && p.UpstreamTaskID == "" && p.ResultURL == "" &&
+	if p.ResultDiscarded {
+		// A plugin can return the inline image itself as the result URL.
+		// The submit presenter and report still have the in-memory result.
+		p.ResultURL = ""
+	}
+	if p.TeamID == 0 && p.TeamRequest == "" && p.Key == "" && p.UpstreamTaskID == "" && p.ResultURL == "" &&
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.NodeName == "" && p.BillingContext == nil &&
 		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
@@ -396,10 +433,18 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 	return tasks
 }
 
+// unfinishedTasks keeps tasks whose status is neither FAILURE nor SUCCESS.
+// It writes the condition as the ranges around the two terminal statuses
+// (FAILURE sorts before SUCCESS), so the database reads only unfinished rows
+// from the status index instead of scanning every finished task.
+func unfinishedTasks(tx *gorm.DB) *gorm.DB {
+	return tx.Where("status < ? OR (status > ? AND status < ?) OR status > ?",
+		TaskStatusFailure, TaskStatusFailure, TaskStatusSuccess, TaskStatusSuccess)
+}
+
 func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	var tasks []*Task
-	err := DB.Where("progress != ?", "100%").
-		Where("status NOT IN ?", []string{TaskStatusFailure, TaskStatusSuccess}).
+	err := DB.Scopes(unfinishedTasks).
 		Where("submit_time < ?", cutoffUnix).
 		Order("submit_time").
 		Limit(limit).
@@ -413,8 +458,8 @@ func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 func GetAllUnFinishSyncTasks(limit int) []*Task {
 	var tasks []*Task
 	var err error
-	// get all tasks progress is not 100%
-	err = DB.Where("progress != ?", "100%").Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess).Limit(limit).Order("id").Find(&tasks).Error
+	// Upstream progress can reach 100% before the task enters a terminal state.
+	err = DB.Scopes(unfinishedTasks).Limit(limit).Order("id").Find(&tasks).Error
 	if err != nil {
 		return nil
 	}
@@ -428,9 +473,7 @@ func GetAllUnFinishSyncTasks(limit int) []*Task {
 func HasUnfinishedSyncTasks() bool {
 	var id int64
 	err := DB.Model(&Task{}).
-		Where("progress != ?", "100%").
-		Where("status != ?", TaskStatusFailure).
-		Where("status != ?", TaskStatusSuccess).
+		Scopes(unfinishedTasks).
 		Limit(1).
 		Pluck("id", &id).Error
 	return err == nil && id != 0
@@ -524,6 +567,28 @@ func (Task *Task) Insert() error {
 // while the in-memory task keeps its values for presentation.
 func (Task *Task) InsertWithContext(ctx context.Context, omitColumns ...string) error {
 	tx := DB.WithContext(ctx)
+	if Task.PrivateData.TeamID != 0 {
+		return tx.Transaction(func(db *gorm.DB) error {
+			if Task.UserId >= 0 || Task.TaskID == "" {
+				return ErrTeamInput
+			}
+			var team Team
+			if err := lockForUpdate(db).Select("id").First(&team, "id = ? AND dissolved_at = 0", Task.PrivateData.TeamID).Error; err != nil {
+				return err
+			}
+			r := db.Model(&TeamUsage{}).Where("team_id = ? AND request_id = ? AND key_id = ? AND state = ? AND task_id = ?", Task.PrivateData.TeamID, Task.PrivateData.TeamRequest, -Task.UserId, "reserved", "").Update("task_id", Task.TaskID)
+			if r.Error != nil {
+				return r.Error
+			}
+			if r.RowsAffected != 1 {
+				return ErrTeamInput
+			}
+			if err := db.Omit(omitColumns...).Create(Task).Error; err != nil {
+				return err
+			}
+			return Task.settleTerminalTeamUsage(db)
+		})
+	}
 	if len(omitColumns) > 0 {
 		tx = tx.Omit(omitColumns...)
 	}
@@ -588,6 +653,21 @@ func (t *Task) UpdateQuota() error {
 // falls back to INSERT ON CONFLICT when the WHERE-guarded UPDATE matches
 // zero rows, which silently bypasses the CAS guard.
 func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
+	if t.PrivateData.TeamID != 0 && (t.Status == TaskStatusSuccess || t.Status == TaskStatusFailure) {
+		var won bool
+		err := DB.Transaction(func(tx *gorm.DB) error {
+			r := tx.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
+			if r.Error != nil {
+				return r.Error
+			}
+			won = r.RowsAffected == 1
+			if !won {
+				return nil
+			}
+			return t.settleTerminalTeamUsage(tx)
+		})
+		return won && err == nil, err
+	}
 	result := DB.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
 	if result.Error != nil {
 		return false, result.Error
@@ -603,6 +683,26 @@ func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
 func TaskBulkUpdateByID(ids []int64, params map[string]any) error {
 	if len(ids) == 0 {
 		return nil
+	}
+	if params["status"] == "FAILURE" {
+		return DB.Transaction(func(tx *gorm.DB) error {
+			var tasks []Task
+			if err := lockForUpdate(tx).Where("id IN ? AND user_id < 0 AND status NOT IN ?", ids, []TaskStatus{TaskStatusSuccess, TaskStatusFailure}).Find(&tasks).Error; err != nil {
+				return err
+			}
+			for _, task := range tasks {
+				if task.PrivateData.TeamID == 0 {
+					return ErrTeamInput
+				}
+				if err := tx.Model(&task).Updates(params).Error; err != nil {
+					return err
+				}
+				if err := settleTeamCall(tx, task.PrivateData.TeamID, task.PrivateData.TeamRequest, 0, true); err != nil {
+					return err
+				}
+			}
+			return tx.Model(&Task{}).Where("id IN ? AND user_id >= 0", ids).Updates(params).Error
+		})
 	}
 	return DB.Model(&Task{}).
 		Where("id in (?)", ids).
@@ -689,4 +789,14 @@ func (t *Task) ToOpenAIVideo() *dto.OpenAIVideo {
 		}
 	}
 	return openAIVideo
+}
+
+func (t *Task) settleTerminalTeamUsage(tx *gorm.DB) error {
+	switch t.Status {
+	case TaskStatusFailure:
+		return settleTeamCall(tx, t.PrivateData.TeamID, t.PrivateData.TeamRequest, 0, true)
+	case TaskStatusSuccess:
+		return settleTeamCall(tx, t.PrivateData.TeamID, t.PrivateData.TeamRequest, t.Quota, false)
+	}
+	return nil
 }

@@ -69,6 +69,7 @@ type GroupFormValues = {
   GroupRatio: string
   TopupGroupRatio: string
   UserUsableGroups: string
+  GroupTags: string
   GroupGroupRatio: string
   UserGroupRatio?: string
   AutoGroups: string
@@ -173,6 +174,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             groupRatio={values.GroupRatio ?? ''}
             topupGroupRatio={values.TopupGroupRatio ?? ''}
             userUsableGroups={values.UserUsableGroups ?? ''}
+            groupTags={values.GroupTags ?? ''}
             groupGroupRatio={values.GroupGroupRatio ?? ''}
             userGroupRatio={values.UserGroupRatio ?? '{}'}
             autoGroups={values.AutoGroups ?? ''}
@@ -397,6 +399,32 @@ export const GroupRatioForm = memo(function GroupRatioForm({
 
             <FormField
               control={form.control}
+              name='GroupTags'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Group tags')}</FormLabel>
+                  <FormControl>
+                    <JsonCodeEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      textareaRef={field.ref}
+                      heightClassName='h-40 min-h-40 max-h-40'
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'JSON map of group → short tag shown beside the group name when users pick a group for an API key.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name='GroupGroupRatio'
               render={({ field }) => (
                 <FormItem>
@@ -563,7 +591,7 @@ type GroupPricingGuideProps = {
 
 function GuideCodeBlock({ children }: { children: string }) {
   return (
-    <pre className='bg-secondary rounded-control overflow-x-auto px-3 py-2 text-xs leading-6 whitespace-pre-wrap'>
+    <pre className='bg-muted rounded-tile overflow-x-auto px-3 py-2 text-xs leading-6 whitespace-pre-wrap'>
       {children}
     </pre>
   )
@@ -681,8 +709,8 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
               )}
             </p>
 
-            <div className='bg-muted rounded-tile overflow-hidden'>
-              <div className='bg-secondary px-3 py-1.5 text-xs font-medium'>
+            <div className='rounded-tile bg-muted overflow-hidden'>
+              <div className='bg-muted/40 px-3 py-1.5 text-xs font-medium'>
                 {t('Pricing groups')}
               </div>
               <table className='w-full text-sm'>
@@ -697,11 +725,11 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr className='odd:bg-secondary'>
+                  <tr className='bg-muted rounded-tile'>
                     <td className='px-3 py-1.5'>default</td>
                     <td className='px-3 py-1.5 text-right'>1.0</td>
                   </tr>
-                  <tr className='odd:bg-secondary'>
+                  <tr className='bg-muted rounded-tile'>
                     <td className='px-3 py-1.5'>premium</td>
                     <td className='px-3 py-1.5 text-right'>0.5</td>
                   </tr>
@@ -713,13 +741,13 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
               </table>
             </div>
 
-            <div className='bg-muted rounded-tile overflow-hidden'>
-              <div className='bg-secondary px-3 py-1.5 text-xs font-medium'>
+            <div className='rounded-tile bg-muted overflow-hidden'>
+              <div className='bg-muted/40 px-3 py-1.5 text-xs font-medium'>
                 {t('Special ratio rules')}
               </div>
               <div className='p-3 text-sm leading-6'>
                 {t('Users of vip, when billed as premium, pay ratio')}{' '}
-                <span className='bg-accent text-accent-foreground rounded px-1.5 py-0.5 font-semibold'>
+                <span className='bg-primary/10 ring-primary/40 rounded px-1.5 py-0.5 font-semibold ring-1'>
                   0.3
                 </span>{' '}
                 <span className='text-muted-foreground text-xs'>
@@ -735,8 +763,8 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
             </p>
 
             <div className='space-y-3'>
-              <div className='bg-muted rounded-tile overflow-hidden'>
-                <div className='bg-secondary px-3 py-2 text-sm font-medium'>
+              <div className='rounded-tile bg-muted overflow-hidden'>
+                <div className='bg-muted/40 px-3 py-2 text-sm font-medium'>
                   {t('Call 1: the token group is premium')}
                 </div>
                 <div className='space-y-2 p-3'>
@@ -758,8 +786,8 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                 </div>
               </div>
 
-              <div className='bg-muted rounded-tile overflow-hidden'>
-                <div className='bg-secondary px-3 py-2 text-sm font-medium'>
+              <div className='rounded-tile bg-muted overflow-hidden'>
+                <div className='bg-muted/40 px-3 py-2 text-sm font-medium'>
                   {t('Call 2: the token group is default')}
                 </div>
                 <div className='space-y-2 p-3'>
@@ -781,8 +809,8 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                 </div>
               </div>
 
-              <div className='bg-muted rounded-tile overflow-hidden'>
-                <div className='bg-secondary px-3 py-2 text-sm font-medium'>
+              <div className='rounded-tile bg-muted overflow-hidden'>
+                <div className='bg-muted/40 px-3 py-2 text-sm font-medium'>
                   {t('Call 3: the token has no group')}
                 </div>
                 <div className='space-y-2 p-3'>

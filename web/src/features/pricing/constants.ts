@@ -26,33 +26,9 @@ import type { TokenUnit } from './types'
 // Pricing Constants
 // ----------------------------------------------------------------------------
 
-export const PRICING_TOGGLE_CLASS_NAME =
-  'bg-muted rounded-control p-0.5 *:aria-pressed:bg-accent *:aria-pressed:text-accent-foreground *:aria-pressed:font-semibold *:hover:bg-secondary *:h-7 *:px-2 *:text-xs'
-
-/** Sort options for pricing models */
-export const SORT_OPTIONS = {
-  NAME: 'name',
-  INPUT_PRICE_LOW: 'input-price-low',
-  INPUT_PRICE_HIGH: 'input-price-high',
-  OUTPUT_PRICE_LOW: 'output-price-low',
-  OUTPUT_PRICE_HIGH: 'output-price-high',
-  REQUEST_PRICE_LOW: 'request-price-low',
-  REQUEST_PRICE_HIGH: 'request-price-high',
-} as const
-
-export type SortOption = (typeof SORT_OPTIONS)[keyof typeof SORT_OPTIONS]
-
-export function getSortLabels(t: TFunction): Record<SortOption, string> {
-  return {
-    [SORT_OPTIONS.NAME]: t('Name'),
-    [SORT_OPTIONS.INPUT_PRICE_LOW]: t('Input Price: Low to High'),
-    [SORT_OPTIONS.INPUT_PRICE_HIGH]: t('Input Price: High to Low'),
-    [SORT_OPTIONS.OUTPUT_PRICE_LOW]: t('Output Price: Low to High'),
-    [SORT_OPTIONS.OUTPUT_PRICE_HIGH]: t('Output Price: High to Low'),
-    [SORT_OPTIONS.REQUEST_PRICE_LOW]: t('Per-request Price: Low to High'),
-    [SORT_OPTIONS.REQUEST_PRICE_HIGH]: t('Per-request Price: High to Low'),
-  }
-}
+export const MODEL_SQUARE_MAX_MOST_USED = 3
+export const PRICING_SORT_MODES = ['recommended', 'name'] as const
+export type PricingSortMode = (typeof PRICING_SORT_MODES)[number]
 
 /** Filter values */
 export const FILTER_ALL = 'all'
@@ -158,3 +134,6 @@ export type ViewMode = (typeof VIEW_MODES)[keyof typeof VIEW_MODES]
 
 /** Default page size for pricing table */
 export const DEFAULT_PRICING_PAGE_SIZE = 20
+
+export const PRICING_TOGGLE_CLASS_NAME =
+  'bg-muted rounded-control p-0.5 *:aria-pressed:bg-accent *:aria-pressed:text-accent-foreground *:aria-pressed:font-semibold *:hover:bg-secondary *:h-7 *:px-2 *:text-xs'

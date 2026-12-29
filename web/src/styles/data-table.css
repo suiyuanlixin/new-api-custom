@@ -36,8 +36,15 @@ For commercial licensing, please contact support@quantumnous.com
   background: var(--card);
 }
 
-[data-page-table] > tbody,
-[data-page-table] > :is(thead, tbody) > tr {
+/* Keep the initial row gap when the header sticks inside its scroll area. */
+[data-scroll-table] > thead {
+  top: 0.25rem;
+  box-shadow: 0 -0.25rem var(--card);
+  background: var(--card);
+}
+
+:is([data-page-table], [data-scroll-table]) > tbody,
+:is([data-page-table], [data-scroll-table]) > :is(thead, tbody) > tr {
   background: transparent;
 }
 
@@ -48,29 +55,44 @@ For commercial licensing, please contact support@quantumnous.com
   );
 }
 
-[data-page-table] > thead > tr > th {
+:is([data-page-table], [data-scroll-table]) > thead > tr > th {
   background: var(--table-header);
 }
 
-[data-page-table] > tbody > tr > td {
+:is([data-page-table], [data-scroll-table]) > tbody > tr > td {
   background: var(--data-table-card-bg, var(--table-row));
   transition: background-color 150ms;
 }
 
-[data-page-table] > tbody > tr:is(:hover, :focus-within) > td {
+:is([data-page-table], [data-scroll-table])
+  > tbody
+  > tr:is(:hover, :focus-within)
+  > td {
   background: var(--data-table-card-hover, var(--secondary));
 }
 
-[data-page-table] > tbody > tr[data-priority-drop='same'] > td,
-[data-page-table] > tbody > tr[data-state='selected'] > td {
+:is([data-page-table], [data-scroll-table])
+  > tbody
+  > tr[data-priority-drop='same']
+  > td,
+:is([data-page-table], [data-scroll-table])
+  > tbody
+  > tr[data-state='selected']
+  > td {
   background: var(--accent);
 }
 
-[data-page-table] > :is(thead, tbody) > tr > :first-child {
+:is([data-page-table], [data-scroll-table])
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
   padding-inline-start: 0.75rem;
 }
 
-[data-page-table] > :is(thead, tbody) > tr > :last-child {
+:is([data-page-table], [data-scroll-table])
+  > :is(thead, tbody)
+  > tr
+  > :last-child {
   padding-inline-end: 0.75rem;
 }
 

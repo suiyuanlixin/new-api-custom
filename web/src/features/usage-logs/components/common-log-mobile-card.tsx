@@ -24,18 +24,20 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { GroupBadge } from '@/components/group-badge'
-import { StatusBadge, type StatusVariant } from '@/components/status-badge'
+import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import dayjs from '@/lib/dayjs'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 
 import type { UsageLog } from '../data/schema'
-import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
+import { formatModelName, logTokenName } from '../lib/format'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
   isTimingLogType,
 } from '../lib/utils'
+import type { LogOtherData } from '../types'
 import { ModelBadge, ResponseModelDetails } from './model-badge'
 import { StreamTpsCell, TimingMetricsCell } from './timing-metrics-cell'
 import { useUsageLogsContext } from './usage-logs-provider'
@@ -58,17 +60,19 @@ type LogField = {
 /** Mobile summaries use tappable fields; desktop tooltip cells cannot reveal full text on touch. */
 export function CommonLogMobileCard<TData>(props: {
   log: UsageLog
+  other: LogOtherData | null
+  isRoot: boolean
   cells: Map<string, Cell<TData, unknown>>
 }) {
   const { t } = useTranslation()
   const context = useUsageLogsContext()
+  const team = useTeamWorkspace()
   const [selectedField, setSelectedField] = useState<FieldName | null>(null)
-  const log = props.log
-  const other = parseLogOther(log.other)
+  const { log, other } = props
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
-  const model = formatModelName(log)
-  const config = getLogTypeConfig(log.type)
+  const model = formatModelName(log, other, props.isRoot)
+  const config = getLogTypeConfig(log.type, other)
   const group = log.group || other?.group || ''
   const groupRatio =
     other?.user_group_ratio != null && other.user_group_ratio !== -1
@@ -167,7 +171,7 @@ export function CommonLogMobileCard<TData>(props: {
           <div className='flex min-w-0 flex-col items-start justify-between gap-1'>
             <StatusBadge
               label={t(config.label)}
-              variant={config.color as StatusVariant}
+              variant={config.color}
               copyable={false}
               showDot
               className='h-5 px-0 text-xs'
@@ -234,7 +238,7 @@ export function CommonLogMobileCard<TData>(props: {
                   label={field.value}
                   copyable={false}
                   icon={KeyRound}
-                  className='bg-secondary text-secondary-foreground rounded-control max-w-full px-2 py-1 text-sm'
+                  className='bg-muted/30 text-foreground rounded-control max-w-full px-1.5 py-0.5 text-sm'
                 />
               )
             }
@@ -296,7 +300,7 @@ export function CommonLogMobileCard<TData>(props: {
         </div>
       )}
       {contentCell && (
-        <div className='relative min-w-0 pt-1 [&_button]:min-h-8 [&_button]:w-full [&_button]:max-w-full [&_button]:pr-5 [&_button]:text-sm [&_button>span]:line-clamp-2 [&_button>span]:[overflow-wrap:anywhere] [&_button>span]:whitespace-normal'>
+        <div className='relative min-w-0 pt-2 [&_button]:min-h-8 [&_button]:w-full [&_button]:max-w-full [&_button]:pr-5 [&_button]:text-sm [&_button>span]:line-clamp-2 [&_button>span]:[overflow-wrap:anywhere] [&_button>span]:whitespace-normal'>
           {flexRender(
             contentCell.column.columnDef.cell,
             contentCell.getContext()
@@ -313,7 +317,7 @@ export function CommonLogMobileCard<TData>(props: {
           if (!open) setSelectedField(null)
         }}
         title={activeField?.label ?? t('Details')}
-        contentClassName='max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] [&_[data-slot=dialog-close]]:size-11'
+        contentClassName='max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-control max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] [&_[data-slot=dialog-close]]:size-11'
         footer={
           activeField && (
             <CopyButton
@@ -354,7 +358,7 @@ export function CommonLogMobileCard<TData>(props: {
                 )}
               </div>
             )}
-            {selectedField === 'user' && (
+            {selectedField === 'user' && !team && (
               <Button
                 variant='outline'
                 className='min-h-11'

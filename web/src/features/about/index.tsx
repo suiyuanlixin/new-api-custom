@@ -20,11 +20,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Construction } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { RichContent } from '@/components/rich-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
 import { getAboutContent } from './api'
 
@@ -33,10 +37,10 @@ function EmptyAboutState() {
   const currentYear = new Date().getFullYear()
 
   return (
-    <div className='rounded-business bg-card shadow-panel flex min-h-[60svh] items-center justify-center p-5 wrap-anywhere sm:p-8'>
+    <div className='flex min-h-[60vh] items-center justify-center p-8'>
       <div className='max-w-2xl space-y-6 text-center'>
         <div className='flex justify-center'>
-          <Construction className='text-primary bg-tone-blue rounded-tile size-16 p-4' />
+          <Construction className='text-muted-foreground h-24 w-24' />
         </div>
         <div className='space-y-2'>
           <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
@@ -115,7 +119,7 @@ function EmptyAboutState() {
 
 export function About() {
   const { t } = useTranslation()
-  const { data, isLoading } = useQuery({
+  const { data, error, isError, isLoading, refetch } = useQuery({
     queryKey: ['about-content'],
     queryFn: async () => requireServerSuccess(await getAboutContent()),
   })
@@ -128,12 +132,24 @@ export function About() {
   if (isLoading) {
     return (
       <PublicLayout>
-        <div className='rounded-business bg-card shadow-panel mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-6'>
+        <div className='mx-auto flex max-w-4xl flex-col gap-4 pb-12'>
           <Skeleton className='h-8 w-[45%]' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-[90%]' />
           <Skeleton className='h-4 w-[80%]' />
         </div>
+      </PublicLayout>
+    )
+  }
+
+  if (isError) {
+    return (
+      <PublicLayout>
+        <ErrorState
+          title={t('Failed to load')}
+          description={getServerErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
       </PublicLayout>
     )
   }
@@ -148,10 +164,10 @@ export function About() {
 
   if (isUrl) {
     return (
-      <PublicLayout showMainContainer={false}>
+      <PublicLayout frame='unframed'>
         <iframe
           src={rawContent}
-          className='h-[calc(100vh-3.5rem)] w-full border-0'
+          className='block h-[calc(100dvh-6rem)] w-full border-0'
           title={t('About')}
           sandbox='allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts'
         />
@@ -161,7 +177,7 @@ export function About() {
 
   if (contentIsHtml) {
     return (
-      <PublicLayout showMainContainer={false}>
+      <PublicLayout frame='unframed'>
         <RichContent
           mode='html'
           htmlVariant='isolated'
@@ -174,11 +190,11 @@ export function About() {
 
   return (
     <PublicLayout>
-      <div className='mx-auto max-w-6xl px-0'>
+      <div className='mx-auto max-w-6xl px-0 pb-8'>
         <RichContent
           mode='markdown'
           content={rawContent}
-          className='prose-neutral dark:prose-invert rounded-business bg-card shadow-panel max-w-none p-4 wrap-anywhere md:p-6'
+          className='prose-neutral dark:prose-invert max-w-none'
         />
       </div>
     </PublicLayout>

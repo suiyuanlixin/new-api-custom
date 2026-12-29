@@ -59,6 +59,7 @@ const defaultModelSettings: ModelSettings = {
   TopupGroupRatio: '',
   GroupRatio: '',
   UserUsableGroups: '',
+  GroupTags: '{}',
   GroupGroupRatio: '',
   UserGroupRatio: '{}',
   AutoGroups: '',

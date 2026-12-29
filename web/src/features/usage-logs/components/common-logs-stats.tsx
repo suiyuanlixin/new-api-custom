@@ -17,20 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatLogQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
-import { getLogStats, getUserLogStats } from '../api'
+import { getTeamLogStats, getLogStats, getUserLogStats } from '../api'
 import { DEFAULT_LOG_STATS } from '../constants'
 import { buildApiParams } from '../lib/utils'
+import { useLogsRoute } from '../workspace-route'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
-
-const route = getRouteApi('/_authenticated/usage-logs/$section')
 
 function StatBadge(props: {
   label: string
@@ -40,12 +41,12 @@ function StatBadge(props: {
   return (
     <span
       className={cn(
-        'rounded-control inline-flex h-8 items-center gap-2 px-2.5 text-xs',
+        'inline-flex min-h-7 items-center gap-1.5 rounded-control px-2.5 py-1 text-xs',
         props.accent
       )}
     >
       <span className='text-muted-foreground'>{props.label}</span>
-      <span className='text-foreground font-mono font-semibold tabular-nums'>
+      <span className='text-foreground font-semibold tabular-nums'>
         {props.value}
       </span>
     </span>
@@ -54,12 +55,20 @@ function StatBadge(props: {
 
 export function CommonLogsStats() {
   const { t } = useTranslation()
-  const { isAdminView: isAdmin } = useLogsViewScope()
+  const uid = useAuthStore((s) => s.auth.user?.id)
+  const { isAdminView: isAdmin, teamId } = useLogsViewScope()
+  const route = useLogsRoute()
   const searchParams = route.useSearch()
   const { sensitiveVisible } = useUsageLogsContext()
 
-  const { data: stats, isLoading } = useQuery({
-    queryKey: ['usage-logs-stats', isAdmin, searchParams],
+  const {
+    data: stats,
+    isError,
+    isFetching,
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ['usage-logs-stats', isAdmin, uid, teamId, searchParams],
     queryFn: async () => {
       const params = buildApiParams({
         page: 1,
@@ -69,24 +78,53 @@ export function CommonLogsStats() {
         isAdmin,
       })
 
-      const result = isAdmin
-        ? requireServerSuccess(await getLogStats(params))
-        : requireServerSuccess(await getUserLogStats(params))
+      const personalStats = isAdmin ? getLogStats : getUserLogStats
+      const result = requireServerSuccess(
+        teamId
+          ? await getTeamLogStats(teamId, params, isAdmin)
+          : await personalStats(params)
+      )
 
       return result.success
         ? result.data || DEFAULT_LOG_STATS
         : DEFAULT_LOG_STATS
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, prev) =>
+      prev?.queryKey[1] === isAdmin &&
+      prev.queryKey[2] === uid &&
+      prev.queryKey[3] === teamId
+        ? previousData
+        : undefined,
   })
 
   if (isLoading) {
     return (
-      <div className='flex max-w-full flex-wrap items-center gap-2'>
-        <Skeleton className='rounded-control h-8 w-[150px]' />
-        <Skeleton className='rounded-control h-8 w-[100px]' />
-        <Skeleton className='rounded-control h-8 w-[120px]' />
+      <div className='flex items-center gap-2'>
+        <Skeleton className='h-7 w-[150px] rounded-md' />
+        <Skeleton className='h-7 w-[100px] rounded-md' />
+        <Skeleton className='h-7 w-[120px] rounded-md' />
       </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <Alert
+        variant='destructive'
+        className='flex flex-wrap items-center gap-2'
+      >
+        <AlertDescription className='flex flex-wrap items-center gap-2'>
+          {t('Failed to load')}
+          <Button
+            variant='outline'
+            size='xs'
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            {t('Retry')}
+          </Button>
+        </AlertDescription>
+      </Alert>
     )
   }
 

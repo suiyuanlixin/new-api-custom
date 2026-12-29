@@ -54,12 +54,17 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
-import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
+import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { DynamicPricingBreakdown } from '@/features/pricing/components/dynamic-pricing-breakdown'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { BILLING_PRICING_VARS } from '@/features/pricing/lib/billing-expr'
+import { compileBillingExpression } from '@/features/pricing/lib/billing-expression/parser'
+import {
+  getCachePriceLabels,
+  getCachePricingMode,
+} from '@/features/pricing/lib/cache-pricing'
 import { pluginUsageSchema } from '@/features/pricing/lib/plugin-pricing'
 import { PolicyDecisionRecord } from '@/features/system-settings/request-policies/decision-record'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -71,6 +76,7 @@ import { cn } from '@/lib/utils'
 import { AuditDetailFields } from '../../audit/components/audit-detail-fields'
 import type { UsageLog } from '../../data/schema'
 import {
+  formatModelName,
   parseLogOther,
   getParamOverrideActionLabel,
   parseAuditLine,
@@ -182,7 +188,7 @@ function BillingBreakdown(props: {
   // OpenAI 12-hour cache writes have their own price, listed like Claude's.
   const hasCacheWrite12h = (other.cache_creation_tokens_12h || 0) > 0
   const isTieredExpr = other.billing_mode === 'tiered_expr'
-  const tieredSummary = getTieredBillingSummary(other)
+  const tieredSummary = getTieredBillingSummary(other, log.model_name)
 
   const rows: Array<{ label: string; value: string }> = []
   const priceOpts = { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
@@ -263,9 +269,7 @@ function BillingBreakdown(props: {
       other.cache_creation_ratio !== 1
     ) {
       rows.push({
-        label: hasCacheWrite12h
-          ? t('Cache Creation (30m)')
-          : t('Cache Creation'),
+        label: hasCacheWrite12h ? t('Cache Write (30m)') : t('Cache Write'),
         value: `${fmtPrice(baseInputUSD * other.cache_creation_ratio)}/M`,
       })
     }
@@ -274,7 +278,7 @@ function BillingBreakdown(props: {
       other.cache_creation_ratio_5m !== 0
     ) {
       rows.push({
-        label: t('Cache Creation (5m)'),
+        label: t('Cache Write (5m)'),
         value: `${fmtPrice(baseInputUSD * other.cache_creation_ratio_5m)}/M`,
       })
     }
@@ -283,7 +287,7 @@ function BillingBreakdown(props: {
       other.cache_creation_ratio_1h !== 0
     ) {
       rows.push({
-        label: t('Cache Creation (1h)'),
+        label: t('Cache Write (1h)'),
         value: `${fmtPrice(baseInputUSD * other.cache_creation_ratio_1h)}/M`,
       })
     }
@@ -292,7 +296,7 @@ function BillingBreakdown(props: {
       other.cache_creation_ratio_12h !== 0
     ) {
       rows.push({
-        label: t('Cache Creation (12h)'),
+        label: t('Cache Write (12h)'),
         value: `${fmtPrice(baseInputUSD * other.cache_creation_ratio_12h)}/M`,
       })
     }
@@ -369,7 +373,7 @@ function BillingBreakdown(props: {
   return (
     <DetailSection label={t('Billing Details')}>
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} mono />
+        <DetailRow key={row.label} label={row.label} value={row.value} />
       ))}
       {usageFacts.length > 0 && (
         <>
@@ -386,11 +390,7 @@ function BillingBreakdown(props: {
           ))}
         </>
       )}
-      <DetailRow
-        label={t('Total Cost')}
-        value={formatLogQuota(log.quota)}
-        mono
-      />
+      <DetailRow label={t('Total Cost')} value={formatLogQuota(log.quota)} />
     </DetailSection>
   )
 }
@@ -412,6 +412,14 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
   const hasTokens = promptTokens > 0 || completionTokens > 0
 
   if (!hasTokens) return null
+
+  const compiled = compileBillingExpression(
+    decodeBillingExprB64(other.expr_b64)
+  )
+  const cacheMode = getCachePricingMode(
+    compiled.status === 'ready' ? compiled.variables : [],
+    log.model_name
+  )
 
   const rows: Array<{ label: string; value: string }> = []
 
@@ -485,7 +493,7 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
   return (
     <DetailSection label={t('Token Breakdown')}>
       {rows.map((row) => (
-        <DetailRow key={row.label} label={row.label} value={row.value} mono />
+        <DetailRow key={row.label} label={row.label} value={row.value} />
       ))}
       {other.billing_tokens && (
         <div
@@ -502,9 +510,8 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
             return (
               <DetailRow
                 key={variable.key}
-                label={t(variable.shortLabel)}
+                label={t(getCachePriceLabels(variable, cacheMode).shortLabel)}
                 value={count.toLocaleString()}
-                mono
               />
             )
           })}
@@ -526,7 +533,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
   const { t } = useTranslation()
   const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
   const other = parseLogOther(props.log.other)
-  const typeConfig = getLogTypeConfig(props.log.type)
+  const model = formatModelName(props.log, other, props.isRoot)
+  const typeConfig = getLogTypeConfig(props.log.type, other)
 
   const isViolation = isViolationFeeLog(other)
   const isRefund = props.log.type === 6
@@ -681,7 +689,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
           {t('Log Details')}
           <StatusBadge
             label={t(typeConfig.label)}
-            variant={typeConfig.color as StatusBadgeProps['variant']}
+            variant={typeConfig.color}
             size='sm'
             copyable={false}
           />
@@ -702,6 +710,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
       <div className='w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden py-1 sm:space-y-3'>
         {/* Overview section - key identifiers */}
         <div className='min-w-0 space-y-1'>
+          {model.name && !model.responseModel && !model.actualModel && (
+            <DetailRow label={t('Request Model')} value={model.name} mono />
+          )}
           {props.log.request_id && (
             <DetailRow
               label={t('Request ID')}
@@ -760,7 +771,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               label={t('IP Address')}
               value={
                 <span className='flex items-center gap-1'>
-                  <Globe className='size-3 text-amber-500' aria-hidden='true' />
+                  <Globe className='text-warning size-3' aria-hidden='true' />
                   {props.log.ip}
                 </span>
               }
@@ -818,7 +829,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 aria-label={t('Copy to clipboard')}
               >
                 {copiedText === conversionLabel ? (
-                  <Check className='size-3 text-green-600' />
+                  <Check className='text-success size-3' />
                 ) : (
                   <Copy className='size-3' />
                 )}
@@ -873,12 +884,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
             <DetailRow
               label={t('Original value')}
               value={String(other.admin_info.quota_saturation.original)}
-              mono
             />
             <DetailRow
               label={t('Clamped to')}
               value={String(other.admin_info.quota_saturation.clamped)}
-              mono
             />
             <DetailRow
               label={t('Operation')}
@@ -922,7 +931,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
             <DetailRow
               label={t('Fee Amount')}
               value={formatLogQuota(other.fee_quota ?? props.log.quota)}
-              mono
             />
           </DetailSection>
         )}
@@ -977,7 +985,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
           </DetailSection>
         ) : null}
 
-        {props.isRoot && other?.root_info ? (
+        {props.isRoot &&
+        (other?.root_info?.task_plugin ||
+          other?.root_info?.upstream_task_id ||
+          other?.root_info?.node_name) ? (
           <DetailSection label={t('Root Diagnostics')}>
             {other.root_info.task_plugin ? (
               <>
@@ -1136,28 +1147,24 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <DetailRow
                 label={t('Audio Input')}
                 value={formatTokens(other.audio_input)}
-                mono
               />
             )}
             {other.audio_output != null && other.audio_output > 0 && (
               <DetailRow
                 label={t('Audio Output')}
                 value={formatTokens(other.audio_output)}
-                mono
               />
             )}
             {other.text_input != null && other.text_input > 0 && (
               <DetailRow
                 label={t('Text Input')}
                 value={formatTokens(other.text_input)}
-                mono
               />
             )}
             {other.text_output != null && other.text_output > 0 && (
               <DetailRow
                 label={t('Text Output')}
                 value={formatTokens(other.text_output)}
-                mono
               />
             )}
           </DetailSection>
@@ -1193,28 +1200,26 @@ export function DetailsDialog(props: DetailsDialogProps) {
           />
         )}
 
-        {other?.response_model && (
+        {model.responseModel && (
           <DetailSection label={t('Response Model')}>
-            <ResponseModelDetails observation={other.response_model} />
+            <ResponseModelDetails observation={model.responseModel} />
           </DetailSection>
         )}
         {/* Model mapping for logs without response observations */}
-        {!other?.response_model &&
-          other?.is_model_mapped &&
-          other?.upstream_model_name && (
-            <DetailSection label={t('Model Mapping')}>
-              <DetailRow
-                label={t('Request Model')}
-                value={props.log.model_name}
-                mono
-              />
-              <DetailRow
-                label={t('Actual Model')}
-                value={other.upstream_model_name}
-                mono
-              />
-            </DetailSection>
-          )}
+        {!model.responseModel && model.actualModel && (
+          <DetailSection label={t('Model Mapping')}>
+            <DetailRow
+              label={t('Request Model')}
+              value={props.log.model_name}
+              mono
+            />
+            <DetailRow
+              label={t('Actual Model')}
+              value={model.actualModel}
+              mono
+            />
+          </DetailSection>
+        )}
 
         {/* Token breakdown (for consume/error types with token data) */}
         {isDisplayableType(props.log.type) && other && (
@@ -1240,6 +1245,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               />
             )}
             <DynamicPricingBreakdown
+              modelName={props.log.model_name}
               compact
               billingExpr={decodeBillingExprB64(other.expr_b64)}
               matchedTierLabel={other.matched_tier}
@@ -1263,9 +1269,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
               value={
                 <span className='flex items-center gap-1'>
                   {isUsageBillingPathLocal(other.admin_info) ? (
-                    <Monitor className='size-3 text-blue-500' />
+                    <Monitor className='text-info size-3' />
                   ) : (
-                    <Cloud className='size-3 text-emerald-500' />
+                    <Cloud className='text-success size-3' />
                   )}
                   <span className='text-xs'>
                     {getUsageBillingPathLabel(t, other.admin_info)}
@@ -1309,7 +1315,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
             )}
             {Array.isArray(other.stream_status.errors) &&
               other.stream_status.errors.length > 0 && (
-                <pre className='bg-card rounded-tile mt-1 max-h-32 overflow-y-auto p-2 font-mono text-[11px] leading-relaxed wrap-break-word whitespace-pre-wrap'>
+                <pre className='bg-background/60 mt-1 max-h-32 overflow-y-auto rounded p-2 font-mono text-[11px] leading-relaxed wrap-break-word whitespace-pre-wrap'>
                   {other.stream_status.errors.join('\n')}
                 </pre>
               )}
@@ -1336,7 +1342,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <DetailRow
                 label={t('Pre-consumed')}
                 value={formatLogQuota(other.subscription_pre_consumed)}
-                mono
               />
             )}
             {other.subscription_post_delta != null &&
@@ -1344,21 +1349,18 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 <DetailRow
                   label={t('Post Delta')}
                   value={formatLogQuota(other.subscription_post_delta)}
-                  mono
                 />
               )}
             {other.subscription_consumed != null && (
               <DetailRow
                 label={t('Final Consumed')}
                 value={formatLogQuota(other.subscription_consumed)}
-                mono
               />
             )}
             {other.subscription_remain != null && (
               <DetailRow
                 label={t('Remaining')}
                 value={`${formatLogQuota(other.subscription_remain)}${other.subscription_total != null ? ` / ${formatLogQuota(other.subscription_total)}` : ''}`}
-                mono
               />
             )}
           </DetailSection>
@@ -1390,7 +1392,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               return (
                 <div
                   key={`${parsed.action}-${parsed.content}`}
-                  className='bg-card rounded-tile flex min-w-0 flex-col gap-1.5 p-2 sm:flex-row sm:items-start sm:gap-2'
+                  className='bg-background/60 flex min-w-0 flex-col gap-1.5 rounded p-2 sm:flex-row sm:items-start sm:gap-2'
                 >
                   <StatusBadge
                     variant='neutral'
@@ -1411,7 +1413,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {details && (
           <div className='space-y-1.5'>
             <Label className='text-xs font-semibold'>{t('Content')}</Label>
-            <div className='bg-muted rounded-tile relative min-w-0 overflow-hidden p-2.5'>
+            <div className='bg-muted/30 relative min-w-0 overflow-hidden rounded-md p-2.5'>
               <Button
                 variant='ghost'
                 size='sm'
@@ -1421,7 +1423,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 aria-label={t('Copy to clipboard')}
               >
                 {copiedText === details ? (
-                  <Check className='size-3 text-green-600' />
+                  <Check className='text-success size-3' />
                 ) : (
                   <Copy className='size-3' />
                 )}

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
@@ -83,11 +83,14 @@ export function AmountDiscountDialog({
     },
   })
 
-  const discountRate = form.watch('discountRate')
+  const discountRate = useWatch({
+    control: form.control,
+    name: 'discountRate',
+  })
 
   const discountPercentage = useMemo(() => {
     if (!discountRate || discountRate >= 1) return 0
-    return Math.round((1 - discountRate) * 100)
+    return Math.round((1 - discountRate) * 1000) / 10
   }, [discountRate])
 
   useEffect(() => {
@@ -147,7 +150,11 @@ export function AmountDiscountDialog({
             name='amount'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t('Recharge Amount (USD)')}</FormLabel>
+                <FormLabel>
+                  {t('Recharge Amount ({{currency}})', {
+                    currency: 'USD',
+                  })}
+                </FormLabel>
                 <FormControl>
                   <Input
                     type='number'
@@ -156,7 +163,7 @@ export function AmountDiscountDialog({
                     placeholder={t('e.g., 100')}
                     {...field}
                     onChange={(e) =>
-                      field.onChange(parseInt(e.target.value) || 0)
+                      field.onChange(Number.parseInt(e.target.value) || 0)
                     }
                     disabled={isEditMode}
                   />
@@ -182,20 +189,20 @@ export function AmountDiscountDialog({
                 <FormControl>
                   <Input
                     type='number'
-                    step='0.01'
-                    min='0.01'
+                    step='0.001'
+                    min='0.001'
                     max='1'
                     placeholder={t('e.g., 0.95')}
                     {...field}
                     onChange={(e) =>
-                      field.onChange(parseFloat(e.target.value) || 0)
+                      field.onChange(Number.parseFloat(e.target.value) || 0)
                     }
                   />
                 </FormControl>
                 <FormDescription>
                   {t('Final price multiplier (0.95 = 5% discount')}
                   {discountPercentage > 0 && (
-                    <span className='ml-1 font-medium text-green-600 dark:text-green-400'>
+                    <span className='text-success ml-1 font-medium'>
                       = {discountPercentage}
                       {t('% off')}
                     </span>

@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/tooltip'
 import { formatTimestampToDate, formatTokens } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
+import { cn } from '@/lib/utils'
 
 import { formatDuration } from '../../lib/format'
 import { FailReasonDialog } from '../dialogs/fail-reason-dialog'
@@ -55,7 +56,7 @@ export function CacheTooltip({
       <Tooltip>
         <TooltipTrigger
           render={<Zap className={`size-3 flex-shrink-0 ${color}`} />}
-        />
+        ></TooltipTrigger>
         <TooltipContent side='top'>
           <p className='text-xs'>
             {label}: {formatTokens(tokens)}
@@ -88,10 +89,10 @@ export function createTimestampColumn<T>(config: {
     cell: ({ row }) => {
       const timestamp = row.getValue(accessorKey) as number
       if (!timestamp) {
-        return <span className='text-muted-foreground text-xs'>-</span>
+        return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
       return (
-        <span className='font-mono text-xs tabular-nums'>
+        <span className='text-xs tabular-nums'>
           {formatTimestampToDate(timestamp, unit)}
         </span>
       )
@@ -132,11 +133,17 @@ export function createDurationColumn<T>(config: {
       )
 
       if (!duration) {
-        return <span className='text-muted-foreground text-xs'>-</span>
+        return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
 
       const variant =
         duration.durationSec > warningThresholdSec ? 'danger' : 'success'
+
+      const durationBgMap: Record<string, string> = {
+        success: 'bg-success/10 !text-success rounded-control',
+        warning: 'bg-warning/10 !text-warning rounded-control',
+        danger: 'bg-destructive/10 !text-destructive rounded-control',
+      }
 
       return (
         <StatusBadge
@@ -144,7 +151,7 @@ export function createDurationColumn<T>(config: {
           variant={variant}
           size='sm'
           copyable={false}
-          className='rounded-control bg-card font-mono'
+          className={cn('tabular-nums', durationBgMap[variant])}
         />
       )
     },
@@ -169,7 +176,7 @@ export function createChannelColumn<T>(config: {
     cell: ({ row }) => {
       const channelId = row.getValue(accessorKey) as number
       if (!channelId) {
-        return <span className='text-muted-foreground text-xs'>-</span>
+        return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
       return (
         <StatusBadge
@@ -210,7 +217,7 @@ export function createFailReasonColumn<T>(config: {
       const [dialogOpen, setDialogOpen] = useState(false)
 
       if (!failReason) {
-        return <span className='text-muted-foreground text-xs'>-</span>
+        return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
 
       return (
@@ -254,10 +261,10 @@ export function createProgressColumn<T>(config: {
     cell: ({ row }) => {
       const progress = row.getValue(accessorKey) as string
       if (!progress) {
-        return <span className='text-muted-foreground text-xs'>-</span>
+        return <span className='text-muted-foreground/60 text-xs'>-</span>
       }
       return (
-        <span className='bg-secondary text-secondary-foreground rounded-control inline-flex items-center px-2 py-0.5 font-mono text-xs'>
+        <span className='bg-muted/30 inline-flex items-center rounded-md px-1.5 py-0.5 text-xs tabular-nums'>
           {progress}
         </span>
       )

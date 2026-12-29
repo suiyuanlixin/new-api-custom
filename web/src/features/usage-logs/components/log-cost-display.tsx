@@ -53,7 +53,7 @@ function ToolSurchargeMarker() {
         render={
           <Badge
             variant='warning'
-            className='h-5 min-w-5 cursor-help gap-0 rounded-full px-1'
+            className='h-5 min-w-5 cursor-help gap-0 px-1'
             role='img'
             aria-label={label}
             tabIndex={0}
@@ -108,7 +108,7 @@ export function LogCostDisplay(props: LogCostDisplayProps) {
           variant='neutral'
           size='lg'
           copyable={false}
-          className='bg-secondary text-secondary-foreground rounded-control font-semibold tabular-nums'
+          className='bg-secondary text-foreground rounded-full font-semibold tabular-nums'
         >
           {source ? (
             <Tooltip>

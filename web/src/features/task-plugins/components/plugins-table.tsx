@@ -448,6 +448,15 @@ export function PluginsTable(props: PluginsTableProps) {
         columns={columns}
         isLoading={pluginsQuery.isLoading}
         isFetching={pluginsQuery.isFetching}
+        loadError={
+          pluginsQuery.isError
+            ? {
+                title: t('Failed to load'),
+                onRetry: () => void pluginsQuery.refetch(),
+                showExistingData: (pluginsQuery.data ?? []).length > 0,
+              }
+            : undefined
+        }
         emptyTitle={t('No plugins of this kind')}
         emptyDescription={t('Upload a JavaScript plugin.')}
         skeletonKeyPrefix='task-plugin'

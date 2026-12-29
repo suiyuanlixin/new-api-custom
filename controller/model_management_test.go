@@ -1744,6 +1744,87 @@ func TestVendorManagementDatabaseMatrix(t *testing.T) {
 	}
 }
 
+func TestRankingsCatalogEligibility(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			t.Cleanup(model.InvalidatePricingCache)
+			require.NoError(t, db.AutoMigrate(&model.QuotaData{}, &model.SystemTask{}))
+			vendor := model.Vendor{Name: "Custom lab"}
+			require.NoError(t, db.Create(&vendor).Error)
+			winner := model.Model{ModelName: "gpt-retired", VendorID: vendor.Id}
+			require.NoError(t, db.Create(&winner).Error)
+			require.NoError(t, db.Create(&[]model.Model{
+				{ModelName: "studio-", NameRule: model.NameRulePrefix, VendorID: vendor.Id, Icon: "Jina"},
+				{ModelName: "gpt-hidden", Status: 2, VendorID: vendor.Id},
+			}).Error)
+			channel := model.Channel{Name: "Ranking routes", Type: 1, Models: "gpt-retired,gpt-hidden,opaque-id,studio-a,studio-b,gemini-demo,gpt-demo", Group: "default", Status: common.ChannelStatusEnabled}
+			require.NoError(t, db.Create(&channel).Error)
+			require.NoError(t, channel.UpdateAbilities(db))
+			now := time.Now().Unix()
+			var usage []model.QuotaData
+			for _, row := range []struct {
+				name              string
+				current, previous int
+			}{
+				{"gpt-retired", 1600, 1800}, {"missing-route", 800, 1000}, {"gpt-hidden", 600, 700}, {"opaque-id", 500, 600},
+				{"studio-a", 20, 18}, {"gemini-demo", 30, 30}, {"gpt-demo", 20, 20}, {"studio-b", 10, 2},
+			} {
+				usage = append(usage, model.QuotaData{ModelName: row.name, TokenUsed: row.current, CreatedAt: now - 3600}, model.QuotaData{ModelName: row.name, TokenUsed: row.previous, CreatedAt: now - 8*86400})
+			}
+			usage = append(usage, model.QuotaData{ModelName: "opaque-id", TokenUsed: 900, CreatedAt: now - 3*86400})
+			// Exercise SQL bucket decoding as well as the per-bucket share denominator.
+			usage = append(usage, model.QuotaData{ModelName: "studio-a", TokenUsed: 20, CreatedAt: now - 2*86400})
+			require.NoError(t, db.Create(&usage).Error)
+			model.RefreshPricing()
+			before, err := service.GetRankingsSnapshot("week")
+			require.NoError(t, err)
+			require.Len(t, before.Models, 5)
+			assert.Equal(t, winner.ModelName, before.Models[0].ModelName)
+
+			// A metadata-only deletion leaves an active route whose name still infers OpenAI.
+			require.NoError(t, winner.Delete())
+			after, err := service.GetRankingsSnapshot("week")
+			require.NoError(t, err)
+			require.Len(t, after.Models, 4)
+			for i, name := range []string{"studio-a", "gemini-demo", "gpt-demo", "studio-b"} {
+				assert.Equal(t, name, after.Models[i].ModelName)
+				assert.Equal(t, i+1, after.Models[i].Rank)
+				assert.Equal(t, float64(4-i)/10, after.Models[i].Share)
+			}
+			assert.Equal(t, "Jina", after.Models[0].ModelIcon)
+			assert.NotEmpty(t, after.Models[1].VendorIcon)
+			require.Len(t, after.TopMovers, 1)
+			assert.Equal(t, "studio-a", after.TopMovers[0].ModelName)
+			assert.Equal(t, 2, after.TopMovers[0].RankDelta)
+			assert.Len(t, after.TopDroppers, 2)
+			require.Len(t, after.Vendors, 3)
+			assert.Equal(t, service.RankedVendor{Rank: 1, Vendor: vendor.Name, TotalTokens: 50, Share: 0.5, GrowthPct: 150, ModelsCount: 2, TopModel: "studio-a"}, after.Vendors[0])
+			assert.Len(t, after.ModelsHistory.Models, 4)
+			assert.Len(t, after.ModelsHistory.Points, 5)
+			assert.Equal(t, 2, after.ModelsHistory.Buckets)
+			assert.Equal(t, 2, after.VendorShareHistory.Buckets)
+			require.Len(t, after.VendorShareHistory.Points, 4)
+			assert.Equal(t, 1.0, after.VendorShareHistory.Points[0].Share)
+			assert.Equal(t, 0.375, after.VendorShareHistory.Points[1].Share)
+			var stored int64
+			require.NoError(t, db.Model(&model.QuotaData{}).Count(&stored).Error)
+			assert.EqualValues(t, len(usage), stored)
+
+			replacement := model.Model{ModelName: winner.ModelName, VendorID: vendor.Id, Status: 1}
+			require.NoError(t, db.Create(&replacement).Error)
+			model.RefreshPricing()
+			restored, err := service.GetRankingsSnapshot("week")
+			require.NoError(t, err)
+			require.Len(t, restored.Models, 5)
+			assert.Equal(t, replacement.ModelName, restored.Models[0].ModelName)
+		})
+	}
+}
+
 func TestModelDeletionDatabaseMatrix(t *testing.T) {
 	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
 		t.Run(dialect.kind, func(t *testing.T) {

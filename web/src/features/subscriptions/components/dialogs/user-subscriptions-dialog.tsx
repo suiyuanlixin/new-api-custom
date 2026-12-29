@@ -60,7 +60,7 @@ import {
   deleteUserSubscription,
   resetUserSubscriptionsByPlan,
 } from '../../api'
-import { formatTimestamp } from '../../lib'
+import { formatPlanPrice, formatTimestamp } from '../../lib'
 import type { PlanRecord, UserSubscriptionRecord } from '../../types'
 
 interface Props {
@@ -260,7 +260,7 @@ export function UserSubscriptionsDialog(props: Props) {
               <Combobox
                 options={plans.map((p) => ({
                   value: String(p.plan.id),
-                  label: `${p.plan.title} ($${Number(p.plan.price_amount || 0).toFixed(2)})`,
+                  label: `${p.plan.title} (${formatPlanPrice(p.plan, t)})`,
                 }))}
                 value={selectedPlanId}
                 onValueChange={(v) => v !== null && setSelectedPlanId(v)}
@@ -449,7 +449,7 @@ export function UserSubscriptionsDialog(props: Props) {
           handleConfirm={handleResetConfirm}
           isLoading={resetting}
         >
-          <label className='bg-muted rounded-tile flex min-w-0 items-center justify-between gap-3 px-3 py-3 text-sm'>
+          <label className='bg-muted flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm'>
             <span>{t('Advance next reset time')}</span>
             <Switch
               checked={advanceResetTime}

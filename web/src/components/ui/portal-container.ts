@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { Popover } from '@base-ui/react/popover'
 import * as React from 'react'
 
 /**
@@ -30,6 +31,54 @@ const PortalContainerContext = React.createContext<
 
 function usePortalContainer() {
   return React.useContext(PortalContainerContext)
+}
+
+export type DropdownPositionProps = Pick<
+  Popover.Positioner.Props,
+  | 'anchor'
+  | 'align'
+  | 'alignOffset'
+  | 'side'
+  | 'sideOffset'
+  | 'collisionPadding'
+  | 'collisionBoundary'
+  | 'collisionAvoidance'
+>
+
+// Flip above a field when necessary, but slide along its edge rather than
+// moving the menu to a different axis or covering the trigger.
+const dropdownCollisions = {
+  side: 'flip',
+  align: 'shift',
+  fallbackAxisSide: 'none',
+} as const
+
+export function useDropdownPosition<Props extends DropdownPositionProps>({
+  anchor,
+  side = 'bottom',
+  sideOffset = 4,
+  align = 'start',
+  alignOffset = 0,
+  collisionPadding = 8,
+  collisionBoundary,
+  collisionAvoidance = dropdownCollisions,
+  ...popupProps
+}: Props) {
+  const container = usePortalContainer()
+  return {
+    container,
+    positionerProps: {
+      anchor,
+      side,
+      sideOffset,
+      align,
+      alignOffset,
+      collisionPadding,
+      collisionBoundary,
+      collisionAvoidance,
+    },
+    popupProps,
+  }
 }
 
 export { PortalContainerContext, usePortalContainer }

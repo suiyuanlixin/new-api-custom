@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { OnChangeFn, Row, PaginationState } from '@tanstack/react-table'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -29,11 +29,12 @@ import {
 import { Card, CardFooter } from '@/components/ui/card'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
-import type { PricingModel, TokenUnit } from '../types'
+import type { ModelRecommendations, PricingModel, TokenUnit } from '../types'
 import { usePricingColumns } from './pricing-columns'
 
 export interface PricingTableProps {
   models: PricingModel[]
+  recommendations?: ModelRecommendations
   pagination?: PaginationState
   onPaginationChange?: OnChangeFn<PaginationState>
   isLoading?: boolean
@@ -58,13 +59,27 @@ export function PricingTable(props: PricingTableProps) {
     onModelClick,
   } = props
 
-  const columns = usePricingColumns({
-    tokenUnit,
-    priceRate,
-    usdExchangeRate,
-    showRechargePrice,
-    selectedGroup,
-  })
+  // Debounced searches change the rows independently of price options.
+  // Keep the column renderers mounted across those updates.
+  const columnOptions = useMemo(
+    () => ({
+      recommendations: props.recommendations,
+      tokenUnit,
+      priceRate,
+      usdExchangeRate,
+      showRechargePrice,
+      selectedGroup,
+    }),
+    [
+      props.recommendations,
+      tokenUnit,
+      priceRate,
+      usdExchangeRate,
+      showRechargePrice,
+      selectedGroup,
+    ]
+  )
+  const columns = usePricingColumns(columnOptions)
 
   const { table } = useDataTable({
     data: models,
@@ -73,6 +88,7 @@ export function PricingTable(props: PricingTableProps) {
     pagination: props.pagination,
     onPaginationChange: props.onPaginationChange,
     manualPagination: false,
+    enableSorting: false,
     autoResetPageIndex: false,
     ensurePageInRange: (pageCount) => {
       if (

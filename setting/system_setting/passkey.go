@@ -152,18 +152,29 @@ func GetPasskeySettings() *PasskeySettings {
 }
 
 func (s PasskeySettings) WithDefaults(serverAddress string) PasskeySettings {
+	serverAddress = ServerAddressBase(serverAddress)
+	if s.RPID != "" && s.Origins != "" && s.Origins != "[]" {
+		return s
+	}
+	parsed, err := url.Parse(strings.TrimSpace(serverAddress))
 	if s.RPID == "" && serverAddress != "" {
 		// 从ServerAddress提取域名作为RPID
 		// ServerAddress可能是 "https://newapi.pro" 这种格式
-		serverAddr := strings.TrimSpace(serverAddress)
-		if parsed, err := url.Parse(serverAddr); err == nil && parsed.Host != "" {
+		if err == nil && parsed.Host != "" {
 			s.RPID = parsed.Host
 		} else {
-			s.RPID = serverAddr
+			s.RPID = strings.TrimSpace(serverAddress)
 		}
 	}
 	if s.Origins == "" || s.Origins == "[]" {
 		s.Origins = serverAddress
+		if err == nil && parsed.Host != "" && !parsed.ForceQuery {
+			// The deployment path belongs in callbacks, not in the browser origin.
+			parsed.Path, parsed.RawPath = "", ""
+			if origin, err := common.NormalizeOrigin(parsed.String()); err == nil {
+				s.Origins = origin
+			}
+		}
 	}
 	return s
 }

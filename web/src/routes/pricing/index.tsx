@@ -17,26 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import z from 'zod'
 
 import { Pricing } from '@/features/pricing'
+import { pricingSearchSchema } from '@/features/pricing/lib/search'
 import { getModuleAccessForGuard } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
-
-const pricingSearchSchema = z.object({
-  page: z.number().int().positive().optional().catch(undefined),
-  pageSize: z.number().int().positive().max(100).optional().catch(undefined),
-  search: z.string().optional(),
-  sort: z.string().optional(),
-  vendor: z.string().optional(),
-  group: z.string().optional(),
-  quotaType: z.string().optional(),
-  endpointType: z.string().optional(),
-  tag: z.string().optional(),
-  tokenUnit: z.enum(['M', 'K']).optional(),
-  view: z.enum(['card', 'table']).optional().catch(undefined),
-  rechargePrice: z.boolean().optional(),
-})
 
 export const Route = createFileRoute('/pricing/')({
   validateSearch: pricingSearchSchema,

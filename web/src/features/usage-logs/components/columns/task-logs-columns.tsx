@@ -24,6 +24,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { formatTimestampToDate } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
 
@@ -96,15 +97,15 @@ export function useTaskLogsColumns(
 
           return (
             <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate font-mono text-xs tabular-nums'>
+              <span className='truncate text-xs tabular-nums'>
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground truncate font-mono text-[11px] tabular-nums'>
+                <span className='text-muted-foreground/60 truncate text-[11px] tabular-nums'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (
-                <span className='text-muted-foreground text-[11px]'>-</span>
+                <span className='text-muted-foreground/50 text-[11px]'>-</span>
               )}
             </div>
           )
@@ -121,17 +122,26 @@ export function useTaskLogsColumns(
           header: t('User'),
           accessorFn: (row) => row.username || row.user_id,
           cell: function UserCell({ row }) {
+            const team = useTeamWorkspace()
             const {
               sensitiveVisible,
               setSelectedUserId,
               setUserInfoDialogOpen,
             } = useUsageLogsContext()
             const log = row.original
+            if (team && !log.user_id) {
+              return (
+                <span className='text-muted-foreground text-sm'>
+                  {t('Shared API key')}
+                </span>
+              )
+            }
             const displayName = log.username || String(log.user_id || '?')
 
             return (
               <button
                 type='button'
+                disabled={!!team}
                 className='flex min-h-6 items-center text-left'
                 onClick={(e) => {
                   e.stopPropagation()
@@ -153,7 +163,7 @@ export function useTaskLogsColumns(
           cell: ({ row }) => {
             const plugin = row.original.admin_info?.task_plugin
             if (!plugin) {
-              return <span className='text-muted-foreground text-xs'>-</span>
+              return <span className='text-muted-foreground/60 text-xs'>-</span>
             }
             return (
               <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -186,7 +196,7 @@ export function useTaskLogsColumns(
           const log = row.original
           const taskId = row.getValue('task_id') as string
           if (!taskId) {
-            return <span className='text-muted-foreground text-xs'>-</span>
+            return <span className='text-muted-foreground/60 text-xs'>-</span>
           }
           return (
             <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -195,9 +205,9 @@ export function useTaskLogsColumns(
                 copyText={taskId}
                 variant='neutral'
                 size='sm'
-                className='bg-secondary text-secondary-foreground rounded-control max-w-full truncate px-2 py-0.5 font-mono'
+                className='bg-muted/30 !text-foreground rounded-control max-w-full truncate px-1.5 py-0.5 font-mono'
               />
-              <span className='text-muted-foreground truncate text-[11px]'>
+              <span className='text-muted-foreground/60 truncate text-[11px]'>
                 {t(log.platform)} · {t(taskActionMapper.getLabel(log.action))}
               </span>
             </div>

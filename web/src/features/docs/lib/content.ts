@@ -205,6 +205,237 @@ export function getDocumentation(
       ],
     },
     {
+      id: 'workspaces',
+      title: t('Team workspace guide'),
+      group: t('Console guides'),
+      intro: t(
+        'A team has its own wallet, API keys, and usage records. Use the workspace switcher to check whether you are acting in your personal account or in a team.'
+      ),
+      note: t(
+        'Your site must enable team workspaces, and team API requests require a separate relay setting. When team relay is enabled, it supports Chat Completions, Embeddings, and the generic task API. A personal management access token cannot manage a team.'
+      ),
+      sections: [
+        {
+          id: 'join',
+          title: t('Create or join a team'),
+          paragraphs: [],
+          steps: [
+            t(
+              'Open Workspaces in the console sidebar. Select Create team to start one, or accept an invitation there. With an invite link, sign in and request to join; a team manager must approve the request.'
+            ),
+            t(
+              'Select the team to enter it, or select Personal to return to your own keys, logs, and wallet.'
+            ),
+          ],
+          cards: [
+            {
+              title: t('Workspaces'),
+              to: '/workspaces',
+              description: t('Switch workspace'),
+            },
+          ],
+        },
+        {
+          id: 'wallet',
+          title: t('Wallet transfers'),
+          paragraphs: [
+            t(
+              'In the team Wallet, the owner can use From personal wallet to fund the team or To personal wallet to withdraw available funds. Team keys charge the team wallet, not the owner’s personal wallet.'
+            ),
+          ],
+          steps: [],
+        },
+        {
+          id: 'members',
+          title: t('Team members'),
+          paragraphs: [
+            t(
+              'In Team members, an authorized manager can invite users and edit member allowances. The owner can restrict an administrator’s ability to manage members or view all usage logs. Members without that log permission see only their own requests.'
+            ),
+          ],
+          steps: [],
+        },
+        {
+          id: 'team-keys',
+          title: t('Team API keys'),
+          paragraphs: [
+            t(
+              'Switch into the team before opening API Keys or Usage Logs. Only the team owner can create or manage team API keys. If a request is denied, check the team balance, your allowance, and the key’s group and limits.'
+            ),
+            t(
+              'Use Who can use this key to choose which members get access. The owner always has access. Each selected member gets a separate credential.'
+            ),
+          ],
+          steps: [],
+        },
+        {
+          id: 'ownership',
+          title: t('Team ownership'),
+          paragraphs: [
+            t(
+              'In Team settings, the owner can transfer ownership to another active member or dissolve the team.'
+            ),
+            t(
+              'The selected member must accept within 24 hours. The former owner’s copies of team API keys stop working after the transfer; their personal API keys are unaffected.'
+            ),
+            t(
+              'Permanently close this workspace and return its remaining balance to your personal wallet.'
+            ),
+            t(
+              'This cannot be undone. Team API keys and invitations will stop working.'
+            ),
+          ],
+          steps: [],
+        },
+      ],
+    },
+    {
+      id: 'routing',
+      title: t('API key routing and pricing'),
+      group: t('Console guides'),
+      intro: t(
+        'Choose a routing group that serves your model, then compare the prices for the groups your key can actually use.'
+      ),
+      sections: [
+        {
+          id: 'key-group',
+          title: t('Choose an API key group'),
+          paragraphs: [
+            t(
+              'Open API Keys and create or edit a key. Choose a Group, then set the expiration, quota, and model limits as needed. When a group has published monitoring data, review its status and heartbeat history before selecting it.'
+            ),
+          ],
+          steps: [],
+          cards: [
+            {
+              title: t('API Keys'),
+              to: '/keys',
+              description: t(
+                'Create a separate API key for each application. Set its group, quota, expiration, and model restrictions, and revoke keys you no longer use.'
+              ),
+            },
+          ],
+        },
+        {
+          id: 'auto-order',
+          title: t('Auto group order'),
+          paragraphs: [
+            t(
+              'If Auto is available, select it to inherit the site’s group order. Add, remove, or reorder groups to set an order for this key only. Use Restore global Auto to inherit the site’s order again.'
+            ),
+          ],
+          steps: [],
+        },
+        {
+          id: 'cross-group-retry',
+          title: t('Cross-group retry'),
+          paragraphs: [
+            t(
+              'When enabled, if channels in the current group fail, it will try channels in the next group in order.'
+            ),
+          ],
+          steps: [],
+        },
+        {
+          id: 'compare',
+          title: t('Model comparison'),
+          paragraphs: [
+            t(
+              'Open Model Square, then Model comparison. Select a model and a group on each side. Use the same group for a like-for-like comparison, and use the token estimator to compare a sample workload. It is an estimate, not the final charge.'
+            ),
+            t(
+              'Best available price uses the lowest group price for each model. The selected groups may differ.'
+            ),
+          ],
+          steps: [],
+          cards: [
+            {
+              title: t('Model comparison'),
+              to: '/pricing/compare',
+              description: t(
+                'Select a group and model on each side to compare prices.'
+              ),
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'support',
+      title: t('Troubleshooting and support'),
+      group: t('Console guides'),
+      intro: t(
+        'Start with the client error, then use the request log and channel status to narrow down the cause before opening a ticket.'
+      ),
+      sections: [
+        {
+          id: 'request-log',
+          title: t('Find a request in Usage Logs'),
+          paragraphs: [
+            t(
+              'Use the same workspace as the API key. Filter Usage Logs by time, key, model, or request ID. If your client exposes response headers, copy X-Oneapi-Request-Id to find the request. For an asynchronous task, also check Task Logs for its status.'
+            ),
+          ],
+          steps: [],
+          cards: [
+            {
+              title: t('Usage Logs'),
+              to: '/usage-logs',
+              description: t(
+                'Inspect requests by time, model, and API key. Use the result and usage details to troubleshoot errors and understand consumption.'
+              ),
+            },
+          ],
+        },
+        {
+          id: 'channel-status',
+          title: t('Channel Status'),
+          paragraphs: [
+            t(
+              'Filter Channel Status by group or status. Check the heartbeat history on a monitor card to see when failures started. A healthy probe does not guarantee that a particular key, model, or request will work; missing monitor data does not mean the group is down.'
+            ),
+          ],
+          steps: [],
+          cards: [
+            {
+              title: t('Channel Status'),
+              to: '/channel-status',
+              description: t(
+                'Check published channel availability before troubleshooting your client. The status page is a reference; actual availability also depends on your key’s group and model access.'
+              ),
+            },
+          ],
+        },
+        {
+          id: 'tickets',
+          title: t('Support tickets'),
+          paragraphs: [
+            t(
+              'Open My tickets in the personal workspace, or Team tickets in the affected team. Team owners and administrators can see team tickets; regular members see only tickets they submitted. Use the same ticket for follow-up replies.'
+            ),
+          ],
+          steps: [
+            t(
+              'Select Create ticket and include the request ID, time, model, and a redacted error message. Remove API keys, passwords, and private data from both the message and any screenshots.'
+            ),
+            t('PNG or JPEG · up to 3 screenshots · 3 MiB each'),
+            t(
+              'Close the ticket when the issue is resolved. Closed tickets keep their history but no longer accept replies.'
+            ),
+          ],
+          cards: [
+            {
+              title: t('My tickets'),
+              to: '/tickets',
+              description: t(
+                'Your conversations with support will appear here.'
+              ),
+            },
+          ],
+        },
+      ],
+    },
+    {
       id: 'chatgpt',
       title: t('ChatGPT setup'),
       group: t('Setup guides'),

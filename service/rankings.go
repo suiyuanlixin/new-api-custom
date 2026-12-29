@@ -1,10 +1,12 @@
 package service
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,7 +20,6 @@ const (
 	rankingVendorLimit      = 5
 	rankingMoverLimit       = 6
 	rankingOthersLabel      = "Others"
-	rankingUnknownVendor    = "Unknown"
 )
 
 type RankingsResponse struct {
@@ -36,6 +37,7 @@ type RankedModel struct {
 	ModelName    string  `json:"model_name"`
 	Vendor       string  `json:"vendor"`
 	VendorIcon   string  `json:"vendor_icon,omitempty"`
+	ModelIcon    string  `json:"model_icon,omitempty"`
 	Category     string  `json:"category"`
 	TotalTokens  int64   `json:"total_tokens"`
 	Share        float64 `json:"share"`
@@ -54,6 +56,7 @@ type RankedVendor struct {
 }
 
 type RankingMover struct {
+	ModelIcon   string  `json:"model_icon,omitempty"`
 	ModelName   string  `json:"model_name"`
 	Vendor      string  `json:"vendor"`
 	VendorIcon  string  `json:"vendor_icon,omitempty"`
@@ -111,11 +114,13 @@ type rankingPeriodConfig struct {
 }
 
 type rankingCacheItem struct {
-	expiresAt time.Time
-	data      *RankingsResponse
+	catalogRevision uint64
+	expiresAt       time.Time
+	data            *RankingsResponse
 }
 
 type rankingModelMeta struct {
+	modelIcon  string
 	vendor     string
 	vendorIcon string
 }
@@ -142,8 +147,9 @@ func GetRankingsSnapshot(period string) (*RankingsResponse, error) {
 	}
 
 	now := time.Now()
+	revision := model.PricingRevision()
 	rankingCacheMu.Lock()
-	if item, ok := rankingCache[config.id]; ok && now.Before(item.expiresAt) {
+	if item, ok := rankingCache[config.id]; ok && item.catalogRevision == revision && now.Before(item.expiresAt) {
 		rankingCacheMu.Unlock()
 		return item.data, nil
 	}
@@ -156,8 +162,9 @@ func GetRankingsSnapshot(period string) (*RankingsResponse, error) {
 
 	rankingCacheMu.Lock()
 	rankingCache[config.id] = rankingCacheItem{
-		expiresAt: now.Add(rankingCacheTTL),
-		data:      data,
+		catalogRevision: revision,
+		expiresAt:       now.Add(rankingCacheTTL),
+		data:            data,
 	}
 	rankingCacheMu.Unlock()
 
@@ -199,7 +206,16 @@ func buildRankingsSnapshot(config rankingPeriodConfig, now time.Time) (*Rankings
 		}
 	}
 
-	meta := buildRankingModelMeta()
+	meta, err := buildRankingModelMeta()
+	if err != nil {
+		return nil, err
+	}
+	currentTotals = eligibleRankingTotals(currentTotals, meta)
+	previousTotals = eligibleRankingTotals(previousTotals, meta)
+	currentBuckets = slices.DeleteFunc(currentBuckets, func(row model.RankingQuotaBucket) bool {
+		_, eligible := meta[row.ModelName]
+		return !eligible
+	})
 	totalTokens := sumRankingTokens(currentTotals)
 	previousRankByModel := rankingRankMap(previousTotals)
 	previousTokensByModel := rankingTokenMap(previousTotals)
@@ -234,37 +250,51 @@ func previousRankingTimeRange(config rankingPeriodConfig, currentStart int64) (i
 	return previousStart, previousEnd
 }
 
-func buildRankingModelMeta() map[string]rankingModelMeta {
-	vendorByID := make(map[int]model.PricingVendor)
-	for _, vendor := range model.GetVendors() {
+func buildRankingModelMeta() (map[string]rankingModelMeta, error) {
+	retired, err := model.GetRetiredRankingModels()
+	if err != nil {
+		return nil, err
+	}
+	pricing, vendors := model.GetPricingCatalog()
+	vendorByID := make(map[int]model.PricingVendor, len(vendors))
+	for _, vendor := range vendors {
 		vendorByID[vendor.ID] = vendor
 	}
-
-	meta := make(map[string]rankingModelMeta)
-	for _, pricing := range model.GetPricing() {
-		item := rankingModelMeta{vendor: rankingUnknownVendor}
-		if vendor, ok := vendorByID[pricing.VendorID]; ok {
-			item.vendor = vendor.Name
-			item.vendorIcon = vendor.Icon
-		} else if pricing.OwnerBy != "" {
-			item.vendor = pricing.OwnerBy
+	meta := make(map[string]rankingModelMeta, len(pricing))
+	for _, item := range pricing {
+		vendor := vendorByID[item.VendorID]
+		name := strings.TrimSpace(vendor.Name)
+		if name == "" {
+			name = strings.TrimSpace(item.OwnerBy)
 		}
-		meta[pricing.ModelName] = item
+		if name != "" {
+			meta[item.ModelName] = rankingModelMeta{vendor: name, vendorIcon: vendor.Icon, modelIcon: item.Icon}
+		}
 	}
-	return meta
+	for _, name := range retired {
+		delete(meta, name)
+	}
+	return meta, nil
 }
 
-func modelMeta(modelName string, meta map[string]rankingModelMeta) rankingModelMeta {
-	if item, ok := meta[modelName]; ok && item.vendor != "" {
-		return item
-	}
-	return rankingModelMeta{vendor: rankingUnknownVendor}
+func eligibleRankingTotals(totals []model.RankingQuotaTotal, meta map[string]rankingModelMeta) []model.RankingQuotaTotal {
+	totals = slices.DeleteFunc(totals, func(row model.RankingQuotaTotal) bool {
+		_, eligible := meta[row.ModelName]
+		return !eligible
+	})
+	slices.SortFunc(totals, func(a, b model.RankingQuotaTotal) int {
+		if c := cmp.Compare(b.TotalTokens, a.TotalTokens); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ModelName, b.ModelName)
+	})
+	return totals
 }
 
 func buildRankedModels(totals []model.RankingQuotaTotal, totalTokens int64, previousRanks map[string]int, previousTokens map[string]int64, meta map[string]rankingModelMeta, showGrowth bool) []RankedModel {
 	rows := make([]RankedModel, 0, len(totals))
 	for idx, item := range totals {
-		modelMeta := modelMeta(item.ModelName, meta)
+		modelMeta := meta[item.ModelName]
 		var previousRank *int
 		if rank, ok := previousRanks[item.ModelName]; ok {
 			rankCopy := rank
@@ -280,6 +310,7 @@ func buildRankedModels(totals []model.RankingQuotaTotal, totalTokens int64, prev
 			ModelName:    item.ModelName,
 			Vendor:       modelMeta.vendor,
 			VendorIcon:   modelMeta.vendorIcon,
+			ModelIcon:    modelMeta.modelIcon,
 			Category:     "all",
 			TotalTokens:  item.TotalTokens,
 			Share:        rankingShare(item.TotalTokens, totalTokens),
@@ -292,7 +323,7 @@ func buildRankedModels(totals []model.RankingQuotaTotal, totalTokens int64, prev
 func buildRankedVendors(currentTotals []model.RankingQuotaTotal, previousTotals []model.RankingQuotaTotal, totalTokens int64, meta map[string]rankingModelMeta, showGrowth bool) []RankedVendor {
 	aggregates := make(map[string]*vendorAggregate)
 	for _, item := range currentTotals {
-		modelMeta := modelMeta(item.ModelName, meta)
+		modelMeta := meta[item.ModelName]
 		agg := ensureVendorAggregate(aggregates, modelMeta)
 		agg.totalTokens += item.TotalTokens
 		agg.models[item.ModelName] = struct{}{}
@@ -302,7 +333,7 @@ func buildRankedVendors(currentTotals []model.RankingQuotaTotal, previousTotals 
 		}
 	}
 	for _, item := range previousTotals {
-		modelMeta := modelMeta(item.ModelName, meta)
+		modelMeta := meta[item.ModelName]
 		agg := ensureVendorAggregate(aggregates, modelMeta)
 		agg.previousTokens += item.TotalTokens
 	}
@@ -340,9 +371,6 @@ func buildRankedVendors(currentTotals []model.RankingQuotaTotal, previousTotals 
 
 func ensureVendorAggregate(aggregates map[string]*vendorAggregate, meta rankingModelMeta) *vendorAggregate {
 	name := meta.vendor
-	if name == "" {
-		name = rankingUnknownVendor
-	}
 	agg, ok := aggregates[name]
 	if !ok {
 		agg = &vendorAggregate{
@@ -365,7 +393,7 @@ func buildModelHistory(buckets []model.RankingQuotaBucket, totals []model.Rankin
 	for idx, item := range totals {
 		if idx < rankingHistoryLimit {
 			topModels[item.ModelName] = struct{}{}
-			modelMeta := modelMeta(item.ModelName, meta)
+			modelMeta := meta[item.ModelName]
 			models = append(models, ModelHistoryModel{Name: item.ModelName, Vendor: modelMeta.vendor, Total: item.TotalTokens})
 			continue
 		}
@@ -434,7 +462,7 @@ func buildVendorShareHistory(buckets []model.RankingQuotaBucket, vendors []Ranke
 	tokensByBucketAndVendor := make(map[int64]map[string]int64)
 	totalsByBucket := make(map[int64]int64)
 	for _, item := range buckets {
-		modelMeta := modelMeta(item.ModelName, meta)
+		modelMeta := meta[item.ModelName]
 		vendorName := modelMeta.vendor
 		if _, ok := topVendors[vendorName]; !ok {
 			vendorName = rankingOthersLabel
@@ -487,6 +515,7 @@ func buildRankingMovers(models []RankedModel) ([]RankingMover, []RankingMover) {
 			ModelName:   item.ModelName,
 			Vendor:      item.Vendor,
 			VendorIcon:  item.VendorIcon,
+			ModelIcon:   item.ModelIcon,
 			RankDelta:   delta,
 			CurrentRank: item.Rank,
 			GrowthPct:   item.GrowthPct,

@@ -16,8 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import type { UptimeHeartbeat } from '@/features/dashboard/types'
 
 import type { ApiKey } from '../../types'
 
@@ -49,8 +59,17 @@ const originalGet = apiClient.get
 const originalPost = apiClient.post
 let renderedDrawer: RenderedDrawer | null = null
 
-function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
-  apiClient.get = async (url) => {
+function installApiFixtures(
+  createdPayloads: Array<Record<string, unknown>>,
+  groupHealth: {
+    histories: Record<string, UptimeHeartbeat[]>
+    complete: boolean
+  } = {
+    histories: {},
+    complete: true,
+  }
+) {
+  apiClient.get = async (url, config) => {
     switch (url) {
       case '/api/status':
         return { data: { data: { default_use_auto_group: true } } }
@@ -63,10 +82,13 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
             data: {
               '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
               default: { desc: 'Standard access', ratio: 1 },
-              vip: { desc: 'Priority access', ratio: 2 },
+              vip: { desc: 'vip', ratio: 2, tag: 'Fast' },
             },
           },
         }
+      case '/api/token/group-status':
+        expect(config).toEqual({ params: { view: 'groups' } })
+        return { data: { success: true, data: groupHealth } }
       case '/api/token/auto-groups':
         return {
           data: {
@@ -86,14 +108,18 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
   }
 }
 
-async function renderCreateDrawer(): Promise<void> {
+async function renderCreateDrawer(uptimeEnabled = true): Promise<void> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const freshAt = Date.now() + 60_000
   queryClient.setQueryData(
     ['status'],
-    { default_use_auto_group: true },
+    {
+      default_use_auto_group: true,
+      HeaderNavModules: { channelStatus: { enabled: true, requireAuth: true } },
+      uptime_kuma_enabled: uptimeEnabled,
+    },
     { updatedAt: freshAt }
   )
   queryClient.setQueryData(
@@ -108,7 +134,7 @@ async function renderCreateDrawer(): Promise<void> {
       data: {
         '@Auto': { desc: 'Automatic routing', ratio: '@Auto' },
         default: { desc: 'Standard access', ratio: 1 },
-        vip: { desc: 'Priority access', ratio: 2 },
+        vip: { desc: 'vip', ratio: 2, tag: 'Fast' },
       },
     },
     { updatedAt: freshAt }
@@ -206,6 +232,29 @@ afterEach(() => {
 })
 
 describe('API keys mutate drawer Auto group integration', () => {
+  test('shows the administrator tag beside the group name when choosing a group', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+
+    fireEvent.click(getControlByLabel('Group'))
+    const groupOptions = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="command-item"]'),
+    ]
+    const tagged = groupOptions.find(
+      (candidate) => candidate.getAttribute('aria-label') === 'vip'
+    )
+    const untagged = groupOptions.find(
+      (candidate) => candidate.getAttribute('aria-label') === 'default'
+    )
+    if (!tagged || !untagged) {
+      throw new Error('Expected the vip and default group options')
+    }
+    expect(
+      within(tagged).getByText('Fast').closest('[data-slot="badge"]')
+    ).not.toBeNull()
+    expect(untagged.querySelector('[data-slot="badge"]')).toBeNull()
+  })
+
   test('inherits the root Auto order and sends an empty override for every batch-created key', async () => {
     const createdPayloads: Array<Record<string, unknown>> = []
     installApiFixtures(createdPayloads)
@@ -246,6 +295,8 @@ describe('API keys mutate drawer Auto group integration', () => {
     installApiFixtures(createdPayloads)
     await renderCreateDrawer()
 
+    const groupTrigger = getControlByLabel('Group')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove default' }))
 
     expect(
@@ -256,10 +307,11 @@ describe('API keys mutate drawer Auto group integration', () => {
     )
     expect(findButton('Restore global Auto', true).disabled).toBe(false)
 
-    const groupTrigger = getControlByLabel('Group')
     selectComboboxOption(groupTrigger, 'Standard access')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
     expect(document.querySelector('button[aria-label="Remove vip"]')).toBe(null)
     selectComboboxOption(groupTrigger, 'Automatic routing')
+    expect(groupTrigger.querySelector('.lucide-chevrons-up-down')).toBeNull()
 
     expect(
       document.querySelector('button[aria-label="Remove vip"]')
@@ -273,6 +325,145 @@ describe('API keys mutate drawer Auto group integration', () => {
     fireEvent.click(findButton('Save changes', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.auto_groups).toEqual(['vip'])
+  })
+})
+
+describe('API key group heartbeat history', () => {
+  test('retains observed checks when a background refresh fails and identifies the stale history', async () => {
+    installApiFixtures([], {
+      complete: true,
+      histories: { default: [{ status: 1, time: '2020-01-01T09:00:00Z' }] },
+    })
+    await renderCreateDrawer()
+    fireEvent.click(getControlByLabel('Group'))
+    const option = await screen.findByRole('option', { name: 'default' })
+    await waitFor(() =>
+      expect(option).toHaveAccessibleDescription('Latest check: Operational')
+    )
+    const healthy = apiClient.get
+    vi.spyOn(apiClient, 'get').mockImplementation((url, config) =>
+      url === '/api/token/group-status'
+        ? Promise.reject(new Error('offline'))
+        : healthy(url, config)
+    )
+    await act(async () => {
+      await renderedDrawer?.queryClient.refetchQueries({
+        queryKey: ['token-group-status'],
+      })
+    })
+    await waitFor(() =>
+      expect(option).toHaveAccessibleDescription(
+        'Latest check: Operational / Unable to load channel status'
+      )
+    )
+    expect(
+      within(option).getByTitle(/Operational.*Unable to load channel status/)
+    ).toBeVisible()
+  })
+
+  test('shows each group history inside its option and keeps it inside the selected card', async () => {
+    const created: Array<Record<string, unknown>> = []
+    installApiFixtures(created, {
+      complete: true,
+      histories: {
+        '@Auto': [{ status: 2, time: '2020-01-01T09:00:00Z' }],
+        default: [{ status: 3, time: '2020-01-01T09:00:00Z' }],
+        vip: [
+          { status: 0, time: '2020-01-01T08:00:00Z' },
+          { status: 1, time: '2020-01-01T09:00:00Z', ping: 42 },
+        ],
+      },
+    })
+    const get = vi.spyOn(apiClient, 'get')
+    const user = userEvent.setup()
+    await renderCreateDrawer()
+    changeInput(getControlByLabel('Name'), 'not-submitted')
+    const trigger = getControlByLabel('Group')
+    expect(trigger).toHaveAccessibleName('Group')
+    expect(trigger).not.toHaveAccessibleDescription()
+
+    await user.click(trigger)
+    const vip = await screen.findByRole('option', { name: 'vip' })
+    const standard = screen.getByRole('option', { name: 'default' })
+    expect(within(vip).getAllByText('vip', { exact: true })).toHaveLength(1)
+    expect(within(standard).getByText('Standard access')).toBeVisible()
+    const checkTitle = / · (Operational|Down|Maintenance|Pending)$/
+    const vipChecks = await within(vip).findAllByTitle(checkTitle)
+    expect(vipChecks).toHaveLength(2)
+    expect(vipChecks[0]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Down$/)
+    )
+    expect(vipChecks[1]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Operational$/)
+    )
+    expect(vip).toHaveAccessibleDescription('Latest check: Operational')
+    expect(within(vip).getByText('Latest check: Operational')).not.toBeVisible()
+    expect(within(standard).getByTitle(checkTitle)).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Maintenance$/)
+    )
+    expect(standard).toHaveAccessibleDescription('Latest check: Maintenance')
+    expect(
+      within(screen.getByRole('option', { name: 'Auto' })).queryByTitle(
+        checkTitle
+      )
+    ).not.toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText('Search...'), 'vip')
+    await user.keyboard('{Enter}')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveAccessibleDescription('Latest check: Operational')
+    expect(trigger.querySelector('button')).toBeNull()
+    expect(within(trigger).getAllByText('vip', { exact: true })).toHaveLength(1)
+    expect(within(trigger).getAllByTitle(checkTitle)).toHaveLength(2)
+    await waitFor(() =>
+      expect(screen.getAllByTitle(checkTitle)).toEqual(
+        within(trigger).getAllByTitle(checkTitle)
+      )
+    )
+    expect(created).toHaveLength(0)
+    expect(
+      get.mock.calls.filter(([url]) => url === '/api/token/group-status')
+    ).toHaveLength(1)
+  })
+
+  test.each<[Record<string, UptimeHeartbeat[]>, boolean, string]>([
+    [{ default: [] }, true, 'No heartbeat history available'],
+    [{}, true, 'Not monitored'],
+    [{}, false, 'Unable to load channel status'],
+  ])(
+    'leaves unobserved slots empty (%s, complete=%s)',
+    async (histories, complete, message) => {
+      installApiFixtures([], { histories, complete })
+      await renderCreateDrawer()
+      const trigger = getControlByLabel('Group')
+      fireEvent.click(trigger)
+      const option = await screen.findByRole('option', { name: 'default' })
+      await waitFor(() => expect(option).toHaveAccessibleDescription(message))
+      expect(within(option).getByTitle(message)).toBeVisible()
+      expect(within(option).queryByTitle(/ · /)).not.toBeInTheDocument()
+      fireEvent.click(option)
+      expect(trigger).toHaveAccessibleDescription(message)
+    }
+  )
+
+  test('omits the strips and skips the status request when uptime monitoring is disabled', async () => {
+    installApiFixtures([])
+    const get = vi.spyOn(apiClient, 'get')
+    await renderCreateDrawer(false)
+    const trigger = getControlByLabel('Group')
+    fireEvent.click(trigger)
+    const option = await screen.findByRole('option', { name: 'default' })
+    expect(option).not.toHaveAccessibleDescription()
+    expect(within(option).queryByTitle('Not monitored')).not.toBeInTheDocument()
+    fireEvent.click(option)
+    expect(trigger).not.toHaveAccessibleDescription()
+    expect(get).not.toHaveBeenCalledWith(
+      '/api/token/group-status',
+      expect.anything()
+    )
   })
 })
 
@@ -306,13 +497,15 @@ describe('API key expiry across editing sessions', () => {
         resolveDetail = resolve
       })
       const getFixture = apiClient.get
-      const get = vi.spyOn(apiClient, 'get').mockImplementation((url) => {
-        if (url === '/api/token/1') {
-          return Promise.resolve({ data: { success: true, data: first } })
-        }
-        if (url === '/api/token/2') return detail
-        return getFixture(url)
-      })
+      const get = vi
+        .spyOn(apiClient, 'get')
+        .mockImplementation((url, config) => {
+          if (url === '/api/token/1') {
+            return Promise.resolve({ data: { success: true, data: first } })
+          }
+          if (url === '/api/token/2') return detail
+          return getFixture(url, config)
+        })
       const put = vi
         .spyOn(api, 'put')
         .mockResolvedValue({ data: { success: true } })

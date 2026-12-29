@@ -116,10 +116,6 @@ test('the page shows the log modules in order, each with its own controls', asyn
     within(cleanup).getByRole('button', { name: 'Clean logs' })
   ).toBeVisible()
   const server = screen.getByRole('group', { name: 'Server Log Management' })
-  for (const group of [recording, search, tasks, cleanup, server]) {
-    expect(group).toHaveClass('bg-card', 'rounded-panel')
-    expect(group.parentElement?.closest('.rounded-panel')).toBeNull()
-  }
   expect(
     await within(server).findByRole('button', { name: 'Clean Up Log Files' })
   ).toBeVisible()

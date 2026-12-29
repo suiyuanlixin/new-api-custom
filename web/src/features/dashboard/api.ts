@@ -41,9 +41,11 @@ export async function getUserQuotaDates(
     default_time?: string
     username?: string
   },
-  isAdmin = false
+  isAdmin = false,
+  teamId?: number
 ) {
-  const endpoint = isAdmin ? '/api/data' : '/api/data/self'
+  const personalPath = isAdmin ? '/api/data' : '/api/data/self'
+  const endpoint = teamId ? `/api/teams/${teamId}/console/chart` : personalPath
   const res = await api.get<{ success: boolean; data: QuotaDataItem[] }>(
     endpoint,
     { params }
@@ -55,12 +57,15 @@ export async function getUserQuotaDates(
 // System Monitoring
 // ----------------------------------------------------------------------------
 
-export async function getUserQuotaDataByUsers(params: {
-  start_timestamp: number
-  end_timestamp: number
-}) {
+export async function getUserQuotaDataByUsers(
+  params: {
+    start_timestamp: number
+    end_timestamp: number
+  },
+  teamId?: number
+) {
   const res = await api.get<{ success: boolean; data: QuotaDataItem[] }>(
-    '/api/data/users',
+    teamId ? `/api/teams/${teamId}/console/users` : '/api/data/users',
     { params }
   )
   return res.data
@@ -73,9 +78,11 @@ export async function getFlowQuotaDates(
     default_time?: string
     username?: string
   },
-  isAdmin = false
+  isAdmin = false,
+  teamId?: number
 ) {
-  const endpoint = isAdmin ? '/api/data/flow' : '/api/data/flow/self'
+  const personalPath = isAdmin ? '/api/data/flow' : '/api/data/flow/self'
+  const endpoint = teamId ? `/api/teams/${teamId}/console/flow` : personalPath
   const res = await api.get<{
     success: boolean
     data?: FlowQuotaDataItem[]

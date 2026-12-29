@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
+import { parseUserSidebarConfig } from '@/hooks/use-sidebar-config'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -57,8 +57,6 @@ export function useTopNavLinks(): TopNavLink[] {
   }, [status])
 
   const isAuthed = !!auth?.user
-  // Keep the existing administrator and personal visibility preferences.
-  const showChannelStatus = useIsSidebarModuleVisible('/channel-status')
 
   const links: TopNavLink[] = []
 
@@ -79,11 +77,19 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Model Square'), href: '/pricing', requiresAuth })
   }
 
-  if (showChannelStatus) {
+  const legacyConsole =
+    auth?.user?.permissions?.sidebar_settings === false
+      ? null
+      : parseUserSidebarConfig(auth?.user?.sidebar_modules)?.console
+  if (
+    modules.channelStatus.enabled &&
+    legacyConsole?.enabled !== false &&
+    legacyConsole?.channel_status !== false
+  ) {
     links.push({
       title: t('Channel status'),
       href: '/channel-status',
-      requiresAuth: !isAuthed,
+      requiresAuth: modules.channelStatus.requireAuth && !isAuthed,
     })
   }
 

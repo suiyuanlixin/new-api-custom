@@ -18,15 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createLucideIcon } from 'lucide-react'
 
-// Connected endpoints and a heartbeat share the sidebar's 24px outline style.
+// A signal trace on an open plot, kept legible at sidebar sizes.
 export const ChannelStatusIcon = createLucideIcon('ChannelStatus', [
-  [
-    'rect',
-    { x: '2', y: '9', width: '4', height: '6', rx: '1.5', key: 'input' },
-  ],
-  [
-    'rect',
-    { x: '18', y: '9', width: '4', height: '6', rx: '1.5', key: 'output' },
-  ],
-  ['path', { d: 'M6 12h2l2-5 4 10 2-5h2', key: 'pulse' }],
+  ['path', { d: 'M3 4v16h18', key: 'axis' }],
+  ['path', { d: 'M6 14h3l3-8 3 10 2-5h4', key: 'trace' }],
 ])

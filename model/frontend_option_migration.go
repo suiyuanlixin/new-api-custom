@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/setting/console_setting"
 	"gorm.io/gorm"
 )
@@ -43,6 +44,9 @@ func MigrateRetiredFrontendOptions() error {
 	}
 	if err := migrateLegacyUptimeOptions(); err != nil {
 		migrationErrors = append(migrationErrors, err)
+	}
+	if err := migrateChannelStatusAccess(constant.Setup); err != nil {
+		migrationErrors = append(migrationErrors, fmt.Errorf("migrate channel status access: %w", err))
 	}
 	return errors.Join(migrationErrors...)
 }
@@ -235,5 +239,54 @@ func migrateLegacyUptimeOptions() error {
 			return err
 		}
 		return tx.Delete(&slugOption).Error
+	})
+}
+
+// Older consoles exposed the page only inside the signed-in workspace. Record
+// the default on first boot as well, so setup cannot change it on restart.
+func migrateChannelStatusAccess(installed bool) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		header := Option{Key: "HeaderNavModules"}
+		err := lockForUpdate(tx).Where(&header).First(&header).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		modules := map[string]any{}
+		if strings.TrimSpace(header.Value) != "" {
+			if err := common.UnmarshalJsonStr(header.Value, &modules); err != nil {
+				return err
+			}
+			if modules == nil {
+				return errors.New("invalid header navigation configuration")
+			}
+		}
+		if _, ok := modules["channelStatus"]; ok {
+			return nil
+		}
+
+		sidebar := Option{Key: "SidebarModulesAdmin"}
+		if err := tx.Where(&sidebar).First(&sidebar).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		var legacy struct {
+			Console struct {
+				Enabled       *bool `json:"enabled"`
+				ChannelStatus *bool `json:"channel_status"`
+			} `json:"console"`
+		}
+		if strings.TrimSpace(sidebar.Value) != "" {
+			if err := common.UnmarshalJsonStr(sidebar.Value, &legacy); err != nil {
+				return err
+			}
+		}
+		section := legacy.Console
+		enabled := (section.Enabled == nil || *section.Enabled) && (section.ChannelStatus == nil || *section.ChannelStatus)
+		modules["channelStatus"] = map[string]bool{"enabled": enabled, "requireAuth": installed}
+		data, err := common.Marshal(modules)
+		if err != nil {
+			return err
+		}
+		header.Value = string(data)
+		return tx.Save(&header).Error
 	})
 }

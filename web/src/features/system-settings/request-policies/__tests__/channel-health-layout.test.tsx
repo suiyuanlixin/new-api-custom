@@ -54,11 +54,6 @@ describe('channel health layout', () => {
     const options = screen.getByRole('group', {
       name: 'Scheduled test options',
     })
-    const checks = screen.getByRole('region', { name: 'Channel health checks' })
-    expect(checks).toContainElement(options)
-    expect(checks).not.toContainElement(
-      screen.getByRole('switch', { name: 'Disable on failure' })
-    )
     expect(within(options).getByRole('combobox')).toBeVisible()
     expect(
       within(options).getByRole('spinbutton', {

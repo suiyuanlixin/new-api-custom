@@ -56,7 +56,7 @@ it('shows long plan names and the amount due separately from disabled balance pa
   expect(plan).toHaveClass('min-w-0', 'wrap-anywhere')
   const total = screen.getByText('Amount Due').parentElement
   expect(total).toHaveClass('bg-secondary', 'rounded-control')
-  expect(total).toHaveTextContent('$12.00')
+  expect(total).toHaveTextContent('12.00 (payment currency)')
   const payment = screen.getByRole('button', { name: 'Pay with Balance' })
   expect(payment).toBeDisabled()
   expect(payment.closest('.rounded-tile')).toHaveClass('bg-muted')

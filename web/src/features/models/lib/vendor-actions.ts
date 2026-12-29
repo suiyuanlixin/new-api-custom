@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { deleteVendor as deleteVendorAPI } from '../api'
-import { vendorsQueryKeys, modelsQueryKeys } from './query-keys'
+import { invalidateVendorData } from '../vendor-api'
 
 // ============================================================================
 // Vendor Actions
@@ -41,8 +41,7 @@ export async function handleDeleteVendor(
     const response = await deleteVendorAPI(id)
     if (response.success) {
       toast.success(i18next.t('Vendor deleted successfully'))
-      queryClient?.invalidateQueries({ queryKey: vendorsQueryKeys.lists() })
-      queryClient?.invalidateQueries({ queryKey: modelsQueryKeys.lists() })
+      if (queryClient) await invalidateVendorData(queryClient)
       onSuccess?.()
     } else {
       handleServerError(response, i18next.t('Failed to delete vendor'))

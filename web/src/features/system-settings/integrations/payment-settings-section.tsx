@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -62,7 +62,6 @@ import { cn } from '@/lib/utils'
 import { confirmPaymentCompliance } from '../api'
 import {
   SettingsForm,
-  settingsProviderTabsClassName,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
@@ -201,8 +200,7 @@ type PaymentBaseFormValues = Omit<
 >
 
 const CURRENT_COMPLIANCE_TERMS_VERSION = 'v1'
-const paymentTabContentClassName =
-  'bg-card rounded-panel shadow-panel min-w-0 p-4 md:p-5'
+const paymentTabContentClassName = 'mt-6 min-w-0'
 
 type PaymentComplianceDefaults = {
   confirmed: boolean
@@ -248,7 +246,6 @@ export function PaymentSettingsSection({
     }),
     [defaultValues, waffoDefaultValues, waffoPancakeDefaultValues]
   )
-  const initialRef = React.useRef(initialFormValues)
   const defaultsSignature = React.useMemo(
     () => JSON.stringify(initialFormValues),
     [initialFormValues]
@@ -276,18 +273,27 @@ export function PaymentSettingsSection({
       productID: waffoPancakeProvisionedProductID ?? '',
     })
 
-  React.useEffect(() => {
+  const [previousMethods, setPreviousMethods] = React.useState(
+    waffoDefaultValues.WaffoPayMethods
+  )
+  if (previousMethods !== waffoDefaultValues.WaffoPayMethods) {
+    setPreviousMethods(waffoDefaultValues.WaffoPayMethods)
     setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
-  }, [waffoDefaultValues.WaffoPayMethods])
-
-  React.useEffect(() => {
-    const nextBinding = {
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    }
+  }
+  const [previousBinding, setPreviousBinding] = React.useState(
+    waffoPancakeSavedBinding
+  )
+  const storeID = waffoPancakeProvisionedStoreID ?? ''
+  const productID = waffoPancakeProvisionedProductID ?? ''
+  if (
+    previousBinding.storeID !== storeID ||
+    previousBinding.productID !== productID
+  ) {
+    const nextBinding = { storeID, productID }
+    setPreviousBinding(nextBinding)
     setWaffoPancakeSelection(nextBinding)
     setWaffoPancakeSavedBinding(nextBinding)
-  }, [waffoPancakeProvisionedProductID, waffoPancakeProvisionedStoreID])
+  }
 
   const complianceStatements = React.useMemo(
     () => [
@@ -422,7 +428,6 @@ export function PaymentSettingsSection({
 
   React.useEffect(() => {
     const parsedDefaults = JSON.parse(defaultsSignature) as PaymentFormValues
-    initialRef.current = parsedDefaults
     form.reset({
       ...parsedDefaults,
       PayMethods: formatJsonForEditor(parsedDefaults.PayMethods),
@@ -479,52 +484,52 @@ export function PaymentSettingsSection({
     }
 
     const initial = {
-      PayAddress: removeTrailingSlash(initialRef.current.PayAddress),
-      EpayId: initialRef.current.EpayId.trim(),
-      EpayKey: initialRef.current.EpayKey.trim(),
-      EpaySignType: initialRef.current.EpaySignType,
-      EpayMerchantPrivateKey: initialRef.current.EpayMerchantPrivateKey.trim(),
-      EpayPlatformPublicKey: initialRef.current.EpayPlatformPublicKey.trim(),
-      Price: initialRef.current.Price,
-      MinTopUp: initialRef.current.MinTopUp,
+      PayAddress: removeTrailingSlash(initialFormValues.PayAddress),
+      EpayId: initialFormValues.EpayId.trim(),
+      EpayKey: initialFormValues.EpayKey.trim(),
+      EpaySignType: initialFormValues.EpaySignType,
+      EpayMerchantPrivateKey: initialFormValues.EpayMerchantPrivateKey.trim(),
+      EpayPlatformPublicKey: initialFormValues.EpayPlatformPublicKey.trim(),
+      Price: initialFormValues.Price,
+      MinTopUp: initialFormValues.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(
-        initialRef.current.CustomCallbackAddress
+        initialFormValues.CustomCallbackAddress
       ),
-      PayMethods: initialRef.current.PayMethods.trim(),
-      AmountOptions: initialRef.current.AmountOptions.trim(),
-      AmountDiscount: initialRef.current.AmountDiscount.trim(),
-      StripeApiSecret: initialRef.current.StripeApiSecret.trim(),
-      StripeWebhookSecret: initialRef.current.StripeWebhookSecret.trim(),
-      StripePriceId: initialRef.current.StripePriceId.trim(),
-      StripeUnitPrice: initialRef.current.StripeUnitPrice,
-      StripeMinTopUp: initialRef.current.StripeMinTopUp,
+      PayMethods: initialFormValues.PayMethods.trim(),
+      AmountOptions: initialFormValues.AmountOptions.trim(),
+      AmountDiscount: initialFormValues.AmountDiscount.trim(),
+      StripeApiSecret: initialFormValues.StripeApiSecret.trim(),
+      StripeWebhookSecret: initialFormValues.StripeWebhookSecret.trim(),
+      StripePriceId: initialFormValues.StripePriceId.trim(),
+      StripeUnitPrice: initialFormValues.StripeUnitPrice,
+      StripeMinTopUp: initialFormValues.StripeMinTopUp,
       StripePromotionCodesEnabled:
-        initialRef.current.StripePromotionCodesEnabled,
-      CreemApiKey: initialRef.current.CreemApiKey.trim(),
-      CreemWebhookSecret: initialRef.current.CreemWebhookSecret.trim(),
-      CreemTestMode: initialRef.current.CreemTestMode,
-      CreemProducts: initialRef.current.CreemProducts.trim(),
-      WaffoEnabled: initialRef.current.WaffoEnabled,
-      WaffoSandbox: initialRef.current.WaffoSandbox,
-      WaffoMerchantId: initialRef.current.WaffoMerchantId.trim(),
-      WaffoCurrency: initialRef.current.WaffoCurrency.trim() || 'USD',
-      WaffoUnitPrice: initialRef.current.WaffoUnitPrice,
-      WaffoMinTopUp: initialRef.current.WaffoMinTopUp,
-      WaffoNotifyUrl: initialRef.current.WaffoNotifyUrl.trim(),
-      WaffoReturnUrl: initialRef.current.WaffoReturnUrl.trim(),
-      WaffoPublicCert: initialRef.current.WaffoPublicCert.trim(),
-      WaffoSandboxPublicCert: initialRef.current.WaffoSandboxPublicCert.trim(),
-      WaffoApiKey: initialRef.current.WaffoApiKey.trim(),
-      WaffoPrivateKey: initialRef.current.WaffoPrivateKey.trim(),
-      WaffoSandboxApiKey: initialRef.current.WaffoSandboxApiKey.trim(),
-      WaffoSandboxPrivateKey: initialRef.current.WaffoSandboxPrivateKey.trim(),
+        initialFormValues.StripePromotionCodesEnabled,
+      CreemApiKey: initialFormValues.CreemApiKey.trim(),
+      CreemWebhookSecret: initialFormValues.CreemWebhookSecret.trim(),
+      CreemTestMode: initialFormValues.CreemTestMode,
+      CreemProducts: initialFormValues.CreemProducts.trim(),
+      WaffoEnabled: initialFormValues.WaffoEnabled,
+      WaffoSandbox: initialFormValues.WaffoSandbox,
+      WaffoMerchantId: initialFormValues.WaffoMerchantId.trim(),
+      WaffoCurrency: initialFormValues.WaffoCurrency.trim() || 'USD',
+      WaffoUnitPrice: initialFormValues.WaffoUnitPrice,
+      WaffoMinTopUp: initialFormValues.WaffoMinTopUp,
+      WaffoNotifyUrl: initialFormValues.WaffoNotifyUrl.trim(),
+      WaffoReturnUrl: initialFormValues.WaffoReturnUrl.trim(),
+      WaffoPublicCert: initialFormValues.WaffoPublicCert.trim(),
+      WaffoSandboxPublicCert: initialFormValues.WaffoSandboxPublicCert.trim(),
+      WaffoApiKey: initialFormValues.WaffoApiKey.trim(),
+      WaffoPrivateKey: initialFormValues.WaffoPrivateKey.trim(),
+      WaffoSandboxApiKey: initialFormValues.WaffoSandboxApiKey.trim(),
+      WaffoSandboxPrivateKey: initialFormValues.WaffoSandboxPrivateKey.trim(),
       WaffoPayMethods: JSON.stringify(
         parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
       ),
-      WaffoPancakeMerchantID: initialRef.current.WaffoPancakeMerchantID.trim(),
-      WaffoPancakePrivateKey: initialRef.current.WaffoPancakePrivateKey.trim(),
+      WaffoPancakeMerchantID: initialFormValues.WaffoPancakeMerchantID.trim(),
+      WaffoPancakePrivateKey: initialFormValues.WaffoPancakePrivateKey.trim(),
       WaffoPancakeReturnURL: removeTrailingSlash(
-        initialRef.current.WaffoPancakeReturnURL.trim()
+        initialFormValues.WaffoPancakeReturnURL.trim()
       ),
     }
 
@@ -822,7 +827,10 @@ export function PaymentSettingsSection({
     }
   }
 
-  const currentFormValues = form.watch()
+  const currentFormValues = {
+    ...initialFormValues,
+    ...useWatch({ control: form.control }),
+  }
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -913,9 +921,9 @@ export function PaymentSettingsSection({
 
       <Form {...form}>
         <SettingsForm
-          grouped
           onSubmit={form.handleSubmit(onSubmit)}
           className={cn(
+            'gap-y-8',
             !complianceConfirmed && 'pointer-events-none opacity-40'
           )}
           data-no-autosubmit='true'
@@ -925,15 +933,17 @@ export function PaymentSettingsSection({
             isSaving={updateOption.isPending || isSubmitting}
             saveLabel='Save all settings'
           />
-          <Tabs defaultValue='general' className='min-w-0 gap-3 md:gap-4'>
-            <TabsList className={settingsProviderTabsClassName}>
-              <TabsTrigger value='general'>{t('General')}</TabsTrigger>
-              <TabsTrigger value='epay'>Epay</TabsTrigger>
-              <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
-              <TabsTrigger value='creem'>Creem</TabsTrigger>
-              <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
-              <TabsTrigger value='waffo'>Waffo</TabsTrigger>
-            </TabsList>
+          <Tabs defaultValue='general' className='min-w-0'>
+            <div className='overflow-x-auto pb-1'>
+              <TabsList className='grid min-w-[44rem] grid-cols-6'>
+                <TabsTrigger value='general'>{t('General')}</TabsTrigger>
+                <TabsTrigger value='epay'>Epay</TabsTrigger>
+                <TabsTrigger value='stripe'>{t('Stripe')}</TabsTrigger>
+                <TabsTrigger value='creem'>Creem</TabsTrigger>
+                <TabsTrigger value='waffo-pancake'>Waffo Pancake</TabsTrigger>
+                <TabsTrigger value='waffo'>Waffo</TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value='general' className={paymentTabContentClassName}>
               <div className='space-y-4'>
@@ -946,7 +956,7 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
+                <div className='grid gap-6 md:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='Price'
@@ -964,9 +974,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t(
-                            'How much to charge for each US dollar of balance (Epay)'
-                          )}
+                          {t('Local price per unit of balance (Epay)')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -978,7 +986,11 @@ export function PaymentSettingsSection({
                     name='MinTopUp'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
+                        <FormLabel>
+                          {t('Minimum top-up ({{currency}})', {
+                            currency: 'USD',
+                          })}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type='number'
@@ -988,7 +1000,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t('Smallest USD amount users can recharge (Epay)')}
+                          {t('Minimum balance users can add through Epay')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -1058,7 +1070,7 @@ export function PaymentSettingsSection({
                   )}
                 />
 
-                <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
+                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
                   <FormField
                     control={form.control}
                     name='AmountOptions'
@@ -1201,7 +1213,7 @@ export function PaymentSettingsSection({
                   </AlertDescription>
                 </Alert>
 
-                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
+                <div className='grid gap-6 md:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='PayAddress'
@@ -1251,7 +1263,7 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
+                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
                   <FormField
                     control={form.control}
                     name='EpayId'
@@ -1311,7 +1323,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 {currentFormValues.EpaySignType === 'RSA' ? (
-                  <div className='grid min-w-0 gap-4 md:items-start @2xl/content:grid-cols-2'>
+                  <div className='grid gap-6 md:grid-cols-2 md:items-start'>
                     <FormField
                       control={form.control}
                       name='EpayMerchantPrivateKey'
@@ -1358,7 +1370,7 @@ export function PaymentSettingsSection({
                     />
                   </div>
                 ) : (
-                  <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
+                  <div className='grid gap-6 md:grid-cols-2'>
                     <FormField
                       control={form.control}
                       name='EpayKey'
@@ -1397,24 +1409,24 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='bg-tone-blue rounded-tile text-foreground min-w-0 p-4 text-sm wrap-anywhere'>
+                <div className='bg-info/10 text-info rounded-md p-4 text-sm'>
                   <p className='mb-2 font-medium'>
                     {t('Webhook Configuration:')}
                   </p>
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
+                      <code className='bg-info/15 rounded px-1 py-0.5 text-xs'>
                         {'<ServerAddress>/api/stripe/webhook'}
                       </code>
                     </li>
                     <li>
                       {t('Required events:')}{' '}
-                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
+                      <code className='bg-info/15 rounded px-1 py-0.5 text-xs'>
                         {t('checkout.session.completed')}
                       </code>{' '}
                       {t('and')}{' '}
-                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
+                      <code className='bg-info/15 rounded px-1 py-0.5 text-xs'>
                         {t('checkout.session.expired')}
                       </code>
                     </li>
@@ -1432,7 +1444,7 @@ export function PaymentSettingsSection({
                   </ul>
                 </div>
 
-                <div className='grid min-w-0 gap-4 @3xl/content:grid-cols-3'>
+                <div className='grid gap-6 md:grid-cols-3'>
                   <FormField
                     control={form.control}
                     name='StripeApiSecret'
@@ -1509,14 +1521,14 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid min-w-0 gap-4 @3xl/content:grid-cols-3'>
+                <div className='grid gap-6 md:grid-cols-3'>
                   <FormField
                     control={form.control}
                     name='StripeUnitPrice'
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Unit price (local currency / USD)')}
+                          {t('Price (local currency / USD)')}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -1539,7 +1551,11 @@ export function PaymentSettingsSection({
                     name='StripeMinTopUp'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Minimum top-up (USD)')}</FormLabel>
+                        <FormLabel>
+                          {t('Minimum top-up ({{currency}})', {
+                            currency: 'USD',
+                          })}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type='number'
@@ -1549,7 +1565,7 @@ export function PaymentSettingsSection({
                           />
                         </FormControl>
                         <FormDescription>
-                          {t('Minimum recharge amount in USD')}
+                          {t('Minimum amount users can add to their balance')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -1589,14 +1605,14 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='bg-tone-blue rounded-tile text-foreground min-w-0 p-4 text-sm wrap-anywhere'>
+                <div className='bg-info/10 text-info rounded-md p-4 text-sm'>
                   <p className='mb-2 font-medium'>
                     {t('Webhook Configuration:')}
                   </p>
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='bg-secondary rounded px-1 py-0.5 text-xs wrap-anywhere'>
+                      <code className='bg-info/15 rounded px-1 py-0.5 text-xs'>
                         {'<ServerAddress>/api/creem/webhook'}
                       </code>
                     </li>
@@ -1604,7 +1620,7 @@ export function PaymentSettingsSection({
                   </ul>
                 </div>
 
-                <div className='grid min-w-0 gap-4 @2xl/content:grid-cols-2'>
+                <div className='grid gap-6 md:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='CreemApiKey'

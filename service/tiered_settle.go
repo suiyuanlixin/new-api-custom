@@ -216,6 +216,10 @@ func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon
 	if snap == nil {
 		return nil
 	}
+	if relayInfo.TeamID != 0 {
+		relayInfo.FinalPreConsumedQuota = snap.EstimatedQuotaAfterGroup
+		return reserveTeamBilling(c, relayInfo)
+	}
 	if snap.GroupRatio == 0 {
 		// Paid-to-free keeps FreeModel as-is: FreeModel means "pre-consume was
 		// skipped", which is not true once a session exists, and settlement

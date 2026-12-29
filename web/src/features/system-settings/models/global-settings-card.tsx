@@ -39,10 +39,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
-import { SettingsCard } from '../components/settings-card'
 import {
   SettingsForm,
-  SettingsFormGrid,
   SettingsSwitchContent,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
@@ -182,67 +180,64 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
   return (
     <SettingsSection title={t('Global Model Configuration')}>
       <Form {...form}>
-        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <SettingsCard title={t('Request processing')}>
-            <SettingsFormGrid>
-              <FormField
-                control={form.control}
-                name='global.pass_through_request_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Enable Request Passthrough')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Forward requests directly to upstream providers without any post-processing.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
+          <FormField
+            control={form.control}
+            name='global.pass_through_request_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Enable Request Passthrough')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Forward requests directly to upstream providers without any post-processing.'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
 
-              <FormField
-                control={form.control}
-                name='global.thinking_model_blacklist'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {t('Models that skip thinking suffix processing')}
-                    </FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={(value) => field.onChange(value)}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        placeholder={`${t('Example:')}\n${thinkingBlacklistExample}`}
-                        heightClassName='h-32 min-h-32 max-h-32'
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsFormGrid>
-          </SettingsCard>
-          <div className='bg-card rounded-panel shadow-panel min-w-0 space-y-4 p-4 md:p-5'>
+          <FormField
+            control={form.control}
+            name='global.thinking_model_blacklist'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t('Models that skip thinking suffix processing')}
+                </FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={(value) => field.onChange(value)}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    placeholder={`${t('Example:')}\n${thinkingBlacklistExample}`}
+                    heightClassName='h-32 min-h-32 max-h-32'
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Models listed here skip automatic -thinking / -nothinking suffix handling. Matched names are also exempt from @-modifier parsing and 400 validation. Prefix an entry with re: to match the full model name as a Go regular expression, for example re:.*@sha256:.*'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className='space-y-4'>
             <div className='flex items-center gap-2'>
               <h3 className='text-base font-semibold'>
                 {t('ChatCompletions -> Responses Compatibility')}
@@ -317,65 +312,62 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
               )}
             />
           </div>
-          <SettingsCard title={t('Streaming')}>
-            <SettingsFormGrid>
-              <FormField
-                control={form.control}
-                name='general_setting.ping_interval_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Keep-alive Ping')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Periodically send ping frames to keep streaming connections active.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
 
-              <FormField
-                control={form.control}
-                name='general_setting.ping_interval_seconds'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Ping Interval (seconds)')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        min={1}
-                        disabled={!pingEnabled}
-                        className='w-24'
-                        value={
-                          field.value === undefined || field.value === null
-                            ? ''
-                            : String(field.value)
-                        }
-                        onChange={(event) => field.onChange(event.target.value)}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Recommended to keep this high to avoid upstream throttling.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsFormGrid>
-          </SettingsCard>
+          <FormField
+            control={form.control}
+            name='general_setting.ping_interval_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Keep-alive Ping')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Periodically send ping frames to keep streaming connections active.'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='general_setting.ping_interval_seconds'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Ping Interval (seconds)')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={1}
+                    disabled={!pingEnabled}
+                    className='w-24'
+                    value={
+                      field.value === undefined || field.value === null
+                        ? ''
+                        : String(field.value)
+                    }
+                    onChange={(event) => field.onChange(event.target.value)}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Recommended to keep this high to avoid upstream throttling.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </SettingsForm>
       </Form>
     </SettingsSection>

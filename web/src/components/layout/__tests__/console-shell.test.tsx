@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
+  useLocation,
   createRootRoute,
   createRoute,
   createRouter,
@@ -155,7 +156,13 @@ async function renderConsole(
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['status'], {
-    HeaderNavModules: { home: true, console: true, docs: true, about: true },
+    HeaderNavModules: {
+      channelStatus: { enabled: true, requireAuth: true },
+      home: true,
+      console: true,
+      docs: true,
+      about: true,
+    },
     announcements_enabled: withNotifications,
     announcements: withNotifications
       ? Array.from({ length: 24 }, (_, index) => ({
@@ -182,7 +189,12 @@ async function renderConsole(
             <Outlet />
           </PublicLayout>
         )
-      : AuthenticatedLayout,
+      : () =>
+          useLocation().pathname === '/channel-status' ? (
+            <Outlet />
+          ) : (
+            <AuthenticatedLayout />
+          ),
   })
   const keys = createRoute({
     getParentRoute: () => root,
@@ -221,7 +233,16 @@ async function renderConsole(
   const channelStatus = createRoute({
     getParentRoute: () => root,
     path: '/channel-status',
-    component: ChannelStatus,
+    component: () => (
+      <PublicLayout showMainContainer={false}>
+        <div
+          id='content'
+          className='@container/content mx-auto w-full max-w-7xl px-4 pt-20 md:pt-24'
+        >
+          <ChannelStatus />
+        </div>
+      </PublicLayout>
+    ),
   })
   const router = createRouter({
     routeTree: root.addChildren([keys, profile, settings, channelStatus]),
@@ -539,8 +560,11 @@ it.each([true, false])(
     expect(panel).toHaveClass('bg-card', 'shadow-panel')
     expect(panel).not.toContainElement(title)
     expect(panel?.parentElement?.closest('.rounded-panel')).toBeNull()
-    if (fixed) expect(panel).toHaveAttribute('data-slot', 'table-panel')
-    else expect(panel).toHaveClass('p-4', 'md:p-5')
+    if (fixed) {
+      expect(panel?.closest('[data-slot=table-panel]')).toBeInTheDocument()
+    } else {
+      expect(panel).toHaveClass('p-4', 'md:p-5')
+    }
   }
 )
 

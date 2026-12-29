@@ -169,10 +169,14 @@ function renderDetails(isAdmin: boolean) {
   )
 }
 
-function ModelCell(props: { other?: LogOtherData }) {
+function ModelCell(props: {
+  other?: LogOtherData
+  admin?: boolean
+  root?: boolean
+}) {
   const table = useReactTable({
     data: [makeLog(props.other)],
-    columns: useCommonLogsColumns(false, false),
+    columns: useCommonLogsColumns(props.admin ?? false, props.root ?? false),
     getCoreRowModel: getCoreRowModel(),
   })
   const cell = table
@@ -515,5 +519,41 @@ test.each([
     expect(screen.getByText('gpt-test')).toBeInTheDocument()
     if (rewritten) expect(screen.getByText('Processed')).toBeVisible()
     else expect(screen.queryByText('Processed')).toBeNull()
+  }
+)
+
+test.each(['user', 'admin', 'root'])(
+  'only root can inspect a mapped model in the desktop table (%s)',
+  async (viewer) => {
+    const user = userEvent.setup()
+    render(
+      <ModelCell
+        admin={viewer !== 'user'}
+        root={viewer === 'root'}
+        other={{
+          root_info: {
+            is_model_mapped: true,
+            upstream_model_name: 'internal-route',
+            response_model: {
+              requested_model: 'gpt-test',
+              upstream_model: 'internal-route',
+              returned_model: 'internal-result',
+            },
+          },
+        }}
+      />
+    )
+    expect(screen.getByText('gpt-test')).toBeVisible()
+    const detailName = { name: /Model: gpt-test, Response model/ }
+    if (viewer !== 'root') {
+      expect(screen.queryByRole('button', detailName)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/internal-route|internal-result/)
+      ).not.toBeInTheDocument()
+      return
+    }
+    await user.click(screen.getByRole('button', detailName))
+    expect(screen.getByText('internal-route')).toBeVisible()
+    expect(screen.getByText('internal-result')).toBeVisible()
   }
 )

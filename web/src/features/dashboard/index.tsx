@@ -31,10 +31,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { ROLE } from '@/lib/roles'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { LogStatCards } from './components/models/log-stat-cards'
 import { ModelsChartPreferences } from './components/models/models-chart-preferences'
 import { ModelsFilter } from './components/models/models-filter-dialog'
 import { OverviewDashboard } from './components/overview/overview-dashboard'
@@ -58,8 +59,18 @@ import type {
   UserChartsFilters,
 } from './types'
 
-const route = getRouteApi('/_authenticated/dashboard/$section')
+const teamRoute = getRouteApi('/_authenticated/teams/$teamId/$section')
+const personalRoute = getRouteApi('/_authenticated/dashboard/$section')
 
+const LOG_STAT_CARD_FALLBACK_KEYS = [
+  'count',
+  'quota',
+  'tokens',
+  'cache-read',
+  'cache-creation',
+  'average-rpm',
+  'average-tpm',
+] as const
 const PERFORMANCE_METRIC_FALLBACK_KEYS = [
   'success-rate',
   'average-latency',
@@ -69,6 +80,12 @@ const PERFORMANCE_MODEL_FALLBACK_KEYS = [
   'primary-model',
   'secondary-model',
 ] as const
+
+const LazyLogStatCards = lazy(() =>
+  import('./components/models/log-stat-cards').then((m) => ({
+    default: m.LogStatCards,
+  }))
+)
 
 const LazyModelCharts = lazy(() =>
   import('./components/models/model-charts').then((m) => ({
@@ -100,15 +117,44 @@ const LazyFlowCharts = lazy(() =>
   }))
 )
 
+function LogStatCardsFallback() {
+  return (
+    <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
+      <div className='grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7'>
+        {LOG_STAT_CARD_FALLBACK_KEYS.map((key, index) => (
+          <div
+            key={key}
+            className={cn(
+              'min-w-0 px-2.5 py-1.5 sm:px-3 sm:py-4 xl:px-4',
+              index === LOG_STAT_CARD_FALLBACK_KEYS.length - 1 &&
+                'col-span-2 sm:col-span-1'
+            )}
+          >
+            <div className='flex items-center gap-1.5 sm:gap-2'>
+              <Skeleton className='size-4 rounded-sm sm:size-7 sm:rounded-md' />
+              <Skeleton className='h-4 w-16' />
+            </div>
+            <Skeleton className='mt-1 h-5 w-16 sm:mt-2 sm:h-7 sm:w-20' />
+            <Skeleton className='mt-1 hidden h-3.5 w-28 md:block' />
+          </div>
+        ))}
+      </div>
+      <div className='px-3 py-2'>
+        <Skeleton className='h-4 w-full max-w-md' />
+      </div>
+    </div>
+  )
+}
+
 function ModelChartsFallback() {
   return (
     <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
-      <div className='flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-3 sm:px-5 sm:pt-5'>
+      <div className='flex items-center justify-between px-4 py-3 sm:px-5'>
         <Skeleton className='h-5 w-32' />
-        <Skeleton className='h-9 w-72 max-w-full' />
+        <Skeleton className='h-8 w-72' />
       </div>
-      <div className='h-[300px] p-2 sm:h-96 sm:p-3'>
-        <Skeleton className='rounded-tile size-full' />
+      <div className='h-96 p-2'>
+        <Skeleton className='h-full w-full' />
       </div>
     </div>
   )
@@ -117,22 +163,19 @@ function ModelChartsFallback() {
 function PerformanceOverviewFallback() {
   return (
     <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
-      <div className='flex flex-wrap items-center gap-3 p-2.5 md:p-3'>
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-5'>
         <div className='flex items-center gap-2'>
           <Skeleton className='h-4 w-24' />
         </div>
         {PERFORMANCE_METRIC_FALLBACK_KEYS.map((key) => (
-          <div
-            key={key}
-            className='bg-muted rounded-tile flex items-center gap-1.5 px-3 py-2'
-          >
-            <Skeleton className='bg-secondary h-3 w-14' />
-            <Skeleton className='bg-secondary h-4 w-16' />
+          <div key={key} className='flex items-center gap-1.5'>
+            <Skeleton className='h-3 w-14' />
+            <Skeleton className='h-4 w-16' />
           </div>
         ))}
         <div className='ml-auto flex items-center gap-2'>
           {PERFORMANCE_MODEL_FALLBACK_KEYS.map((key) => (
-            <Skeleton key={key} className='rounded-tile h-8 w-28' />
+            <Skeleton key={key} className='h-5 w-28 rounded-full' />
           ))}
         </div>
       </div>
@@ -158,10 +201,12 @@ const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
 export function Dashboard() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const params = route.useParams()
+  const team = useTeamWorkspace()
+  const params = (team ? teamRoute : personalRoute).useParams()
   const userRole = useAuthStore((state) => state.auth.user?.role)
-  const activeSection = (params.section ??
-    DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
+  const activeSection = ((team && params.section === 'analytics'
+    ? 'models'
+    : params.section) ?? DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
 
   const [modelData, setModelData] = useState<QuotaDataItem[]>([])
   const [dataLoading, setDataLoading] = useState(true)
@@ -212,7 +257,9 @@ export function Dashboard() {
   )
 
   const meta = SECTION_META[activeSection] ?? SECTION_META.overview
-  const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
+  const isAdmin = team
+    ? team.can_read_all_logs
+    : Boolean(userRole && userRole >= ROLE.ADMIN)
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
@@ -222,12 +269,22 @@ export function Dashboard() {
   )
   const handleSectionChange = useCallback(
     (section: string) => {
+      if (team) {
+        void navigate({
+          to: '/teams/$teamId/$section',
+          params: {
+            teamId: String(team.team.id),
+            section: section === 'models' ? 'analytics' : section,
+          },
+        })
+        return
+      }
       void navigate({
         to: '/dashboard/$section',
         params: { section: section as DashboardSectionId },
       })
     },
-    [navigate]
+    [navigate, team]
   )
   const showSectionTabs =
     activeSection !== 'overview' && visibleSections.length > 1
@@ -261,7 +318,7 @@ export function Dashboard() {
                     ? t('Hide sensitive data')
                     : t('Show sensitive data')
                 }
-                className='text-muted-foreground hover:text-foreground size-9'
+                className='text-muted-foreground hover:text-foreground size-8'
               />
             }
           >
@@ -296,7 +353,7 @@ export function Dashboard() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='flex flex-col gap-3 md:gap-4'>
+        <div className='space-y-3 sm:space-y-4'>
           <div
             role='group'
             aria-label={t('Dashboard')}
@@ -332,13 +389,15 @@ export function Dashboard() {
           {activeSection === 'models' && (
             <>
               <FadeIn>
-                <LogStatCards
-                  filters={modelFilters}
-                  onDataUpdate={handleDataUpdate}
-                  reload={reload}
-                />
+                <Suspense fallback={<LogStatCardsFallback />}>
+                  <LazyLogStatCards
+                    filters={modelFilters}
+                    onDataUpdate={handleDataUpdate}
+                    reload={reload}
+                  />
+                </Suspense>
               </FadeIn>
-              {isAdmin && (
+              {isAdmin && !team && (
                 <FadeIn delay={0.05}>
                   <Suspense fallback={<PerformanceOverviewFallback />}>
                     <LazyPerformanceOverview />
@@ -348,6 +407,7 @@ export function Dashboard() {
               <FadeIn delay={0.1}>
                 <Suspense fallback={<ModelChartsFallback />}>
                   <LazyConsumptionDistributionChart
+                    key={chartPreferences.consumptionDistributionChart}
                     data={modelData}
                     loading={dataLoading}
                     error={dataFailed}
@@ -365,6 +425,7 @@ export function Dashboard() {
               <FadeIn delay={0.15}>
                 <Suspense fallback={<ModelChartsFallback />}>
                   <LazyModelCharts
+                    key={chartPreferences.modelAnalyticsChart}
                     data={modelData}
                     loading={dataLoading}
                     error={dataFailed}
@@ -393,6 +454,7 @@ export function Dashboard() {
             <FadeIn>
               <Suspense fallback={<ModelChartsFallback />}>
                 <LazyFlowCharts
+                  key={team?.role ?? userRole}
                   filters={modelFilters}
                   sensitiveVisible={flowSensitiveVisible}
                 />

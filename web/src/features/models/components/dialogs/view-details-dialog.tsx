@@ -79,6 +79,7 @@ export function ViewDetailsDialog({
 
   const {
     data: containersRes,
+    isError: isContainersError,
     isLoading: isLoadingContainers,
     refetch: refetchContainers,
     isFetching: isFetchingContainers,
@@ -202,7 +203,7 @@ export function ViewDetailsDialog({
         {showDetailsContent ? (
           <>
             <div className='grid gap-3 sm:grid-cols-2'>
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground text-xs'>
                   {t('Status')}
                 </div>
@@ -210,7 +211,7 @@ export function ViewDetailsDialog({
                   {String(details?.status ?? '-')}
                 </div>
               </div>
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground text-xs'>
                   {t('Hardware')}
                 </div>
@@ -219,7 +220,7 @@ export function ViewDetailsDialog({
                   {String(details?.hardware_name ?? '')}
                 </div>
               </div>
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground text-xs'>
                   {t('Total GPUs')}
                 </div>
@@ -227,16 +228,18 @@ export function ViewDetailsDialog({
                   {String(details?.total_gpus ?? details?.hardware_qty ?? '-')}
                 </div>
               </div>
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground text-xs'>
                   {t('Containers')}
                 </div>
-                <div className='mt-1 font-medium'>{containers.length}</div>
+                <div className='mt-1 font-medium'>
+                  {isContainersError ? t('Unavailable') : containers.length}
+                </div>
               </div>
             </div>
 
             {locations.length ? (
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground text-xs'>
                   {t('Locations')}
                 </div>
@@ -251,7 +254,7 @@ export function ViewDetailsDialog({
             ) : null}
 
             {containers.length ? (
-              <div className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+              <div className='bg-muted rounded-lg p-3'>
                 <div className='text-muted-foreground mb-2 text-xs'>
                   {t('Containers')}
                 </div>
@@ -268,7 +271,7 @@ export function ViewDetailsDialog({
                     return (
                       <div
                         key={id}
-                        className='bg-secondary rounded-control flex flex-wrap items-center justify-between gap-2 px-3 py-2'
+                        className='bg-muted flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-2'
                       >
                         <div className='min-w-0'>
                           <div className='truncate font-mono text-sm'>{id}</div>
@@ -293,12 +296,12 @@ export function ViewDetailsDialog({
               </div>
             ) : null}
 
-            <Collapsible className='bg-muted rounded-tile min-w-0 p-3 wrap-anywhere'>
+            <Collapsible className='bg-muted rounded-tile p-3'>
               <CollapsibleTrigger className='cursor-pointer text-sm font-medium'>
                 {t('Raw JSON')}
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <pre className='bg-secondary text-foreground rounded-control mt-3 max-h-[360px] overflow-auto p-3 text-xs'>
+                <pre className='bg-muted text-foreground mt-3 max-h-[360px] overflow-auto rounded-md p-3 text-xs'>
                   {payloadJson || '-'}
                 </pre>
               </CollapsibleContent>

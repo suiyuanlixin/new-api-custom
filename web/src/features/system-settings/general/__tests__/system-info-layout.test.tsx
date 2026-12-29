@@ -62,7 +62,7 @@ it('groups related site settings in four named panels in the same form', async (
   for (const [name, field] of [
     ['Site & Branding', 'System Name'],
     ['Service addresses', 'Server Address'],
-    ['Page content', 'Footer'],
+    ['Page content', 'Footer copyright year'],
     ['Legal', 'Privacy Policy'],
   ] as const) {
     const section = screen.getByRole('region', { name })

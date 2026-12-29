@@ -41,7 +41,6 @@ const SITE_SECTIONS = [
           Logo: settings.Logo,
           Footer: settings.Footer,
           About: settings.About,
-          HomePageContent: settings.HomePageContent,
           ServerAddress: settings.ServerAddress,
           TaskPublicAddress: settings.TaskPublicAddress,
           general_setting: {
@@ -64,7 +63,6 @@ const SITE_SECTIONS = [
   },
   {
     id: 'header-navigation',
-    grouped: true,
     titleKey: 'Header navigation',
     build: (settings: SiteSettings) => {
       const headerNavConfig = parseHeaderNavModules(settings.HeaderNavModules)
@@ -79,7 +77,6 @@ const SITE_SECTIONS = [
   },
   {
     id: 'sidebar-modules',
-    grouped: true,
     titleKey: 'Sidebar modules',
     build: (settings: SiteSettings) => {
       const sidebarConfig = parseSidebarModulesAdmin(

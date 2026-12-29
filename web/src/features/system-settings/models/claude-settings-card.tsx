@@ -36,10 +36,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
-import { SettingsCard } from '../components/settings-card'
 import {
   SettingsForm,
-  SettingsFormGrid,
   SettingsSwitchContent,
   SettingsControlGroup,
   SettingsSwitchItem,
@@ -186,118 +184,113 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
     <SettingsSection title={t('Claude')}>
       <Form {...form}>
         {/* eslint-disable-next-line react-hooks/refs */}
-        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
           />
-          <SettingsCard title={t('Request processing')}>
-            <SettingsFormGrid>
-              <FormField
-                control={form.control}
-                name='claude.model_headers_settings'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Request Header Overrides')}</FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        aria-invalid={Boolean(
-                          form.formState.errors.claude?.model_headers_settings
-                        )}
-                      />
-                    </FormControl>
+          <FormField
+            control={form.control}
+            name='claude.model_headers_settings'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Request Header Overrides')}</FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    aria-invalid={Boolean(
+                      form.formState.errors.claude?.model_headers_settings
+                    )}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Provide per-model header overrides as JSON. Useful for enabling beta features such as expanded context windows.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='claude.default_max_tokens'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Default Max Tokens')}</FormLabel>
+                <FormControl>
+                  <JsonCodeEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    textareaRef={field.ref}
+                    aria-invalid={Boolean(
+                      form.formState.errors.claude?.default_max_tokens
+                    )}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t('Example')}{' '}
+                  {`{ "default": 8192, "claude-3-haiku-20240307": 4096, "claude-3-opus-20240229": 4096, "claude-3-7-sonnet-20250219-thinking": 8192 }`}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <SettingsControlGroup>
+            <FormField
+              control={form.control}
+              name='claude.thinking_adapter_enabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
                     <FormDescription>
                       {t(
-                        'Provide per-model header overrides as JSON. Useful for enabling beta features such as expanded context windows.'
+                        'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
                       )}
                     </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
 
-              <FormField
-                control={form.control}
-                name='claude.default_max_tokens'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Default Max Tokens')}</FormLabel>
-                    <FormControl>
-                      <JsonCodeEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        textareaRef={field.ref}
-                        aria-invalid={Boolean(
-                          form.formState.errors.claude?.default_max_tokens
-                        )}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Example')}{' '}
-                      {`{ "default": 8192, "claude-3-haiku-20240307": 4096, "claude-3-opus-20240229": 4096, "claude-3-7-sonnet-20250219-thinking": 8192 }`}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsFormGrid>
-          </SettingsCard>
-          <SettingsCard title={t('Advanced Settings')}>
-            <SettingsControlGroup>
-              <FormField
-                control={form.control}
-                name='claude.thinking_adapter_enabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='claude.thinking_adapter_budget_tokens_percentage'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        value={String(field.value ?? '')}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Budget tokens = max tokens × ratio. Accepts a decimal between 0.1 and 1.'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsControlGroup>
-          </SettingsCard>
+            <FormField
+              control={form.control}
+              name='claude.thinking_adapter_budget_tokens_percentage'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Budget Tokens Ratio')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={String(field.value ?? '')}
+                      onChange={(event) => field.onChange(event.target.value)}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Budget tokens = max tokens × ratio. Accepts a decimal between 0.1 and 1.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </SettingsControlGroup>
         </SettingsForm>
       </Form>
     </SettingsSection>

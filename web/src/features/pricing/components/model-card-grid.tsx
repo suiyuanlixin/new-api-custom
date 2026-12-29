@@ -24,11 +24,12 @@ import { Button } from '@/components/ui/button'
 import { useControllableState } from '@/lib/use-controllable-state'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
-import type { PricingModel, TokenUnit } from '../types'
+import type { ModelRecommendations, PricingModel, TokenUnit } from '../types'
 import { ModelCard } from './model-card'
 
 export interface ModelCardGridProps {
   models: PricingModel[]
+  recommendations?: ModelRecommendations
   page?: number
   onPageChange?: (page: number) => void
   onModelClick: (modelName: string) => void
@@ -70,6 +71,8 @@ export const ModelCardGrid = memo(function ModelCardGrid(
           <ModelCard
             key={model.id ?? model.model_name}
             model={model}
+            usageRank={props.recommendations?.rankByName.get(model.model_name)}
+            pinned={props.recommendations?.pinned.has(model.model_name)}
             tokenUnit={tokenUnit}
             priceRate={props.priceRate}
             usdExchangeRate={props.usdExchangeRate}

@@ -92,7 +92,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetClose,
@@ -237,6 +236,7 @@ import {
   type ModelMappingDraftRequest,
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
+import { PluginChannelRoutes } from '../plugin-channel-routes'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 import {
@@ -340,6 +340,7 @@ const SENSITIVE_FORM_FIELDS = [
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'no_charge_empty_failure',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'system_prompt',
@@ -357,6 +358,7 @@ const SENSITIVE_FORM_FIELDS = [
   'upstream_model_update_auto_sync_enabled',
   'upstream_model_update_ignored_models',
   'plugin_config',
+  'plugin_routes',
   'plugin_config_draft',
 ] satisfies (keyof ChannelFormValues)[]
 
@@ -386,8 +388,8 @@ function channelConfigurationBlockClassName(
   className?: string
 ) {
   return cn(
-    'bg-muted rounded-tile p-4 transition-colors',
-    status === 'configured' && 'bg-accent',
+    'rounded-tile p-4 transition-colors bg-muted',
+    status === 'configured' && 'bg-tone-blue',
     status === 'error' && 'bg-tone-red',
     className
   )
@@ -909,6 +911,7 @@ export function ChannelMutateDrawer({
         // Settings belong to the plugin that declared them.
         if (previousKey !== plugin.key) {
           form.setValue('plugin_config', {}, { shouldDirty: true })
+          form.setValue('plugin_routes', {}, { shouldDirty: true })
           form.setValue('plugin_config_draft', null, { shouldDirty: true })
         }
         if (!plugin.responsesWebsocket) {
@@ -2460,7 +2463,7 @@ export function ChannelMutateDrawer({
         disabled={sensitiveLocked}
         className='space-y-4 disabled:opacity-60'
       >
-        <div className='*:rounded-row *:bg-card grid gap-2'>
+        <div className='bg-muted rounded-control space-y-0'>
           <FormField
             control={form.control}
             name='upstream_model_update_check_enabled'
@@ -2667,7 +2670,7 @@ export function ChannelMutateDrawer({
               </Alert>
             )}
             {modelMappingGuardrail.missingSourceModels.length > 0 && (
-              <Alert className='bg-tone-orange text-warning'>
+              <Alert className='bg-warning/10 text-warning'>
                 <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                   <span>
                     {t('Add')}{' '}
@@ -3082,7 +3085,7 @@ export function ChannelMutateDrawer({
         iconTone='chart-4'
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
-        <div className='*:rounded-row *:bg-card grid gap-2'>
+        <div className='bg-muted rounded-control space-y-0'>
           <FormField
             control={form.control}
             name='allow_service_tier'
@@ -3305,7 +3308,7 @@ export function ChannelMutateDrawer({
     <div className='scroll-mt-4'>
       <ChannelModelsSection>
         <div className='space-y-5'>
-          <div className='bg-muted rounded-tile p-4'>
+          <div className='bg-muted/10 rounded-lg p-4'>
             {currentType === CHANNEL_TYPE_NEW_API &&
               canBindTaskPlugin &&
               taskPluginOptionsQuery.isSuccess &&
@@ -3432,7 +3435,7 @@ export function ChannelMutateDrawer({
                       </>
                     )}
                   {modelMappingGuardrail.exposedTargetModels.length > 0 && (
-                    <Alert className='bg-tone-orange text-warning'>
+                    <Alert className='bg-warning/10 text-warning'>
                       <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                         <span>
                           {t('The mapped upstream model(s)')}{' '}
@@ -3612,8 +3615,6 @@ export function ChannelMutateDrawer({
               </div>
             )}
 
-            <Separator className='my-4' />
-
             <div className='space-y-3'>
               <div>
                 <p className='text-sm font-medium'>{t('Quick actions')}</p>
@@ -3697,7 +3698,7 @@ export function ChannelMutateDrawer({
             </div>
           </div>
 
-          <div className='bg-muted rounded-tile p-4'>
+          <div className='bg-muted rounded-lg p-4'>
             <FormField
               control={form.control}
               name='group'
@@ -3743,14 +3744,14 @@ export function ChannelMutateDrawer({
         )}
 
         {sensitiveLocked && (
-          <Alert className='bg-tone-orange text-warning'>
+          <Alert className='bg-warning/10 text-warning'>
             <AlertDescription>
               {t('No permission to perform this action')}
             </AlertDescription>
           </Alert>
         )}
 
-        <div className='bg-muted rounded-tile p-4'>
+        <div className='bg-muted/10 rounded-lg p-4'>
           <fieldset
             disabled={sensitiveLocked}
             className='space-y-4 disabled:opacity-60'
@@ -4492,7 +4493,7 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='advanced_custom'
                 render={({ field }) => (
-                  <FormItem className='bg-muted rounded-tile space-y-3 p-4'>
+                  <FormItem className='bg-muted rounded-tile space-y-3 py-4'>
                     <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                       <div className='space-y-2'>
                         <FormLabel>{t('Advanced Custom Routes')}</FormLabel>
@@ -4704,7 +4705,7 @@ export function ChannelMutateDrawer({
                           </span>
                         </FormDescription>
                         {isEditing && canRevealChannelKey && (
-                          <div className='bg-muted rounded-tile mt-4 flex flex-col gap-3 p-4'>
+                          <div className='bg-muted rounded-tile mt-4 flex flex-col gap-3 py-4'>
                             <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                               <div>
                                 <p className='text-sm font-medium'>
@@ -4766,7 +4767,7 @@ export function ChannelMutateDrawer({
               )}
 
               {currentType === 57 && (
-                <div className='bg-muted rounded-tile flex flex-col gap-3 p-4'>
+                <div className='bg-muted rounded-tile flex flex-col gap-3 py-4'>
                   <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                     <div className='text-muted-foreground text-xs'>
                       {t(
@@ -4796,7 +4797,7 @@ export function ChannelMutateDrawer({
                       )}
                     </div>
                   </div>
-                  <Alert className='bg-tone-orange text-warning'>
+                  <Alert className='bg-warning/10 text-warning'>
                     <AlertDescription>
                       {t(
                         "Disclaimer: Personal use only. Do not distribute or share any credentials. This channel has prerequisites and requires prior setup; use it only if you understand the flow and risks, and comply with OpenAI's terms and policies. Credentials and configuration are for Codex CLI integration only, and are not intended for any other client, platform, or channel."
@@ -5006,6 +5007,12 @@ export function ChannelMutateDrawer({
         }
         routing={
           <>
+            {boundTaskPlugin?.relayRoutes?.length ? (
+              <PluginChannelRoutes
+                routes={boundTaskPlugin.relayRoutes}
+                disabled={sensitiveLocked || isSubmitting}
+              />
+            ) : null}
             {redirectPanelActive ? redirectPanelNotice : modelMappingFields}
             {routingFields}
           </>
@@ -5174,8 +5181,8 @@ export function ChannelMutateDrawer({
                   </Button>
                 )}
               </div>
-              <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
+              <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
                   {isEditing && channelData?.data && (
                     <Badge variant='secondary' className='shrink-0'>
                       {t(
@@ -5210,7 +5217,6 @@ export function ChannelMutateDrawer({
                       responsesWebsocket={responsesWebsocketSupported}
                       sensitiveLocked={sensitiveLocked}
                       disabled={isSubmitting}
-                      className='sm:justify-end'
                       confirmEnablePassthrough={confirmEnablePassthrough}
                     />
                   )}
@@ -5235,7 +5241,7 @@ export function ChannelMutateDrawer({
           )}
 
           {sensitiveLocked && (
-            <Alert className='bg-tone-orange text-warning'>
+            <Alert className='bg-warning/10 text-warning'>
               <AlertDescription>
                 {t(
                   'Sensitive channel settings are read-only for your account.'

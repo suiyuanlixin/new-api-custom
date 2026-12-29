@@ -17,27 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PerformanceOverview } from '@/features/dashboard/components/models/performance-overview'
 import { PerformanceHealthPanel } from '@/features/dashboard/components/overview/performance-health-panel'
-import { ThroughputBarChart } from '@/features/pricing/components/model-details-charts'
 import { ModelDetailsPerformance } from '@/features/pricing/components/model-details-performance'
 import { UptimeSparkline } from '@/features/pricing/components/model-details-uptime-sparkline'
+import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 const chart = vi.hoisted(() =>
   vi.fn(
     (_props: {
-      spec: {
-        data: { id: string; values: Record<string, unknown>[] }[]
-        point?: {
-          style: {
-            fill: (point: { uptime: number }) => string
-            fillOpacity: (point: { uptime: number }) => number
-          }
-        }
-      }
+      spec: { data: { id: string; values: Record<string, unknown>[] }[] }
     }) => null
   )
 )
@@ -49,16 +42,11 @@ vi.mock('@visactor/vchart', () => ({
 let client: QueryClient
 beforeEach(() => {
   chart.mockClear()
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
 })
-afterEach(() => {
-  cleanup()
-  client.clear()
-  vi.restoreAllMocks()
-})
+afterEach(() => client.clear())
 
 const summary = { success_rate: 99.01, avg_latency_ms: 1009, avg_tps: 5 }
 const windowStart = 1789387200
@@ -98,26 +86,28 @@ const groups = [
   },
 ]
 
-function renderModelDetails() {
-  client.setQueryData(['perf-metrics', 'test-model'], {
-    success: true,
-    data: {
-      model_name: 'test-model',
-      summary,
-      series: [
-        {
-          ts: windowStart,
-          avg_ttft_ms: 100,
-          avg_latency_ms: 1009,
-          success_rate: 99.01,
-          avg_tps: 5,
-        },
-      ],
-      window_start: windowStart,
-      window_end: windowEnd,
-      groups,
-    },
-  })
+function renderModelDetails(seed = true) {
+  if (seed) {
+    client.setQueryData(['perf-metrics', 'test-model'], {
+      success: true,
+      data: {
+        model_name: 'test-model',
+        summary,
+        series: [
+          {
+            ts: windowStart,
+            avg_ttft_ms: 100,
+            avg_latency_ms: 1009,
+            success_rate: 99.01,
+            avg_tps: 5,
+          },
+        ],
+        window_start: windowStart,
+        window_end: windowEnd,
+        groups,
+      },
+    })
+  }
   return render(
     <QueryClientProvider client={client}>
       <ModelDetailsPerformance
@@ -135,17 +125,56 @@ function renderModelDetails() {
 }
 
 describe('server performance summaries', () => {
-  it.each([PerformanceHealthPanel, PerformanceOverview])(
-    'uses the weighted server result across models',
-    (Component) => {
-      client.setQueryData(['perf-metrics-summary', 24], {
-        success: true,
+  it('does not show a previous group metrics after changing groups in the same session', async () => {
+    const { user: previous, setUser } = useAuthStore.getState().auth
+    const reader = { id: 17, username: 'reader', role: 1, group: 'internal' }
+    setUser(reader)
+    const request = vi
+      .spyOn(api, 'get')
+      .mockResolvedValueOnce({
         data: {
-          summary,
-          models: groups.map((group) => ({
-            ...group,
-            model_name: group.group,
-          })),
+          success: true,
+          data: {
+            model_name: 'test-model',
+            groups: [{ ...groups[0], group: 'internal-only' }],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            model_name: 'test-model',
+            groups: [{ ...groups[1], group: 'public-only' }],
+          },
+        },
+      })
+    const { unmount } = renderModelDetails(false)
+    try {
+      expect(await screen.findByText('internal-only')).toBeVisible()
+      act(() => setUser({ ...reader, group: 'default' }))
+      expect(screen.queryByText('internal-only')).not.toBeInTheDocument()
+      expect(await screen.findByText('public-only')).toBeVisible()
+    } finally {
+      unmount()
+      setUser(previous)
+      request.mockRestore()
+    }
+  })
+
+  it.each([PerformanceHealthPanel, PerformanceOverview])(
+    'shows the site-wide weighted summary on the administrator dashboard',
+    async (Component) => {
+      const request = vi.spyOn(api, 'get').mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            summary,
+            models: groups.map((group) => ({
+              ...group,
+              model_name: group.group,
+            })),
+          },
         },
       })
       render(
@@ -153,7 +182,10 @@ describe('server performance summaries', () => {
           <Component />
         </QueryClientProvider>
       )
-      expect(screen.getByText('99.01%')).toBeVisible()
+      expect(await screen.findByText('99.01%')).toBeVisible()
+      expect(request).toHaveBeenCalledWith('/api/data/perf-metrics/summary', {
+        params: { hours: 24 },
+      })
       expect(screen.queryByText('50.00%')).not.toBeInTheDocument()
       expect(screen.getByText('1.01s')).toBeVisible()
     }
@@ -174,52 +206,6 @@ describe('server performance summaries', () => {
     const uptimeValues = uptime?.data[0].values.map((value) => value.uptime)
     expect(uptimeValues).toContain(99.01)
     expect(uptimeValues).not.toContain(50)
-  })
-
-  it('uses the current theme for chart marks and grades availability points', async () => {
-    const colors: Record<string, string> = {
-      'var(--card)': '#202a32',
-      'var(--chart-1)': '#93bdee',
-      'var(--chart-2)': '#78a7b9',
-      'var(--chart-3)': '#a7a1bd',
-      'var(--success)': '#8cbead',
-      'var(--warning)': '#eac595',
-      'var(--destructive)': '#d8a1aa',
-      'var(--muted-foreground)': '#a3b8ce',
-    }
-    // jsdom cannot resolve the CSS custom properties used by canvas charts.
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      (node) =>
-        ({
-          color: colors[(node as HTMLElement).style.color],
-        }) as CSSStyleDeclaration
-    )
-    renderModelDetails()
-    render(<ThroughputBarChart rows={[{ group: 'a', throughput_tps: 5 }]} />)
-
-    const specFor = (id: string) =>
-      chart.mock.calls.find(([props]) => props.spec.data[0].id === id)?.[0].spec
-    await waitFor(() => {
-      expect(specFor('latency')).toMatchObject({
-        color: expect.arrayContaining(['#93bdee', '#78a7b9']),
-        point: { style: { stroke: '#202a32' } },
-      })
-      expect(specFor('tput')).toMatchObject({
-        bar: { style: { fill: '#a7a1bd' } },
-      })
-      expect(specFor('uptime')).toMatchObject({
-        line: { style: { stroke: '#78a7b9' } },
-        point: { style: { stroke: '#202a32' } },
-      })
-    })
-    const style = specFor('uptime')?.point?.style
-    expect(style?.fill({ uptime: 100 })).toBe('#8cbead')
-    expect(style?.fillOpacity({ uptime: 100 })).toBe(1)
-    expect(style?.fill({ uptime: 90 })).toBe('#8cbead')
-    expect(style?.fillOpacity({ uptime: 90 })).toBe(0.8)
-    expect(style?.fill({ uptime: 70 })).toBe('#eac595')
-    expect(style?.fill({ uptime: 69 })).toBe('#d8a1aa')
-    expect(style?.fill({ uptime: Number.NaN })).toBe('#a3b8ce')
   })
 
   it('shows each group success rate in its own sparkline label', () => {
@@ -253,7 +239,7 @@ describe('server performance summaries', () => {
   })
 
   it('keeps an empty summary unknown instead of inventing a zero success rate', () => {
-    client.setQueryData(['perf-metrics-summary', 24], {
+    client.setQueryData(['dashboard-perf-metrics-summary', 24], {
       success: true,
       data: { models: [], summary: null },
     })

@@ -692,7 +692,7 @@ describe('model comparison', () => {
     })
     const multiplier = within(group).getByText('3x')
     expect(multiplier).toBeVisible()
-    expect(multiplier.closest('[data-slot=badge]')?.parentElement).toHaveClass(
+    expect(multiplier.closest('[data-slot=group-ratio]')).toHaveClass(
       'shrink-0'
     )
     const second = await screen.findByRole('combobox', { name: 'Second model' })
@@ -732,7 +732,6 @@ describe('model comparison', () => {
       first: 'model-a',
       group: 'premium',
       tokenUnit: 'K',
-      rechargePrice: true,
     })
     await user.click(screen.getByRole('combobox', { name: 'Second model' }))
     await user.type(screen.getByPlaceholderText('Search models...'), 'model-b')
@@ -741,12 +740,10 @@ describe('model comparison', () => {
       name: 'Model price comparison',
     })
     const input = within(table).getByRole('row', { name: /^Input / })
-    expect(input).toHaveTextContent('$0.003')
     expect(input).toHaveTextContent('$0.006')
+    expect(input).toHaveTextContent('$0.012')
     expect(within(input).getByText('Lower by 50%')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '/1M' }))
-    await waitFor(() => expect(input).toHaveTextContent('$3'))
-    await user.click(screen.getByRole('button', { name: 'Standard' }))
     await waitFor(() => expect(input).toHaveTextContent('$6'))
     await user.click(screen.getByRole('link', { name: 'Back to Model Square' }))
     expect(
@@ -755,7 +752,6 @@ describe('model comparison', () => {
     expect(router.state.location.search).toMatchObject({
       group: 'premium',
       tokenUnit: 'M',
-      rechargePrice: false,
     })
   })
 
@@ -1085,9 +1081,9 @@ describe('comparison price items', () => {
       'Input',
       'Output',
       'Cache Read',
-      'Cache Write (5m)',
-      'Cache Write (1h)',
-      'Cache Write (12h)',
+      'Cache Write',
+      'Cache Write (Claude 1h)',
+      'Cache Write (GPT 12h)',
       'Image Cache',
       'Image Out',
     ]) {

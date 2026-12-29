@@ -74,8 +74,14 @@ func SubmitIngress(c *gin.Context, format types.RelayFormat, model string) (bool
 func (p *Plan) ingress(c *gin.Context, format types.RelayFormat, model string) (bool, []relaycommon.RequestPluginStep, []relaycommon.RequestPluginRecord, *types.NewAPIError) {
 	c.Set(planContextKey, p)
 	group := requestGroup(c)
-	p.capture(c, group, model, nil)
-	if len(p.scope(StageIngress, group, model, nil)) == 0 {
+	p.capture(c, group, model, 0, nil)
+	if len(p.scope(StageIngress, group, model, 0, nil)) == 0 {
+		if p.submission == nil && p.plugins["content-moderation"] != nil && service.ContentModerationEnabled() {
+			read := readStageBody(c)
+			p.clientBody = bytes.Clone(read.body)
+			p.clientFormat = string(format)
+			p.clientPath = c.Request.URL.Path
+		}
 		return false, nil, nil, nil
 	}
 	read := readStageBody(c)
@@ -91,6 +97,15 @@ func (p *Plan) ingress(c *gin.Context, format types.RelayFormat, model string) (
 		Body:   read.body,
 		form:   read.form,
 	})
+	moderationCall := Call{Stage: StageIngress, Format: string(format), Path: c.Request.URL.Path, Model: model, Group: group}
+	if err := recordContentModeration(c, moderationCall, outcome.Body, outcome); err != nil {
+		return false, auditSteps(outcome), outcome.Record, err
+	}
+	if p.submission == nil {
+		p.clientBody = bytes.Clone(outcome.Body)
+		p.clientFormat = string(format)
+		p.clientPath = c.Request.URL.Path
+	}
 	steps := auditSteps(outcome)
 	if apiErr := settle(c, outcome); apiErr != nil {
 		return false, steps, outcome.Record, apiErr
@@ -138,9 +153,9 @@ func TaskAttempt(c *gin.Context, info *relaycommon.RelayInfo) (bool, *types.NewA
 		changed = true
 	}
 	call := attemptCall(c, info)
-	plan.capture(c, call.Group, call.Model, call.Bound)
+	plan.capture(c, call.Group, call.Model, call.channelType(), call.Bound)
 	call.Stage, call.Late, call.Unpriced = StageIngress, true, true
-	if !slices.ContainsFunc(plan.scope(StageIngress, call.Group, call.Model, call.Bound), func(instance *request_plugin_setting.Instance) bool {
+	if !slices.ContainsFunc(plan.scope(StageIngress, call.Group, call.Model, call.channelType(), call.Bound), func(instance *request_plugin_setting.Instance) bool {
 		return !plan.ingressRan[instance.ID]
 	}) {
 		return changed, nil
@@ -148,6 +163,9 @@ func TaskAttempt(c *gin.Context, info *relaycommon.RelayInfo) (bool, *types.NewA
 	read := readStageBody(c)
 	call.Body, call.form = read.body, read.form
 	outcome := plan.Run(c.Request.Context(), call)
+	if err := recordContentModeration(c, call, outcome.Body, outcome); err != nil {
+		return changed, err
+	}
 	info.RequestPluginSteps = append(info.RequestPluginSteps, auditSteps(outcome)...)
 	info.RequestPluginRecord = append(info.RequestPluginRecord, outcome.Record...)
 	if apiErr := settle(c, outcome); apiErr != nil {
@@ -177,7 +195,7 @@ func TaskEgress(c *gin.Context, info *relaycommon.RelayInfo, body io.Reader) (io
 	call := attemptCall(c, info)
 	// The upstream body is the vendor's, whatever protocol the client used.
 	call.Stage, call.Format = StageEgress, string(types.RelayFormatTask)
-	if len(plan.scope(StageEgress, call.Group, call.Model, call.Bound)) == 0 {
+	if len(plan.scope(StageEgress, call.Group, call.Model, call.channelType(), call.Bound)) == 0 {
 		return body, nil
 	}
 	var raw []byte
@@ -315,7 +333,7 @@ func Request(c *gin.Context, info *relaycommon.RelayInfo, modifierEffort string)
 		return nil, nil
 	}
 	call := attemptCall(c, info)
-	if len(plan.scope(StageRequest, call.Group, call.Model, call.Bound)) == 0 {
+	if len(plan.scope(StageRequest, call.Group, call.Model, call.channelType(), call.Bound)) == 0 {
 		return nil, nil
 	}
 	body, err := common.Marshal(info.Request)
@@ -356,6 +374,9 @@ func Outbound(c *gin.Context, info *relaycommon.RelayInfo, body []byte) ([]byte,
 		return body, nil
 	}
 	call := attemptCall(c, info)
+	if err := lateModerationIngress(c, info, plan, call); err != nil {
+		return nil, err
+	}
 	call.Body = body
 	// Egress runs on the body the param override leaves.
 	for _, attempt := range attemptStages[:2] {
@@ -403,9 +424,12 @@ func PassThrough(c *gin.Context, info *relaycommon.RelayInfo, storage common.Bod
 		return nil
 	}
 	call := attemptCall(c, info)
+	if err := lateModerationIngress(c, info, plan, call); err != nil {
+		return err
+	}
 	for _, attempt := range attemptStages {
 		call.Stage, call.Late = attempt.stage, attempt.late
-		if attempt.stage == StageEgress && storage != nil && jsonRequest(c) && len(plan.scope(StageEgress, call.Group, call.Model, call.Bound)) > 0 {
+		if attempt.stage == StageEgress && storage != nil && jsonRequest(c) && len(plan.scope(StageEgress, call.Group, call.Model, call.channelType(), call.Bound)) > 0 {
 			if body, err := storage.Bytes(); err == nil && gjson.ValidBytes(body) {
 				call.Body = body
 			}
@@ -644,8 +668,8 @@ func DryRun(ctx context.Context, input DryRunInput) DryRunResult {
 	plan := NewPlan()
 	if input.Instance != nil {
 		instance := *input.Instance
-		// An unsaved instance runs on every model.
-		instance.Enabled, instance.Global, instance.Models = true, true, nil
+		// An unsaved instance runs on every model and channel.
+		instance.Enabled, instance.Global, instance.Models, instance.PluginScope = true, true, nil, nil
 		plan = newPlanOf([]request_plugin_setting.Instance{instance})
 	}
 	if plan == nil {
@@ -715,7 +739,7 @@ func DryRun(ctx context.Context, input DryRunInput) DryRunResult {
 func dryRunReply(ctx context.Context, plan *Plan, call Call, text string, result *DryRunResult) DryRunReply {
 	reply := DryRunReply{Text: text}
 	format := types.RelayFormat(call.Format)
-	instances := plan.scope(StageReply, call.Group, call.Model, call.Bound)
+	instances := plan.scope(StageReply, call.Group, call.Model, call.channelType(), call.Bound)
 	answer := replyAnswer(format, call.UpstreamModel, text)
 	if len(instances) == 0 || answer == nil {
 		return reply

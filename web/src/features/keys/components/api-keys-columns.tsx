@@ -23,10 +23,12 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { toIntlLocale } from '@/i18n/languages'
 import { getUserGroups } from '@/lib/api'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { API_KEY_STATUSES } from '../constants'
@@ -47,9 +49,11 @@ import { DataTableRowActions } from './data-table-row-actions'
 const EMPTY_GROUP_RATIOS: Record<string, number | string> = {}
 
 function useGroupRatios(): Record<string, number | string> {
+  const teamId = useTeamWorkspace()?.team.id
+  const uid = useAuthStore((s) => s.auth.user?.id)
   const { data } = useQuery({
-    queryKey: ['user-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
+    queryKey: ['user-groups', uid, teamId ?? 'personal'],
+    queryFn: async () => requireServerSuccess(await getUserGroups(teamId)),
     staleTime: 0,
     select: (res) => {
       if (!res.success || !res.data) return {}
@@ -69,7 +73,7 @@ function useGroupRatios(): Record<string, number | string> {
 export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
-  const { meta: currency } = getCurrencyDisplay()
+  const { meta: currency } = getCurrencyDisplay(t)
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const groupRatios = useGroupRatios()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -119,8 +123,14 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
           if (!statusConfig) return null
           return (
             <StatusBadge
-              label={t(statusConfig.label)}
-              variant={statusConfig.variant}
+              label={
+                row.original.needs_reissue
+                  ? t('Reissue required')
+                  : t(statusConfig.label)
+              }
+              variant={
+                row.original.needs_reissue ? 'warning' : statusConfig.variant
+              }
               copyable={false}
               className='-ml-1.5'
             />

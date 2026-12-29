@@ -16,27 +16,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
 
 import { useDebounce } from '@/hooks/use-debounce'
 
 import {
+  DEFAULT_PRICING_PAGE_SIZE,
   FILTER_ALL,
-  SORT_OPTIONS,
   QUOTA_TYPES,
   ENDPOINT_TYPES,
-  DEFAULT_PRICING_PAGE_SIZE,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
+  type PricingSortMode,
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
-import type { PricingModel, TokenUnit } from '../types'
+import type { ModelOrder, PricingModel, TokenUnit } from '../types'
+import { useModelRecommendations } from './use-model-recommendations'
 
 type FilterState = {
   search?: string
-  sort?: string
   vendor?: string
   group?: string
   quotaType?: string
@@ -44,7 +44,6 @@ type FilterState = {
   tag?: string
   tokenUnit?: TokenUnit
   view?: ViewMode
-  rechargePrice?: boolean
 }
 
 function normalizeViewMode(value: unknown): ViewMode {
@@ -54,15 +53,15 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[]) {
+export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const search = useSearch({ from: '/pricing/' })
+  const navigate = useNavigate({ from: '/pricing/' })
   const [pagination, setPagination] = useState({
     pageIndex: (search.page ?? 1) - 1,
     pageSize: search.pageSize ?? DEFAULT_PRICING_PAGE_SIZE,
   })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
-    sort: search.sort,
     vendor: search.vendor,
     group: search.group,
     quotaType: search.quotaType,
@@ -70,12 +69,10 @@ export function useFilters(models: PricingModel[]) {
     tag: search.tag,
     tokenUnit: search.tokenUnit,
     view: search.view,
-    rechargePrice: search.rechargePrice,
   }))
 
   const searchInput = filterState.search || ''
   const debouncedSearchInput = useDebounce(searchInput, 200)
-  const sortBy = filterState.sort || SORT_OPTIONS.NAME
   const vendorFilter = filterState.vendor || FILTER_ALL
   const groupFilter = filterState.group || FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
@@ -84,10 +81,10 @@ export function useFilters(models: PricingModel[]) {
   const tokenUnit: TokenUnit =
     filterState.tokenUnit === 'K' ? 'K' : DEFAULT_TOKEN_UNIT
   const viewMode = normalizeViewMode(filterState.view)
-  const showRechargePrice = filterState.rechargePrice === true
+  const sortBy = search.sort ?? 'recommended'
 
   const updateFilters = useCallback((updates: Record<string, unknown>) => {
-    if (!('tokenUnit' in updates || 'rechargePrice' in updates)) {
+    if (!('tokenUnit' in updates)) {
       setPagination((prev) =>
         prev.pageIndex ? { ...prev, pageIndex: 0 } : prev
       )
@@ -105,11 +102,6 @@ export function useFilters(models: PricingModel[]) {
 
   const setSearchInput = useCallback(
     (v: string) => updateFilters({ search: v || undefined }),
-    [updateFilters]
-  )
-  const setSortBy = useCallback(
-    (v: string) =>
-      updateFilters({ sort: v === SORT_OPTIONS.NAME ? undefined : v }),
     [updateFilters]
   )
   const setVendorFilter = useCallback(
@@ -146,9 +138,18 @@ export function useFilters(models: PricingModel[]) {
       updateFilters({ view: v === VIEW_MODES.CARD ? undefined : v }),
     [updateFilters]
   )
-  const setShowRechargePrice = useCallback(
-    (v: boolean) => updateFilters({ rechargePrice: v || undefined }),
-    [updateFilters]
+
+  const setSortBy = useCallback(
+    (sort: PricingSortMode) => {
+      if (sort === sortBy) return
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+      void navigate({
+        search: (previous) => ({ ...previous, sort, page: undefined }),
+        replace: true,
+        resetScroll: false,
+      })
+    },
+    [navigate, sortBy]
   )
 
   const availableTags = useMemo(() => {
@@ -156,27 +157,34 @@ export function useFilters(models: PricingModel[]) {
     return extractAllTags(models)
   }, [models])
 
+  const recommendations = useModelRecommendations(
+    sortBy === 'recommended' ? modelOrder : undefined
+  )
+
   const filteredModels = useMemo(() => {
     if (!models || models.length === 0) return []
 
-    return filterAndSortModels(models, {
-      search: debouncedSearchInput,
-      vendor: vendorFilter,
-      group: groupFilter,
-      quotaType: quotaTypeFilter,
-      endpointType: endpointTypeFilter,
-      tag: tagFilter,
-      sortBy,
-    })
+    return filterAndSortModels(
+      models,
+      {
+        search: debouncedSearchInput,
+        vendor: vendorFilter,
+        group: groupFilter,
+        quotaType: quotaTypeFilter,
+        endpointType: endpointTypeFilter,
+        tag: tagFilter,
+      },
+      recommendations
+    )
   }, [
     models,
+    recommendations,
     debouncedSearchInput,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
     endpointTypeFilter,
     tagFilter,
-    sortBy,
   ])
 
   const hasActiveFilters = useMemo(
@@ -218,7 +226,6 @@ export function useFilters(models: PricingModel[]) {
     setPagination,
     filterState,
     searchInput,
-    sortBy,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
@@ -226,9 +233,8 @@ export function useFilters(models: PricingModel[]) {
     tagFilter,
     tokenUnit,
     viewMode,
-    showRechargePrice,
+    sortBy,
     setSearchInput,
-    setSortBy,
     setVendorFilter,
     setGroupFilter,
     setQuotaTypeFilter,
@@ -236,8 +242,9 @@ export function useFilters(models: PricingModel[]) {
     setTagFilter,
     setTokenUnit,
     setViewMode,
-    setShowRechargePrice,
+    setSortBy,
     filteredModels,
+    recommendations,
     hasActiveFilters,
     activeFilterCount,
     availableTags,

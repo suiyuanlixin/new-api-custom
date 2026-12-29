@@ -44,13 +44,13 @@ export function PluginRelayRoutes(props: { routes: TaskPluginRelayRoute[] }) {
   return (
     <div className='space-y-3'>
       <h3 className='text-sm font-semibold'>{t('Forwarded routes')}</h3>
-      <ul className='flex min-w-0 flex-col gap-2'>
+      <ul className='space-y-2'>
         {props.routes.map((route) => {
           const labelKey = converterLabelKey(route.converter)
           return (
             <li
               key={route.incoming_path}
-              className='bg-secondary rounded-control grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 p-3'
+              className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-2'
             >
               <dl className='min-w-0 space-y-1.5 pt-1 text-xs'>
                 <div className='flex min-w-0 flex-wrap items-baseline gap-x-2'>

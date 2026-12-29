@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { SectionPageLayout } from '@/components/layout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getUserProfile } from '@/features/profile/api'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import {
   ADMIN_PERMISSION_RESOURCES,
   ADMIN_PERMISSION_ACTIONS,
@@ -39,19 +40,22 @@ export function AuditLogs() {
   const queryClient = useQueryClient()
   const [scope, setScope] = useState<'all' | 'self'>('all')
   const [accessRevoked, setAccessRevoked] = useState(false)
-  const canReadAll =
-    !!user &&
-    user.role >= ROLE.ADMIN &&
-    hasPermission(
-      user,
-      ADMIN_PERMISSION_RESOURCES.AUDIT,
-      ADMIN_PERMISSION_ACTIONS.READ
-    )
+  const team = useTeamWorkspace()
+  const canReadAll = team
+    ? team.can_read_all_logs
+    : !!user &&
+      user.role >= ROLE.ADMIN &&
+      hasPermission(
+        user,
+        ADMIN_PERMISSION_RESOURCES.AUDIT,
+        ADMIN_PERMISSION_ACTIONS.READ
+      )
   const effectiveScope = canReadAll && !accessRevoked ? scope : 'self'
   const userId = user?.id
   const handleAccessDenied = useCallback(async () => {
     setAccessRevoked(true)
     setScope('self')
+    if (team) return
     const current = useAuthStore.getState().auth.user
     if (current && current.id === userId) {
       useAuthStore.getState().auth.setUser({
@@ -86,9 +90,9 @@ export function AuditLogs() {
     } catch {
       // Keep the denied scope closed when refreshing capabilities fails.
     }
-  }, [queryClient, userId])
+  }, [queryClient, userId, team])
   return (
-    <SectionPageLayout>
+    <SectionPageLayout fixedContent>
       <SectionPageLayout.Title>{t('Audit Logs')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
         {canReadAll && !accessRevoked && (
@@ -106,17 +110,19 @@ export function AuditLogs() {
         )}
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
+        <div className='flex h-full min-h-0 flex-col gap-3'>
           {accessRevoked && (
             <p role='status' className='text-muted-foreground shrink-0 text-xs'>
               {t('Audit access changed. Showing only your records.')}
             </p>
           )}
-          <AuditLogViewer
-            key={`${userId}:${effectiveScope}`}
-            scope={effectiveScope}
-            onAccessDenied={handleAccessDenied}
-          />
+          <div className='min-h-0 flex-1'>
+            <AuditLogViewer
+              key={`${userId}:${effectiveScope}`}
+              scope={effectiveScope}
+              onAccessDenied={handleAccessDenied}
+            />
+          </div>
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

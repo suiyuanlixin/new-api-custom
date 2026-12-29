@@ -90,15 +90,24 @@ export const TIME_RANGE_PRESETS = [
  * Log types configuration for filtering and display
  */
 export const LOG_TYPES = [
-  { value: 0, label: 'Unknown', color: 'default' },
+  { value: 0, label: 'Unknown', color: 'neutral' },
   { value: 1, label: 'Top-up', color: 'cyan' },
   { value: 2, label: 'Consume', color: 'green' },
   { value: 3, label: 'Manage', color: 'orange' },
   { value: 4, label: 'System', color: 'purple' },
-  { value: 5, label: 'Error', color: 'red' },
+  { value: 5, label: 'Error', color: 'danger' },
   { value: 6, label: 'Refund', color: 'blue' },
   { value: 7, label: 'Login', color: 'teal' },
 ] as const
+
+/**
+ * Display for a request the upstream failed without returning any output,
+ * whether the channel charged it (consume log) or waived it (error log).
+ */
+export const EMPTY_FAILURE_LOG_DISPLAY = {
+  label: 'No-output failure',
+  color: 'warning',
+} as const
 
 /**
  * Log types for DataTableToolbar filters (single select mode)
@@ -254,12 +263,12 @@ export const MJ_TASK_TYPE_MAPPINGS: Record<string, StatusMapping> = {
  * MjProxy task status mappings
  */
 export const MJ_STATUS_MAPPINGS: Record<string, StatusMapping> = {
-  [MJ_TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'green' },
+  [MJ_TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'success' },
   [MJ_TASK_STATUS.NOT_START]: { label: 'Not Started', variant: 'neutral' },
-  [MJ_TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'yellow' },
-  [MJ_TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'blue' },
-  [MJ_TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'red' },
-  [MJ_TASK_STATUS.MODAL]: { label: 'Waiting', variant: 'amber' },
+  [MJ_TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'warning' },
+  [MJ_TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'info' },
+  [MJ_TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'danger' },
+  [MJ_TASK_STATUS.MODAL]: { label: 'Waiting', variant: 'warning' },
 }
 
 /**
@@ -268,19 +277,19 @@ export const MJ_STATUS_MAPPINGS: Record<string, StatusMapping> = {
 export const MJ_SUBMIT_RESULT_MAPPINGS: Record<string, StatusMapping> = {
   [String(MJ_SUBMIT_RESULT_CODES.SUBMITTED)]: {
     label: 'Submitted',
-    variant: 'green',
+    variant: 'success',
   },
   [String(MJ_SUBMIT_RESULT_CODES.WAITING)]: {
     label: 'Waiting',
-    variant: 'lime',
+    variant: 'info',
   },
   [String(MJ_SUBMIT_RESULT_CODES.DUPLICATE)]: {
     label: 'Duplicate',
-    variant: 'orange',
+    variant: 'warning',
   },
   [String(MJ_SUBMIT_RESULT_CODES.NOT_SUBMITTED)]: {
     label: 'Not Submitted',
-    variant: 'yellow',
+    variant: 'warning',
   },
 }
 
@@ -310,12 +319,12 @@ export const TASK_ACTION_MAPPINGS: Record<string, StatusMapping> = {
  * Task status mappings
  */
 export const TASK_STATUS_MAPPINGS: Record<string, StatusMapping> = {
-  [TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'green' },
+  [TASK_STATUS.SUCCESS]: { label: 'Success', variant: 'success' },
   [TASK_STATUS.NOT_START]: { label: 'Not Started', variant: 'neutral' },
-  [TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'yellow' },
-  [TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'blue' },
-  [TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'red' },
-  [TASK_STATUS.QUEUED]: { label: 'Queued', variant: 'orange' },
+  [TASK_STATUS.SUBMITTED]: { label: 'Queued', variant: 'warning' },
+  [TASK_STATUS.IN_PROGRESS]: { label: 'In Progress', variant: 'info' },
+  [TASK_STATUS.FAILURE]: { label: 'Failed', variant: 'danger' },
+  [TASK_STATUS.QUEUED]: { label: 'Queued', variant: 'warning' },
   [TASK_STATUS.UNKNOWN]: { label: 'Unknown', variant: 'neutral' },
 }
 

@@ -49,13 +49,13 @@ export function EmptyState(props: EmptyStateProps) {
       <Empty
         className={cn(
           'min-h-[300px]',
-          props.bordered && 'bg-muted rounded-tile',
+          props.bordered && 'bg-muted rounded-control',
           props.className
         )}
       >
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Icon className='size-6' />
+            <Icon aria-hidden='true' className='size-6' />
           </EmptyMedia>
           <EmptyTitle>{props.title ?? t('No Data')}</EmptyTitle>
           {props.description != null && (

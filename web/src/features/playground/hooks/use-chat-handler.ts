@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { sendChatCompletion } from '../api'
@@ -73,7 +74,9 @@ export function useChatHandler({
   onMessageUpdate,
 }: UseChatHandlerOptions) {
   const { t } = useTranslation()
-  const { sendStreamRequest, stopStream, isStreaming } = useStreamRequest()
+  const teamId = useTeamWorkspace()?.team.id
+  const { sendStreamRequest, stopStream, isStreaming } =
+    useStreamRequest(teamId)
   const [isRequesting, setIsRequesting] = useState(false)
   const abortControllerRef = useRef<AbortController | null>(null)
   const requestGenerationRef = useRef(0)
@@ -294,7 +297,8 @@ export function useChatHandler({
         setIsRequesting(true)
         const response = await sendChatCompletion(
           payload,
-          abortController.signal
+          abortController.signal,
+          teamId
         )
         if (
           abortController.signal.aborted ||
@@ -340,6 +344,7 @@ export function useChatHandler({
       config,
       parameterEnabled,
       stopStream,
+      teamId,
       discardPendingStreamUpdates,
       onMessageUpdate,
       handleStreamError,

@@ -57,17 +57,9 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
 
   return (
     <Collapsible open={props.open} onOpenChange={props.onOpenChange}>
-      <CollapsibleTrigger
-        render={
-          <button
-            type='button'
-            className='bg-muted rounded-tile hover:bg-secondary flex w-full items-center justify-between p-3 text-left transition-colors'
-            aria-expanded={props.open}
-          />
-        }
-      >
+      <CollapsibleTrigger variant='section' className='py-3'>
         <div className='flex items-start gap-3'>
-          <span className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md'>
+          <span className='text-muted-foreground flex size-8 shrink-0 items-center justify-center'>
             <Settings className='h-4 w-4' aria-hidden='true' />
           </span>
           <div className='flex flex-col gap-0.5'>

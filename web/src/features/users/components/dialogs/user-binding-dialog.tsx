@@ -38,7 +38,6 @@ import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 import {
   Tooltip,
   TooltipContent,
@@ -392,8 +391,6 @@ export function UserBindingDialog(props: Props) {
               </TooltipProvider>
             </div>
 
-            <Separator />
-
             <ScrollArea className='max-h-[50vh]'>
               {displayedBindings.length === 0 ? (
                 <p className='text-muted-foreground py-4 text-center text-sm'>
@@ -406,7 +403,7 @@ export function UserBindingDialog(props: Props) {
                   {displayedBindings.map((binding) => (
                     <div
                       key={binding.key}
-                      className={`rounded-tile bg-field flex items-center justify-between px-3 py-2.5 ${
+                      className={`flex items-center justify-between rounded-md border px-3 py-2.5 ${
                         !binding.isBound ? 'opacity-50' : ''
                       }`}
                     >

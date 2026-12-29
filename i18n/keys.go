@@ -19,6 +19,12 @@ const (
 	MsgAuthTokenGroupDeprecated   = "auth.token_group_deprecated"
 	MsgAuthChannelSelectForbidden = "auth.channel_select_forbidden"
 
+	MsgTeamUnsupportedTransport        = "team.unsupported_transport"
+	MsgTeamInvalidPrice                = "team.invalid_price"
+	MsgTeamInsufficientBudget          = "team.insufficient_budget"
+	MsgTeamInsufficientMemberAllowance = "team.insufficient_member_allowance"
+	MsgTeamReserveFailed               = "team.reserve_failed"
+
 	MsgRateLimitReached      = "rate_limit.reached"
 	MsgRateLimitTotalReached = "rate_limit.total_reached"
 
@@ -31,6 +37,7 @@ const (
 	MsgDistributorInvalidPlayground            = "distributor.invalid_playground_request"
 	MsgDistributorGroupAccessDenied            = "distributor.group_access_denied"
 	MsgDistributorGetChannelFailed             = "distributor.get_channel_failed"
+	MsgDistributorModelNotFound                = "distributor.model_not_found"
 	MsgDistributorNoAvailableChannel           = "distributor.no_available_channel"
 	MsgDistributorNoAvailableChannelTaskPlugin = "distributor.no_available_channel_task_plugin"
 	MsgDistributorInvalidParseModel            = "distributor.invalid_request_parse_model"
@@ -52,6 +59,7 @@ const (
 	MsgRelayRequestRejected              = "relay.request_rejected"
 	MsgRelayRequestPluginFailed          = "relay.request_plugin_failed"
 	MsgRelayResponseRejected             = "relay.response_rejected"
+	MsgRelayUpstreamNoOutput             = "relay.upstream_no_output"
 )
 
 // Emails and the name of the token created at registration, in the

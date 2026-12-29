@@ -92,6 +92,14 @@ func UpdateRequestPluginInstances(c *gin.Context) {
 func normalizeRequestPluginInstances(instances []request_plugin_setting.Instance) ([]request_plugin_setting.Instance, error) {
 	normalized := make([]request_plugin_setting.Instance, 0, len(instances))
 	ids := make(map[string]bool, len(instances))
+	savedScopes := map[string]*request_plugin_setting.Scope{}
+	savedConfigs := map[string]json.RawMessage{}
+	for _, saved := range request_plugin_setting.GetInstances() {
+		savedConfigs[saved.ID] = saved.Config
+		if saved.PluginScope != nil {
+			savedScopes[saved.ID] = saved.PluginScope
+		}
+	}
 	for _, instance := range instances {
 		if instance.ID != "" {
 			if ids[instance.ID] {
@@ -119,6 +127,17 @@ func normalizeRequestPluginInstances(instances []request_plugin_setting.Instance
 				return nil, common.NewMessage("Request plugin instance {{name}} has an empty group", map[string]any{"name": instance.Name})
 			}
 		}
+		excludedGroups := make([]string, 0, len(instance.ExcludedGroups))
+		for _, group := range instance.ExcludedGroups {
+			group = strings.TrimSpace(group)
+			if group == "" {
+				return nil, common.NewMessage("Request plugin instance {{name}} has an empty group", map[string]any{"name": instance.Name})
+			}
+			if !slices.Contains(excludedGroups, group) {
+				excludedGroups = append(excludedGroups, group)
+			}
+		}
+		instance.ExcludedGroups = excludedGroups
 		models := make([]string, 0, len(instance.Models))
 		for _, name := range instance.Models {
 			name = strings.TrimSpace(name)
@@ -139,10 +158,46 @@ func normalizeRequestPluginInstances(instances []request_plugin_setting.Instance
 		if len(instance.Config) == 0 || string(instance.Config) == "null" {
 			instance.Config = json.RawMessage("{}")
 		}
+		if instance.Plugin == "content-moderation" && instance.ID != "" {
+			var currentConfig map[string]json.RawMessage
+			if err := common.Unmarshal(instance.Config, &currentConfig); err != nil {
+				return nil, common.NewMessage("Invalid request plugin config")
+			}
+			var previousConfig map[string]json.RawMessage
+			if err := common.Unmarshal(savedConfigs[instance.ID], &previousConfig); err == nil {
+				_, hasMode := currentConfig["mode"]
+				_, previouslyHadMode := previousConfig["mode"]
+				if !hasMode && !previouslyHadMode {
+					currentConfig["mode"] = json.RawMessage(`"external"`)
+					encoded, err := common.Marshal(currentConfig)
+					if err != nil {
+						return nil, err
+					}
+					instance.Config = encoded
+				}
+			}
+		}
 		// Request processing does not follow the plugin master switch.
 		plugin, ok := jsplugin.DefaultRegistry.GetIgnoringMasterSwitch(instance.Plugin)
 		if ok && !plugin.Meta.HasTransformPart() {
 			return nil, common.NewMessage("Plugin {{plugin}} has no request processing hooks", map[string]any{"plugin": instance.Plugin})
+		}
+		if instance.PluginScope != nil {
+			// The confirmed scope is the plugin's current one, sent back as
+			// the administrator saw it. A saved instance may keep the scope
+			// it confirmed before, so other edits of the list still save.
+			var declared *jsplugin.TransformScope
+			if ok {
+				declared = plugin.Meta.Scope
+			}
+			saved := savedScopes[instance.ID]
+			confirmsDeclared := declared != nil && instance.PluginScope.Equal(declared.Models, declared.ChannelTypes)
+			keepsSaved := saved != nil && saved.Equal(instance.PluginScope.Models, instance.PluginScope.ChannelTypes)
+			if !confirmsDeclared && !keepsSaved {
+				return nil, common.NewMessage("Plugin {{plugin}} changed where it runs; review it again before saving", map[string]any{"plugin": instance.Plugin})
+			}
+			instance.Global, instance.Groups, instance.Models = false, []string{}, []string{}
+			instance.PluginScope = instance.PluginScope.Clone()
 		}
 		if !ok {
 			if instance.Enabled {

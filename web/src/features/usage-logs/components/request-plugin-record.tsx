@@ -179,7 +179,7 @@ function RecordEntry(props: {
     .join(', ')
 
   return (
-    <div className='bg-card rounded-tile min-w-0 space-y-1.5 p-2'>
+    <div className='bg-background/60 min-w-0 space-y-1.5 rounded p-2'>
       <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
         <PluginIcon
           plugin={{ key: entry.plugin, name, hasIcon: props.loadIcons }}
@@ -453,7 +453,10 @@ export function RequestPluginAdminSteps(props: {
         ]
         const error = step.error_class || step.error
         return (
-          <div key={id} className='bg-card rounded-tile min-w-0 space-y-1 p-2'>
+          <div
+            key={id}
+            className='bg-background/60 min-w-0 space-y-1 rounded p-2'
+          >
             <DetailRow
               label={t('Instance')}
               value={

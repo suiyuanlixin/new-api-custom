@@ -104,7 +104,7 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual(['Wallet', 'Profile', 'Security & Access', 'My tickets'])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -175,6 +175,15 @@ describe('audit log sidebar entry', () => {
     expect(selected.map((item) => item.title)).toEqual(['Audit Logs'])
   })
 
+  it('keeps the analytics entry active from a trailing-slash report bookmark', () => {
+    const { result } = sidebarFor()
+    const items = result.current.flatMap((group) => group.items)
+    const selected = items.filter((item) =>
+      checkIsActive('/dashboard/flow/?period=week#details', item)
+    )
+    expect(selected.map((item) => item.title)).toEqual(['Usage Analytics'])
+  })
+
   it.each([
     [{ console: { enabled: true, audit: false } }, undefined],
     [{ console: { enabled: false } }, { console: { audit: true } }],
@@ -202,11 +211,10 @@ describe('audit log sidebar entry', () => {
   })
 })
 
-it('does not duplicate the channel status header link in the sidebar for legacy accounts', () => {
-  const { result } = sidebarFor(
-    { console: { enabled: true, channel_status: true } },
-    { console: { enabled: true, channel_status: true } }
-  )
+it('does not restore the public status page to the sidebar from legacy preferences', () => {
+  const { result } = sidebarFor({
+    console: { enabled: true, channel_status: true },
+  })
   expect(
     result.current
       .flatMap((group) => group.items)
@@ -332,3 +340,32 @@ describe('model pricing badge', () => {
     expect(badgedEntries()).toHaveLength(0)
   })
 })
+
+it.each([
+  [1, true, false],
+  [10, false, false],
+  [10, true, true],
+  [100, false, true],
+] as const)(
+  'shows ticket management only for a permitted administrator (role %s, grant %s)',
+  (role, grant, management) => {
+    useAuthStore.getState().auth.setUser({
+      id: 1,
+      username: 'actor',
+      role,
+      permissions: { admin_permissions: { ticket: { manage: grant } } },
+    })
+    const client = new QueryClient()
+    client.setQueryData(['status'], {})
+    const { result } = renderHook(() => useSidebarData(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    })
+    const links = result.current.navGroups.flatMap((group) =>
+      group.items.map((item) => item.url)
+    )
+    expect(links).toContain('/tickets')
+    expect(links.includes('/manage-tickets')).toBe(management)
+  }
+)

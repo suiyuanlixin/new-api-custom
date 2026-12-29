@@ -71,6 +71,30 @@ async function fetchLogStats<T>(
 }
 
 // ============================================================================
+// Scoped console endpoints never delegate a team owner to a site-wide API.
+export async function getTeamLogs(
+  teamId: number,
+  category: 'logs' | 'tasks',
+  params: object,
+  all: boolean
+): Promise<GetLogsResponse> {
+  return (
+    await api.get(`/api/teams/${teamId}/console/${category}`, {
+      params: { ...params, scope: all ? 'all' : 'self' },
+    })
+  ).data
+}
+export async function getTeamLogStats(
+  teamId: number,
+  params: GetLogStatsParams,
+  all: boolean
+): Promise<GetLogStatsResponse> {
+  return (
+    await api.get(`/api/teams/${teamId}/console/stats`, {
+      params: { ...params, scope: all ? 'all' : 'self' },
+    })
+  ).data
+}
 // Common Log APIs
 // ============================================================================
 

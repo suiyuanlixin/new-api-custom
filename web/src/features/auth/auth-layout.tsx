@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { HeaderLogo } from '@/components/layout/components/header-logo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -28,36 +29,34 @@ type AuthLayoutProps = {
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation()
-  const { systemName, logo, loading } = useSystemConfig()
+  const { systemName, logo, loading, logoLoaded } = useSystemConfig()
 
   return (
-    <div className='bg-background relative grid min-h-svh max-w-none'>
-      <Link
-        to='/'
-        className='absolute top-4 left-4 z-10 flex items-center gap-2 transition-opacity hover:opacity-80 sm:top-8 sm:left-8'
-      >
-        <div className='relative h-8 w-8'>
+    <div className='bg-background flex min-h-svh flex-col px-4 md:px-6'>
+      <header className='mx-auto flex w-full max-w-7xl min-w-0 items-center pt-4'>
+        <Link
+          to='/'
+          aria-label={loading ? t('Home') : undefined}
+          className='bg-card shadow-panel rounded-panel ring-ring flex w-fit max-w-full min-w-0 items-center gap-2 px-4 py-3 text-lg font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:outline-none'
+        >
+          <HeaderLogo
+            src={logo}
+            alt=''
+            loading={loading}
+            logoLoaded={logoLoaded}
+          />
           {loading ? (
-            <Skeleton className='absolute inset-0 rounded-full' />
+            <Skeleton className='h-6 w-24' />
           ) : (
-            <img
-              src={logo}
-              alt={t('Logo')}
-              className='h-8 w-8 rounded-full object-cover'
-            />
+            <span>{systemName || t('Home')}</span>
           )}
-        </div>
-        {loading ? (
-          <Skeleton className='h-6 w-24' />
-        ) : (
-          <h1 className='text-xl font-medium'>{systemName}</h1>
-        )}
-      </Link>
-      <div className='flex min-w-0 items-center px-4 py-20 md:py-24'>
-        <div className='rounded-panel bg-card shadow-panel mx-auto flex w-full max-w-[480px] min-w-0 flex-col justify-center gap-2 p-5 sm:p-8'>
+        </Link>
+      </header>
+      <main className='mx-auto flex w-full max-w-[480px] min-w-0 flex-1 items-center py-8 sm:py-12'>
+        <div className='rounded-panel bg-card shadow-panel w-full min-w-0 p-5 sm:p-8'>
           {children}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

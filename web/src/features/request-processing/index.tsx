@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getEnabledModels, getGroups } from '@/features/channels/api'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
 import {
@@ -45,9 +46,11 @@ import {
   saveRequestPluginInstances,
 } from '@/features/task-plugins/api'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import { PluginScopeSummary } from '@/features/task-plugins/components/plugin-scope-summary'
 import { RequestPluginDryRunDialog } from '@/features/task-plugins/components/request-plugin-dry-run-dialog'
 import { RequestPluginInstanceEditor } from '@/features/task-plugins/components/request-plugin-instance-editor'
 import { localizedPluginName } from '@/features/task-plugins/lib/plugin-name'
+import { pluginScopeNeedsReview } from '@/features/task-plugins/lib/plugin-scope'
 import {
   REQUEST_PLUGIN_INSTANCES_QUERY_KEY,
   REQUEST_PLUGIN_OPTIONS_QUERY_KEY,
@@ -58,6 +61,8 @@ import {
   requireServerSuccess,
 } from '@/lib/server-error-message'
 
+import { ContentModerationSection } from './components/content-moderation-section'
+
 /**
  * The request processing page: the instances in the order they run. Every
  * change saves the whole list at once.
@@ -65,6 +70,7 @@ import {
 export function RequestProcessing() {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
+  const [activeSection, setActiveSection] = useState('instances')
   const [editing, setEditing] = useState<RequestPluginInstance | 'new' | null>(
     null
   )
@@ -145,8 +151,12 @@ export function RequestProcessing() {
     )
   } else {
     content = (
-      <div className='bg-card shadow-panel rounded-panel min-w-0 p-3 md:p-4'>
-        <Table pageHeader aria-label={t('Request processing')}>
+      <div className='min-w-0'>
+        <Table
+          pageHeader
+          className='min-w-[46rem]'
+          aria-label={t('Request processing')}
+        >
           <TableHeader>
             <TableRow>
               <TableHead className='w-24'>{t('Order')}</TableHead>
@@ -167,6 +177,8 @@ export function RequestProcessing() {
               else if (instance.groups.length) {
                 scope = instance.groups.join(', ')
               }
+              const excludedGroups = instance.excluded_groups ?? []
+              const needsReview = pluginScopeNeedsReview(instance, plugin)
               return (
                 <TableRow key={instance.id || index}>
                   <TableCell>
@@ -219,16 +231,46 @@ export function RequestProcessing() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className='max-w-56 break-words whitespace-normal'>
-                    {scope}
-                    {/* Servers before the model filter send no list. */}
-                    {(instance.models ?? []).length > 0 && (
+                  <TableCell className='max-w-72 break-words whitespace-normal'>
+                    {instance.plugin_scope ? (
+                      <div className='space-y-1.5'>
+                        <span>{t('Where the plugin suggests')}</span>
+                        <PluginScopeSummary
+                          scope={instance.plugin_scope}
+                          className='text-xs'
+                        />
+                        {needsReview && (
+                          <Button
+                            variant='link'
+                            size='sm'
+                            className='h-auto p-0'
+                            disabled={busy}
+                            onClick={() => openEditor(instance)}
+                          >
+                            <Badge variant='warning'>
+                              {t('Plugin changed where it runs')}
+                            </Badge>
+                            {t('Review')}
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      scope
+                    )}
+                    {excludedGroups.length > 0 && (
                       <span className='text-muted-foreground block text-xs'>
-                        {t('Models: {{models}}', {
-                          models: instance.models.join(', '),
-                        })}
+                        {t('Excluded groups')} {excludedGroups.join(', ')}
                       </span>
                     )}
+                    {/* Servers before the model filter send no list. */}
+                    {!instance.plugin_scope &&
+                      (instance.models ?? []).length > 0 && (
+                        <span className='text-muted-foreground block text-xs'>
+                          {t('Models: {{models}}', {
+                            models: instance.models.join(', '),
+                          })}
+                        </span>
+                      )}
                   </TableCell>
                   <TableCell>
                     <Switch
@@ -285,33 +327,55 @@ export function RequestProcessing() {
         <SectionPageLayout.Title>
           {t('Request processing')}
         </SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
-          <NodeSyncIndicator topics={['options']} />
-          <Button
-            variant='outline'
-            disabled={!instancesQuery.isSuccess}
-            onClick={() => setDryRunOpen(true)}
-          >
-            <Play aria-hidden='true' />
-            {t('Dry run')}
-          </Button>
-          <Button
-            disabled={!instancesQuery.isSuccess || busy}
-            onClick={() => openEditor('new')}
-          >
-            <Plus aria-hidden='true' />
-            {t('Add')}
-          </Button>
-        </SectionPageLayout.Actions>
+        {activeSection === 'instances' && (
+          <SectionPageLayout.Actions>
+            <NodeSyncIndicator topics={['options']} />
+            <Button
+              variant='outline'
+              disabled={!instancesQuery.isSuccess}
+              onClick={() => setDryRunOpen(true)}
+            >
+              <Play aria-hidden='true' />
+              {t('Dry run')}
+            </Button>
+            <Button
+              disabled={!instancesQuery.isSuccess || busy}
+              onClick={() => openEditor('new')}
+            >
+              <Plus aria-hidden='true' />
+              {t('Add')}
+            </Button>
+          </SectionPageLayout.Actions>
+        )}
         <SectionPageLayout.Content>
-          <div className='space-y-4'>
-            <p className='bg-card rounded-panel text-muted-foreground p-4 text-sm'>
-              {t(
-                "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."
-              )}
-            </p>
-            {content}
-          </div>
+          <Tabs
+            value={activeSection}
+            onValueChange={(value) => setActiveSection(value)}
+            className='min-h-0 gap-3 md:gap-4'
+          >
+            <TabsList
+              variant='panel'
+              aria-label={t('Request processing sections')}
+            >
+              <TabsTrigger value='instances'>{t('Instances')}</TabsTrigger>
+              <TabsTrigger value='moderation'>
+                {t('Violation records')}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value='instances' className='min-h-0'>
+              <div className='bg-card rounded-panel shadow-panel min-w-0 space-y-2 p-2.5 md:p-3'>
+                <p className='text-muted-foreground px-1.5 pt-1.5 text-sm leading-6 md:px-2 md:pt-2'>
+                  {t(
+                    "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."
+                  )}
+                </p>
+                {content}
+              </div>
+            </TabsContent>
+            <TabsContent value='moderation' className='min-h-0'>
+              <ContentModerationSection />
+            </TabsContent>
+          </Tabs>
         </SectionPageLayout.Content>
       </SectionPageLayout>
       <RequestPluginInstanceEditor

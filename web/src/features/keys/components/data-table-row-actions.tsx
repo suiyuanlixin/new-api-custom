@@ -50,12 +50,17 @@ import {
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
 import { sendToFluent } from '@/features/chat/lib/send-to-fluent'
+import { useTeamWorkspace } from '@/features/teams/workspace'
+import { useStatus } from '@/hooks/use-status'
+import { getUserModels } from '@/lib/api'
 import { encodeChannelConnectionInfo } from '@/lib/channel-connection-info'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { updateApiKeyStatus } from '../api'
 import { API_KEY_STATUS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import { buildAstrLinkImportUrl, getAstrLinkModelGroups } from '../lib'
 import { apiKeySchema } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
@@ -89,13 +94,116 @@ export function DataTableRowActions<TData>({
     resolveRealKey,
     loadingKeys,
   } = useApiKeys()
+  const team = useTeamWorkspace()?.team
+  const teamId = team?.id
   const isEnabled = apiKey.status === API_KEY_STATUS.ENABLED
+  const { status } = useStatus()
   const { chatPresets, serverAddress } = useChatPresets()
+  const personalGroup = useAuthStore((s) => s.auth.user?.group)
+  const userGroup = team ? team.pricing_group : personalGroup
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
-  const isRealKeyLoading = Boolean(loadingKeys[apiKey.id])
+  const [isOpeningAstrLink, setIsOpeningAstrLink] = useState(false)
+  const isRealKeyLoading =
+    apiKey.can_read === false || Boolean(loadingKeys[apiKey.id])
+
+  const systemName =
+    (typeof status?.system_name === 'string' && status.system_name) ||
+    (typeof status?.data?.system_name === 'string' &&
+      status.data.system_name) ||
+    ''
 
   const hasChatPresets = chatPresets.length > 0
   const toggleLabel = isEnabled ? t('Disable') : t('Enable')
+  const editLabel = apiKey.needs_reissue ? t('Reissue API key') : t('Edit')
+  const canManage = apiKey.can_manage !== false
+
+  const handleOpenAstrLink = useCallback(async () => {
+    if (isOpeningAstrLink || isRealKeyLoading || apiKey.needs_reissue) return
+    setIsOpeningAstrLink(true)
+    try {
+      const hasExplicitLimits =
+        apiKey.model_limits_enabled &&
+        Boolean(apiKey.model_limits?.split(',').some((item) => item.trim()))
+
+      let modelsPromise: Promise<string[]>
+      if (hasExplicitLimits) {
+        modelsPromise = Promise.resolve([])
+      } else {
+        const groups = getAstrLinkModelGroups({
+          tokenGroup: apiKey.group,
+          autoGroups: apiKey.auto_groups,
+          userGroup,
+        })
+        const requests = groups
+          ? groups.map((group) => getUserModels(teamId, group))
+          : [getUserModels(teamId)]
+        modelsPromise = Promise.allSettled(requests).then((results) =>
+          results.flatMap((result) =>
+            result.status === 'fulfilled' &&
+            result.value.success &&
+            Array.isArray(result.value.data)
+              ? result.value.data
+              : []
+          )
+        )
+      }
+
+      const [realKey, fetchedModels] = await Promise.all([
+        resolveRealKey(apiKey.id),
+        modelsPromise,
+      ])
+      if (!realKey) return
+
+      const fallbackOrigin =
+        typeof window !== 'undefined' ? window.location.origin : undefined
+      const astrLinkUrl = buildAstrLinkImportUrl({
+        serverAddress,
+        apiKey: realKey,
+        systemName,
+        tokenName: apiKey.name,
+        models: fetchedModels,
+        modelLimitsEnabled: apiKey.model_limits_enabled,
+        modelLimits: apiKey.model_limits,
+        fallbackOrigin,
+      })
+
+      if (!astrLinkUrl) {
+        toast.error(
+          t('Invalid AstrLink import link. Please contact your administrator.')
+        )
+        return
+      }
+
+      if (typeof window === 'undefined') return
+
+      try {
+        window.open(astrLinkUrl, '_blank', 'noopener')
+      } catch {
+        // Browser errors can contain the complete import URI.
+        toast.error(
+          t('Invalid AstrLink import link. Please contact your administrator.')
+        )
+      }
+    } finally {
+      setIsOpeningAstrLink(false)
+    }
+  }, [
+    isOpeningAstrLink,
+    isRealKeyLoading,
+    apiKey.needs_reissue,
+    resolveRealKey,
+    apiKey.id,
+    apiKey.name,
+    apiKey.group,
+    apiKey.auto_groups,
+    apiKey.model_limits_enabled,
+    apiKey.model_limits,
+    userGroup,
+    teamId,
+    serverAddress,
+    systemName,
+    t,
+  ])
 
   const handleOpenChatPreset = useCallback(
     async (preset: ChatPreset) => {
@@ -148,7 +256,7 @@ export function DataTableRowActions<TData>({
 
     setIsTogglingStatus(true)
     try {
-      const result = await updateApiKeyStatus(apiKey.id, newStatus)
+      const result = await updateApiKeyStatus(apiKey.id, newStatus, teamId)
       if (result.success) {
         const message = isEnabled
           ? t(SUCCESS_MESSAGES.API_KEY_DISABLED)
@@ -174,46 +282,50 @@ export function DataTableRowActions<TData>({
 
   return (
     <div className='-ml-1.5 flex items-center gap-1'>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={handleToggleStatus}
-              disabled={isTogglingStatus}
-              aria-label={toggleLabel}
-              className={
-                isEnabled
-                  ? 'text-destructive hover:text-destructive'
-                  : 'text-emerald-600 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400'
-              }
-            />
-          }
-        >
-          {statusIcon}
-        </TooltipTrigger>
-        <TooltipContent>{toggleLabel}</TooltipContent>
-      </Tooltip>
+      {canManage && !apiKey.needs_reissue && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                onClick={handleToggleStatus}
+                disabled={isTogglingStatus}
+                aria-label={toggleLabel}
+                className={
+                  isEnabled
+                    ? 'text-destructive hover:text-destructive'
+                    : 'text-success hover:text-success'
+                }
+              />
+            }
+          >
+            {statusIcon}
+          </TooltipTrigger>
+          <TooltipContent>{toggleLabel}</TooltipContent>
+        </Tooltip>
+      )}
 
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={() => {
-                setCurrentRow(apiKey)
-                setOpen('update')
-              }}
-              aria-label={t('Edit')}
-            />
-          }
-        >
-          <Edit />
-        </TooltipTrigger>
-        <TooltipContent>{t('Edit')}</TooltipContent>
-      </Tooltip>
+      {canManage && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                onClick={() => {
+                  setCurrentRow(apiKey)
+                  setOpen('update')
+                }}
+                aria-label={editLabel}
+              />
+            }
+          >
+            <Edit />
+          </TooltipTrigger>
+          <TooltipContent>{editLabel}</TooltipContent>
+        </Tooltip>
+      )}
 
       <DataTableRowActionMenu
         ariaLabel={t('Open menu')}
@@ -254,6 +366,18 @@ export function DataTableRowActions<TData>({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          disabled={
+            isRealKeyLoading || isOpeningAstrLink || apiKey.needs_reissue
+          }
+          onClick={handleOpenAstrLink}
+        >
+          {t('AstrLink')}
+          <DropdownMenuShortcut>
+            <ExternalLink size={16} aria-hidden='true' />
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={isRealKeyLoading}
           onClick={async () => {
             const realKey = await resolveRealKey(apiKey.id)
             if (!realKey) return
@@ -267,7 +391,7 @@ export function DataTableRowActions<TData>({
             <ArrowRightLeft size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
-        {hasChatPresets && (
+        {hasChatPresets && apiKey.can_read !== false && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t('Chat')}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -293,6 +417,7 @@ export function DataTableRowActions<TData>({
             setCurrentRow(apiKey)
             setOpen('delete')
           }}
+          disabled={apiKey.can_manage === false}
           className='text-destructive focus:text-destructive'
         >
           {t('Delete')}

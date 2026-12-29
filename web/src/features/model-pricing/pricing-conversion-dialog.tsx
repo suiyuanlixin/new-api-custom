@@ -76,7 +76,10 @@ export function PricingConversionDialog(props: {
     splitBillingExprAndRequestRules(props.preview.expression).billingExpr
   )
   const afterRows = tiers.flatMap((tier, index) =>
-    getDynamicPriceEntries(tier, { tokenUnit: 'M' }).map((row) => ({
+    getDynamicPriceEntries(tier, {
+      tokenUnit: 'M',
+      modelName: props.preview.modelName,
+    }).map((row) => ({
       ...row,
       key: `${index}-${row.key}`,
       tierLabel: tiers.length > 1 ? t(tier.conditionText || tier.label) : '',
@@ -134,7 +137,7 @@ export function PricingConversionDialog(props: {
                   className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'
                 >
                   <dt className='text-muted-foreground text-sm'>{row.label}</dt>
-                  <dd className='font-mono text-sm tabular-nums'>
+                  <dd className='text-sm tabular-nums'>
                     {row.value}
                     {row.unit !== 'none' && <> / {unitLabel}</>}
                   </dd>
@@ -145,7 +148,7 @@ export function PricingConversionDialog(props: {
         </section>
         <section
           aria-label={t('After conversion')}
-          className='bg-tone-blue rounded-tile min-w-0 space-y-4 p-4'
+          className='bg-primary/5 rounded-tile min-w-0 space-y-4 p-4'
         >
           <h3 className='font-semibold'>{t('After conversion')}</h3>
           <dl className='space-y-3'>
@@ -162,7 +165,7 @@ export function PricingConversionDialog(props: {
                     {row.tierLabel && `${row.tierLabel} · `}
                     {t(row.label)}
                   </dt>
-                  <dd className='font-mono text-sm tabular-nums'>
+                  <dd className='text-sm tabular-nums'>
                     {formatPricingAmount(row.value, props.currency)} /{' '}
                     {unitLabel}
                   </dd>
@@ -175,18 +178,18 @@ export function PricingConversionDialog(props: {
                 className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'
               >
                 <dt className='text-muted-foreground text-sm'>{row.label}</dt>
-                <dd className='font-mono text-sm tabular-nums'>{row.value}</dd>
+                <dd className='text-sm tabular-nums'>{row.value}</dd>
               </div>
             ))}
           </dl>
-          <div className='space-y-2 pt-1'>
+          <div className='space-y-2 pt-3'>
             <div className='flex items-center justify-between gap-2'>
               <h4 className='text-sm font-medium'>
                 {t('Billing expression')} (USD)
               </h4>
               <CopyButton value={props.preview.expression} />
             </div>
-            <pre className='bg-card rounded-control p-3 text-xs break-words whitespace-pre-wrap'>
+            <pre className='bg-background rounded-md p-3 text-xs break-words whitespace-pre-wrap'>
               <code>{props.preview.expression}</code>
             </pre>
           </div>

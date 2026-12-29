@@ -37,10 +37,12 @@ import {
 } from '@/features/dashboard/lib'
 import { formatChartQuota } from '@/features/dashboard/lib/charts'
 import type { UserChartsFilters } from '@/features/dashboard/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { toIntlLocale } from '@/i18n/languages'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
 import { RankingRows } from '../ui/ranking-rows'
@@ -53,6 +55,8 @@ interface UserChartsProps {
 }
 
 export function UserCharts(props: UserChartsProps) {
+  const team = useTeamWorkspace()
+  const uid = useAuthStore((s) => s.auth.user?.id)
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { resolvedTheme, themeReady, palette, chartRadius, textColor } =
@@ -105,9 +109,11 @@ export function UserCharts(props: UserChartsProps) {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['dashboard', 'user-quota', timeRange],
+    queryKey: ['dashboard', 'user-quota', timeRange, uid, team?.team.id],
     queryFn: async () =>
-      requireServerSuccess(await getUserQuotaDataByUsers(timeRange)),
+      requireServerSuccess(
+        await getUserQuotaDataByUsers(timeRange, team?.team.id)
+      ),
     select: (res) => (res.success ? res.data : []),
     staleTime: 60_000,
   })

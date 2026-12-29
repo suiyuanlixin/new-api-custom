@@ -554,6 +554,55 @@ func TestPasskeyDefaultsDoNotRestrictUnrelatedServerAddressSetup(t *testing.T) {
 	assert.Empty(t, settings.LegacyRPIDs)
 }
 
+func TestHomepagePreservesConfiguredServerAddress(t *testing.T) {
+	setupSecurityEnrollmentTest(t)
+	setupPasskeyDomainOptions(t)
+	const base = "https://gateway.example.com:8443"
+	settings := system_setting.GetPasskeySettings()
+	settings.RPID, settings.LegacyRPIDs, settings.Origins = "", "", ""
+	system_setting.ServerAddress = base
+
+	require.NoError(t, model.UpdateOption("ServerAddress", base+"/"))
+	assert.Equal(t, base, system_setting.ServerAddress, "callback URLs must not gain a second slash")
+	assert.Empty(t, settings.Origins, "a trailing slash alone must not add trusted origins")
+	assert.Equal(t, base, system_setting.PasskeySettingsSnapshot().Origins)
+
+	var saved model.Option
+	require.NoError(t, model.DB.Where(&model.Option{Key: "ServerAddress"}).First(&saved).Error)
+	assert.Equal(t, base+"/", saved.Value)
+
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	GetStatus(c)
+	var body struct {
+		Data map[string]any `json:"data"`
+	}
+	require.Equal(t, http.StatusOK, response.Code)
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &body))
+	assert.Equal(t, base+"/", body.Data["configured_server_address"])
+	assert.Equal(t, base, body.Data["server_address"])
+
+	// Moving the API under a path does not move the website's WebAuthn origin.
+	require.NoError(t, model.UpdateOption("ServerAddress", base+"/gateway/"))
+	assert.Equal(t, base+"/gateway", system_setting.ServerAddress)
+	assert.Empty(t, settings.Origins)
+	request := httptest.NewRequest(http.MethodPost, base+"/gateway/api/user/passkey/login/begin", nil)
+	request.Header.Set("Origin", base)
+	wa, err := passkeysvc.BuildWebAuthn(request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{base}, wa.Config.RPOrigins)
+	for _, other := range []string{"https://other.example.com:8443", "https://gateway.example.com"} {
+		request.Header.Set("Origin", other)
+		_, err = passkeysvc.BuildWebAuthn(request)
+		assert.ErrorIs(t, err, system_setting.ErrPasskeyRPIDUnavailable)
+	}
+	require.NoError(t, model.UpdateOption("ServerAddress", "///"))
+	request.Header.Set("Origin", base)
+	_, err = passkeysvc.BuildWebAuthn(request)
+	assert.ErrorIs(t, err, system_setting.ErrPasskeyRPIDUnavailable)
+}
+
 func TestPasskeyRegistrationRejectsUnavailableRequestOrigin(t *testing.T) {
 	_, identity := setupSecurityEnrollmentTest(t)
 	settings := system_setting.GetPasskeySettings()

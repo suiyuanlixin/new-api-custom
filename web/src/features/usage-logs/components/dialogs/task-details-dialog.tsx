@@ -63,7 +63,7 @@ function DetailSection(props: {
         {props.icon}
         {props.label}
       </Label>
-      <div className='bg-muted rounded-tile min-w-0 space-y-1.5 p-2.5'>
+      <div className='bg-muted/30 min-w-0 space-y-1.5 rounded-md p-2.5'>
         {props.children}
       </div>
     </section>
@@ -122,25 +122,18 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             label={t('Action')}
             value={t(taskActionMapper.getLabel(props.log.action))}
           />
-          <DetailRow
-            label={t('Progress')}
-            value={props.log.progress || '-'}
-            mono
-          />
+          <DetailRow label={t('Progress')} value={props.log.progress || '-'} />
           <DetailRow
             label={t('Submit Time')}
             value={formatTaskTimestamp(props.log.submit_time)}
-            mono
           />
           <DetailRow
             label={t('Start Time')}
             value={formatTaskTimestamp(props.log.start_time)}
-            mono
           />
           <DetailRow
             label={t('Finish Time')}
             value={formatTaskTimestamp(props.log.finish_time)}
-            mono
           />
           {properties?.origin_model_name ? (
             <DetailRow
@@ -149,7 +142,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
               mono
             />
           ) : null}
-          {properties?.upstream_model_name ? (
+          {props.isRoot && properties?.upstream_model_name ? (
             <DetailRow
               label={t('Actual Model')}
               value={properties.upstream_model_name}
@@ -170,7 +163,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             icon={
               <HugeiconsIcon
                 icon={Shield01Icon}
-                className='size-3.5 text-blue-500'
+                className='text-info size-3.5'
                 strokeWidth={2}
               />
             }
@@ -188,7 +181,6 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             <DetailRow
               label={t('Quota')}
               value={formatLogQuota(props.log.quota)}
-              mono
             />
             {props.log.admin_info?.request_id ? (
               <DetailRow
@@ -233,7 +225,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             icon={
               <HugeiconsIcon
                 icon={Wrench01Icon}
-                className='size-3.5 text-amber-500'
+                className='text-warning size-3.5'
                 strokeWidth={2}
               />
             }

@@ -104,6 +104,8 @@ For commercial licensing, please contact support@quantumnous.com
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  --spacing-masthead-icon: 1.75rem;
+  --spacing-wordmark: 1.5rem;
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.625);
   --radius-lg: calc(var(--radius) * 0.75);

@@ -66,14 +66,17 @@ func TestMigrateSensitiveWords(t *testing.T) {
 			instances := gjson.Parse(saved).Array()
 			require.Len(t, instances, len(tc.instances)+1)
 			for index, instance := range tc.instances {
-				assert.JSONEq(t, instance, instances[index].Raw)
+				// Pre-exclusion records have no excluded_groups field.
+				expected, err := sjson.SetRaw(instance, "excluded_groups", "null")
+				require.NoError(t, err)
+				assert.JSONEq(t, expected, instances[index].Raw)
 			}
 			migrated := instances[len(tc.instances)]
 			assert.Regexp(t, `^rp_[a-z2-7]{8}$`, migrated.Get("id").Str)
 			withoutID, err := sjson.Delete(migrated.Raw, "id")
 			require.NoError(t, err)
 			assert.JSONEq(t, `{"name":"`+tc.name+`","plugin":"request-filter","enabled":`+map[bool]string{true: "true", false: "false"}[tc.enabled]+`,
-				"global":true,"groups":[],"models":[],
+				"global":true,"groups":[],"models":[],"excluded_groups":null,
 				"config":{"rules":[],"keywords":"Bad\nworse","keywordsCaseSensitive":false,"message":"","replies":false}}`, withoutID)
 			revision := optionsRevision(t)
 			assert.NotZero(t, revision, "the other nodes reload the options")

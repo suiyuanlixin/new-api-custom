@@ -43,38 +43,41 @@ export function StepNavigation({
   const isLastStep = currentStep === totalSteps - 1
 
   return (
-    <div className='flex w-full flex-col gap-3 sm:flex-row sm:items-center'>
-      <div className='flex justify-end gap-2 sm:justify-start'>
-        {!isFirstStep && (
-          <Button type='button' variant='outline' onClick={onBack}>
-            {t('Back')}
-          </Button>
-        )}
-      </div>
+    <div className='flex w-full flex-wrap items-center justify-end gap-2'>
+      {!isFirstStep && (
+        <Button
+          type='button'
+          variant='outline'
+          onClick={onBack}
+          disabled={isSubmitting}
+        >
+          {t('Back')}
+        </Button>
+      )}
+      {!isLastStep && (
+        <Button type='button' onClick={onNext}>
+          {t('Next')}
+        </Button>
+      )}
 
-      <div className='flex flex-1 justify-end gap-2'>
-        {!isLastStep && (
-          <Button type='button' onClick={onNext}>
-            {t('Next')}
-          </Button>
-        )}
-
-        {isLastStep && (
-          <Button type='button' onClick={onSubmit} disabled={isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <Loader2 className='mr-2 size-4 animate-spin' />
-                {t('Initializing…')}
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className='mr-2 size-4' />
-                {t('Initialize system')}
-              </>
-            )}
-          </Button>
-        )}
-      </div>
+      {isLastStep && (
+        <Button type='button' onClick={onSubmit} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <Loader2
+                aria-hidden='true'
+                className='size-4 motion-safe:animate-spin'
+              />
+              {t('Initializing…')}
+            </>
+          ) : (
+            <>
+              <CheckCircle2 aria-hidden='true' className='size-4' />
+              {t('Initialize system')}
+            </>
+          )}
+        </Button>
+      )}
     </div>
   )
 }

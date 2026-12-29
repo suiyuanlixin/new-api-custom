@@ -260,6 +260,37 @@ func GetFAQ() []map[string]any {
 	return getJSONList(GetConsoleSetting().FAQ)
 }
 
+type ProbeBinding struct {
+	MonitorID    int    `json:"monitorId"`
+	RoutingGroup string `json:"routingGroup"`
+	Model        string `json:"model"`
+}
+
+// Probe bindings belong to a specific Kuma instance and status-page slug, not to a display name.
+func UptimeProbeBindings(group map[string]any) ([]ProbeBinding, error) {
+	raw, exists := group["bindings"]
+	if !exists {
+		return nil, nil
+	}
+	data, err := common.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var bindings []ProbeBinding
+	if err = common.Unmarshal(data, &bindings); err != nil || len(bindings) > 512 {
+		return nil, common.NewMessage("Invalid probe bindings")
+	}
+	seen := make(map[[2]string]bool)
+	for _, b := range bindings {
+		key := [2]string{b.RoutingGroup, b.Model}
+		if b.MonitorID <= 0 || b.RoutingGroup == "" || b.Model == "" || len(b.RoutingGroup) > 64 || len(b.Model) > 255 || strings.TrimSpace(b.RoutingGroup) != b.RoutingGroup || strings.TrimSpace(b.Model) != b.Model || seen[key] {
+			return nil, common.NewMessage("Invalid probe bindings")
+		}
+		seen[key] = true
+	}
+	return bindings, nil
+}
+
 func validateUptimeKumaGroups(groupsStr string) error {
 	groups, err := parseJSONArray(groupsStr, "Invalid Uptime Kuma group settings format: {{error}}")
 	if err != nil {
@@ -272,7 +303,24 @@ func validateUptimeKumaGroups(groupsStr string) error {
 
 	nameSet := make(map[string]bool)
 
+	boundModels := make(map[[2]string]bool)
 	for i, group := range groups {
+		if v, ok := group["public"]; ok {
+			if _, valid := v.(bool); !valid {
+				return common.NewMessage("Invalid probe bindings")
+			}
+		}
+		bindings, err := UptimeProbeBindings(group)
+		if err != nil {
+			return err
+		}
+		for _, b := range bindings {
+			key := [2]string{b.RoutingGroup, b.Model}
+			if boundModels[key] {
+				return common.NewMessage("Invalid probe bindings")
+			}
+			boundModels[key] = true
+		}
 		categoryName, ok := group["categoryName"].(string)
 		if !ok || categoryName == "" {
 			return common.NewMessage("Group #{{index}} is missing the category name field", map[string]any{"index": i + 1})

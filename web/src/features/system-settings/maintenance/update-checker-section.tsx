@@ -41,20 +41,20 @@ export function UpdateCheckerSection(props: UpdateCheckerSectionProps) {
     <SettingsSection title={t('System maintenance')}>
       <div className='space-y-6'>
         <div className='grid gap-4 md:grid-cols-2'>
-          <div className='bg-tone-blue rounded-tile p-4'>
+          <div className='rounded-tile bg-muted px-3 py-4'>
             <div className='text-muted-foreground text-sm'>
               {t('Current version')}
             </div>
             <div className='text-lg font-semibold break-all'>{version}</div>
           </div>
-          <div className='bg-tone-green rounded-tile p-4'>
+          <div className='rounded-tile bg-muted px-3 py-4'>
             <div className='text-muted-foreground text-sm'>
               {t('Uptime since')}
             </div>
             <div className='text-lg font-semibold'>{uptime}</div>
           </div>
         </div>
-        <SystemUpdateAction compact={false} />
+        <SystemUpdateAction />
       </div>
     </SettingsSection>
   )

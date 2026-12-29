@@ -731,7 +731,21 @@ func RevokeAllUserSessions(userID int, reason string) (int64, error) {
 	return revokeUserSessions(userID, "", reason)
 }
 
+// RevokeUserSessionsBeforeAuthVersion revokes sessions minted with an older
+// user auth version. The bound prevents a delayed ban cleanup from revoking a
+// fresh session issued after an administrator re-enabled the account.
+func RevokeUserSessionsBeforeAuthVersion(userID int, maxAuthVersion int64, reason string) (int64, error) {
+	if maxAuthVersion <= 0 {
+		return 0, ErrUserSessionInvalid
+	}
+	return revokeUserSessionsBeforeVersion(userID, "", reason, maxAuthVersion)
+}
+
 func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
+	return revokeUserSessionsBeforeVersion(userID, excludedSID, reason, 0)
+}
+
+func revokeUserSessionsBeforeVersion(userID int, excludedSID, reason string, maxAuthVersion int64) (int64, error) {
 	if userID <= 0 {
 		return 0, ErrUserSessionInvalid
 	}
@@ -739,6 +753,9 @@ func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 	var totalAffected int64
 	for {
 		query := DB.Where("user_id = ? AND status = ? AND expires_at > ?", userID, UserSessionStatusActive, now)
+		if maxAuthVersion > 0 {
+			query = query.Where("user_auth_version < ?", maxAuthVersion)
+		}
 		if excludedSID != "" {
 			query = query.Where("sid <> ?", excludedSID)
 		}
@@ -762,7 +779,11 @@ func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 		var affected int64
 		var revoked []UserSession
 		err := DB.Transaction(func(tx *gorm.DB) error {
-			if err := lockForUpdate(tx).Where("sid IN ? AND status = ?", sids, UserSessionStatusActive).Find(&revoked).Error; err != nil {
+			locked := lockForUpdate(tx).Where("sid IN ? AND status = ?", sids, UserSessionStatusActive)
+			if maxAuthVersion > 0 {
+				locked = locked.Where("user_auth_version < ?", maxAuthVersion)
+			}
+			if err := locked.Find(&revoked).Error; err != nil {
 				return err
 			}
 			if len(revoked) == 0 {
@@ -772,7 +793,11 @@ func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 			for i := range revoked {
 				lockedSIDs = append(lockedSIDs, revoked[i].SID)
 			}
-			result := tx.Model(&UserSession{}).Where("sid IN ? AND status = ?", lockedSIDs, UserSessionStatusActive).Updates(map[string]any{
+			update := tx.Model(&UserSession{}).Where("sid IN ? AND status = ?", lockedSIDs, UserSessionStatusActive)
+			if maxAuthVersion > 0 {
+				update = update.Where("user_auth_version < ?", maxAuthVersion)
+			}
+			result := update.Updates(map[string]any{
 				"status":         UserSessionStatusRevoked,
 				"revoked_at":     now,
 				"revoked_reason": reason,

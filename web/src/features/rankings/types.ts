@@ -43,12 +43,13 @@ export type ModelRanking = {
   /** Previous rank in the same period; undefined means "new". */
   previous_rank?: number
   model_name: string
+  model_icon?: string
   vendor: string
   vendor_icon?: string
   category: RankingCategoryId
   /** Total tokens routed through this model in the period. */
   total_tokens: number
-  /** Share of all tokens served (0..1). */
+  /** Share of tokens from rank-eligible models in this period (0..1). */
   share: number
   /** Period-over-period change in token volume (%). */
   growth_pct: number
@@ -69,6 +70,7 @@ export type VendorRanking = {
 
 export type RankingMover = {
   model_name: string
+  model_icon?: string
   vendor: string
   vendor_icon?: string
   /** Positive = climbed, negative = dropped. */

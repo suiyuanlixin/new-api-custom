@@ -24,6 +24,11 @@ import {
   splitBillingExprAndRequestRules,
   type ParsedTier,
 } from '@/features/pricing/lib/billing-expr'
+import {
+  getCachePriceLabels,
+  getTierCachePricingMode,
+} from '@/features/pricing/lib/cache-pricing'
+import { formatQuotaWithCurrency, normalizeQuotaParams } from '@/lib/currency'
 import { translateServerText } from '@/lib/server-error-message'
 
 import type { UsageLog } from '../data/schema'
@@ -236,24 +241,18 @@ export function getResponseTimeColor(
 /**
  * Format model name with mapping indicator
  */
-export function formatModelName(log: UsageLog): {
-  name: string
-  isMapped: boolean
-  actualModel?: string
-  responseModel?: LogOtherData['response_model']
-} {
-  const other = parseLogOther(log.other)
-  const isMapped = !!(
-    other?.is_model_mapped &&
-    other?.upstream_model_name &&
-    other.upstream_model_name !== ''
-  )
-
+export function formatModelName(
+  log: UsageLog,
+  other: LogOtherData | null,
+  isRoot: boolean
+) {
+  const diagnostics = isRoot ? other?.root_info : undefined
   return {
     name: log.model_name,
-    isMapped,
-    actualModel: isMapped ? other.upstream_model_name : undefined,
-    responseModel: other?.response_model,
+    actualModel: diagnostics?.is_model_mapped
+      ? diagnostics.upstream_model_name
+      : undefined,
+    responseModel: diagnostics?.response_model,
   }
 }
 
@@ -343,7 +342,8 @@ export function hasAnyCacheTokens(
 }
 
 export function getTieredBillingSummary(
-  other: LogOtherData | null
+  other: LogOtherData | null,
+  modelName?: string
 ): TieredBillingSummary | null {
   if (!other || other.billing_mode !== 'tiered_expr') return null
   const exprStr = decodeBillingExprB64(other.expr_b64)
@@ -402,6 +402,7 @@ export function getTieredBillingSummary(
   }
 
   const cacheTokensPresent = hasAnyCacheTokens(other)
+  const cacheMode = getTierCachePricingMode(tiers, modelName)
 
   const priceEntries: TieredBillingSummary['priceEntries'] = []
   for (const v of BILLING_PRICING_VARS) {
@@ -412,7 +413,7 @@ export function getTieredBillingSummary(
     if (Number.isFinite(price) && price >= 0) {
       priceEntries.push({
         field: v.field,
-        shortLabel: v.shortLabel,
+        shortLabel: getCachePriceLabels(v, cacheMode).shortLabel,
         price,
       })
     }
@@ -438,7 +439,7 @@ export function formatDuration(
       ? (finishTime - submitTime) / 1000
       : finishTime - submitTime
 
-  return { durationSec, variant: durationSec > 60 ? 'red' : 'green' }
+  return { durationSec, variant: durationSec > 60 ? 'danger' : 'success' }
 }
 
 /**
@@ -516,6 +517,7 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'channel.status_update_batch':
     'Batch updated channel status ({{count}}/{{total}} changed)',
   'channel.delete': 'Deleted channel {{name}} (ID: {{id}})',
+  'ticket.delete': 'Deleted {{count}} support ticket(s)',
   'channel.delete_batch': 'Batch deleted {{count}} channels',
   'channel.delete_disabled': 'Deleted all disabled channels ({{count}})',
   'channel.key_view': 'Viewed channel key {{name}} (ID: {{id}})',
@@ -579,7 +581,23 @@ export function renderLogContent(
 ): string | null {
   const parts = other?.content_parts
   if (!Array.isArray(parts) || parts.length === 0) return null
-  return parts.map((part) => t(part.key, part.params)).join(', ')
+  return parts
+    .map(({ key, params }) => {
+      // Older Creem records stored the credited raw quota directly in this message.
+      if (
+        key ===
+          '{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}' &&
+        params?.provider === 'Creem' &&
+        typeof params.quota === 'number'
+      ) {
+        return t(key, {
+          ...params,
+          quota: formatQuotaWithCurrency(params.quota, { digitsSmall: 6, t }),
+        })
+      }
+      return t(key, normalizeQuotaParams(params, key))
+    })
+    .join(', ')
 }
 
 /**
@@ -635,6 +653,5 @@ export function renderAuditContent(
   if (quotaOperation) {
     return `${quotaOperation.summary} · ${quotaOperation.description}`
   }
-  const params = { ...op.params }
-  return t(template, params)
+  return t(template, normalizeQuotaParams(op.params))
 }

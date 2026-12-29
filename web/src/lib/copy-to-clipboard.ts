@@ -79,10 +79,31 @@ function fallbackCopyToClipboard(text: string): boolean {
  * }
  * ```
  */
-export async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(
+  text: string | Promise<string>
+): Promise<boolean> {
   // Guard for SSR / non-browser environments
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return false
+  }
+
+  // Start the write in the click gesture (including Safari); the authorized value may arrive later.
+  if (typeof text !== 'string') {
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+      const blob = text.then(
+        (value) => new Blob([value], { type: 'text/plain' })
+      )
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'text/plain': blob }),
+        ])
+        return true
+      } catch {
+        // Some implementations expose write() but only support writeText().
+        await blob
+      }
+    }
+    return copyToClipboard(await text)
   }
 
   // Try modern clipboard API first (HTTPS required)

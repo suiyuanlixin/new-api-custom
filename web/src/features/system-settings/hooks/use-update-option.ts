@@ -44,6 +44,7 @@ const STATUS_RELATED_KEYS = new Set([
   'oidc.display_name',
   'ServerAddress',
   'SystemName',
+  'Footer',
   'AutoGroupEnabled',
   'DefaultUseAutoGroup',
   'passkey.enabled',
@@ -68,6 +69,7 @@ export function useUpdateOption() {
         if (
           [
             'UserGroupRatio',
+            'GroupTags',
             'AutoGroupEnabled',
             'AutoGroupDescription',
             'AutoGroups',

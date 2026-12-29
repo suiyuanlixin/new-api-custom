@@ -160,7 +160,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
           data-slot={props.fixedContent ? 'table-panel' : undefined}
           className={
             props.fixedContent
-              ? 'bg-card rounded-panel shadow-panel flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 md:gap-4 md:p-4'
+              ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:gap-4'
               : 'contents'
           }
         >
@@ -179,8 +179,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
             data-slot='page-footer'
             className={cn(
               'shrink-0 empty:hidden',
-              !props.fixedContent &&
-                'rounded-panel bg-card shadow-panel px-4 py-3 md:px-5 md:py-4'
+              'rounded-panel bg-card shadow-panel px-4 py-3 md:px-5 md:py-4'
             )}
           />
         </div>

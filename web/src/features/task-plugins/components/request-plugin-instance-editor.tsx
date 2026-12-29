@@ -23,6 +23,7 @@ import {
   ListChecks,
   Pencil,
   Plug,
+  Sparkles,
   Users,
 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
@@ -47,12 +48,14 @@ import { resolveLocalizedText } from '@/lib/localized-text'
 import { resolveModelProvider } from '@/lib/model-provider'
 
 import { localizedPluginName } from '../lib/plugin-name'
+import { declaredPluginScope, samePluginScope } from '../lib/plugin-scope'
 import {
   fromRequestPluginConfigDraft,
   requestPluginConfigDefaults,
   toRequestPluginConfigDraft,
 } from '../lib/request-plugins'
-import type { RequestPluginInstance } from '../types'
+import type { RequestPluginInstance, RequestPluginScope } from '../types'
+import { PluginScopeSummary } from './plugin-scope-summary'
 import { RequestPluginConfigForm } from './request-plugin-config-form'
 import { RequestPluginPicker } from './request-plugin-picker'
 import {
@@ -78,8 +81,19 @@ type RequestPluginInstanceEditorProps = {
   onSave: (instance: RequestPluginInstance) => void
 }
 
-/** Which requests an instance processes besides the channels that add it. */
-type InstanceScope = 'all' | 'groups' | 'channels'
+/**
+ * Which requests an instance processes besides the channels that add it;
+ * plugin follows the scope its plugin suggests.
+ */
+type InstanceScope = 'plugin' | 'all' | 'groups' | 'channels'
+type GroupMode = 'include' | 'exclude'
+
+const PLUGIN_SCOPE = {
+  value: 'plugin',
+  icon: Sparkles,
+  title: 'Where the plugin suggests',
+  hint: 'The channels and models the plugin is made for, new ones included',
+} as const
 
 const SCOPES = [
   {
@@ -92,7 +106,6 @@ const SCOPES = [
     value: 'groups',
     icon: Users,
     title: 'Chosen groups',
-    hint: 'Only requests from the groups you pick',
   },
   {
     value: 'channels',
@@ -120,6 +133,21 @@ const MODEL_SCOPES = [
   },
 ] as const
 
+const GROUP_MODES = [
+  {
+    value: 'include',
+    icon: Users,
+    title: 'Apply to selected groups',
+    hint: 'Run only for requests from the selected groups',
+  },
+  {
+    value: 'exclude',
+    icon: Users,
+    title: 'Exclude selected groups',
+    hint: 'Run for requests from every group except the selected groups',
+  },
+] as const
+
 /** The scope cards of the editor: an icon, a title and a hint each. */
 function ScopeCards<Value extends string>(props: {
   id: string
@@ -130,7 +158,7 @@ function ScopeCards<Value extends string>(props: {
     value: Value
     icon: typeof Globe
     title: string
-    hint: string
+    hint?: string
   }[]
   disabled: boolean
   className: string
@@ -157,9 +185,11 @@ function ScopeCards<Value extends string>(props: {
                 />
                 {t(item.title)}
               </span>
-              <FieldDescription className='text-xs'>
-                {t(item.hint)}
-              </FieldDescription>
+              {item.hint && (
+                <FieldDescription className='text-xs'>
+                  {t(item.hint)}
+                </FieldDescription>
+              )}
             </div>
             <RadioGroupItem
               id={`${props.id}-${item.value}`}
@@ -192,23 +222,48 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
   const [name, setName] = useState(props.instance?.name ?? '')
   const [renaming, setRenaming] = useState(false)
   const [enabled, setEnabled] = useState(props.instance?.enabled ?? true)
-  const [scope, setScope] = useState<InstanceScope>(() => {
-    if (!props.instance || props.instance.global) return 'all'
-    return props.instance.groups.length > 0 ? 'groups' : 'channels'
-  })
-  const [groups, setGroups] = useState(props.instance?.groups ?? [])
+  const savedInstance = props.instance
+  const savedGroups = savedInstance?.groups ?? []
+  const savedExcludedGroups = savedInstance?.excluded_groups ?? []
+  const initialGroupMode: GroupMode =
+    savedInstance?.global && savedExcludedGroups.length > 0
+      ? 'exclude'
+      : 'include'
+  const initialGroups =
+    initialGroupMode === 'exclude' ? savedExcludedGroups : savedGroups
+  let initialScope: InstanceScope = 'all'
+  if (savedInstance?.plugin_scope) {
+    initialScope = 'plugin'
+  } else if (
+    initialGroupMode === 'exclude' ||
+    (!savedInstance?.global && savedGroups.length > 0)
+  ) {
+    initialScope = 'groups'
+  } else if (savedInstance && !savedInstance.global) {
+    initialScope = 'channels'
+  }
+  // A new instance takes its place once a plugin is picked.
+  const [scope, setScope] = useState<InstanceScope>(initialScope)
+  const [groups, setGroups] = useState(initialGroups)
+  const [groupMode, setGroupMode] = useState<GroupMode>(initialGroupMode)
   const [models, setModels] = useState(props.instance?.models ?? [])
   const [modelScope, setModelScope] = useState<ModelScope>(
     models.length > 0 ? 'chosen' : 'all'
   )
   const plugin = props.plugins.find((item) => item.key === pluginKey)
-  const [draft, setDraft] = useState(() =>
-    toRequestPluginConfigDraft(
-      plugin?.configSchema,
+  const [draft, setDraft] = useState(() => {
+    const config =
       props.instance?.config ??
-        requestPluginConfigDefaults(plugin?.configSchema)
-    )
-  )
+      requestPluginConfigDefaults(plugin?.configSchema)
+    const next = toRequestPluginConfigDraft(plugin?.configSchema, config)
+    if (
+      props.instance?.plugin === 'content-moderation' &&
+      config.mode === undefined
+    ) {
+      next.mode = 'external'
+    }
+    return next
+  })
   // Problems show as the admin edits; the rest show once a save is tried.
   const [showAllErrors, setShowAllErrors] = useState(false)
   // An instance whose plugin is gone keeps its saved settings untouched.
@@ -220,13 +275,26 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
   const pluginName = plugin
     ? localizedPluginName(plugin, i18n.language)
     : pluginKey
+  const declaredScope = declaredPluginScope(plugin)
+  const savedScope = props.instance?.plugin_scope ?? null
+  // The scope the instance confirms: the plugin's current one, or the one a
+  // saved instance confirmed when the plugin has none to offer any more.
+  const confirmedScope: RequestPluginScope | null = declaredScope ?? savedScope
+  const scopeChanged =
+    savedScope !== null &&
+    declaredScope !== null &&
+    !samePluginScope(savedScope, declaredScope)
+  const followsPlugin = scope === 'plugin' && confirmedScope !== null
+  const scopeOptions = confirmedScope ? [PLUGIN_SCOPE, ...SCOPES] : SCOPES
   const groupsMissing = scope === 'groups' && groups.length === 0
-  const modelsMissing = modelScope === 'chosen' && models.length === 0
+  const modelsMissing =
+    !followsPlugin && modelScope === 'chosen' && models.length === 0
 
   const pick = (key: string) => {
     const next = props.plugins.find((item) => item.key === key)
     setPluginKey(key)
     setName(next ? localizedPluginName(next, i18n.language) : key)
+    setScope(declaredPluginScope(next) ? 'plugin' : 'all')
     setDraft(
       toRequestPluginConfigDraft(
         next?.configSchema,
@@ -243,16 +311,38 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
 
   const buildInstance = (
     config: Record<string, unknown>
-  ): RequestPluginInstance => ({
-    id: props.instance?.id ?? '',
-    name: name.trim() || pluginName,
-    plugin: pluginKey,
-    enabled,
-    global: scope === 'all',
-    groups: scope === 'groups' ? groups : [],
-    models: modelScope === 'chosen' ? models : [],
-    config,
-  })
+  ): RequestPluginInstance => {
+    const selectsGroups = scope === 'groups'
+    const instance: RequestPluginInstance = {
+      id: props.instance?.id ?? '',
+      name: name.trim() || pluginName,
+      plugin: pluginKey,
+      enabled,
+      global: scope === 'all' || (selectsGroups && groupMode === 'exclude'),
+      groups: selectsGroups && groupMode === 'include' ? groups : [],
+      excluded_groups: selectsGroups && groupMode === 'exclude' ? groups : [],
+      models: !followsPlugin && modelScope === 'chosen' ? models : [],
+      config,
+    }
+    if (followsPlugin) instance.plugin_scope = confirmedScope
+
+    // Older instances can combine exclusions with any scope. Retain their
+    // exact scope when an administrator only edits other settings.
+    const groupsUnchanged =
+      groupMode === initialGroupMode &&
+      groups.length === initialGroups.length &&
+      groups.every((group) => initialGroups.includes(group))
+    if (
+      savedInstance &&
+      scope === initialScope &&
+      (!selectsGroups || groupsUnchanged)
+    ) {
+      instance.global = savedInstance.global
+      instance.groups = savedGroups
+      instance.excluded_groups = savedExcludedGroups
+    }
+    return instance
+  }
 
   const submit = () => {
     let config = props.instance?.config ?? {}
@@ -421,7 +511,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
                 onChange={setDraft}
               />
             ) : (
-              <p className='bg-muted text-muted-foreground rounded-tile p-4 text-sm'>
+              <p className='text-muted-foreground bg-muted rounded-tile p-4 text-sm'>
                 {t(
                   'This plugin is disabled or not installed, so the instance does not run. It keeps its settings.'
                 )}
@@ -439,37 +529,75 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
               id={`${formId}-scope`}
               labelledBy={`${formId}-scope`}
               value={scope}
-              options={SCOPES}
+              options={scopeOptions}
               disabled={props.saving}
-              className='grid gap-2 sm:grid-cols-3'
+              className={
+                confirmedScope
+                  ? 'grid gap-2 sm:grid-cols-2'
+                  : 'grid gap-2 sm:grid-cols-3'
+              }
               onValueChange={setScope}
             />
+            {followsPlugin && (
+              <div className='bg-muted space-y-2 rounded-xl p-3'>
+                {scopeChanged && (
+                  <p className='text-sm font-medium'>
+                    {t(
+                      'The plugin changed where it runs. Saving confirms the new range.'
+                    )}
+                  </p>
+                )}
+                {plugin && !declaredScope && (
+                  <p className='text-sm font-medium'>
+                    {t(
+                      'The plugin no longer suggests where it runs, so this instance does not run. Choose another place for it.'
+                    )}
+                  </p>
+                )}
+                <PluginScopeSummary scope={confirmedScope} />
+              </div>
+            )}
             {scope === 'groups' && (
-              <MultiSelect
-                id={`${formId}-groups`}
-                options={props.groups.map((group) => ({
-                  value: group,
-                  label: group,
-                }))}
-                selected={groups}
-                onChange={setGroups}
-                disabled={props.saving}
-                placeholder={t('Select groups')}
-              />
+              <div className='bg-muted space-y-3 rounded-xl p-3'>
+                <ScopeCards<GroupMode>
+                  id={`${formId}-group-mode`}
+                  label={t('Group behavior')}
+                  value={groupMode}
+                  options={GROUP_MODES}
+                  disabled={props.saving}
+                  className='grid gap-2 sm:grid-cols-2'
+                  onValueChange={setGroupMode}
+                />
+                <MultiSelect
+                  id={`${formId}-groups`}
+                  options={[...new Set([...props.groups, ...groups])].map(
+                    (group) => ({
+                      value: group,
+                      label: group,
+                    })
+                  )}
+                  selected={groups}
+                  onChange={setGroups}
+                  disabled={props.saving}
+                  placeholder={t('Select groups')}
+                />
+              </div>
             )}
             {showAllErrors && groupsMissing && (
               <FieldError>{t('Pick at least one group')}</FieldError>
             )}
-            <ScopeCards<ModelScope>
-              id={`${formId}-models`}
-              label={t('Models')}
-              value={modelScope}
-              options={MODEL_SCOPES}
-              disabled={props.saving}
-              className='grid gap-2 pt-1 sm:grid-cols-2'
-              onValueChange={setModelScope}
-            />
-            {modelScope === 'chosen' && (
+            {!followsPlugin && (
+              <ScopeCards<ModelScope>
+                id={`${formId}-models`}
+                label={t('Models')}
+                value={modelScope}
+                options={MODEL_SCOPES}
+                disabled={props.saving}
+                className='grid gap-2 pt-1 sm:grid-cols-2'
+                onValueChange={setModelScope}
+              />
+            )}
+            {!followsPlugin && modelScope === 'chosen' && (
               <MultiSelect
                 id={`${formId}-model-list`}
                 options={[...new Set([...props.models, ...models])].map(

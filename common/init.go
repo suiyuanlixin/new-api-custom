@@ -191,6 +191,9 @@ func initConstantEnv() {
 	// MaxRequestBodyMB 请求体最大大小（解压后），用于防止超大请求/zip bomb导致内存暴涨
 	constant.MaxRequestBodyMB = GetEnvOrDefault("MAX_REQUEST_BODY_MB", 128)
 	constant.PluginMemoryLimitMB = GetEnvOrDefault("PLUGIN_MEMORY_LIMIT_MB", 512)
+	constant.PluginConcurrency = GetEnvOrDefault("PLUGIN_CONCURRENCY", 0)
+	constant.PluginMaxParked = GetEnvOrDefault("PLUGIN_MAX_PARKED", 0)
+	constant.PluginIdlePoolSize = GetEnvOrDefault("PLUGIN_IDLE_POOL_SIZE", 0)
 	constant.AnonymousRequestBodyLimitKB = GetEnvOrDefault("ANONYMOUS_REQUEST_BODY_LIMIT_KB", 512)
 	// ForceStreamOption 覆盖请求参数，强制返回usage信息
 	constant.ForceStreamOption = GetEnvOrDefaultBool("FORCE_STREAM_OPTION", true)
@@ -202,6 +205,15 @@ func initConstantEnv() {
 	constant.AzureDefaultAPIVersion = GetEnvOrDefaultString("AZURE_DEFAULT_API_VERSION", "2025-04-01-preview")
 	constant.NotifyLimitCount = GetEnvOrDefault("NOTIFY_LIMIT_COUNT", 2)
 	constant.NotificationLimitDurationMinute = positiveUserSessionEnv("NOTIFICATION_LIMIT_DURATION_MINUTE", 10)
+	TeamWorkspacesEnabled = GetEnvOrDefaultBool("TEAM_WORKSPACES_ENABLED", false)
+	if TeamWorkspacesEnabled {
+		key, err := LoadTeamKeyEncryptionKey()
+		if err != nil {
+			log.Fatal(err)
+		}
+		TeamKeyEncryptionKey = key
+	}
+	TeamRelayEnabled = TeamWorkspacesEnabled && GetEnvOrDefaultBool("TEAM_RELAY_ENABLED", false)
 	// GenerateDefaultToken 是否生成初始令牌，默认关闭。
 	constant.GenerateDefaultToken = GetEnvOrDefaultBool("GENERATE_DEFAULT_TOKEN", false)
 	// 是否启用错误日志

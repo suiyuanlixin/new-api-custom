@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -104,12 +105,15 @@ export function useUsageLogsContext() {
 export function useLogsViewScope() {
   const role = useAuthStore((state) => state.auth.user?.role ?? ROLE.GUEST)
   const { viewScope, setViewScope } = useUsageLogsContext()
-  const canManageScope = role >= ROLE.ADMIN
-  const viewAccess = resolveLogsViewAccess(role, viewScope)
+  const team = useTeamWorkspace()
+  const canManageScope = team ? team.can_read_all_logs : role >= ROLE.ADMIN
+  const teamRole = canManageScope ? ROLE.ADMIN : ROLE.USER
+  const viewAccess = resolveLogsViewAccess(team ? teamRole : role, viewScope)
   const isAdminView = viewAccess !== 'self'
   const isRootView = viewAccess === 'root'
 
   return {
+    teamId: team?.team.id,
     canManageScope,
     viewScope,
     setViewScope,

@@ -93,6 +93,7 @@ describe('model deletion', () => {
     expect(remove).toHaveBeenCalledWith('/api/models/7', {
       params: { remove_from_channels: false, remove_pricing: false },
     })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['rankings'] })
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['channels'] })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })

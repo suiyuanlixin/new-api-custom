@@ -62,7 +62,7 @@ export function getSuccessRateLevel(rate: number): SuccessRateLevel {
 
 const SUCCESS_RATE_TEXT_CLASS: Record<SuccessRateLevel, string> = {
   excellent: 'text-success',
-  good: 'text-success',
+  good: 'text-success-secondary',
   warning: 'text-warning',
   critical: 'text-destructive',
   unknown: 'text-muted-foreground',
@@ -70,7 +70,7 @@ const SUCCESS_RATE_TEXT_CLASS: Record<SuccessRateLevel, string> = {
 
 export const SUCCESS_RATE_DOT_CLASS: Record<SuccessRateLevel, string> = {
   excellent: 'bg-success',
-  good: 'bg-success/80',
+  good: 'bg-success-secondary',
   warning: 'bg-warning',
   critical: 'bg-destructive',
   unknown: 'bg-muted-foreground',

@@ -29,7 +29,6 @@ import {
   type DragEvent,
   type KeyboardEvent,
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from 'react'
@@ -594,19 +593,19 @@ const getOperationSummary = (
 
 const getModeTagTailwind = (mode: string): string => {
   if (mode.includes('header')) {
-    return 'bg-tone-blue text-info'
+    return 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
   }
   if (mode.includes('replace') || mode.includes('trim')) {
-    return 'bg-tone-violet text-foreground'
+    return 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
   }
   if (mode.includes('copy') || mode.includes('move')) {
-    return 'bg-accent text-accent-foreground'
+    return 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
   }
   if (mode.includes('error') || mode.includes('prune')) {
-    return 'bg-tone-red text-destructive'
+    return 'bg-red-500/15 text-red-700 dark:text-red-300'
   }
   if (mode.includes('sync')) {
-    return 'bg-tone-green text-success'
+    return 'bg-green-500/15 text-green-700 dark:text-green-300'
   }
   return 'bg-muted text-muted-foreground'
 }
@@ -1153,13 +1152,11 @@ export function ParamOverrideEditorDialog(
     'operations'
   )
   const [legacyValue, setLegacyValue] = useState('')
-  const [operations, setOperations] = useState<ParamOverrideOperation[]>([
-    createDefaultOperation(),
-  ])
+  const [operations, setOperations] = useState<ParamOverrideOperation[]>([])
   const [jsonText, setJsonText] = useState('')
   const [jsonError, setJsonError] = useState('')
   const [operationSearch, setOperationSearch] = useState('')
-  const [selectedOperationId, setSelectedOperationId] = useState('')
+  const [requestedOperationId, setSelectedOperationId] = useState('')
   const [expandedConditions, setExpandedConditions] = useState<
     Record<string, boolean>
   >({})
@@ -1171,39 +1168,30 @@ export function ParamOverrideEditorDialog(
   const [templatePresetKey, setTemplatePresetKey] =
     useState('operations_default')
 
-  // Initialize state when dialog opens
-  useEffect(() => {
-    if (!props.open) return
-    const state = parseInitialState(props.value)
-    setEditMode(state.editMode)
-    setVisualMode(state.visualMode)
-    setLegacyValue(state.legacyValue)
-    setOperations(state.operations)
-    setJsonText(state.jsonText)
-    setJsonError(state.jsonError)
-    setOperationSearch('')
-    setSelectedOperationId(state.operations[0]?.id || '')
-    setExpandedConditions({})
-    setDraggedOperationId('')
-    setDragOverOperationId('')
-    setDragOverPosition('before')
-    if (state.visualMode === 'legacy') {
-      setTemplatePresetKey('legacy_default')
-    } else {
-      setTemplatePresetKey('operations_default')
+  // Keep the last draft through the exit transition, but reset it on reopen.
+  const source = props.open ? props.value : null
+  const [draftSource, setDraftSource] = useState<string | null>(null)
+  if (source !== draftSource) {
+    setDraftSource(source)
+    if (source !== null) {
+      const state = parseInitialState(source)
+      setEditMode(state.editMode)
+      setVisualMode(state.visualMode)
+      setLegacyValue(state.legacyValue)
+      setOperations(state.operations)
+      setJsonText(state.jsonText)
+      setJsonError(state.jsonError)
+      setOperationSearch('')
+      setSelectedOperationId(state.operations[0]?.id || '')
+      setExpandedConditions({})
+      setDraggedOperationId('')
+      setDragOverOperationId('')
+      setDragOverPosition('before')
+      setTemplatePresetKey(
+        state.visualMode === 'legacy' ? 'legacy_default' : 'operations_default'
+      )
     }
-  }, [props.open, props.value])
-
-  // Keep selectedOperationId valid
-  useEffect(() => {
-    if (operations.length === 0) {
-      setSelectedOperationId('')
-      return
-    }
-    if (!operations.some((o) => o.id === selectedOperationId)) {
-      setSelectedOperationId(operations[0].id)
-    }
-  }, [operations, selectedOperationId])
+  }
 
   // Template preset options filtered by group
   const templatePresetOptions = useMemo(
@@ -1239,15 +1227,10 @@ export function ParamOverrideEditorDialog(
     })
   }, [operationSearch, operations])
 
-  const selectedOperation = useMemo(
-    () => operations.find((o) => o.id === selectedOperationId),
-    [operations, selectedOperationId]
-  )
-
-  const selectedOperationIndex = useMemo(
-    () => operations.findIndex((o) => o.id === selectedOperationId),
-    [operations, selectedOperationId]
-  )
+  const selectedOperation =
+    operations.find((op) => op.id === requestedOperationId) ?? operations[0]
+  const selectedOperationId = selectedOperation?.id ?? ''
+  const selectedOperationIndex = operations.indexOf(selectedOperation)
 
   const returnErrorDraft = useMemo(() => {
     if (!selectedOperation || selectedOperation.mode !== 'return_error') {
@@ -1794,7 +1777,7 @@ export function ParamOverrideEditorDialog(
       }
     >
       {/* Toolbar */}
-      <div className='bg-muted px-4 py-3'>
+      <div className='bg-muted/30 px-4 py-3'>
         <div className='flex flex-wrap items-center gap-2'>
           <span className='text-muted-foreground text-xs font-medium'>
             {t('Mode')}
@@ -1802,6 +1785,7 @@ export function ParamOverrideEditorDialog(
           <Button
             type='button'
             variant={editMode === 'visual' ? 'default' : 'outline'}
+            aria-pressed={editMode === 'visual'}
             size='sm'
             onClick={switchToVisualMode}
           >
@@ -1810,6 +1794,7 @@ export function ParamOverrideEditorDialog(
           <Button
             type='button'
             variant={editMode === 'json' ? 'default' : 'outline'}
+            aria-pressed={editMode === 'json'}
             size='sm'
             onClick={switchToJsonMode}
           >
@@ -1880,7 +1865,7 @@ export function ParamOverrideEditorDialog(
           ) : (
             <div className='flex h-full'>
               {/* Left sidebar */}
-              <div className='bg-muted rounded-tile flex w-[280px] shrink-0 flex-col'>
+              <div className='flex w-[280px] flex-shrink-0 flex-col'>
                 <div className='flex items-center justify-between px-3 py-2'>
                   <div className='flex items-center gap-2'>
                     <span className='text-sm font-medium'>{t('Rules')}</span>
@@ -1904,7 +1889,7 @@ export function ParamOverrideEditorDialog(
                       <span
                         key={`mode_stat_${mode}`}
                         className={cn(
-                          'inline-flex items-center rounded-control px-2 py-1 text-xs font-medium',
+                          'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium bg-muted',
                           getModeTagTailwind(mode)
                         )}
                       >
@@ -1963,17 +1948,15 @@ export function ParamOverrideEditorDialog(
                               }
                             }}
                             className={cn(
-                              'cursor-pointer rounded-row p-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                              isActive
-                                ? 'bg-accent text-accent-foreground'
-                                : 'bg-card hover:bg-secondary',
+                              'cursor-pointer rounded-lg p-2.5 transition-colors bg-muted',
+                              isActive ? 'bg-primary/5' : 'hover:bg-muted/50',
                               isDragging && 'opacity-50',
                               isDropTarget &&
                                 dragOverPosition === 'before' &&
-                                'shadow-[inset_0_3px_0_var(--primary)]',
+                                'border-t-primary border-t-2',
                               isDropTarget &&
                                 dragOverPosition === 'after' &&
-                                'shadow-[inset_0_-3px_0_var(--primary)]'
+                                'border-b-primary border-b-2'
                             )}
                           >
                             <div className='flex items-start gap-2'>
@@ -2007,7 +1990,7 @@ export function ParamOverrideEditorDialog(
                                 )}
                                 <span
                                   className={cn(
-                                    'mt-1 inline-flex items-center rounded-control px-2 py-1 text-xs font-medium',
+                                    'mt-1 inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium bg-muted',
                                     getModeTagTailwind(operation.mode || 'set')
                                   )}
                                 >
@@ -2336,7 +2319,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
 
         {/* keep_origin */}
         {meta.keepOrigin && (
-          <div className='bg-muted rounded-tile flex items-center justify-between px-3 py-2'>
+          <div className='bg-muted flex items-center justify-between rounded-lg px-3 py-2'>
             <p className='text-sm font-medium'>
               {t('Keep original value (skip if target exists)')}
             </p>
@@ -2400,7 +2383,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
         )}
 
         {/* Conditions */}
-        <div className='bg-muted rounded-tile p-3'>
+        <div className='bg-muted rounded-lg p-3'>
           <div className='mb-2 flex items-center justify-between'>
             <div className='flex items-center gap-2'>
               <span className='text-sm font-medium'>{t('Conditions')}</span>
@@ -2526,8 +2509,8 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
       open={conditionEditorProps.expanded}
       onOpenChange={conditionEditorProps.onExpandedChange}
     >
-      <div className='bg-muted rounded-tile'>
-        <CollapsibleTrigger className='hover:bg-muted/50 flex w-full items-center justify-between px-3 py-2'>
+      <div className='bg-muted rounded-md'>
+        <CollapsibleTrigger variant='section'>
           <div className='flex items-center gap-2'>
             <Badge variant='outline' className='text-[10px]'>
               C{conditionEditorProps.conditionIndex + 1}
@@ -2543,7 +2526,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
           )}
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className='space-y-3 p-3'>
+          <div className='space-y-3 px-3 py-3'>
             <div className='flex items-center justify-between'>
               <span className='text-muted-foreground text-xs'>
                 {t('Condition Settings')}
@@ -2676,7 +2659,7 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
   const draft = returnErrorEditorProps.draft
 
   return (
-    <div className='bg-muted rounded-tile p-3'>
+    <div className='bg-muted rounded-lg p-3'>
       <div className='mb-2 flex items-center justify-between'>
         <span className='text-sm font-medium'>
           {t('Custom Error Response')}
@@ -2686,6 +2669,7 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
           <Button
             type='button'
             variant={draft.simpleMode ? 'default' : 'outline'}
+            aria-pressed={draft.simpleMode}
             size='sm'
             className='h-7 text-xs'
             onClick={() =>
@@ -2699,7 +2683,8 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
           </Button>
           <Button
             type='button'
-            variant={draft.simpleMode ? 'outline' : 'default'}
+            variant={!draft.simpleMode ? 'default' : 'outline'}
+            aria-pressed={!draft.simpleMode}
             size='sm'
             className='h-7 text-xs'
             onClick={() =>
@@ -2795,6 +2780,7 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
             <Button
               type='button'
               variant={draft.skipRetry ? 'default' : 'outline'}
+              aria-pressed={draft.skipRetry}
               size='sm'
               className='h-7 text-xs'
               onClick={() =>
@@ -2808,7 +2794,8 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
             </Button>
             <Button
               type='button'
-              variant={draft.skipRetry ? 'outline' : 'default'}
+              variant={!draft.skipRetry ? 'default' : 'outline'}
+              aria-pressed={!draft.skipRetry}
               size='sm'
               className='h-7 text-xs'
               onClick={() =>
@@ -2896,7 +2883,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
   const draft = pruneObjectsEditorProps.draft
 
   return (
-    <div className='bg-muted rounded-tile p-3'>
+    <div className='bg-muted rounded-lg p-3'>
       <div className='mb-2 flex items-center justify-between'>
         <span className='text-sm font-medium'>{t('Object Prune Rules')}</span>
         <div className='flex items-center gap-1'>
@@ -2904,6 +2891,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
           <Button
             type='button'
             variant={draft.simpleMode ? 'default' : 'outline'}
+            aria-pressed={draft.simpleMode}
             size='sm'
             className='h-7 text-xs'
             onClick={() =>
@@ -2917,7 +2905,8 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
           </Button>
           <Button
             type='button'
-            variant={draft.simpleMode ? 'outline' : 'default'}
+            variant={!draft.simpleMode ? 'default' : 'outline'}
+            aria-pressed={!draft.simpleMode}
             size='sm'
             className='h-7 text-xs'
             onClick={() =>
@@ -2990,6 +2979,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                 <Button
                   type='button'
                   variant={draft.recursive ? 'default' : 'outline'}
+                  aria-pressed={draft.recursive}
                   size='sm'
                   className='h-8 text-xs'
                   onClick={() =>
@@ -3003,7 +2993,8 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                 </Button>
                 <Button
                   type='button'
-                  variant={draft.recursive ? 'outline' : 'default'}
+                  variant={!draft.recursive ? 'default' : 'outline'}
+                  aria-pressed={!draft.recursive}
                   size='sm'
                   className='h-8 text-xs'
                   onClick={() =>
@@ -3019,7 +3010,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
             </div>
           </div>
 
-          <div className='bg-secondary rounded-row mt-3 p-2'>
+          <div className='bg-muted/30 mt-3 rounded-md p-2'>
             <div className='mb-2 flex items-center justify-between'>
               <span className='text-xs font-medium'>
                 {t('Additional Conditions')}
@@ -3048,7 +3039,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
             ) : (
               <div className='space-y-2'>
                 {draft.rules.map((rule, ruleIndex) => (
-                  <div key={rule.id} className='bg-card rounded-control p-2'>
+                  <div key={rule.id} className='bg-background rounded-md p-2'>
                     <div className='mb-1 flex items-center justify-between'>
                       <Badge variant='outline' className='text-[10px]'>
                         R{ruleIndex + 1}

@@ -182,3 +182,33 @@ func TestSecurityProofBindsAccessTokenSession(t *testing.T) {
 		assert.ErrorIs(t, err, ErrAuthTokenInvalid, sessionID)
 	}
 }
+
+func TestTeamTransferProofIsSingleUseAndBoundToTransfer(t *testing.T) {
+	user := setupAuthSessionTestDB(t)
+	useTestSessionSecret(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.TwoFA{}, &model.PasskeyCredential{}))
+	bundle, err := CreateLoginSession(user.Id, "password", "127.0.0.1", "fixture")
+	require.NoError(t, err)
+	identity, err := ParseAccessToken(bundle.AccessToken)
+	require.NoError(t, err)
+	op := TeamOperationContext{TeamID: 1, Action: "deposit", Amount: 50, Reference: "abcdefgh01234567"}
+	operation := func(op TeamOperationContext) VerificationOperation {
+		data, err := common.Marshal(op)
+		require.NoError(t, err)
+		return VerificationOperation{Scope: VerificationScopeTeamOperation, Context: data}
+	}
+	binding, err := BindVerificationOperation(operation(op))
+	require.NoError(t, err)
+	proof, _, err := IssueSecurityProof(identity, VerificationMethodPassword, binding)
+	require.NoError(t, err)
+	for _, alter := range []func(*TeamOperationContext){func(o *TeamOperationContext) { o.TeamID++ }, func(o *TeamOperationContext) { o.Amount++ }, func(o *TeamOperationContext) { o.Action = "withdraw" }, func(o *TeamOperationContext) { o.Reference += "x" }} {
+		other := op
+		alter(&other)
+		_, err := ConsumeOperationProof(proof, identity, operation(other))
+		assert.ErrorIs(t, err, ErrProofContext)
+	}
+	_, err = ConsumeOperationProof(proof, identity, operation(op))
+	require.NoError(t, err)
+	_, err = ConsumeOperationProof(proof, identity, operation(op))
+	assert.ErrorIs(t, err, ErrProofConsumed)
+}

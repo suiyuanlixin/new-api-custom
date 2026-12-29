@@ -72,10 +72,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
       >
         {status === 'pending' && <Spinner />}
         {status === 'verified' && (
-          <CheckCircle2
-            className='text-green-700 dark:text-green-400'
-            aria-hidden='true'
-          />
+          <CheckCircle2 className='text-success' aria-hidden='true' />
         )}
         {status === 'failed' && <AlertTriangle aria-hidden='true' />}
         {(status === 'unavailable' || status === 'missing') && (
@@ -113,7 +110,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
             />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <div className='bg-muted rounded-tile mt-2 flex min-w-0 items-start gap-2 p-3'>
+            <div className='rounded-tile bg-muted mt-2 flex min-w-0 items-start gap-2 p-3'>
               <code className='min-w-0 flex-1 text-xs leading-relaxed break-all'>
                 {props.expected}
               </code>

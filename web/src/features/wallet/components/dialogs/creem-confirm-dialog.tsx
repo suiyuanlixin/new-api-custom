@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
-import { formatNumber } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 
 import { formatCreemPrice } from '../../lib/format'
 import type { CreemProduct } from '../../types'
@@ -72,19 +72,19 @@ export function CreemConfirmDialog({
       }
     >
       <div className='space-y-3 py-3 sm:space-y-4 sm:py-4'>
-        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
+        <div className='flex items-center justify-between'>
           <span className='text-muted-foreground'>{t('Product')}</span>
           <span className='font-medium'>{product.name}</span>
         </div>
-        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
+        <div className='flex items-center justify-between'>
           <span className='text-muted-foreground'>{t('Price')}</span>
           <span className='text-primary font-medium'>
             {formatCreemPrice(product.price, product.currency)}
           </span>
         </div>
-        <div className='bg-muted rounded-tile flex items-center justify-between gap-2 p-3'>
+        <div className='flex items-center justify-between'>
           <span className='text-muted-foreground'>{t('Quota')}</span>
-          <span className='font-medium'>{formatNumber(product.quota)}</span>
+          <span className='font-medium'>{formatQuota(product.quota, t)}</span>
         </div>
       </div>
     </Dialog>

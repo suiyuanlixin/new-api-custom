@@ -42,14 +42,13 @@ export function PriceInput(props: {
   disabled?: boolean
   onChange: (value: string) => void
 }) {
+  const currency = props.currency ?? USD_PRICING_CURRENCY
   return (
     <InputGroup className='has-[[data-pricing-error]]:h-auto has-[[data-pricing-error]]:flex-wrap'>
-      <InputGroupAddon>
-        {(props.currency ?? USD_PRICING_CURRENCY).symbol}
-      </InputGroupAddon>
+      <InputGroupAddon>{currency.symbol}</InputGroupAddon>
       <PricingAmountInput
         grouped
-        currency={props.currency}
+        currency={currency}
         id={props.id}
         aria-label={props['aria-label']}
         aria-describedby={props['aria-describedby']}
@@ -59,9 +58,7 @@ export function PriceInput(props: {
         disabled={props.disabled}
         onChange={props.onChange}
       />
-      <InputGroupAddon align='inline-end'>
-        {(props.currency ?? USD_PRICING_CURRENCY).symbol}/1M
-      </InputGroupAddon>
+      <InputGroupAddon align='inline-end'>/1M</InputGroupAddon>
     </InputGroup>
   )
 }

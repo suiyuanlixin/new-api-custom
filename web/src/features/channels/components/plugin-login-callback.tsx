@@ -156,7 +156,7 @@ export function PluginLoginCallback(props: { pluginKey: string }) {
 
   return (
     <Main>
-      <div className='flex min-h-0 flex-1 items-start justify-center overflow-auto px-3 py-6 sm:px-4 sm:py-12'>
+      <div className='flex min-h-0 flex-1 items-start justify-center overflow-auto pb-6 sm:pb-12'>
         <Card className='w-full max-w-md'>
           <CardHeader>
             <CardTitle className='flex min-w-0 items-center gap-2'>

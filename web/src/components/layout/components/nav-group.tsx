@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { type ReactNode, useState, useEffect } from 'react'
+import { type ReactNode, useState, useEffect, useId } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import {
@@ -56,57 +56,72 @@ import type {
 } from '../types'
 import { ChatPresetsItem } from './chat-presets-item'
 
-/**
- * Sidebar navigation group component
- * Renders a group of navigation items, supporting regular links and collapsible submenus
- */
+export function SidebarNavSection({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  const labelId = useId()
+  return (
+    <SidebarGroup
+      role='group'
+      aria-labelledby={labelId}
+      className='gap-1 px-0 py-0 group-data-[collapsible=icon]:px-2.5 md:px-3'
+    >
+      <SidebarGroupLabel
+        id={labelId}
+        className='text-muted-foreground px-3 text-[13px] font-medium'
+      >
+        {title}
+      </SidebarGroupLabel>
+      <SidebarMenu>{children}</SidebarMenu>
+    </SidebarGroup>
+  )
+}
+
 export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar()
   const href = useLocation({ select: (location) => location.href })
-
   return (
-    <SidebarGroup className='gap-1 px-0 py-0 group-data-[collapsible=icon]:px-2.5 md:px-3'>
-      <SidebarGroupLabel className='text-muted-foreground px-3 text-[13px] font-medium'>
-        {title}
-      </SidebarGroupLabel>
-      <SidebarMenu>
-        {items.map((item) => {
-          const key = `${item.title}-${item.url || item.type}`
+    <SidebarNavSection title={title}>
+      {items.map((item) => {
+        const key = `${item.title}-${item.url || item.type}`
 
-          // Special handling: dynamic chat presets list
-          if (item.type === 'chat-presets') {
-            return <ChatPresetsItem key={key} item={item as NavChatPresets} />
-          }
+        // Special handling: dynamic chat presets list
+        if (item.type === 'chat-presets') {
+          return <ChatPresetsItem key={key} item={item as NavChatPresets} />
+        }
 
-          // If no sub-items, render regular link
-          if (!item.items) {
-            return (
-              <SidebarMenuLink key={key} item={item as NavLink} href={href} />
-            )
-          }
-
-          // In collapsed state on non-mobile, render dropdown menu
-          if (state === 'collapsed' && !isMobile) {
-            return (
-              <SidebarMenuCollapsedDropdown
-                key={key}
-                item={item as NavCollapsible}
-                href={href}
-              />
-            )
-          }
-
-          // Render collapsible menu
+        // If no sub-items, render regular link
+        if (!item.items) {
           return (
-            <SidebarMenuCollapsible
+            <SidebarMenuLink key={key} item={item as NavLink} href={href} />
+          )
+        }
+
+        // In collapsed state on non-mobile, render dropdown menu
+        if (state === 'collapsed' && !isMobile) {
+          return (
+            <SidebarMenuCollapsedDropdown
               key={key}
               item={item as NavCollapsible}
               href={href}
             />
           )
-        })}
-      </SidebarMenu>
-    </SidebarGroup>
+        }
+
+        // Render collapsible menu
+        return (
+          <SidebarMenuCollapsible
+            key={key}
+            item={item as NavCollapsible}
+            href={href}
+          />
+        )
+      })}
+    </SidebarNavSection>
   )
 }
 
@@ -122,14 +137,17 @@ function NavBadge({ children }: { children: ReactNode }) {
  */
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const active = checkIsActive(href, item)
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={checkIsActive(href, item)}
+        isActive={active}
         tooltip={item.title}
         render={
           <Link
             to={item.url}
+            aria-current={active ? 'page' : undefined}
+            activeOptions={{ exact: true }}
             preload={isMobile ? false : undefined}
             onClick={() => setOpenMobile(false)}
           />
@@ -181,17 +199,18 @@ function SidebarMenuCollapsible({
         {item.icon && <item.icon className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
-        <ChevronRight className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
+        <ChevronRight className='ms-auto hidden size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
       </CollapsibleTrigger>
       <CollapsibleContent className='CollapsibleContent'>
         <SidebarMenuSub>
           {item.items.map((subItem) => (
-            <SidebarMenuSubItem key={subItem.title}>
+            <SidebarMenuSubItem key={subItem.url || subItem.title}>
               <SidebarMenuSubButton
                 isActive={checkIsActive(href, subItem)}
                 render={
                   <Link
                     to={subItem.url}
+                    activeOptions={{ exact: true }}
                     preload={isMobile ? false : undefined}
                     onClick={() => setOpenMobile(false)}
                   />

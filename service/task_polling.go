@@ -205,6 +205,11 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 				nullTasks = append(nullTasks, task)
 				continue
 			}
+			// Vendor IDs need not be unique across credentials. Never look up a team task through another workspace's upstream ID.
+			if task.PrivateData.TeamID != 0 {
+				DispatchPlatformUpdate(ctx, platform, map[int][]string{task.ChannelId: {upstreamID}}, map[string]*model.Task{upstreamID: task})
+				continue
+			}
 			taskM[upstreamID] = task
 			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], upstreamID)
 		}
@@ -441,6 +446,9 @@ func pollTaskBatch(ctx context.Context, adaptor BatchTaskPollingAdaptor, channel
 
 		isDone := task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure
 		terminalTransition := isDone && snap.Status != task.Status
+		if task.PrivateData.TeamID != 0 && task.Status == model.TaskStatusSuccess {
+			task.Quota = terminalTeamTaskQuota(ctx, adaptor, task, &responseItem.TaskInfo)
+		}
 		won, updateErr := task.UpdateWithStatus(snap.Status)
 		if updateErr != nil {
 			common.SysLog(common.LogText("UpdateSunoTask task error: %s", updateErr.Error()))
@@ -680,6 +688,9 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 
 	isDone := task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure
 	if isDone && snap.Status != task.Status {
+		if task.PrivateData.TeamID != 0 && task.Status == model.TaskStatusSuccess {
+			task.Quota = terminalTeamTaskQuota(ctx, adaptor, task, taskResult)
+		}
 		won, err := task.UpdateWithStatus(snap.Status)
 		if err != nil {
 			logger.LogError(ctx, common.LogText("UpdateWithStatus failed for task %s: %s", task.TaskID, err.Error()))
@@ -707,6 +718,10 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 // finalizeTerminalTask 终态统一收尾（状态 CAS 赢家调用，恰好一次）：采样 + 结算 + 失败兜底退款。
 func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) {
 	perfmetrics.RecordTaskResult(task, taskResult)
+	if task.PrivateData.TeamID != 0 {
+		reportFinalTask(task)
+		return
+	}
 	billingSettled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
 	if task.Status == model.TaskStatusFailure && !billingSettled && task.Quota != 0 {
 		RefundTaskQuota(ctx, task, task.FailReason)
@@ -925,4 +940,43 @@ func failTasksFromPoll(ctx context.Context, adaptor TaskPollingAdaptor, tasks []
 		}
 	}
 	return firstErr
+}
+
+// Calculate from the immutable submission pricing before the status CAS. The winner commits usage and final status together.
+func terminalTeamTaskQuota(ctx context.Context, adaptor TaskPollingAdaptor, t *model.Task, result *relaycommon.TaskInfo) int {
+	b := t.PrivateData.BillingContext
+	if b == nil {
+		return t.Quota
+	}
+	if b.TieredSnapshot != nil {
+		r, facts, err := EvaluateTaskCompletionUsage(b.TieredSnapshot, result.UsageFacts)
+		if err != nil {
+			logger.LogWarn(ctx, common.LogText("team task %s kept submission price after expression error", t.TaskID))
+			return t.Quota
+		}
+		b.TieredSnapshot.UsageFacts = facts
+		if r.Clamp != nil {
+			logger.LogWarn(ctx, common.LogText("team task %s settlement saturated: %v", t.TaskID, r.Clamp))
+		}
+		return r.ActualQuotaAfterGroup
+	}
+	if b.PerCallBilling {
+		return t.Quota
+	}
+	if n := adaptor.AdjustBillingOnComplete(t, result); n > 0 {
+		return min(n, common.MaxQuota)
+	}
+	tokens := result.TotalTokens
+	if tokens == 0 {
+		tokens = result.CompletionTokens
+	}
+	if tokens <= 0 || b.ModelRatio <= 0 {
+		return t.Quota
+	}
+	price := taskBillingContextPriceData(b)
+	n, clamp := common.QuotaFromFloatChecked(float64(tokens) * b.ModelRatio * b.GroupRatio * price.OtherRatioMultiplier())
+	if clamp != nil {
+		logger.LogWarn(ctx, common.LogText("team task %s settlement saturated: %v", t.TaskID, clamp))
+	}
+	return n
 }

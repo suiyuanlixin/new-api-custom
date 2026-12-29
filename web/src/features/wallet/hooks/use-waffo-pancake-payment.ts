@@ -71,7 +71,7 @@ function getErrorMessage(message: string | undefined, data: unknown): string {
  * Same-tab redirect (window.location.href) rather than window.open: the
  * user-gesture context is lost across the await, so popups get blocked.
  */
-export function useWaffoPancakePayment() {
+export function useWaffoPancakePayment(teamId?: number) {
   const [processing, setProcessing] = useState(false)
 
   const processWaffoPancakePayment = useCallback(
@@ -79,9 +79,12 @@ export function useWaffoPancakePayment() {
       setProcessing(true)
 
       try {
-        const response = await requestWaffoPancakePayment({
-          amount: Math.floor(topupAmount),
-        })
+        const response = await requestWaffoPancakePayment(
+          {
+            amount: Math.floor(topupAmount),
+          },
+          teamId
+        )
 
         if (isApiSuccess(response)) {
           const checkoutUrl = getCheckoutUrl(response.data)
@@ -110,7 +113,7 @@ export function useWaffoPancakePayment() {
         setProcessing(false)
       }
     },
-    []
+    [teamId]
   )
 
   return { processing, processWaffoPancakePayment }

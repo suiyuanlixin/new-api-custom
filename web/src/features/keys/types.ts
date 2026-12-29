@@ -25,6 +25,10 @@ import { z } from 'zod'
 export const apiKeySchema = z.object({
   id: z.number(),
   name: z.string(),
+  can_read: z.boolean().optional(),
+  can_manage: z.boolean().optional(),
+  allowed_user_ids: z.array(z.number()).optional(),
+  needs_reissue: z.boolean().optional(),
   key: z.string(),
   status: z.number(), // 1: enabled, 2: disabled, 3: expired, 4: exhausted
   remain_quota: z.number(),

@@ -44,7 +44,6 @@ export function MonitorGroups(props: {
   const search = props.search.trim().toLocaleLowerCase(locale)
   const matches = (name: string) =>
     name.toLocaleLowerCase(locale).includes(search)
-  let visible = 0
   const filtered = sections.flatMap(({ name, cards, icon, emptySources }) => {
     const vendorMatches = matches(name)
     const matchingCards = cards.flatMap((card) => {
@@ -59,7 +58,6 @@ export function MonitorGroups(props: {
           props.status === monitorStatusFilter(monitor.status)
         return statusMatches && (groupMatches || matches(monitor.name))
       })
-      visible += monitors.length
       if (monitors.length === card.group.monitors.length) return [card]
       return monitors.length
         ? [{ ...card, group: { ...card.group, monitors } }]
@@ -74,6 +72,14 @@ export function MonitorGroups(props: {
       : []
   })
 
+  const visible = filtered.reduce(
+    (count, section) =>
+      section.cards.reduce(
+        (sum, card) => sum + card.group.monitors.length,
+        count
+      ),
+    0
+  )
   if (!filtered.length) {
     return (
       <EmptyState

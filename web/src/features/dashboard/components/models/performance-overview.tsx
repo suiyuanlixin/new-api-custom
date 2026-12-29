@@ -21,9 +21,10 @@ import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getPerfMetricsSummary } from '@/features/performance-metrics/api'
+import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
 import {
   formatLatency,
   formatThroughput,
@@ -32,7 +33,10 @@ import {
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
 import type { PerfModelSummary } from '@/features/performance-metrics/types'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import {
+  getServerErrorMessage,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 const PERFORMANCE_WINDOW_HOURS = 24
@@ -41,10 +45,10 @@ const TOP_MODEL_LIMIT = 6
 export function PerformanceOverview() {
   const { t } = useTranslation()
   const metricsQuery = useQuery({
-    queryKey: ['perf-metrics-summary', PERFORMANCE_WINDOW_HOURS],
+    queryKey: ['dashboard-perf-metrics-summary', PERFORMANCE_WINDOW_HOURS],
     queryFn: async () =>
       requireServerSuccess(
-        await getPerfMetricsSummary(PERFORMANCE_WINDOW_HOURS)
+        await getDashboardPerfMetricsSummary(PERFORMANCE_WINDOW_HOURS)
       ),
     staleTime: 60 * 1000,
     retry: false,
@@ -59,9 +63,21 @@ export function PerformanceOverview() {
   const loading = metricsQuery.isLoading
   const hasData = models.length > 0
 
+  if (metricsQuery.isError) {
+    return (
+      <ErrorState
+        title={t('Failed to load')}
+        description={getServerErrorMessage(metricsQuery.error)}
+        onRetry={() => void metricsQuery.refetch()}
+        retrying={metricsQuery.isFetching}
+        className='min-h-0 px-4 py-3 sm:min-h-0 sm:py-3'
+      />
+    )
+  }
+
   if (!loading && !hasData) {
     return (
-      <div className='text-muted-foreground bg-card rounded-panel shadow-panel overflow-hidden px-4 py-3 text-center text-xs'>
+      <div className='bg-card rounded-panel shadow-panel text-muted-foreground overflow-hidden px-4 py-3 text-center text-xs'>
         {t('No performance data available')}
       </div>
     )
@@ -69,7 +85,7 @@ export function PerformanceOverview() {
 
   return (
     <div className='bg-card rounded-panel shadow-panel overflow-hidden'>
-      <div className='flex flex-wrap items-center gap-3 p-2.5 md:p-3'>
+      <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
         {/* Title */}
         <div className='flex items-center gap-1.5'>
           <IconBadge tone='success' size='xs'>
@@ -82,19 +98,16 @@ export function PerformanceOverview() {
 
         {/* 3 KPI inline metrics */}
         {loading ? (
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
             {['success', 'latency', 'throughput'].map((key) => (
-              <div
-                key={key}
-                className='bg-muted rounded-tile flex items-center gap-1.5 px-3 py-2'
-              >
-                <Skeleton className='bg-secondary h-3 w-14' />
-                <Skeleton className='bg-secondary h-4 w-16' />
+              <div key={key} className='flex items-center gap-1.5'>
+                <Skeleton className='h-3 w-14' />
+                <Skeleton className='h-4 w-16' />
               </div>
             ))}
           </div>
         ) : (
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
             <InlineMetric
               icon={HeartPulse}
               label={t('Success rate')}
@@ -142,21 +155,14 @@ function InlineMetric(props: {
   const Icon = props.icon
 
   return (
-    <div
-      className={cn(
-        'rounded-tile flex items-center gap-1.5 px-3 py-2',
-        props.tone === 'success' && 'bg-tone-green',
-        props.tone === 'warning' && 'bg-tone-orange',
-        props.tone === 'info' && 'bg-tone-blue'
-      )}
-    >
+    <div className='flex items-center gap-1.5'>
       <IconBadge tone={props.tone} size='xs'>
         <Icon />
       </IconBadge>
       <span className='text-muted-foreground text-[11px]'>{props.label}</span>
       <span
         className={cn(
-          'font-mono text-xs font-semibold tabular-nums',
+          'tabular-nums text-xs font-semibold',
           props.valueClassName
         )}
       >
@@ -170,7 +176,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
   const model = props.model
 
   return (
-    <span className='bg-muted rounded-tile inline-flex max-w-full min-w-0 items-center gap-1.5 px-3 py-2'>
+    <span className='bg-muted inline-flex items-center gap-1.5 rounded-full px-2.5 py-1'>
       <span className='max-w-[10rem] truncate font-mono text-[11px]'>
         {model.model_name}
       </span>
@@ -183,7 +189,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
       />
       <span
         className={cn(
-          'font-mono text-[11px] font-semibold tabular-nums',
+          'tabular-nums text-[11px] font-semibold',
           getSuccessRateTextClass(model.success_rate)
         )}
       >

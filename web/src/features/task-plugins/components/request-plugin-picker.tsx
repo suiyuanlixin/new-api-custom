@@ -59,7 +59,7 @@ export function RequestPluginPicker(props: RequestPluginPickerProps) {
             key={plugin.key}
             variant='outline'
             render={<button type='button' />}
-            className='bg-muted hover:bg-accent items-start gap-3 p-4 text-left'
+            className='hover:bg-secondary items-start gap-4 px-2 py-4 text-start'
             onClick={() => props.onPick(plugin.key)}
           >
             <RequestPluginIconTile plugin={plugin} />

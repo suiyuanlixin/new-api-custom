@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { FOOTER_YEAR_PATTERN } from '@/lib/constants'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -39,7 +40,6 @@ import { SettingsCard } from '../components/settings-card'
 import {
   SettingsForm,
   SettingsFormGrid,
-  SettingsFormGridItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -54,7 +54,6 @@ const _systemInfoSchema = z.object({
   Logo: z.string().url().optional().or(z.literal('')),
   Footer: z.string().optional(),
   About: z.string().optional(),
-  HomePageContent: z.string().optional(),
   general_setting: z.object({
     docs_link: z.string(),
   }),
@@ -79,14 +78,15 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
+  // Non-year values saved by older versions are not used for copyright.
+  const savedFooter = normalizeValue(defaultValues.Footer).trim()
   const normalizedDefaults: SystemInfoFormValues = {
     SystemName: normalizeValue(defaultValues.SystemName),
     ServerAddress: normalizeValue(defaultValues.ServerAddress),
     TaskPublicAddress: normalizeValue(defaultValues.TaskPublicAddress),
     Logo: normalizeValue(defaultValues.Logo),
-    Footer: normalizeValue(defaultValues.Footer),
+    Footer: FOOTER_YEAR_PATTERN.test(savedFooter) ? savedFooter : '',
     About: normalizeValue(defaultValues.About),
-    HomePageContent: normalizeValue(defaultValues.HomePageContent),
     general_setting: {
       docs_link: normalizeValue(defaultValues.general_setting?.docs_link),
     },
@@ -108,9 +108,14 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
         ),
     }),
     Logo: z.string().url().optional().or(z.literal('')),
-    Footer: z.string().optional(),
+    Footer: z
+      .string()
+      .trim()
+      .refine((value) => value === '' || FOOTER_YEAR_PATTERN.test(value), {
+        error: () => t('Enter a four-digit year'),
+      })
+      .optional(),
     About: z.string().optional(),
-    HomePageContent: z.string().optional(),
     general_setting: z.object({
       docs_link: z.string(),
     }),
@@ -131,7 +136,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
       onSubmit: async (_data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
           let v = normalizeValue(value)
-          if (key === 'ServerAddress' || key === 'TaskPublicAddress') {
+          if (key === 'TaskPublicAddress') {
             v = v.replace(/\/+$/, '')
           }
           await updateOption.mutateAsync({
@@ -174,7 +179,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name='Logo'
@@ -219,7 +223,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name='TaskPublicAddress'
@@ -241,7 +244,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name='general_setting.docs_link'
@@ -270,24 +272,21 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                   name='Footer'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Footer')}</FormLabel>
+                      <FormLabel>{t('Footer copyright year')}</FormLabel>
                       <FormControl>
-                        <Textarea
-                          placeholder={t(
-                            '© 2025 Your Company. All rights reserved.'
-                          )}
-                          rows={4}
+                        <Input
+                          inputMode='numeric'
+                          placeholder={String(new Date().getFullYear())}
                           {...field}
                         />
                       </FormControl>
                       <FormDescription>
-                        {t('Footer text displayed at the bottom of pages')}
+                        {t('Leave blank to use the current year')}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name='About'
@@ -312,31 +311,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormItem>
                   )}
                 />
-
-                <SettingsFormGridItem span='full'>
-                  <FormField
-                    control={form.control}
-                    name='HomePageContent'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Home Page Content')}</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            placeholder={t('Welcome to our New API...')}
-                            rows={6}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'Content displayed on the home page (supports Markdown)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </SettingsFormGridItem>
               </SettingsFormGrid>
             </SettingsCard>
             <SettingsCard title={t('Legal')}>
@@ -365,7 +339,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormItem>
                   )}
                 />
-
                 <FormField
                   control={form.control}
                   name='legal.privacy_policy'

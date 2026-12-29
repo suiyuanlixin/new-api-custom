@@ -61,20 +61,20 @@ export async function getModelPricingIssues(): Promise<ModelPricingIssue[]> {
   return res.data.data ?? []
 }
 
-export function useModelPricingIssues() {
+export function useModelPricingIssues(enabled = true) {
   const canEdit = useCanEditModelPricing()
   return useQuery({
     queryKey: MODEL_PRICING_ISSUES_QUERY_KEY,
     queryFn: getModelPricingIssues,
-    enabled: canEdit,
+    enabled: enabled && canEdit,
     meta: { errorToast: false },
   })
 }
 
 /** The number of task models whose price needs attention, for nav badges. */
-export function useModelPricingIssueBadge(): string | undefined {
+export function useModelPricingIssueBadge(enabled = true): string | undefined {
   const { i18n } = useTranslation()
-  const issues = useModelPricingIssues().data ?? []
+  const issues = useModelPricingIssues(enabled).data ?? []
   const count = new Set(issues.map((issue) => issue.model_name)).size
   if (count === 0) return undefined
   return formatNumber(

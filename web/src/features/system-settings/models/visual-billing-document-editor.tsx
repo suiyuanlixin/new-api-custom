@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table'
@@ -45,12 +45,20 @@ import {
   type VisualPricingNode,
   type VisualCondition,
 } from '@/features/pricing/lib/billing-expression/visual'
+import {
+  CACHE_PRICING_MODES,
+  getCachePriceLabels,
+  getCachePricingMode,
+  type CachePricingMode,
+} from '@/features/pricing/lib/cache-pricing'
 
 import { TierPriceFields } from './tier-price-fields'
 import { VisualConditionTree } from './visual-condition-tree'
 
 type PricingNodeProps = {
+  modelName?: string
   imageCount?: boolean
+  showImageRequestHint?: boolean
   node: VisualPricingNode
   source: string
   currency: PricingCurrency
@@ -61,6 +69,8 @@ type PricingNodeProps = {
 function PricingTierFields(
   props: PricingNodeProps & {
     node: Extract<VisualPricingNode, { kind: 'tier' }>
+    cacheMode: CachePricingMode
+    onCacheModeChange: (mode: CachePricingMode) => void
   }
 ) {
   const { t } = useTranslation()
@@ -108,6 +118,8 @@ function PricingTierFields(
         </Button>
       </div>
       <TierPriceFields
+        cacheMode={props.cacheMode}
+        onCacheModeChange={props.onCacheModeChange}
         imageCount={props.imageCount}
         currency={props.currency}
         billingUnit={node.billingUnit}
@@ -175,6 +187,12 @@ function PricingRuleCard(
   const node = props.node
   const [open, setOpen] = useState(props.first)
   const tier = node.kind === 'tier' ? node : node.yes
+  const [cacheMode, setCacheMode] = useState(() =>
+    getCachePricingMode(
+      tier.kind === 'tier' ? tier.prices.map((price) => price.variable) : [],
+      props.modelName
+    )
+  )
   const name =
     tier.kind === 'tier'
       ? tier.label
@@ -214,9 +232,8 @@ function PricingRuleCard(
   const hasIssues = props.issues.some((issue) =>
     ids.has(issue.id.split(':')[0])
   )
-  useEffect(() => {
-    if (hasIssues) setOpen(true)
-  }, [hasIssues])
+  // Keep the editor expanded when the last validation issue is fixed.
+  if (hasIssues && !open) setOpen(true)
 
   return (
     <Collapsible
@@ -228,12 +245,12 @@ function PricingRuleCard(
           aria-label={t('Pricing tier {{name}}', { name })}
         />
       }
-      className='bg-muted rounded-tile data-open:bg-tone-blue min-w-0 overflow-hidden'
+      className='rounded-tile bg-muted min-w-0 overflow-hidden'
     >
       <div className='flex items-start gap-1 p-3'>
         <CollapsibleTrigger
           aria-label={t('Edit pricing rule {{name}}', { name })}
-          className='flex min-w-0 flex-1 items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2'
+          className='rounded-control flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2'
         >
           <Badge variant='secondary' className='mt-0.5 shrink-0 tabular-nums'>
             {props.number}
@@ -259,21 +276,34 @@ function PricingRuleCard(
                     {formatPricingAmount(tier.fixedPrice, props.currency) ||
                       '—'}
                     /{props.imageCount ? t('image') : t('request')}
+                    {props.showImageRequestHint && (
+                      <span className='text-muted-foreground mt-1 block leading-relaxed wrap-anywhere'>
+                        {t(
+                          'This price applies once per request, even for multiple images. Multiply by image_count to charge per image.'
+                        )}
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <>
-                    {tier.prices.map((price) => (
-                      <span key={price.variable}>
-                        {t(
-                          BILLING_VARS.find(
-                            (variable) => variable.key === price.variable
-                          )?.shortLabel ?? price.variable
-                        )}
-                        :{' '}
-                        {formatPricingAmount(price.value, props.currency) ||
-                          '—'}
-                      </span>
-                    ))}
+                    {tier.prices.map((price) => {
+                      const variable = BILLING_VARS.find(
+                        (variable) => variable.key === price.variable
+                      )
+                      return (
+                        <span key={price.variable}>
+                          {t(
+                            variable
+                              ? getCachePriceLabels(variable, cacheMode)
+                                  .shortLabel
+                              : price.variable
+                          )}
+                          :{' '}
+                          {formatPricingAmount(price.value, props.currency) ||
+                            '—'}
+                        </span>
+                      )
+                    })}
                     <span className='text-muted-foreground'>
                       /{t('1M token')}
                     </span>
@@ -317,6 +347,22 @@ function PricingRuleCard(
             <PricingTierFields
               {...props}
               node={tier}
+              cacheMode={cacheMode}
+              onCacheModeChange={(mode) => {
+                setCacheMode(mode)
+                const prices = tier.prices.filter(
+                  (price) =>
+                    !CACHE_PRICING_MODES.custom.variables.includes(
+                      price.variable
+                    ) ||
+                    CACHE_PRICING_MODES[mode].variables.includes(price.variable)
+                )
+                if (prices.length === tier.prices.length) return
+                const next = { ...tier, prices }
+                props.onChange(
+                  node.kind === 'tier' ? next : { ...node, yes: next }
+                )
+              }}
               onChange={(next) =>
                 props.onChange(
                   node.kind === 'tier' ? next : { ...node, yes: next }
@@ -324,7 +370,7 @@ function PricingRuleCard(
               }
             />
           ) : (
-            <div className='bg-secondary rounded-tile space-y-3 p-3'>
+            <div className='space-y-3 pl-3'>
               <p className='text-sm font-medium'>
                 {t('When conditions match')}
               </p>
@@ -379,7 +425,9 @@ function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
 }
 
 export function VisualBillingDocumentEditor(props: {
+  modelName?: string
   document: VisualBillingDocument
+  showImageRequestHint?: boolean
   currency: PricingCurrency
   issues: VisualBillingIssue[]
   onChange: (document: VisualBillingDocument) => void
@@ -395,7 +443,9 @@ export function VisualBillingDocumentEditor(props: {
         </p>
       )}
       <PricingRuleList
+        modelName={props.modelName}
         imageCount={props.document.imageCount}
+        showImageRequestHint={props.showImageRequestHint}
         node={props.document.root}
         prefix=''
         source={props.document.source}

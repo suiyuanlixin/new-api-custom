@@ -22,7 +22,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GroupBadge } from '@/components/group-badge'
-import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
+import { StatusBadge } from '@/components/status-badge'
 import {
   Popover,
   PopoverContent,
@@ -46,6 +46,7 @@ import {
 import { pluginUsageSchema } from '@/features/pricing/lib/plugin-pricing'
 import { taskUsageUnitLabel } from '@/features/pricing/lib/task-price-display'
 import type { BillingUsageSchema } from '@/features/pricing/types'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -159,7 +160,7 @@ function buildTypeDetailSegments(
       })
     }
     segments.push({
-      text: `${t('Fee')}: ${formatLogQuota(other?.fee_quota ?? log.quota)}`,
+      text: `${t('Fee')}: ${formatLogQuota(other?.fee_quota ?? log.quota, t)}`,
       muted: true,
     })
     return segments
@@ -169,7 +170,7 @@ function buildTypeDetailSegments(
 
   const segments: DetailSegment[] = []
 
-  const priceOpts = { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
+  const priceOpts = { t, digitsLarge: 4, digitsSmall: 6, abbreviate: false }
   const formatPrice = (price: number) =>
     `${formatBillingCurrencyFromUSD(price, priceOpts)}/M`
   const formatPriceCompact = (price: number) =>
@@ -179,7 +180,7 @@ function buildTypeDetailSegments(
     return showUnit ? `${text}/M` : text
   }
   const isTieredExpr = other.billing_mode === 'tiered_expr'
-  const tieredSummary = getTieredBillingSummary(other)
+  const tieredSummary = getTieredBillingSummary(other, log.model_name)
   if (isTieredExpr && other.is_task) {
     const tiers = parseTaskTiersFromExpr(
       decodeBillingExprB64(other.expr_b64),
@@ -197,11 +198,11 @@ function buildTypeDetailSegments(
         const definition = usageSchema?.[field]
         const unitKey = getTaskUsagePriceUnitLabelKey(definition?.unit)
         const unitLabel = taskUsageUnitLabel(definition, language, t(unitKey))
-        return `${field} ${formatTaskUsageUnitPrice(price, { tokenUnit: 'M' })}/${unitLabel}`
+        return `${field} ${formatTaskUsageUnitPrice(price, { tokenUnit: 'M', t })}/${unitLabel}`
       })
       if (tier.constant > 0) {
         prices.push(
-          `${t('Additional charge')} ${formatTaskUsageUnitPrice(tier.constant, { tokenUnit: 'M' })}/${t('request')}`
+          `${t('Additional charge')} ${formatTaskUsageUnitPrice(tier.constant, { tokenUnit: 'M', t })}/${t('request')}`
         )
       }
       segments.push({
@@ -235,11 +236,11 @@ function buildTypeDetailSegments(
           ].includes(entry.field)
         )
         .map((entry) => {
-          return formatPriceCompact(entry.price)
+          return `${t(entry.shortLabel)} ${formatPrice(entry.price)}`
         })
       if (cacheEntries.length > 0) {
         segments.push({
-          text: `${t('Cache')} ${formatPriceList(cacheEntries, false)}`,
+          text: cacheEntries.join(' · '),
           muted: true,
         })
       }
@@ -353,6 +354,7 @@ export function useCommonLogsColumns(
   showBillingSource = false
 ): ColumnDef<UsageLog>[] {
   const { t } = useTranslation()
+  const teamView = !!useTeamWorkspace()
   const currency = useSystemConfigStore((state) => state.config.currency)
   return useMemo(() => {
     const columns: ColumnDef<UsageLog>[] = [
@@ -362,16 +364,16 @@ export function useCommonLogsColumns(
         cell: ({ row }) => {
           const log = row.original
           const timestamp = row.getValue('created_at') as number
-          const config = getLogTypeConfig(log.type)
+          const config = getLogTypeConfig(log.type, parseLogOther(log.other))
 
           return (
             <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate font-mono text-xs tabular-nums'>
+              <span className='truncate text-xs tabular-nums'>
                 {formatTimestampToDate(timestamp)}
               </span>
               <StatusBadge
                 label={t(config.label)}
-                variant={config.color as StatusBadgeProps['variant']}
+                variant={config.color}
                 size='sm'
                 copyable={false}
                 className='-ml-1.5 !text-xs [&_span]:!text-xs'
@@ -450,7 +452,7 @@ export function useCommonLogsColumns(
                           showDot={false}
                           copyable={false}
                           variant='neutral'
-                          className='h-5 min-w-5 justify-center rounded-full px-1 font-mono text-xs'
+                          className='h-5 min-w-5 justify-center px-1 font-mono text-xs'
                           aria-label={`${t('Key')} ${multiKeyIndex}`}
                         />
                       )}
@@ -460,14 +462,14 @@ export function useCommonLogsColumns(
                             render={
                               <button
                                 type='button'
-                                className='text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none'
+                                className='text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-control inline-flex size-5 shrink-0 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:outline-none'
                                 aria-label={t('Retry Chain')}
                                 onClick={(e) => e.stopPropagation()}
                               />
                             }
                           >
                             <GitBranch
-                              className='size-3.5 text-amber-500'
+                              className='text-warning size-3.5'
                               aria-hidden='true'
                             />
                           </PopoverTrigger>
@@ -488,7 +490,7 @@ export function useCommonLogsColumns(
                       {affinity && (
                         <button
                           type='button'
-                          className='absolute -top-1 -right-1 leading-none text-amber-500'
+                          className='text-warning absolute -top-1 -right-1 leading-none'
                           onClick={(e) => {
                             e.stopPropagation()
                             setAffinityTarget({
@@ -508,7 +510,7 @@ export function useCommonLogsColumns(
                       )}
                     </div>
                     {log.channel_name && (
-                      <span className='text-muted-foreground truncate [font-family:var(--font-body)] !text-xs'>
+                      <span className='text-muted-foreground/70 truncate [font-family:var(--font-body)] !text-xs'>
                         {channelName}
                       </span>
                     )}
@@ -556,6 +558,7 @@ export function useCommonLogsColumns(
           header: t('User'),
           accessorFn: (row) => row.username,
           cell: function UserCell({ row }) {
+            const team = useTeamWorkspace()
             const {
               sensitiveVisible,
               setSelectedUserId,
@@ -563,11 +566,19 @@ export function useCommonLogsColumns(
             } = useUsageLogsContext()
             const log = row.original
 
+            if (team && !log.user_id) {
+              return (
+                <span className='text-muted-foreground text-sm'>
+                  {t('Shared API key')}
+                </span>
+              )
+            }
             if (!log.username) return null
 
             return (
               <button
                 type='button'
+                disabled={!!team}
                 className='flex min-h-6 items-center text-left'
                 onClick={(e) => {
                   e.stopPropagation()
@@ -624,7 +635,7 @@ export function useCommonLogsColumns(
                     copyText={sensitiveVisible ? log.token_name : undefined}
                     size='sm'
                     showDot={false}
-                    className='bg-secondary text-secondary-foreground rounded-control h-6 max-w-full gap-1.5 overflow-hidden px-2 py-0.5 [font-family:var(--font-body)]'
+                    className='bg-muted/30 text-foreground rounded-control h-6 max-w-full gap-1.5 overflow-hidden px-2 py-0.5 [font-family:var(--font-body)]'
                   />
                 </TooltipTrigger>
                 {sensitiveVisible && tokenName.length > 16 && (
@@ -647,7 +658,7 @@ export function useCommonLogsColumns(
                 ) : null}
                 {group && groupRatio != null ? ' ' : null}
                 {groupRatio != null ? (
-                  <span className='text-muted-foreground relative top-px align-baseline tabular-nums'>
+                  <span className='text-muted-foreground/60 relative top-px align-baseline tabular-nums'>
                     {formatRatioCompact(groupRatio)}x
                   </span>
                 ) : null}
@@ -666,8 +677,9 @@ export function useCommonLogsColumns(
           const log = row.original
           if (!isDisplayableLogType(log.type)) return null
 
-          const modelInfo = formatModelName(log)
-          const requestPlugins = parseLogOther(log.other)?.request_plugins
+          const other = parseLogOther(log.other)
+          const modelInfo = formatModelName(log, other, isRoot)
+          const requestPlugins = other?.request_plugins
 
           return (
             <div className='flex w-fit flex-col gap-0.5'>
@@ -735,19 +747,19 @@ export function useCommonLogsColumns(
 
           return (
             <div className='flex flex-col gap-0.5'>
-              <span className='font-mono text-xs font-medium tabular-nums'>
+              <span className='text-xs font-medium tabular-nums'>
                 {promptTokens.toLocaleString()} /{' '}
                 {completionTokens.toLocaleString()}
               </span>
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
                 <div className='flex items-center gap-1 text-[11px]'>
                   {cacheReadTokens > 0 && (
-                    <span className='text-muted-foreground'>
+                    <span className='text-muted-foreground/60'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
                     </span>
                   )}
                   {cacheWriteTokens > 0 && (
-                    <span className='text-muted-foreground'>
+                    <span className='text-muted-foreground/60'>
                       ↑ {cacheWriteTokens.toLocaleString()}
                     </span>
                   )}
@@ -829,11 +841,13 @@ export function useCommonLogsColumns(
           const hasMore = segments.length > 1
           let primaryTextClass = 'text-foreground'
           if (primary?.muted) {
-            primaryTextClass = 'text-muted-foreground'
+            primaryTextClass = 'text-muted-foreground/60'
           } else if (primary?.danger) {
             primaryTextClass = 'text-destructive'
           }
-          let detailPreview = <span className='text-muted-foreground'>—</span>
+          let detailPreview = (
+            <span className='text-muted-foreground/40'>—</span>
+          )
           if (primary) {
             detailPreview = (
               <span
@@ -844,10 +858,21 @@ export function useCommonLogsColumns(
               >
                 {primary.text}
                 {hasMore && (
-                  <span className='text-muted-foreground ml-0.5'>
+                  <span className='text-muted-foreground/40 ml-0.5'>
                     +{segments.length - 1}
                   </span>
                 )}
+              </span>
+            )
+          } else if (teamView && log.content) {
+            const states: Record<string, string> = {
+              settled: t('Completed'),
+              refunded: t('Refund'),
+              reserved: t('Pending'),
+            }
+            detailPreview = (
+              <span className='text-muted-foreground truncate group-hover:underline'>
+                {states[log.content] ?? log.content}
               </span>
             )
           } else if (log.content) {
@@ -883,8 +908,15 @@ export function useCommonLogsColumns(
       }
     )
 
+    // Team settlement records do not contain upstream routing or timing data.
+    if (teamView) {
+      return columns.filter((column) => {
+        const id = 'accessorKey' in column ? column.accessorKey : column.id
+        return id !== 'channel' && id !== 'is_stream' && id !== 'use_time'
+      })
+    }
     return columns
     // Log formatters read currency settings from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, isAdmin, isRoot, showBillingSource, currency])
+  }, [t, isAdmin, isRoot, showBillingSource, currency, teamView])
 }

@@ -30,10 +30,39 @@ import type {
 /**
  * Send chat completion request (non-streaming)
  */
-export async function sendChatCompletion(
+export async function teamPlaygroundHeaders(
+  teamId: number,
   payload: ChatCompletionRequest,
   signal?: AbortSignal
+) {
+  const response = await api.post<{ success: boolean; data?: { key: string } }>(
+    `/api/teams/${teamId}/keys`,
+    { action: 'playground', group: payload.group, model: payload.model },
+    { signal }
+  )
+  const key = requireServerSuccess(response.data).data?.key
+  if (!key?.startsWith('sk-tm_')) throw new Error('Team access denied')
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }
+}
+export async function sendChatCompletion(
+  payload: ChatCompletionRequest,
+  signal?: AbortSignal,
+  teamId?: number
 ): Promise<ChatCompletionResponse> {
+  if (teamId) {
+    const headers = await teamPlaygroundHeaders(teamId, payload, signal)
+    const response = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...payload, group: undefined }),
+      signal,
+      credentials: 'omit',
+      redirect: 'error',
+    })
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.error?.message ?? 'Request failed')
+    return result
+  }
   const res = await api.post(API_ENDPOINTS.CHAT_COMPLETIONS, payload, {
     signal,
     skipErrorHandler: true,
@@ -44,10 +73,16 @@ export async function sendChatCompletion(
 /**
  * Get user available models
  */
-export async function getUserModels(group: string): Promise<ModelOption[]> {
-  const res = await api.get(API_ENDPOINTS.USER_MODELS, {
-    params: { group },
-  })
+export async function getUserModels(
+  group: string,
+  teamId?: number
+): Promise<ModelOption[]> {
+  const res = await api.get(
+    teamId ? `/api/teams/${teamId}/models` : API_ENDPOINTS.USER_MODELS,
+    {
+      params: { group },
+    }
+  )
   const { data } = res
   requireServerSuccess(data)
 
@@ -64,8 +99,10 @@ export async function getUserModels(group: string): Promise<ModelOption[]> {
 /**
  * Get user groups
  */
-export async function getUserGroups(): Promise<GroupOption[]> {
-  const res = await api.get(API_ENDPOINTS.USER_GROUPS)
+export async function getUserGroups(teamId?: number): Promise<GroupOption[]> {
+  const res = await api.get(
+    teamId ? `/api/teams/${teamId}/groups` : API_ENDPOINTS.USER_GROUPS
+  )
   const { data } = res
   requireServerSuccess(data)
 

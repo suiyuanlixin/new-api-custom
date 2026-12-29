@@ -56,9 +56,9 @@ export function JavaScriptViewer(props: JavaScriptViewerProps) {
             },
             '.cm-content': { padding: '12px 0' },
             '.cm-gutters': {
-              backgroundColor: 'var(--secondary)',
+              backgroundColor: 'transparent',
               color: 'var(--muted-foreground)',
-              borderRight: '0',
+              borderColor: 'var(--border)',
             },
             '.cm-line': { padding: '0 12px' },
           }),

@@ -411,7 +411,18 @@ func RequirePermission(permission authz.Permission) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		role := c.GetInt("role")
 		userID := c.GetInt("id")
-		if authz.Can(userID, role, permission) {
+		var allowed bool
+		if permission == authz.TicketManage {
+			var err error
+			allowed, err = authz.CanManageTicketsNow(c.Request.Context(), userID)
+			if err != nil {
+				abortWithWebMessage(c, http.StatusInternalServerError, "", common.NewMessage("Database error, please contact the administrator"))
+				return
+			}
+		} else {
+			allowed = authz.Can(userID, role, permission)
+		}
+		if allowed {
 			c.Next()
 			return
 		}
@@ -506,6 +517,12 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 		}
 
 		userCache, err := model.GetUserCache(token.UserId)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// A self-deleted account keeps its API keys; they must read as invalid.
+			common.ApiErrorStatus(c, http.StatusUnauthorized, errors.New(common.TranslateMessage(c, i18n.MsgTokenInvalid)))
+			c.Abort()
+			return
+		}
 		if err != nil {
 			common.SysLog(common.LogText("TokenAuthReadOnly GetUserCache error for user %d: %v", token.UserId, err))
 			common.ApiErrorStatus(c, http.StatusInternalServerError, errors.New(common.TranslateMessage(c, i18n.MsgDatabaseError)))
@@ -569,6 +586,54 @@ func TokenAuth() func(c *gin.Context) {
 			parts = strings.Split(key, "-")
 			key = parts[0]
 		}
+		if strings.HasPrefix(key, "tm_") {
+			// Only transports with a verified team settlement path are admitted. Never fall through to a personal token.
+			if !common.TeamWorkspacesEnabled || !common.TeamRelayEnabled || len(parts) != 1 {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
+			isTask := c.FullPath() == "/v1/tasks/:key" && (c.Request.Method == "POST" || c.Request.Method == "GET")
+			if !isTask && (c.Request.Method != "POST" || (c.Request.URL.Path != "/v1/chat/completions" && c.Request.URL.Path != "/v1/embeddings")) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgTeamUnsupportedTransport))
+				return
+			}
+			k, t, credential, err := model.AuthenticateTeamKey(key)
+			if err != nil {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
+			}
+			if !service.GroupInUserUsableGroups(t.PricingGroup, k.RoutingGroup) || (k.RoutingGroup != common.AutoGroup && !ratio_setting.ContainsGroupRatio(k.RoutingGroup)) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": k.RoutingGroup}))
+				return
+			}
+			if k.AllowIPs != "" && !common.IsIpInCIDRList(net.ParseIP(c.ClientIP()), strings.Fields(k.AllowIPs)) {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenIPNotAllowed), types.ErrorCodeAccessDenied)
+				return
+			}
+			if k.Models != "" {
+				limit := (&model.Token{ModelLimits: k.Models}).GetModelLimitsMap()
+				c.Set("token_model_limit_enabled", true)
+				c.Set("token_model_limit", limit)
+			}
+			if len(k.AutoGroups) > 0 {
+				common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, k.AutoGroups)
+			}
+			common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, k.CrossGroupRetry)
+			// Negative IDs namespace internal request/rate-limit identities; never load a personal user or token row with them.
+			c.Set("id", -k.ID)
+			c.Set("token_id", -k.ID)
+			c.Set("token_name", k.Name)
+			c.Set("team_id", t.ID)
+			c.Set("team_key_id", k.ID)
+			common.SetContextKey(c, constant.ContextKeyTeamKeyDigest, credential.Digest)
+			c.Set("team_member_id", credential.UserID)
+			c.Set("team_key_owner", credential.UserID == t.OwnerID)
+			common.SetContextKey(c, constant.ContextKeyUserGroup, t.PricingGroup)
+			common.SetContextKey(c, constant.ContextKeyTokenGroup, k.RoutingGroup)
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, k.RoutingGroup)
+			c.Next()
+			return
+		}
 		token, err := model.ValidateUserToken(key)
 		if token != nil {
 			id := c.GetInt("id")
@@ -582,7 +647,7 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusInternalServerError,
 					common.TranslateMessage(c, i18n.MsgDatabaseError))
 			} else {
-				abortWithOpenAiMessage(c, http.StatusUnauthorized,
+				abortTokenAuthMessage(c, http.StatusUnauthorized,
 					common.TranslateMessage(c, i18n.MsgTokenInvalid))
 			}
 			return
@@ -594,17 +659,22 @@ func TokenAuth() func(c *gin.Context) {
 			logger.LogDebug(c, "Token has IP restrictions, checking client IP %s", clientIp)
 			ip := net.ParseIP(clientIp)
 			if ip == nil {
-				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthClientIPUnresolved))
+				abortTokenAuthMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthClientIPUnresolved))
 				return
 			}
 			if common.IsIpInCIDRList(ip, allowIps) == false {
-				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenIPNotAllowed), types.ErrorCodeAccessDenied)
+				abortTokenAuthMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenIPNotAllowed), types.ErrorCodeAccessDenied)
 				return
 			}
 			logger.LogDebug(c, "Client IP %s passed the token IP restrictions check", clientIp)
 		}
 
 		userCache, err := model.GetUserCache(token.UserId)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// A self-deleted account keeps its API keys; they must read as invalid.
+			abortTokenAuthMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+			return
+		}
 		if err != nil {
 			common.SysLog(common.LogText("TokenAuth GetUserCache error for user %d: %v", token.UserId, err))
 			abortWithOpenAiMessage(c, http.StatusInternalServerError,
@@ -613,7 +683,7 @@ func TokenAuth() func(c *gin.Context) {
 		}
 		userEnabled := userCache.Status == common.UserStatusEnabled
 		if !userEnabled {
-			abortWithOpenAiMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgAuthUserBanned))
+			abortTokenAuthMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgAuthUserBanned))
 			return
 		}
 
@@ -628,13 +698,13 @@ func TokenAuth() func(c *gin.Context) {
 			}
 			// check common.UserUsableGroups[userGroup]
 			if _, ok := service.GetUserUsableGroups(userGroup)[tokenGroup]; !ok {
-				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": groupLabel}))
+				abortTokenAuthMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": groupLabel}))
 				return
 			}
 			// check group in common.GroupRatio
 			if !ratio_setting.ContainsGroupRatio(tokenGroup) {
 				if tokenGroup != common.AutoGroup {
-					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupDeprecated, map[string]any{"Group": tokenGroup}))
+					abortTokenAuthMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupDeprecated, map[string]any{"Group": tokenGroup}))
 					return
 				}
 			}
@@ -719,7 +789,7 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 			})
 		} else {
 			c.Header("specific_channel_version", "701e3ae1dc3f7975556d354e0675168d004891c8")
-			abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthChannelSelectForbidden))
+			abortTokenAuthMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthChannelSelectForbidden))
 			return errors.New("regular users cannot specify a channel")
 		}
 	}

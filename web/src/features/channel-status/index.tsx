@@ -16,13 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  CircleCheck,
-  CircleHelp,
-  CircleX,
-  RotateCw,
-  Search,
-} from 'lucide-react'
+import { CircleCheck, CircleHelp, CircleX, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -53,6 +47,7 @@ import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { MonitorGroups } from './components/monitor-groups'
 import { buildMonitorBoard } from './grouping'
@@ -60,6 +55,7 @@ import { buildMonitorBoard } from './grouping'
 export function ChannelStatus() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const signedIn = useAuthStore((s) => !!s.auth.user)
   const query = useUptimeStatus(true)
   const catalog = usePricingData(true, { errorRedirect: false })
   const [search, setSearch] = useState('')
@@ -144,14 +140,12 @@ export function ChannelStatus() {
           <Button
             variant='outline'
             className='bg-card rounded-inset'
+            aria-label={t('Refresh')}
+            aria-busy={query.isFetching}
             disabled={query.isFetching}
             onClick={() => void query.refetch()}
           >
-            <RotateCw
-              className={cn('size-4', query.isFetching && 'animate-spin')}
-              aria-hidden='true'
-            />
-            {t('Refresh')}
+            {query.isFetching ? t('Refreshing...') : t('Refresh')}
           </Button>
         </div>
       </SectionPageLayout.Actions>
@@ -163,7 +157,8 @@ export function ChannelStatus() {
               message={t('Loading channel status...')}
             />
           )}
-          {query.isError && query.data === undefined && (
+          {(query.data === null ||
+            (query.isError && query.data === undefined)) && (
             <ErrorState
               className='bg-card rounded-panel shadow-panel'
               title={t('Unable to load channel status')}
@@ -171,7 +166,7 @@ export function ChannelStatus() {
               onRetry={() => void query.refetch()}
             />
           )}
-          {query.data !== undefined && (
+          {query.data != null && (
             <>
               {query.isError && (
                 <Alert variant='destructive'>
@@ -186,10 +181,14 @@ export function ChannelStatus() {
                 <EmptyState
                   className='bg-card rounded-panel shadow-panel'
                   icon={ChannelStatusIcon}
-                  title={t('No uptime monitoring configured')}
-                  description={t(
-                    'Add Uptime Kuma groups in System Settings to display channel status here.'
-                  )}
+                  title={t('No monitoring groups to display')}
+                  description={
+                    signedIn
+                      ? undefined
+                      : t(
+                          'Sign in to check for monitoring groups available to your account.'
+                        )
+                  }
                 />
               ) : (
                 <>

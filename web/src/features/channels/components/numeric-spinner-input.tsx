@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Minus, Plus } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -46,6 +47,7 @@ export function NumericSpinnerInput({
   label,
 }: NumericSpinnerInputProps) {
   const [localValue, setLocalValue] = useState(String(value ?? 0))
+  const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -151,8 +153,7 @@ export function NumericSpinnerInput({
       >
         <button
           type='button'
-          tabIndex={-1}
-          aria-label='Decrement'
+          aria-label={t('Subtract')}
           onClick={handleDecrement}
           disabled={disabled || atMin}
           className={cn(
@@ -194,8 +195,7 @@ export function NumericSpinnerInput({
 
         <button
           type='button'
-          tabIndex={-1}
-          aria-label='Increment'
+          aria-label={t('Add')}
           onClick={handleIncrement}
           disabled={disabled || atMax}
           className={cn(

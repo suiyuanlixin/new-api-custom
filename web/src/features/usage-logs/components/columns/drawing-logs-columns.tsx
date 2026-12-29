@@ -96,7 +96,7 @@ export function useDrawingLogsColumns(
 
           return (
             <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate font-mono text-xs tabular-nums'>
+              <span className='truncate text-xs tabular-nums'>
                 {formatTimestampToDate(submitTime, 'milliseconds')}
               </span>
               <StatusBadge
@@ -143,7 +143,7 @@ export function useDrawingLogsColumns(
         const mjId = row.getValue('mj_id') as string
 
         if (!mjId) {
-          return <span className='text-muted-foreground text-xs'>-</span>
+          return <span className='text-muted-foreground/60 text-xs'>-</span>
         }
 
         return (
@@ -153,7 +153,7 @@ export function useDrawingLogsColumns(
               copyText={mjId}
               variant='neutral'
               size='sm'
-              className='bg-secondary text-secondary-foreground rounded-control max-w-full truncate px-2 py-0.5 font-mono'
+              className='bg-muted/30 !text-foreground rounded-control max-w-full truncate px-1.5 py-0.5 font-mono'
             />
           </div>
         )
@@ -200,7 +200,7 @@ export function useDrawingLogsColumns(
           const [dialogOpen, setDialogOpen] = useState(false)
 
           if (!imageUrl) {
-            return <span className='text-muted-foreground text-xs'>-</span>
+            return <span className='text-muted-foreground/60 text-xs'>-</span>
           }
 
           return (
@@ -234,7 +234,7 @@ export function useDrawingLogsColumns(
           const [dialogOpen, setDialogOpen] = useState(false)
 
           if (!prompt) {
-            return <span className='text-muted-foreground text-xs'>-</span>
+            return <span className='text-muted-foreground/60 text-xs'>-</span>
           }
 
           return (

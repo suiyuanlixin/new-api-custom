@@ -23,10 +23,22 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRankings } from '../api'
 import type { RankingPeriod } from '../types'
 
-export function useRankings(period: RankingPeriod) {
+export function useRankings(
+  period: RankingPeriod,
+  options: { enabled?: boolean; optional?: boolean; errorToast?: boolean } = {}
+) {
   return useQuery({
     queryKey: ['rankings', period],
-    queryFn: async () => requireServerSuccess(await getRankings(period)),
+    queryFn: async ({ signal }) =>
+      requireServerSuccess(
+        await getRankings(period, { optional: options.optional, signal })
+      ),
+    enabled: options.enabled,
+    ...(options.optional && { retry: false }),
+    meta: {
+      errorToast: options.optional ? false : options.errorToast,
+      errorRedirect: options.optional ? false : undefined,
+    },
     staleTime: 5 * 60 * 1000,
   })
 }

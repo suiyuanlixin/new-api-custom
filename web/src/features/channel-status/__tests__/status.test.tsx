@@ -607,7 +607,7 @@ it.each(['network', 'business'] as const)(
     ).toBeVisible()
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     expect(
-      screen.queryByText('No uptime monitoring configured')
+      screen.queryByText('No monitoring groups to display')
     ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(
@@ -670,7 +670,7 @@ it('disables refresh while the initial request is pending and enables it after l
   expect(screen.getByText('Loading channel status...')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled()
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   await act(async () => {
     resolveRequest({ data: { success: true, data: groups } })
@@ -687,7 +687,7 @@ it('shows a configuration empty state when there are no monitoring groups', asyn
   render(<ChannelStatus />, { wrapper: Wrapper })
 
   expect(
-    await screen.findByText('No uptime monitoring configured')
+    await screen.findByText('No monitoring groups to display')
   ).toBeVisible()
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(
@@ -711,7 +711,7 @@ it('keeps a configured empty category visible without claiming monitoring is unc
     'No monitoring data returned for this category. It may be empty or temporarily unavailable.'
   )
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })
@@ -741,12 +741,13 @@ it('groups refresh controls and timestamps with the public page heading', async 
   })
   const panel = title.closest('[data-slot=card]')
   expect(title).toHaveClass('text-2xl', 'sm:text-3xl', 'wrap-anywhere')
+  expect(panel?.querySelector('svg')).toBeNull()
   expect(panel).toHaveClass('rounded-hero', 'p-4', 'md:p-6', 'lg:flex-row')
   expect(panel).toContainElement(
     screen.getByText('Service availability and 24-hour uptime from Uptime Kuma')
   )
   expect(panel).toContainElement(
-    screen.getByRole('button', { name: 'Refresh' })
+    await screen.findByRole('button', { name: 'Refresh' })
   )
   expect(panel).toContainElement(screen.getByText('Refreshes every 60 seconds'))
   expect(panel).toContainElement(await screen.findByText(/^Data fetched at /))
@@ -1282,7 +1283,7 @@ it('keeps configured empty Kuma groups and real category names instead of filter
     within(category).queryByRole('heading', { level: 4 })
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByText('No uptime monitoring configured')
+    screen.queryByText('No monitoring groups to display')
   ).not.toBeInTheDocument()
   expect(screen.getByText('Showing 0 of 0 monitors')).toBeVisible()
 })

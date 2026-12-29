@@ -2,7 +2,9 @@ package controller
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -56,7 +58,7 @@ func seedExportLogs(t *testing.T, mainDB *gorm.DB, logDB *gorm.DB, now int64) {
 	t.Helper()
 	require.NoError(t, mainDB.Create(&model.Channel{Id: 9, Name: "primary"}).Error)
 	logs := []model.Log{
-		{UserId: 1, Username: "alice", CreatedAt: now - 3600, Type: model.LogTypeConsume, ModelName: "gpt-a", ChannelId: 9, Quota: 10, RequestId: "a-1", Other: `{"admin_info":{"use_channel":["9"]}}`},
+		{UserId: 1, Username: "alice", CreatedAt: now - 3600, Type: model.LogTypeConsume, ModelName: "gpt-a", ChannelId: 9, Quota: 10, RequestId: "a-1", TokenId: 17, Other: `{"admin_info":{"use_channel":["9"]},"is_model_mapped":true,"upstream_model_name":"private-route","response_model":{"requested_model":"gpt-a","returned_model":"private-result"}}`},
 		{UserId: 2, Username: "bob", CreatedAt: now - 1800, Type: model.LogTypeConsume, ModelName: "gpt-b", ChannelId: 9, Quota: 20, RequestId: "b-1"},
 		{UserId: 1, Username: "alice", CreatedAt: now - 60, Type: model.LogTypeError, ModelName: "gpt-a", RequestId: "a-2"},
 		{UserId: 1, Username: "alice", CreatedAt: now - 400*24*3600, Type: model.LogTypeConsume, ModelName: "gpt-a", RequestId: "a-old"},
@@ -107,13 +109,17 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 				mainType = common.DatabaseTypeSQLite
 			}
 			useLogExportDatabases(t, mainDB, db, mainType, tc.typ)
-			require.NoError(t, mainDB.AutoMigrate(&model.Channel{}))
-			if tc.kind == "clickhouse" {
-				t.Setenv("LOG_SQL_DSN", isolatedDSN)
-				require.NoError(t, model.InitLogDB())
-			} else {
-				require.NoError(t, db.AutoMigrate(&model.Log{}))
+			require.NoError(t, mainDB.AutoMigrate(&model.Channel{}, &model.User{}))
+			if tc.kind == "sqlite" {
+				previousPath := common.SQLitePath
+				t.Cleanup(func() { common.SQLitePath = previousPath })
+				common.SQLitePath, isolatedDSN = isolatedDSN, "local"
 			}
+			t.Setenv("LOG_SQL_DSN", isolatedDSN)
+			require.NoError(t, model.InitLogDB())
+			pool, err := model.LOG_DB.DB()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = pool.Close() })
 			versionSQL := "SELECT version()"
 			if tc.kind == "sqlite" {
 				versionSQL = "SELECT sqlite_version()"
@@ -122,6 +128,20 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			require.NoError(t, model.LOG_DB.Raw(versionSQL).Scan(&version).Error)
 			t.Logf("log database: %s %s", tc.kind, version)
 			now := time.Now().Unix()
+			// Filter by the actual client request, not its internal pricing identity.
+			require.NoError(t, mainDB.Create(&model.User{Id: 8, Username: "alias-user"}).Error)
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			ctx.Set("original_model", "public-alias")
+			ctx.Set(common.RequestIdKey, "alias-test")
+			previousLog, previousExport := common.LogConsumeEnabled, common.DataExportEnabled
+			common.LogConsumeEnabled, common.DataExportEnabled = true, false
+			t.Cleanup(func() { common.LogConsumeEnabled, common.DataExportEnabled = previousLog, previousExport })
+			model.RecordConsumeLog(ctx, 8, model.RecordConsumeLogParams{ModelName: "pricing-canonical", Other: model.NewLogOther()})
+			logs, _, err := model.GetUserLogs(8, model.LogFilter{ModelName: "public-alias"}, 0, 10)
+			require.NoError(t, err)
+			require.Len(t, logs, 1)
+			assert.Equal(t, "public-alias", logs[0].ModelName)
 			seedExportLogs(t, mainDB, model.LOG_DB, now)
 			query := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-2*24*3600, now+3600)
 
@@ -131,6 +151,26 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			listed = callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query+"&username=alice")[0]
 			require.Equal(t, true, listed["success"])
 			assert.EqualValues(t, 2, listed["data"].(map[string]any)["total"])
+
+			for _, view := range []struct {
+				handler gin.HandlerFunc
+				role    int
+				root    bool
+			}{
+				{GetAllLogs, common.RoleRootUser, true}, {GetAllLogs, common.RoleAdminUser, false}, {GetUserLogs, common.RoleRootUser, false},
+			} {
+				result := callLogHandler(t, view.handler, 1, view.role, query+"&request_id=a-1")[0]
+				require.Equal(t, true, result["success"])
+				items := result["data"].(map[string]any)["items"].([]any)
+				require.Len(t, items, 1)
+				row := items[0].(map[string]any)
+				assert.Equal(t, "gpt-a", row["model_name"])
+				if view.root {
+					assert.Contains(t, row["other"], "private-result")
+				} else {
+					assert.NotContains(t, row["other"], "private-")
+				}
+			}
 
 			own := callLogHandler(t, ExportUserLogs, 1, common.RoleCommonUser, query)
 			require.Len(t, own, 3)
@@ -146,8 +186,91 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, "primary", all[2]["channel_name"])
 			assert.Contains(t, all[2]["other"], "admin_info")
 			assert.Equal(t, true, all[3]["success"])
+			assert.NotContains(t, own[1]["other"], "private-")
+			assert.NotContains(t, all[2]["other"], "private-")
+			root := callLogHandler(t, ExportAllLogs, 3, common.RoleRootUser, query+"&request_id=a-1")
+			require.Len(t, root, 2)
+			assert.Contains(t, root[0]["other"], "private-route")
+			assert.Contains(t, root[0]["other"], "private-result")
+			byKey, err := model.GetLogByTokenId(17)
+			require.NoError(t, err)
+			require.Len(t, byKey, 1)
+			assert.Equal(t, "gpt-a", byKey[0].ModelName)
+			assert.NotContains(t, byKey[0].Other, "private-")
+
+			t.Run("usage statistics", verifyLogStatsUserScope)
+			t.Run("database outage", func(t *testing.T) {
+				verifyDatabaseOutageResponses(t, query)
+			})
 		})
 	}
+}
+
+func verifyLogStatsUserScope(t *testing.T) {
+	const username = "usage%"
+	now := time.Now().Unix()
+	logs := []model.Log{
+		{UserId: 41, Username: "before-rename", Type: model.LogTypeConsume, CreatedAt: now - 300, Quota: 11},
+		{UserId: 41, Username: username, Type: model.LogTypeConsume, CreatedAt: now, Quota: 2, PromptTokens: 3, CompletionTokens: 4},
+		{UserId: 42, Username: "usage-team", Type: model.LogTypeConsume, CreatedAt: now - 300, Quota: 23},
+		{UserId: 42, Username: "usage-team", Type: model.LogTypeConsume, CreatedAt: now, Quota: 5, PromptTokens: 8, CompletionTokens: 2},
+	}
+	require.NoError(t, model.LOG_DB.Create(&logs).Error)
+
+	selfStat := func(c *gin.Context) {
+		c.Set("username", username)
+		GetLogsSelfStat(c)
+	}
+	historical := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-600, now-120)
+	own := callLogHandler(t, selfStat, 41, common.RoleCommonUser, historical)[0]
+	require.Equal(t, true, own["success"])
+	assert.Equal(t, map[string]any{"quota": 11.0, "rpm": 1.0, "tpm": 7.0}, own["data"])
+
+	missingID := callLogHandler(t, selfStat, 0, common.RoleCommonUser, "")[0]
+	assert.Equal(t, false, missingID["success"])
+
+	admin := callLogHandler(t, GetLogsStat, 3, common.RoleAdminUser, "username=usage%25")[0]
+	require.Equal(t, true, admin["success"])
+	assert.Equal(t, map[string]any{"quota": 30.0, "rpm": 2.0, "tpm": 17.0}, admin["data"])
+}
+
+// Return the same transport error a driver reports during an outage, including
+// for the raw Rows path used by Scan. The other pool operations stay available.
+type unavailableQueryPool struct {
+	gorm.ConnPool
+	cause error
+}
+
+func (p unavailableQueryPool) QueryContext(context.Context, string, ...any) (*sql.Rows, error) {
+	return nil, p.cause
+}
+
+func verifyDatabaseOutageResponses(t *testing.T, query string) {
+	t.Helper()
+	mainDB, logDB := model.DB, model.LOG_DB
+	t.Cleanup(func() { model.DB, model.LOG_DB = mainDB, logDB })
+	outage := &net.OpError{Op: "dial", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(10, 23, 47, 81), Port: 5900}, Err: os.ErrDeadlineExceeded}
+	unavailable := logDB.Session(&gorm.Session{Context: t.Context()})
+	unavailable.Statement.ConnPool = unavailableQueryPool{unavailable.Statement.ConnPool, outage}
+
+	const message = "Database error, please contact the administrator"
+	want := map[string]any{"success": false, "message": message, "message_key": message}
+	if !common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		model.DB = unavailable
+		// The log query succeeds, then reading the channel names fails.
+		assert.Equal(t, want, callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query)[0])
+		assert.Equal(t, want, callLogHandler(t, GetUserQuotaDates, 1, common.RoleCommonUser, query)[0])
+		assert.Equal(t, want, callLogHandler(t, GetDashboardPerfMetricsSummary, 3, common.RoleAdminUser, query)[0])
+	}
+	model.DB, model.LOG_DB = mainDB, unavailable
+	assert.Equal(t, want, callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query)[0])
+	invalid := callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, "model_name=%25%25")[0]
+	assert.Equal(t, "The search pattern cannot contain consecutive % wildcards", invalid["message_key"])
+
+	var count int
+	err := unavailable.Raw("SELECT 1").Scan(&count).Error
+	require.ErrorIs(t, err, outage)
+	assert.EqualError(t, err, message)
 }
 
 func TestLogExportRules(t *testing.T) {

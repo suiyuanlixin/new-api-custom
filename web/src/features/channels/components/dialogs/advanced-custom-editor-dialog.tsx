@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -24,7 +26,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleDollarSign,
   Code2,
   Info,
   ListTree,
@@ -67,7 +68,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -131,7 +131,7 @@ type AdvancedCustomEditorTab = 'forwarding' | 'models' | 'balance' | 'json'
 
 const longSelectContentClass = 'w-[360px] max-w-[calc(100vw-2rem)]'
 const longSelectItemClass =
-  'items-start py-2 [&_[data-slot=select-item-text]]:min-w-0 [&_[data-slot=select-item-text]]:shrink [&_[data-slot=select-item-text]]:whitespace-normal'
+  'py-2 [&_[data-slot=select-item-text]]:min-w-0 [&_[data-slot=select-item-text]]:shrink [&_[data-slot=select-item-text]]:whitespace-normal'
 const routeEditorGridClassName =
   'lg:grid-cols-[minmax(9rem,0.9fr)_minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,0.85fr)_5.5rem_7rem]'
 const upstreamPathDescriptionKey =
@@ -705,7 +705,7 @@ export function AdvancedCustomEditorDialog({
         onValueChange={(value) => switchTab(value as AdvancedCustomEditorTab)}
         className='min-w-0 gap-0'
       >
-        <div className='bg-muted px-4 py-3'>
+        <div className='px-4 py-3'>
           <TabsList className='grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4'>
             <TabsTrigger value='forwarding'>
               <ListTree className='size-4' aria-hidden='true' />
@@ -720,7 +720,11 @@ export function AdvancedCustomEditorDialog({
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='balance'>
-              <CircleDollarSign className='size-4' aria-hidden='true' />
+              <HugeiconsIcon
+                icon={Wallet01Icon}
+                strokeWidth={2}
+                aria-hidden='true'
+              />
               {t('Balance Query')}
               <Badge variant='outline'>
                 {balanceRoute ? t('Configured') : t('Not configured')}
@@ -830,16 +834,8 @@ export function AdvancedCustomEditorDialog({
                     return next
                   })
                 }
-                className='bg-muted rounded-tile'
               >
-                <CollapsibleTrigger
-                  render={
-                    <button
-                      type='button'
-                      className='hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3'
-                    />
-                  }
-                >
+                <CollapsibleTrigger variant='section' className='min-h-11'>
                   {expandedRouteGroups.has(routeGroup.incomingPath) ? (
                     <ChevronDown
                       className='size-4 shrink-0'
@@ -994,7 +990,7 @@ function ManagementRouteEditor({
 
   if (!route) {
     return (
-      <div className='bg-muted rounded-tile flex min-h-52 flex-col items-center justify-center gap-4 p-6 text-center'>
+      <div className='bg-muted flex min-h-52 flex-col items-center justify-center gap-4 rounded-lg p-6 text-center'>
         <div>
           <p className='font-medium'>{title}</p>
           <p className='text-muted-foreground mt-1 max-w-lg text-sm'>
@@ -1030,7 +1026,7 @@ function ManagementRouteEditor({
   }
 
   return (
-    <div className='bg-muted rounded-tile flex flex-col gap-4 p-4'>
+    <div className='bg-muted flex flex-col gap-4 rounded-lg p-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
         <div>
           <p className='font-medium'>{title}</p>
@@ -1166,8 +1162,8 @@ function RouteGroupEditor({
   return (
     <section
       className={cn(
-        'bg-muted rounded-tile overflow-hidden',
-        groupHasError && 'bg-tone-red'
+        'overflow-hidden rounded-md bg-muted',
+        groupHasError && 'border-destructive/60'
       )}
     >
       {!hideHeader ? (
@@ -1211,7 +1207,7 @@ function RouteGroupEditor({
         </div>
       ) : null}
 
-      <div className='px-3 py-2'>
+      <div className={cn('px-3 py-2', !hideHeader && 'border-t')}>
         <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
           <p className='text-muted-foreground text-xs leading-relaxed'>
             {isModelListGroup
@@ -1246,7 +1242,7 @@ function RouteGroupEditor({
 
       <div
         className={cn(
-          'text-muted-foreground hidden items-center gap-2 bg-secondary px-3 py-2 text-xs font-medium lg:grid',
+          'text-muted-foreground hidden items-center gap-2 bg-muted/10 px-3 py-2 text-xs font-medium lg:grid',
           routeEditorGridClassName
         )}
       >
@@ -1265,7 +1261,7 @@ function RouteGroupEditor({
         <span className='text-right'>{t('Actions')}</span>
       </div>
 
-      <div className='*:bg-card *:rounded-row grid gap-2 p-2'>
+      <div className='space-y-2'>
         {group.routeRows.map((routeRow, position) => {
           const canMoveUp = position > 0
           const canMoveDown = position < group.routeRows.length - 1
@@ -1660,47 +1656,42 @@ function RouteEditor({
       ) : null}
 
       {authMode === 'header' || authMode === 'query' ? (
-        <>
-          <Separator className='lg:hidden' />
-          <div
-            className={cn(
-              'grid gap-4 md:grid-cols-2 lg:items-end lg:gap-2 lg:pt-2',
-              routeEditorGridClassName
-            )}
+        <div
+          className={cn(
+            'grid gap-4 md:grid-cols-2 lg:items-end lg:gap-2 lg:pt-2',
+            routeEditorGridClassName
+          )}
+        >
+          <span className='hidden lg:block' aria-hidden='true' />
+          <FieldBlock
+            label={t('Auth name')}
+            className='lg:gap-1'
+            labelClassName='lg:text-xs'
           >
-            <span className='hidden lg:block' aria-hidden='true' />
-            <FieldBlock
-              label={t('Auth name')}
-              className='lg:gap-1'
-              labelClassName='lg:text-xs'
-            >
-              <Input
-                value={route.auth?.name || ''}
-                onChange={(event) => updateAuth('name', event.target.value)}
-                placeholder={
-                  authMode === 'header' ? 'Authorization' : 'api_key'
-                }
-              />
-            </FieldBlock>
-            <FieldBlock
-              label={t('Auth value')}
-              className='lg:gap-1'
-              labelClassName='lg:text-xs'
-            >
-              <Input
-                value={route.auth?.value || ''}
-                onChange={(event) => updateAuth('value', event.target.value)}
-                placeholder={
-                  authMode === 'header' ? 'Bearer {api_key}' : '{api_key}'
-                }
-              />
-            </FieldBlock>
-            <span className='hidden lg:block' aria-hidden='true' />
-            <span className='hidden lg:block' aria-hidden='true' />
-            <span className='hidden lg:block' aria-hidden='true' />
-            <span className='hidden lg:block' aria-hidden='true' />
-          </div>
-        </>
+            <Input
+              value={route.auth?.name || ''}
+              onChange={(event) => updateAuth('name', event.target.value)}
+              placeholder={authMode === 'header' ? 'Authorization' : 'api_key'}
+            />
+          </FieldBlock>
+          <FieldBlock
+            label={t('Auth value')}
+            className='lg:gap-1'
+            labelClassName='lg:text-xs'
+          >
+            <Input
+              value={route.auth?.value || ''}
+              onChange={(event) => updateAuth('value', event.target.value)}
+              placeholder={
+                authMode === 'header' ? 'Bearer {api_key}' : '{api_key}'
+              }
+            />
+          </FieldBlock>
+          <span className='hidden lg:block' aria-hidden='true' />
+          <span className='hidden lg:block' aria-hidden='true' />
+          <span className='hidden lg:block' aria-hidden='true' />
+          <span className='hidden lg:block' aria-hidden='true' />
+        </div>
       ) : null}
     </div>
   )
@@ -1725,8 +1716,6 @@ function PassThroughHelpPopover() {
         <Info className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
-        align='start'
-        side='bottom'
         sideOffset={8}
         className='w-[min(22rem,calc(100vw-2rem))] p-3'
       >
@@ -1760,8 +1749,6 @@ function ModelRuleHelpPopover() {
         <Info className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
-        align='start'
-        side='bottom'
         sideOffset={8}
         className='w-[min(22rem,calc(100vw-2rem))] gap-3 p-3'
       >

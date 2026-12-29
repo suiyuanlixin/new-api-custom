@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
@@ -89,6 +90,7 @@ func TestUserGroupRatioDatabaseMatrix(t *testing.T) {
 				recorder := httptest.NewRecorder()
 				ctx, _ := gin.CreateTestContext(recorder)
 				ctx.Set("id", user.Id)
+				common.SetContextKey(ctx, constant.ContextKeyUserGroup, user.Group)
 				ctx.Request = httptest.NewRequest(http.MethodGet, "/api/pricing", nil)
 				handler(ctx)
 				var result map[string]any

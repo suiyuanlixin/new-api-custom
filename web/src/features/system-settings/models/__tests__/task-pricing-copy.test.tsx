@@ -22,6 +22,8 @@ import i18next from 'i18next'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import zh from '@/i18n/locales/zh.json'
+
 import { TaskUsagePricingEditor } from '../task-usage-pricing-editor'
 
 function renderPricing(unitLabel?: Record<string, string>) {
@@ -85,6 +87,7 @@ it('uses count unit labels in the price matrix and calculator without changing t
       'Additional charge: $1 + Song generation unit price: 1 song × $11/song = $12'
     )
   ).toBeVisible()
+  i18next.addResourceBundle('zhCN', 'translation', zh.translation)
   await act(() => i18next.changeLanguage('zhCN'))
   expect(within(screen.getByRole('table')).getByText('$/首')).toBeVisible()
   expect(screen.getByText('首')).toBeVisible()

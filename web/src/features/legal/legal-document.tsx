@@ -20,12 +20,14 @@ import { useQuery } from '@tanstack/react-query'
 import { FileWarning } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { RichContent } from '@/components/rich-content'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
+import { getServerErrorMessage } from '@/lib/server-error-message'
 
 import type { LegalDocumentResponse } from './types'
 
@@ -43,7 +45,7 @@ export function LegalDocument({
   emptyMessage,
 }: LegalDocumentProps) {
   const { t } = useTranslation()
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, isError, refetch, isFetching } = useQuery({
     queryKey: [queryKey],
     queryFn: fetchDocument,
     staleTime: 10 * 60 * 1000,
@@ -64,6 +66,20 @@ export function LegalDocument({
           <Skeleton className='h-4 w-[90%]' />
           <Skeleton className='h-4 w-[80%]' />
         </div>
+      </PublicLayout>
+    )
+  }
+
+  if (isError) {
+    return (
+      <PublicLayout>
+        <ErrorState
+          className='rounded-panel bg-card'
+          retrying={isFetching}
+          title={t('Failed to load')}
+          description={getServerErrorMessage(error)}
+          onRetry={() => void refetch()}
+        />
       </PublicLayout>
     )
   }

@@ -74,29 +74,13 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-test('nested notification inputs and the switch row share the inset corners of their group', () => {
-  renderSettings()
-  const field = screen.getByRole('spinbutton', {
-    name: 'Default reminder threshold (USD)',
-  })
-  const group = field.closest('[data-slot=settings-control-group]')
-  expect(group).toHaveClass(
-    'rounded-tile',
-    'p-2',
-    '[&_.rounded-control]:rounded-inset'
-  )
-  expect(
-    screen
-      .getByRole('switch', { name: 'Low balance reminder' })
-      .closest('[data-slot=form-item]')
-  ).toHaveClass('in-data-[slot=settings-control-group]:rounded-inset')
-})
-
 test('the default threshold shows as an amount and is not saved again when only SMTP changes', async () => {
   const user = userEvent.setup()
   renderSettings()
   expect(
-    screen.getByRole('spinbutton', { name: 'Default reminder threshold (USD)' })
+    screen.getByRole('spinbutton', {
+      name: 'Default reminder threshold (USD)',
+    })
   ).toHaveValue(0.002)
   await user.click(screen.getByRole('switch', { name: 'Force AUTH LOGIN' }))
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))

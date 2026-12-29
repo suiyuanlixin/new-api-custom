@@ -16,74 +16,54 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/**
- * ============================================================================
- * Currency Formatting Library
- * ============================================================================
- *
- * This module provides currency formatting utilities that handle the conversion
- * between system USD amounts, local currency, and token displays based on
- * admin-configured settings.
- *
- * ## Key Concepts
- *
- * 1. **System USD**: Internal currency unit used throughout the system (e.g., 10 USD)
- * 2. **Local Currency**: Admin-configured display currency (e.g., CNY, custom currency)
- * 3. **Exchange Rate (usdExchangeRate)**: Conversion rate from USD to local currency
- *    - Example: usdExchangeRate = 7 means 1 USD = 7 CNY
- * 4. **Recharge Price (priceRatio)**: Cost in local currency to purchase 1 system USD
- *    - Example: priceRatio = 5 means user pays 5 CNY to get 1 USD credit
- * 5. **Tokens**: Alternative display unit (e.g., 500,000 tokens = 1 USD)
- *
- * ## When to Use Each Function
- *
- * - `formatCurrencyFromUSD()`: Use for quota/balance display (stored as USD, converted for display)
- * - `formatBillingCurrencyFromUSD()`: Use for billing/pricing displays (never shows tokens)
- * - `formatLocalCurrencyAmount()`: Use for payment amounts already in local currency
- * - `formatQuotaWithCurrency()`: Use for raw quota values (converts to USD first)
- *
- * ## Example Scenario
- *
- * Admin Configuration:
- * - quotaDisplayType: 'CNY'
- * - usdExchangeRate: 7 (1 USD = 7 CNY)
- * - priceRatio: 5 (5 CNY per 1 USD credit)
- * - quotaPerUnit: 500000 (tokens per USD)
- *
- * User Flow:
- * 1. Recharge option: 10 USD
- *    - Display: formatCurrencyFromUSD(10) → "¥70"
- * 2. Payment amount: 10 × 5 = 50 (already in CNY)
- *    - Display: formatLocalCurrencyAmount(50) → "¥50"
- * 3. User receives: 10 USD credit
- *    - Balance display: formatCurrencyFromUSD(10) → "¥70"
- *
- * ## Quick Reference Guide
- *
- * | Scenario | Input Type | Function to Use | Why |
- * |----------|-----------|-----------------|-----|
- * | User balance display | USD (from DB) | `formatCurrencyFromUSD()` | Needs conversion to display currency |
- * | Recharge option button | USD | `formatCurrencyFromUSD()` | Needs conversion to local currency |
- * | Payment confirmation | Already local currency | `formatLocalCurrencyAmount()` | Already converted via priceRatio |
- * | Billing history Amount | USD (from DB) | `formatCurrencyFromUSD()` | Historical USD needs conversion |
- * | Billing history Payment | Local currency | `formatNumber()` | Just show number, no symbol |
- * | Model pricing | USD | `formatBillingCurrencyFromUSD()` | Never show as tokens |
- * | Raw quota from API | Tokens | `formatQuotaWithCurrency()` | Convert tokens → USD → display |
- *
- * ## Critical Rules
- *
- * 1. **Never double-convert**: If you multiply by exchangeRate, use formatLocalCurrencyAmount()
- * 2. **Database USD values**: Always use formatCurrencyFromUSD() for amounts stored as USD
- * 3. **Payment amounts**: Always use formatLocalCurrencyAmount() for priceRatio-calculated values
- * 4. **Billing displays**: Use formatBillingCurrencyFromUSD() to avoid token display
- * 5. **Effective exchange rate**: When quotaDisplayType is 'USD', use rate of 1 regardless of config
- */
 import {
   useSystemConfigStore,
   DEFAULT_CURRENCY_CONFIG,
   type CurrencyConfig,
   type CurrencyDisplayType,
 } from '@/stores/system-config-store'
+
+// Base prices are denominated in USD. Preserve the caller's chosen precision.
+export function formatBaseBillingAmount(amount: number | string): string {
+  return `$${amount}`
+}
+
+/** Normalize old structured quota values for display without rewriting stored messages. */
+export function normalizeQuotaText(value: string) {
+  const match =
+    /^(?:(\$\/￥|＄|\u24c5|\$)(-?\d+(?:\.\d+)?)|(-?\d+(?:\.\d+)?) pts)$/.exec(
+      value
+    )
+  if (!match || (match[1] === '$' && getConfig().quotaDisplayType !== 'USD')) {
+    return value
+  }
+  return formatBaseBillingAmount(match[2] ?? match[3])
+}
+
+/** Only quota parameters are display units. Never rewrite payment amounts, IDs or user text. */
+export function normalizeQuotaParams(
+  params: Record<string, unknown> | undefined,
+  messageKey?: string
+) {
+  if (!params) return params
+  let result = params
+  const keys = ['quota', 'charged_quota']
+  if (messageKey === 'Minimum transfer quota is {{min}}!') {
+    keys.push('min')
+  }
+  if (messageKey === 'Quota value exceeds valid range, maximum is {{max}}') {
+    keys.push('max')
+  }
+  for (const key of keys) {
+    const value = params[key]
+    if (typeof value !== 'string') continue
+    const normalized = normalizeQuotaText(value)
+    if (normalized === value) continue
+    if (result === params) result = { ...params }
+    result[key] = normalized
+  }
+  return result
+}
 
 export interface CurrencyFormatOptions {
   /** Fraction digits to use when |value| >= 1 */
@@ -103,11 +83,12 @@ export interface CurrencyFormatOptions {
   showSymbol?: boolean
   /** Locale used for number formatting (defaults to the runtime locale) */
   locale?: Intl.LocalesArgument | undefined
+  t?: (key: string) => string
 }
 
 type ResolvedCurrencyFormatOptions = Omit<
   Required<CurrencyFormatOptions>,
-  'locale'
+  'locale' | 't'
 > & {
   locale: Intl.LocalesArgument | undefined
 }
@@ -362,7 +343,7 @@ function formatCurrencyValue(
  * This is primarily for internal use. Most consumers should use the
  * higher-level formatting functions instead.
  */
-export function getCurrencyDisplay() {
+export function getCurrencyDisplay(_t?: (key: string) => string) {
   const config = getConfig()
   const meta = getDisplayMeta(config)
   return { config, meta }
@@ -543,11 +524,11 @@ export function formatQuotaWithCurrency(
  * - Table column headers
  * - Form field labels
  */
-export function getCurrencyLabel(): string {
+export function getCurrencyLabel(t?: (key: string) => string): string {
   const { config, meta } = getCurrencyDisplay()
 
   if (meta.kind === 'tokens') {
-    return 'Tokens'
+    return t?.('Tokens') ?? 'Tokens'
   }
 
   switch (config.quotaDisplayType) {

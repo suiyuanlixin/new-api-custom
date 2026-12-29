@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { DataTablePage, useDataTable } from '@/components/data-table'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useTeamWorkspace } from '@/features/teams/workspace'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -42,6 +43,7 @@ export function AuditLogViewer(props: {
   onAccessDenied?: () => Promise<void>
 }) {
   const { t } = useTranslation()
+  const teamId = useTeamWorkspace()?.team.id
   const userId = useAuthStore((state) => state.auth.user?.id)
   const [filters, setFilters] = useState<AuditFilters>({ p: 1, page_size: 20 })
   const defaultTokenScope = props.defaultTokenScope ?? 'all'
@@ -61,9 +63,9 @@ export function AuditLogViewer(props: {
     filters.end_timestamp !== undefined &&
     filters.start_timestamp > filters.end_timestamp
   const query = useQuery({
-    queryKey: ['audit', userId, props.scope, params],
+    queryKey: ['audit', userId, props.scope, teamId, params],
     queryFn: async () =>
-      requireServerSuccess(await getAuditLogs(props.scope, params)),
+      requireServerSuccess(await getAuditLogs(props.scope, params, teamId)),
     enabled: canQuery && !invalidRange,
     retry: false,
   })
@@ -109,10 +111,9 @@ export function AuditLogViewer(props: {
     setFilters((previous) => ({ ...previous, ...patch, p: 1 }))
 
   return (
-    <div
-      className={props.accessOnly ? 'flex h-full min-h-0 flex-col' : undefined}
-    >
+    <div className='flex h-full min-h-0 flex-col'>
       <DataTablePage
+        fixedHeight
         table={table}
         columns={columns}
         isLoading={query.isPending && canQuery && !invalidRange}
@@ -120,10 +121,9 @@ export function AuditLogViewer(props: {
         emptyTitle={
           query.isError ? t('Failed to load audit records') : t('No records')
         }
-        fixedHeight={props.accessOnly}
         hideMobile={props.accessOnly}
         paginationInFooter={!props.accessOnly}
-        className={props.accessOnly ? 'h-auto min-h-0 flex-1' : undefined}
+        className='h-auto min-h-0 flex-1'
         applyHeaderSize
         getColumnClassName={() => 'py-2'}
         tableClassName='[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_td_*]:text-[13px] [&_[data-slot=table]_th]:text-[13px] [&_[data-slot=table]_th_*]:text-[13px]'

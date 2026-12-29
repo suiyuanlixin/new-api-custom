@@ -37,12 +37,26 @@ var (
 )
 
 func GetTask(c *gin.Context) {
-	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("key"))
+	id := c.Param("key")
+	teamID := c.GetInt("team_id")
+	if teamID != 0 && !c.GetBool("team_key_owner") {
+		allowed, err := model.TeamTaskBelongsToMember(teamID, c.GetInt("team_key_id"), c.GetInt("team_member_id"), id)
+		if err != nil {
+			videoProxyError(c, http.StatusInternalServerError, "server_error", "Failed to query task")
+			return
+		}
+		if !allowed {
+			videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
+			return
+		}
+	}
+	task, exists, err := model.GetByTaskId(c.GetInt("id"), id)
 	if err != nil {
 		videoProxyError(c, http.StatusInternalServerError, "server_error", "Failed to query task")
 		return
 	}
-	if !exists {
+	// The key ID used as the relay identity is not proof of workspace ownership.
+	if !exists || task == nil || teamID != 0 && task.PrivateData.TeamID != teamID {
 		videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
 		return
 	}
@@ -50,8 +64,8 @@ func GetTask(c *gin.Context) {
 	if createdAt == 0 {
 		createdAt = task.SubmitTime
 	}
-	failReason := task.FailReason
-	if task.Status == model.TaskStatusSuccess && taskFailReasonIsLegacyResultURL(task.FailReason) {
+	failReason := task.PublicFailReason()
+	if task.Status == model.TaskStatusSuccess && task.HasLegacyResultURL() {
 		failReason = ""
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -459,11 +473,17 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 			}
 		}
 		item := relay.TaskModel2Dto(task)
+		if viewerRole != common.RoleRootUser {
+			properties := task.Properties
+			item.FailReason = model.RedactLogModelText(item.FailReason, properties.OriginModelName, properties.UpstreamModelName)
+			properties.UpstreamModelName = ""
+			item.Properties = properties
+		}
 		item.LegacyVideoAvailable = legacyVideoAvailable(task)
 		item.ResultDiscarded = task.PrivateData.ResultDiscarded
 		if task.Status == model.TaskStatusSuccess {
 			item.ResultURL = ""
-			if taskFailReasonIsLegacyResultURL(task.FailReason) {
+			if task.HasLegacyResultURL() {
 				item.FailReason = ""
 			}
 		}
@@ -490,7 +510,7 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 				item.AdminInfo = adminInfo
 			}
 		}
-		if viewerRole >= common.RoleRootUser {
+		if viewerRole == common.RoleRootUser {
 			rootInfo := &dto.TaskRootInfo{
 				UpstreamTaskID: task.PrivateData.UpstreamTaskID,
 				NodeName:       task.PrivateData.NodeName,
@@ -512,11 +532,4 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 		result[i] = item
 	}
 	return result
-}
-
-func taskFailReasonIsLegacyResultURL(value string) bool {
-	value = strings.TrimSpace(value)
-	return len(value) >= len("https://") && strings.EqualFold(value[:len("https://")], "https://") ||
-		len(value) >= len("http://") && strings.EqualFold(value[:len("http://")], "http://") ||
-		len(value) >= len("data:") && strings.EqualFold(value[:len("data:")], "data:")
 }

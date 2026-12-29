@@ -17,18 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  getCoreRowModel,
-  useReactTable,
-  type VisibilityState,
-} from '@tanstack/react-table'
+import type { VisibilityState } from '@tanstack/react-table'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
+import { useDataTable } from '@/components/data-table'
+import { TeamWorkspace } from '@/features/teams/workspace'
+
 import { usageLogSchema, type UsageLog } from '../../data/schema'
-import { useColumnsByCategory } from '../../lib/columns'
-import type { LogCategory, MidjourneyLog, TaskLog } from '../../types'
+import { useCommonLogsColumns } from '../columns/common-logs-columns'
 import { UsageLogsMobileList } from '../usage-logs-mobile-card'
 import { UsageLogsProvider, useUsageLogsContext } from '../usage-logs-provider'
 
@@ -57,20 +55,21 @@ const log = usageLogSchema.parse({
 })
 
 function Fixture(props: {
+  root?: boolean
   admin?: boolean
   visibility?: VisibilityState
-  category?: LogCategory
-  logs?: (UsageLog | MidjourneyLog | TaskLog)[]
+  team?: boolean
+  logs?: UsageLog[]
   loading?: boolean
 }) {
-  const category = props.category ?? 'common'
-  const columns = useColumnsByCategory(category, props.admin ?? true, false)
+  const columns = useCommonLogsColumns(props.admin ?? true, props.root ?? false)
   const context = useUsageLogsContext()
-  const table = useReactTable({
+  const { table } = useDataTable({
     data: props.logs ?? [log],
     columns,
-    getCoreRowModel: getCoreRowModel(),
-    state: { columnVisibility: props.visibility ?? {} },
+    manualPagination: true,
+    manualFiltering: true,
+    columnVisibility: props.visibility,
   })
   return (
     <>
@@ -78,8 +77,9 @@ function Fixture(props: {
         Hide sensitive data
       </button>
       <UsageLogsMobileList
+        isRoot={props.root ?? false}
         table={table}
-        logCategory={category}
+        logCategory='common'
         isLoading={props.loading}
       />
     </>
@@ -94,83 +94,63 @@ function renderLogs(props: Parameters<typeof Fixture>[0] = {}) {
       }
     >
       <UsageLogsProvider>
-        <Fixture {...props} />
+        {props.team ? (
+          <TeamWorkspace
+            value={{
+              membership_generation: 'test',
+              my_available_quota: null,
+              can_manage_members: true,
+              can_read_all_logs: true,
+              request_count: 1,
+              used_quota: 1,
+              role: 'owner',
+              groups: {},
+              auto_groups: [],
+              day_spent: 0,
+              month_spent: 0,
+              relay_enabled: false,
+              team: {
+                id: 1,
+                name: 'Demo',
+                description: '',
+                role: 'owner',
+                owner_id: 1,
+                pricing_group: 'default',
+                timezone: 'UTC',
+                daily_limit: null,
+                monthly_limit: null,
+                balance: 0,
+                reserved: 0,
+                next_owner_id: 0,
+                transfer_until: 0,
+                link_expiry: 0,
+              },
+            }}
+          >
+            <Fixture {...props} />
+          </TeamWorkspace>
+        ) : (
+          <Fixture {...props} />
+        )}
       </UsageLogsProvider>
     </QueryClientProvider>
   )
 }
 
-const jobLogs = [
-  {
-    category: 'task',
-    label: 'In Progress',
-    row: {
-      id: 1,
-      user_id: 2,
-      channel_id: 3,
-      platform: 'kling',
-      task_id: longName,
-      action: 'GENERATE',
-      group: 'default',
-      quota: 0,
-      status: 'IN_PROGRESS',
-      submit_time: 1788840000,
-    },
-  },
-  {
-    category: 'drawing',
-    label: 'Submitted',
-    row: {
-      id: 2,
-      user_id: 2,
-      channel_id: 3,
-      code: 1,
-      mj_id: longName,
-      action: 'IMAGINE',
-      status: 'SUBMITTED',
-      progress: '0%',
-      prompt: '',
-      submit_time: 1788840000000,
-    },
-  },
-] as const
-
-it.each(jobLogs)(
-  'keeps the $category status readable beside a long mobile title',
-  ({ category, label, row }) => {
-    renderLogs({ category, logs: [row] })
-    const badge = screen.getByText(label).closest('[data-slot=status-badge]')
-    expect(badge).not.toHaveClass('h-5')
-    expect(badge?.parentElement).toHaveClass(
-      'shrink-0',
-      '[&_[data-slot=status-badge]]:ml-0',
-      '[&_span]:whitespace-normal'
-    )
-  }
-)
-
-it.each(jobLogs)(
-  'gives the $category submission timestamp both columns on narrow cards',
-  ({ category, row }) => {
-    renderLogs({ category, logs: [row] })
-    const timestamp = screen.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-    expect(timestamp.closest('.col-span-2')).toContainElement(
-      screen.getByText('Submit Time')
-    )
-  }
-)
-
 it('shows model mismatch evidence when tapping the mobile model badge', async () => {
   const user = userEvent.setup()
   renderLogs({
+    root: true,
     logs: [
       {
         ...log,
         other: JSON.stringify({
-          response_model: {
-            requested_model: longName,
-            upstream_model: 'mapped-model',
-            returned_model: 'unexpected-model',
+          root_info: {
+            response_model: {
+              requested_model: longName,
+              upstream_model: 'mapped-model',
+              returned_model: 'unexpected-model',
+            },
           },
         }),
       },
@@ -224,10 +204,12 @@ it.each([false, true])(
           ...log,
           other: observed
             ? JSON.stringify({
-                response_model: {
-                  requested_model: longName,
-                  upstream_model: longName,
-                  returned_model: longName,
+                root_info: {
+                  response_model: {
+                    requested_model: longName,
+                    upstream_model: longName,
+                    returned_model: longName,
+                  },
                 },
               })
             : log.other,
@@ -244,9 +226,7 @@ it.each([false, true])(
     expect(modelText.closest('[data-slot="status-badge"]')).toHaveClass(
       'max-w-full',
       'min-h-6',
-      'py-px',
-      'bg-secondary',
-      'rounded-control'
+      'py-px'
     )
     button.focus()
     await user.keyboard('{Enter}')
@@ -327,15 +307,13 @@ it.each([false, true])(
   }
 )
 
-it('labels the user without an avatar and retains the model badge in a rounded log row', () => {
+it('labels the user action without initials and keeps the mobile model badge', () => {
   renderLogs()
-  const user = screen.getByRole('button', { name: 'User: production-admin' })
   expect(screen.getByText('User')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'User: production-admin' })
+  ).toBeVisible()
   expect(screen.queryByText('P')).not.toBeInTheDocument()
-  expect(user.closest('[data-slot=log-row]')).toHaveClass(
-    'rounded-row',
-    'bg-muted'
-  )
   const modelButton = screen.getByRole('button', { name: `Model: ${longName}` })
   expect(modelButton.querySelector('[data-slot="status-badge"]')).not.toBeNull()
 })
@@ -377,13 +355,16 @@ it('labels a task whose result was returned in the response as synchronous', () 
 it('shows mapped model names in full when inspecting a mobile model badge', async () => {
   const user = userEvent.setup()
   renderLogs({
+    root: true,
     logs: [
       {
         ...log,
         other: JSON.stringify({
-          is_model_mapped: true,
-          upstream_model_name:
-            'provider-production-mapped-model-with-a-long-name',
+          root_info: {
+            is_model_mapped: true,
+            upstream_model_name:
+              'provider-production-mapped-model-with-a-long-name',
+          },
         }),
       },
     ],
@@ -407,4 +388,80 @@ it('shows loading placeholders without displaying stale log fields', () => {
   expect(
     screen.queryByRole('button', { name: /^Model:/ })
   ).not.toBeInTheDocument()
+})
+
+it.each([false, true])(
+  'shows only the requested model in a non-root mobile view (admin: %s)',
+  async (admin) => {
+    const user = userEvent.setup()
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const diagnostics = {
+      is_model_mapped: true,
+      upstream_model_name: 'mapped-private',
+      response_model: {
+        requested_model: longName,
+        upstream_model: 'mapped-private',
+        returned_model: 'returned-private',
+      },
+    }
+    renderLogs({
+      admin,
+      logs: [
+        {
+          ...log,
+          other: JSON.stringify({ ...diagnostics, root_info: diagnostics }),
+        },
+      ],
+    })
+    const model = screen.getByRole('button', { name: `Model: ${longName}` })
+    expect(model).not.toHaveAttribute('aria-haspopup', 'dialog')
+    await user.click(model)
+    expect(copy).toHaveBeenCalledWith(longName)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/mapped-private|returned-private/)
+    ).not.toBeInTheDocument()
+  }
+)
+
+it('labels a no-output upstream failure apart from other errors', () => {
+  const errorLog = { ...log, type: 5, quota: 0, content: 'status_code=500' }
+  renderLogs({
+    logs: [
+      { ...errorLog, id: 11 },
+      {
+        ...errorLog,
+        id: 12,
+        content: 'status_code=400, Invalid signature',
+        other: JSON.stringify({ empty_failure: true }),
+      },
+    ],
+  })
+  expect(screen.getAllByText('Error')).toHaveLength(1)
+  expect(
+    screen.getByText('No-output failure').closest('.rounded-tile')
+  ).toHaveClass('bg-tone-orange')
+  expect(screen.getByText('Error').closest('.rounded-tile')).toHaveClass(
+    'bg-tone-red'
+  )
+})
+
+it('omits unavailable channel and timing fields from team settlement records', () => {
+  renderLogs({
+    team: true,
+    logs: [
+      {
+        ...log,
+        content: 'settled',
+        other: '',
+        channel: 0,
+        channel_name: '',
+        use_time: 0,
+      },
+    ],
+  })
+  expect(screen.getByText('Completed')).toBeVisible()
+  expect(screen.queryByText('#0')).toBeNull()
+  expect(screen.queryByText('Channel')).toBeNull()
+  expect(screen.queryByText('0.0s')).toBeNull()
 })

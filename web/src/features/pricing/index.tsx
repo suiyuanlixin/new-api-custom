@@ -21,8 +21,10 @@ import { GitCompareArrows } from 'lucide-react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 import {
@@ -50,10 +52,15 @@ export function Pricing() {
     vendors,
     groupRatio,
     usableGroup,
+    modelOrder,
+    isFetching,
+    error,
+    hasData,
+    refetch,
     isLoading,
     priceRate,
     usdExchangeRate,
-  } = usePricingData()
+  } = usePricingData(true, { errorToast: false })
 
   const {
     filterState,
@@ -68,7 +75,7 @@ export function Pricing() {
     tagFilter,
     tokenUnit,
     viewMode,
-    showRechargePrice,
+    recommendations,
     setSearchInput,
     setSortBy,
     setVendorFilter,
@@ -78,14 +85,13 @@ export function Pricing() {
     setTagFilter,
     setTokenUnit,
     setViewMode,
-    setShowRechargePrice,
     filteredModels,
     hasActiveFilters,
     activeFilterCount,
     availableTags,
     clearFilters,
     clearSearch,
-  } = useFilters(models || [])
+  } = useFilters(models, modelOrder)
 
   const catalogSearch = useMemo(() => {
     const pageSize =
@@ -98,13 +104,14 @@ export function Pricing() {
     )
     return {
       ...filterState,
+      sort: sortBy === 'name' ? sortBy : undefined,
       page: page > 1 ? page : undefined,
       pageSize:
         pagination.pageSize === DEFAULT_PRICING_PAGE_SIZE
           ? undefined
           : pagination.pageSize,
     }
-  }, [filterState, filteredModels.length, pagination, viewMode])
+  }, [filterState, sortBy, filteredModels.length, pagination, viewMode])
 
   // Keep local filters on the catalog history entry without navigating on every keystroke.
   const saveCatalog = useCallback(
@@ -124,10 +131,10 @@ export function Pricing() {
       await navigate({
         to: '/pricing/$modelId',
         params: { modelId: modelName },
-        search: filterState,
+        search: catalogSearch,
       })
     },
-    [filterState, navigate, saveCatalog]
+    [catalogSearch, navigate, saveCatalog]
   )
 
   const handleCompare = useCallback(
@@ -155,6 +162,15 @@ export function Pricing() {
   }, [clearFilters, clearSearch])
 
   const renderPricingContent = () => {
+    if (error && !hasData) {
+      return (
+        <ErrorState
+          className='bg-card rounded-panel'
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+        />
+      )
+    }
     if (filteredModels.length === 0) {
       return (
         <EmptyState
@@ -178,7 +194,7 @@ export function Pricing() {
           priceRate={priceRate}
           usdExchangeRate={usdExchangeRate}
           tokenUnit={tokenUnit}
-          showRechargePrice={showRechargePrice}
+          recommendations={recommendations}
           selectedGroup={groupFilter}
         />
       )
@@ -192,7 +208,7 @@ export function Pricing() {
         priceRate={priceRate}
         usdExchangeRate={usdExchangeRate}
         tokenUnit={tokenUnit}
-        showRechargePrice={showRechargePrice}
+        recommendations={recommendations}
         selectedGroup={groupFilter}
         onModelClick={handleModelClick}
       />
@@ -285,8 +301,6 @@ export function Pricing() {
                 onSortChange={setSortBy}
                 tokenUnit={tokenUnit}
                 onTokenUnitChange={setTokenUnit}
-                showRechargePrice={showRechargePrice}
-                onRechargePriceChange={setShowRechargePrice}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 quotaTypeFilter={quotaTypeFilter}
@@ -309,6 +323,15 @@ export function Pricing() {
                 onClearFilters={clearFilters}
               />
 
+              {error && hasData && (
+                <Alert variant='destructive'>
+                  <AlertDescription>
+                    {t(
+                      'Refresh failed. Showing the last successfully fetched data.'
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
               {renderPricingContent()}
             </main>
           </div>

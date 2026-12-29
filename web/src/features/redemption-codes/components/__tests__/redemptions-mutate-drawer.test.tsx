@@ -37,6 +37,7 @@ const { RedemptionsMutateDrawer } = await import('../redemptions-mutate-drawer')
 
 await i18n.use(initReactI18next).init({
   lng: 'en',
+  interpolation: { escapeValue: false },
   resources: {
     en: {
       translation: {

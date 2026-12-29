@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { TriangleAlert } from 'lucide-react'
+import {
+  CircleCheck,
+  EyeOff,
+  type LucideIcon,
+  TriangleAlert,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
@@ -75,11 +80,20 @@ export function ModelSquareStatus(props: { model: Model; detail?: boolean }) {
     default:
       return <span className='text-muted-foreground'>—</span>
   }
+  let icon: LucideIcon = TriangleAlert
+  switch (props.model.square_state) {
+    case 'visible':
+      icon = CircleCheck
+      break
+    case 'hidden':
+      icon = EyeOff
+      break
+  }
   const badge = (
     <StatusBadge
       variant={variant}
       label={label}
-      icon={variant === 'warning' ? TriangleAlert : undefined}
+      icon={icon}
       copyable={false}
       title={undefined}
     />

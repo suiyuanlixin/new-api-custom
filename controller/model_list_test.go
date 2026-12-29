@@ -1,16 +1,19 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -169,6 +172,263 @@ func pricingByModelName(pricings []model.Pricing) map[string]model.Pricing {
 		byName[pricing.ModelName] = pricing
 	}
 	return byName
+}
+
+func modelSquareData[T any](t *testing.T, handler gin.HandlerFunc, path, userGroup string) T {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, path, nil)
+	if userGroup != "" {
+		common.SetContextKey(ctx, constant.ContextKeyUserGroup, userGroup)
+	}
+	handler(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	var response struct {
+		Success bool `json:"success"`
+		Data    T    `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	return response.Data
+}
+
+func TestModelSquareGroupVisibility(t *testing.T) {
+	originalAuto := setting.AutoGroupEnabled
+	t.Cleanup(func() { setting.AutoGroupEnabled = originalAuto })
+	originalGroups := setting.UserUsableGroups2JSONString()
+	originalRatios := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(originalRatios))
+	})
+
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Public"}`))
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"internal":2}`))
+			require.NoError(t, db.Create(&[]model.Ability{
+				{Model: "shared", Group: "default", ChannelId: 1, Enabled: true},
+				{Model: "shared", Group: "internal", ChannelId: 1, Enabled: true},
+				{Model: "private-only", Group: "internal", ChannelId: 1, Enabled: true},
+				{Model: "wildcard", Group: "all", ChannelId: 1, Enabled: true},
+				{Model: "wildcard", Group: "internal", ChannelId: 1, Enabled: true},
+			}).Error)
+			model.InvalidatePricingCache()
+			t.Cleanup(model.InvalidatePricingCache)
+
+			guest := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", ""))
+			assert.Equal(t, []string{"default"}, guest["shared"].EnableGroup)
+			assert.Equal(t, []string{"all"}, guest["wildcard"].EnableGroup)
+			assert.NotContains(t, guest, "private-only")
+			member := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", "internal"))
+			assert.ElementsMatch(t, []string{"default", "internal"}, member["shared"].EnableGroup)
+			assert.Equal(t, []string{"internal"}, member["private-only"].EnableGroup)
+
+			require.NoError(t, db.AutoMigrate(&model.PerfMetric{}))
+			ts := time.Now().Add(-time.Hour).Unix()
+			require.NoError(t, db.Create(&[]model.PerfMetric{
+				{ModelName: "shared", Group: "default", BucketTs: ts, RequestCount: 1, SuccessCount: 1},
+				{ModelName: "shared", Group: "internal", BucketTs: ts, RequestCount: 1},
+				{ModelName: "private-only", Group: "internal", BucketTs: ts, RequestCount: 1},
+			}).Error)
+			const detailPath = "/api/perf-metrics?model=shared"
+			const summaryPath = "/api/perf-metrics/summary?recent_model=private-only"
+			detail := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath, "")
+			require.Len(t, detail.Groups, 1)
+			assert.Equal(t, "default", detail.Groups[0].Group)
+			denied := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath+"&group=internal", "")
+			assert.Empty(t, denied.Groups)
+			summary := modelSquareData[perfmetrics.SummaryAllResult](t, GetPerfMetricsSummary, summaryPath, "")
+			require.Len(t, summary.Models, 1)
+			assert.Equal(t, "shared", summary.Models[0].ModelName)
+			assert.Equal(t, 100.0, summary.Models[0].SuccessRate)
+			assert.NotContains(t, summary.RecentSuccessSeries, "private-only")
+			allowed := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath+"&group=internal", "internal")
+			require.Len(t, allowed.Groups, 1)
+			assert.Equal(t, "internal", allowed.Groups[0].Group)
+
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{}`))
+			assert.Empty(t, modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", ""))
+			assert.Empty(t, modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath, "").Groups)
+			assert.Empty(t, modelSquareData[perfmetrics.SummaryAllResult](t, GetPerfMetricsSummary, summaryPath, "").Models)
+			dashboard := modelSquareData[perfmetrics.SummaryAllResult](t, GetDashboardPerfMetricsSummary, "/api/data/perf-metrics/summary", "")
+			assert.Len(t, dashboard.Models, 2)
+			require.NotNil(t, dashboard.Summary)
+			assert.Equal(t, 33.33, dashboard.Summary.SuccessRate)
+
+			// Unresolved Auto attempts and an administrator's literal "auto" pool
+			// are distinct metric series. Only grant the latter with a real ratio.
+			require.NoError(t, db.Create(&[]model.PerfMetric{
+				{ModelName: "routing", Group: common.AutoGroup, BucketTs: ts, RequestCount: 1},
+				{ModelName: "routing", Group: "auto", BucketTs: ts, RequestCount: 1, SuccessCount: 1},
+			}).Error)
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"Named pool"}`))
+			const routing = "/api/perf-metrics?model=routing"
+			setting.AutoGroupEnabled = true
+			auto := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "")
+			require.Len(t, auto.Groups, 1)
+			assert.Equal(t, common.AutoGroup, auto.Groups[0].Group)
+			setting.AutoGroupEnabled = false
+			assert.Empty(t, modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "").Groups)
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"internal":2,"auto":1}`))
+			named := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, routing, "")
+			require.Len(t, named.Groups, 1)
+			assert.Equal(t, "auto", named.Groups[0].Group)
+			dashboard = modelSquareData[perfmetrics.SummaryAllResult](t, GetDashboardPerfMetricsSummary, "/api/data/perf-metrics/summary", "")
+			rates := make(map[string]float64, len(dashboard.Models))
+			for _, row := range dashboard.Models {
+				rates[row.ModelName] = row.SuccessRate
+			}
+			assert.Equal(t, 50.0, rates["routing"])
+		})
+	}
+}
+
+func TestModelSquareOrderFollowsSavedSetting(t *testing.T) {
+	const prefix = operation_setting.ModelSquareOptionPrefix
+	originalGroups := setting.UserUsableGroups2JSONString()
+	originalOrder := *operation_setting.GetModelSquareSetting()
+	originalDataExport := common.DataExportEnabled
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups))
+		*operation_setting.GetModelSquareSetting() = originalOrder
+		common.DataExportEnabled = originalDataExport
+	})
+
+	// Use a different period per dialect so each subtest exercises the database,
+	// rather than reusing another dialect's usage cache entry.
+	for _, dialect := range []struct{ kind, env, days string }{{"sqlite", "", "1"}, {"mysql", "TEST_MYSQL_DSN", "7"}, {"postgres", "TEST_POSTGRES_DSN", "30"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Public"}`))
+			vendor := model.Vendor{Name: "Acme", Icon: "Acme.Color"}
+			require.NoError(t, db.Create(&vendor).Error)
+			require.NoError(t, db.Create(&model.Model{ModelName: "vip-only", Icon: "Vip.Color", VendorID: vendor.Id, Status: 1}).Error)
+			require.NoError(t, db.Create(&[]model.Ability{
+				{Model: "alpha", Group: "default", ChannelId: 1, Enabled: true},
+				{Model: "gamma", Group: "default", ChannelId: 1, Enabled: true},
+				{Model: "vip-only", Group: "vip", ChannelId: 1, Enabled: true},
+			}).Error)
+			model.InvalidatePricingCache()
+			t.Cleanup(model.InvalidatePricingCache)
+
+			// An old manual list is now pin membership; the stored mode has no effect.
+			require.NoError(t, db.Create(&[]model.Option{
+				{Key: prefix + "sort_mode", Value: "manual"},
+				{Key: prefix + "sort_metric", Value: "requests"},
+				{Key: prefix + "sort_days", Value: dialect.days},
+				{Key: prefix + "sort_models", Value: `["gamma","vip-only","alpha","gamma"]`},
+			}).Error)
+			require.NoError(t, model.LoadOptionsFromDatabase())
+			require.NoError(t, model.UpdateOptionsBulk(map[string]string{prefix + "sort_limit": "1"}))
+
+			require.NoError(t, db.AutoMigrate(&model.QuotaData{}))
+			now := time.Now().Unix()
+			require.NoError(t, db.Create(&[]model.QuotaData{
+				{UserID: 1, Username: "a", ModelName: "alpha", CreatedAt: now - 3600, Count: 3, TokenUsed: 100},
+				{UserID: 2, Username: "b", ModelName: "alpha", CreatedAt: now - 7200, Count: 2},
+				{UserID: 1, Username: "a", ModelName: "vip-only", CreatedAt: now - 3600, Count: 50},
+				{UserID: 1, Username: "a", ModelName: "gamma", CreatedAt: now - 31*24*3600, Count: 90, TokenUsed: 900},
+			}).Error)
+			common.DataExportEnabled = true
+
+			for _, viewer := range []struct {
+				group  string
+				winner string
+				pins   []string
+			}{
+				{winner: "alpha", pins: []string{"alpha", "gamma"}},
+				{group: "vip", winner: "vip-only", pins: []string{"alpha", "gamma", "vip-only"}},
+			} {
+				recorder := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(recorder)
+				ctx.Request = httptest.NewRequest(http.MethodGet, "/api/pricing", nil)
+				common.SetContextKey(ctx, constant.ContextKeyUserGroup, viewer.group)
+				GetPricing(ctx)
+				require.Equal(t, http.StatusOK, recorder.Code)
+				var response struct {
+					ModelOrder map[string][]string `json:"model_order"`
+				}
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+				assert.Equal(t, map[string][]string{"most_used": {viewer.winner}, "pinned": viewer.pins}, response.ModelOrder)
+			}
+
+			// Only the administrative preview includes counts and every group's models.
+			assert.ElementsMatch(t, []modelSquareUsage{
+				{ModelName: "alpha", Requests: 5, Tokens: 100},
+				{ModelName: "gamma"},
+				{ModelName: "vip-only", Icon: "Vip.Color", VendorName: "Acme", VendorIcon: "Acme.Color", Requests: 50},
+			}, modelSquareData[[]modelSquareUsage](t, GetModelSquareUsage, "/api/models/square_usage?days="+dialect.days, ""))
+		})
+	}
+}
+
+func TestModelSquareOrderPatchIsAtomic(t *testing.T) {
+	const prefix = operation_setting.ModelSquareOptionPrefix
+	const path = "/api/option/model_square_order"
+	previous := *operation_setting.GetModelSquareSetting()
+	t.Cleanup(func() { *operation_setting.GetModelSquareSetting() = previous })
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, model.UpdateOption(prefix+"sort_models", `["pinned"]`))
+			dbFailure := false
+			writes := 0
+			require.NoError(t, db.Callback().Update().Before("gorm:update").Register("square_order_failure", func(tx *gorm.DB) {
+				if dbFailure && tx.Statement.Table == "options" {
+					writes++
+					if writes == 2 {
+						tx.AddError(errors.New("order write failed"))
+					}
+				}
+			}))
+			t.Cleanup(func() { require.NoError(t, db.Callback().Update().Remove("square_order_failure")) })
+			for _, step := range []struct {
+				options            map[string]string
+				status             int
+				success, failWrite bool
+			}{
+				{map[string]string{prefix + "sort_limit": "3", prefix + "sort_metric": "requests"}, http.StatusOK, true, false},
+				{map[string]string{prefix + "sort_limit": "2", prefix + "sort_days": "3"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "0", prefix + "sort_metric": "tokens"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "4"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "1.5"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_mode": "manual"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_models": "null"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "2", "Notice": "unrelated"}, http.StatusBadRequest, false, false},
+				{map[string]string{prefix + "sort_limit": "2", prefix + "sort_metric": "tokens"}, http.StatusOK, false, true},
+			} {
+				dbFailure = step.failWrite
+				var response struct{ Success bool }
+				recorder := modelManagementRequest(t, UpdateModelSquareOrder, http.MethodPatch, path, gin.H{"options": step.options}, &response)
+				require.Equal(t, step.status, recorder.Code)
+				require.Equal(t, step.success, response.Success, recorder.Body.String())
+				var persisted []model.Option
+				require.NoError(t, db.Find(&persisted).Error)
+				assert.ElementsMatch(t, []model.Option{
+					{Key: prefix + "sort_limit", Value: "3"},
+					{Key: prefix + "sort_metric", Value: "requests"},
+					{Key: prefix + "sort_models", Value: `["pinned"]`},
+				}, persisted)
+				current := operation_setting.GetModelSquareSetting()
+				assert.Equal(t, 3, current.SortLimit)
+				assert.Equal(t, "requests", current.SortMetric)
+				assert.Equal(t, []string{"pinned"}, current.SortModels)
+			}
+			require.Equal(t, 2, writes)
+		})
+	}
 }
 
 func decodeUserModelsResponse(t *testing.T, recorder *httptest.ResponseRecorder) []string {

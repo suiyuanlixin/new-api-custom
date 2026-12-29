@@ -233,7 +233,8 @@ export function ChannelsTable() {
 
   // Fetch channels data
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    meta: { errorToast: false },
     queryKey: channelsQueryKeys.list({
       keyword: globalFilter,
       model: modelFilter,
@@ -335,9 +336,7 @@ export function ChannelsTable() {
     !enableTagMode &&
     hasPermission(user, 'channel', 'write')
   const reorderActive = reorderEnabled && canReorder
-  useEffect(() => {
-    if (!canReorder) setReorderEnabled(false)
-  }, [canReorder])
+  if (reorderEnabled && !canReorder) setReorderEnabled(false)
   const reorderScope = JSON.stringify([
     viewMode,
     reorderActive,
@@ -355,17 +354,18 @@ export function ChannelsTable() {
     scope: reorderScope,
     enabled: reorderActive,
   })
-  const drag = useChannelPriorityDrag({
-    items: channels,
-    desc: sortDesc,
-    enabled: reorderActive && !priorityOrder.saving && !isFetching,
-    scope: reorderScope,
-    begin: priorityOrder.begin,
-    select: priorityOrder.select,
-    commit: priorityOrder.commit,
-    cancel: priorityOrder.cancel,
-    previewStore: priorityOrder.previewStore,
-  })
+  const { root, feedbackContainer, start, keyDown, rootEvents } =
+    useChannelPriorityDrag({
+      items: channels,
+      desc: sortDesc,
+      enabled: reorderActive && !priorityOrder.saving && !isFetching,
+      scope: reorderScope,
+      begin: priorityOrder.begin,
+      select: priorityOrder.select,
+      commit: priorityOrder.commit,
+      cancel: priorityOrder.cancel,
+      previewStore: priorityOrder.previewStore,
+    })
   let dragReason: 'sort' | 'tag' | 'permission' | 'busy' | null = null
   if (sortField !== 'priority') dragReason = 'sort'
   else if (enableTagMode) dragReason = 'tag'
@@ -373,8 +373,8 @@ export function ChannelsTable() {
   else if (priorityOrder.saving || isFetching) dragReason = 'busy'
 
   const dragControls = useMemo(
-    () => ({ reason: dragReason, start: drag.start, keyDown: drag.keyDown }),
-    [dragReason, drag.start, drag.keyDown]
+    () => ({ reason: dragReason, start, keyDown }),
+    [dragReason, start, keyDown]
   )
 
   // Reuse the same handle cell in the table and channel cards.
@@ -513,22 +513,31 @@ export function ChannelsTable() {
           priorityActionContainer
         )}
       <ChannelPriorityDropHint
-        container={drag.feedbackContainer}
+        container={feedbackContainer}
         order={priorityOrder}
         channels={channels}
       />
       <div
-        ref={drag.root}
+        ref={root}
         role='region'
         aria-label={t('Channels')}
-        {...drag.rootEvents}
-        className='relative min-w-0 data-[priority-dragging=true]:select-none data-[priority-dragging=true]:[&_[data-sortable-id]]:pointer-events-none'
+        {...rootEvents}
+        className='relative h-full min-h-0 data-[priority-dragging=true]:select-none data-[priority-dragging=true]:[&_[data-sortable-id]]:pointer-events-none'
       >
         <DataTablePage
           table={table}
           columns={columns}
           isLoading={isLoading}
           isFetching={isFetching}
+          filtered={shouldSearch || columnFilters.length > 0}
+          loadError={
+            isError
+              ? {
+                  onRetry: () => void refetch(),
+                  showExistingData: data !== undefined,
+                }
+              : undefined
+          }
           emptyTitle={t('No Channels Found')}
           emptyDescription={t(
             'No channels available. Create your first channel to get started.'
@@ -544,11 +553,11 @@ export function ChannelsTable() {
               reorderEnabled={reorderActive}
             />
           )}
+          cardGridClassName='grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3'
           applyHeaderSize
           afterTable={<ChannelPriorityStatus order={priorityOrder} />}
           toolbarProps={{
             collapsibleOnMobile: true,
-            className: 'sm:@max-5xl/content:[&>input]:w-[calc(50%_-_0.375rem)]',
             searchPlaceholder: t('Filter by name, ID, or key...'),
             searchDebounceMs: 500,
             onReset: () => {
@@ -582,6 +591,7 @@ export function ChannelsTable() {
                 title: t('Group'),
                 options: groupFilterOptions,
                 singleSelect: true,
+                translateOptionLabels: false,
               },
             ],
             preActions: (

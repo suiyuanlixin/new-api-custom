@@ -155,7 +155,7 @@ function FillColumnPopover(props: FillColumnPopoverProps) {
               event.preventDefault()
               handleSubmit()
             }}
-            className='font-mono'
+            className='tabular-nums'
           />
           <Button type='button' size='sm' onClick={handleSubmit}>
             {t('Apply to all rows')}
@@ -281,8 +281,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
             <TableRow
               key={`${rowLabel}:${entry.index}`}
               className={cn(
-                props.matchedRowIndex === entry.index &&
-                  'bg-accent text-accent-foreground'
+                props.matchedRowIndex === entry.index && 'bg-primary/5'
               )}
             >
               {visibleEnumFields.map(([field]) => (
@@ -325,7 +324,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     onKeyDown={(event) =>
                       props.onPriceKeyDown(event, entry.index, field)
                     }
-                    className='min-w-28 font-mono'
+                    className='min-w-28 tabular-nums'
                   />
                 </TableCell>
               ))}
@@ -354,7 +353,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                   onKeyDown={(event) =>
                     props.onPriceKeyDown(event, entry.index, 'constant')
                   }
-                  className='min-w-28 font-mono'
+                  className='min-w-28 tabular-nums'
                 />
               </TableCell>
               <TableCell className='px-1 text-center'>
@@ -363,7 +362,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     <TooltipTrigger
                       render={
                         <span
-                          className='inline-flex cursor-help text-amber-600 dark:text-amber-400'
+                          className='text-warning inline-flex cursor-help'
                           tabIndex={0}
                         />
                       }
@@ -407,15 +406,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
 
   return (
     <Collapsible open={props.open} onOpenChange={props.onOpenChange}>
-      <CollapsibleTrigger
-        render={
-          <button
-            type='button'
-            className='bg-muted hover:bg-secondary rounded-tile flex w-full items-center justify-between px-3 py-2 text-left transition-colors'
-            aria-expanded={props.open}
-          />
-        }
-      >
+      <CollapsibleTrigger variant='section'>
         <span className='flex min-w-0 items-center gap-2'>
           <span className='break-words whitespace-normal'>
             {taskEnumLabel(
@@ -428,7 +419,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
             {t('{{count}} combinations', { count: props.entries.length })}
           </span>
           {!props.allRowsFree && freeCount > 0 ? (
-            <span className='inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400'>
+            <span className='text-warning inline-flex items-center gap-1 text-xs'>
               <AlertTriangle aria-hidden='true' />
               {freeCount}
               <span className='sr-only'>
@@ -510,7 +501,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
     <TooltipProvider>
       <div ref={containerRef} className='flex flex-col gap-3'>
         {allRowsFree ? (
-          <Alert className='bg-tone-orange text-warning'>
+          <Alert className='bg-warning/10 text-warning'>
             <AlertTriangle aria-hidden='true' />
             <AlertDescription className='text-xs text-current'>
               {t(

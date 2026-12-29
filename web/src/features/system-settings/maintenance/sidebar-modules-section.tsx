@@ -33,6 +33,7 @@ import {
   SettingsControlChildren,
   SettingsForm,
   SettingsSwitchContent,
+  SettingsControlGroup,
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
@@ -101,10 +102,6 @@ export function SidebarModulesSection({
         title: t('Dashboard'),
         description: t('Aggregated usage metrics and trend charts.'),
       },
-      channel_status: {
-        title: t('Channel status'),
-        description: `${t('Header navigation')} · ${t('View service availability and uptime')}`,
-      },
       token: {
         title: t('Token management'),
         description: t('Create, revoke, and audit API tokens.'),
@@ -127,6 +124,10 @@ export function SidebarModulesSection({
       },
     },
     personal: {
+      tickets: {
+        title: t('My tickets'),
+        description: t('Create and follow your support tickets.'),
+      },
       topup: {
         title: t('Wallet'),
         description: t('Top up balance and view billing history.'),
@@ -148,6 +149,10 @@ export function SidebarModulesSection({
       models: {
         title: t('Models'),
         description: t('Manage catalog visibility and pricing.'),
+      },
+      tickets: {
+        title: t('Ticket management'),
+        description: t("View, reply to, and close all users' support tickets."),
       },
       redemption: {
         title: t('Redeem codes'),
@@ -198,7 +203,7 @@ export function SidebarModulesSection({
   return (
     <SettingsSection title={t('Sidebar modules')}>
       <Form {...form}>
-        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             onReset={resetToDefault}
@@ -216,17 +221,13 @@ export function SidebarModulesSection({
             )
 
             return (
-              <section
-                key={sectionKey}
-                aria-label={sectionInfo.title}
-                className='bg-card rounded-panel shadow-panel flex min-w-0 flex-col gap-3 p-4 md:p-5'
-              >
+              <SettingsControlGroup key={sectionKey}>
                 <FormField
                   control={form.control}
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   name={`${sectionKey}.enabled` as any}
                   render={({ field }) => (
-                    <SettingsSwitchItem className='bg-tone-blue'>
+                    <SettingsSwitchItem>
                       <SettingsSwitchContent>
                         <FormLabel>{sectionInfo.title}</FormLabel>
                         <FormDescription>
@@ -243,7 +244,7 @@ export function SidebarModulesSection({
                   )}
                 />
 
-                <SettingsControlChildren className='grid gap-3 @2xl/content:grid-cols-2'>
+                <SettingsControlChildren className='grid gap-3 md:grid-cols-2'>
                   {modules.map(([moduleKey]) => {
                     const moduleInfo = moduleMeta[sectionKey]?.[moduleKey] ?? {
                       title: toTitleCase(moduleKey),
@@ -256,7 +257,7 @@ export function SidebarModulesSection({
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         name={`${sectionKey}.${moduleKey}` as any}
                         render={({ field }) => (
-                          <SettingsSwitchItem>
+                          <SettingsSwitchItem className='py-2'>
                             <SettingsSwitchContent>
                               <FormLabel>{moduleInfo.title}</FormLabel>
                               <FormDescription>
@@ -279,7 +280,7 @@ export function SidebarModulesSection({
                     )
                   })}
                 </SettingsControlChildren>
-              </section>
+              </SettingsControlGroup>
             )
           })}
         </SettingsForm>

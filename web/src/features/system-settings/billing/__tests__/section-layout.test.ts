@@ -21,8 +21,8 @@ import { describe, expect, it } from 'vitest'
 import { getBillingSectionMeta } from '../section-registry'
 
 describe('billing section layout', () => {
-  it('constrains model pricing to the remaining console viewport', () => {
-    expect(getBillingSectionMeta('model-pricing').fixedContent).toBe(true)
+  it('allows the model price editor to scroll with the other settings', () => {
+    expect(getBillingSectionMeta('model-pricing').fixedContent).toBeUndefined()
     expect(getBillingSectionMeta('quota').fixedContent).toBeUndefined()
   })
 })

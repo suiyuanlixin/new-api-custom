@@ -17,16 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+import { flexRender } from '@tanstack/react-table'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { useDataTable } from '@/components/data-table/hooks/use-data-table'
 import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import {
@@ -79,10 +76,9 @@ function DetailPreview(props: {
   isAdmin: boolean
   type?: number
 }) {
-  const table = useReactTable({
+  const { table } = useDataTable({
     data: [makeLog(props.other, props.type)],
     columns: useCommonLogsColumns(props.isAdmin, false),
-    getCoreRowModel: getCoreRowModel(),
   })
   const cell = table
     .getRowModel()
@@ -311,6 +307,25 @@ test('top-up content_parts render in the viewer language', async () => {
   )
 })
 
+test('a legacy Creem entry displays raw credit in USD and retains the paid amount', async () => {
+  i18n.addResourceBundle('zh', 'translation', zh.translation)
+  await i18n.changeLanguage('zh')
+  const preview = renderPreview(
+    {
+      content_parts: [
+        {
+          key: '{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}',
+          params: { provider: 'Creem', quota: 500_000, amount: '3.00' },
+        },
+      ],
+    },
+    false,
+    1
+  )
+  expect(preview).toHaveTextContent('$1')
+  expect(preview).toHaveTextContent('3.00')
+})
+
 test('quota saturation remains first and only billing adds to the counter', () => {
   const preview = renderPreview({
     model_price: 0.25,
@@ -430,6 +445,7 @@ test('task log prices use localized unit labels from pricing metadata', async ()
     matched_tier: 'images',
   })
   expect(preview).toHaveTextContent('images · images $0.25/image')
+  i18n.addResourceBundle('zh-CN', 'translation', zh.translation)
   await act(() => i18n.changeLanguage('zh-CN'))
   expect(
     screen.getByRole('button', { name: /images · images/ })

@@ -32,7 +32,6 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 
-import { SettingsCard } from '../components/settings-card'
 import {
   SettingsControlChildren,
   SettingsForm,
@@ -54,6 +53,8 @@ const headerNavSchema = z.object({
   console: z.boolean(),
   pricingEnabled: z.boolean(),
   pricingRequireAuth: z.boolean(),
+  channelStatusEnabled: z.boolean(),
+  channelStatusRequireAuth: z.boolean(),
   rankingsEnabled: z.boolean(),
   rankingsRequireAuth: z.boolean(),
   docs: z.boolean(),
@@ -82,6 +83,9 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
     config.pricing?.requireAuth === undefined
       ? HEADER_NAV_DEFAULT.pricing.requireAuth
       : Boolean(config.pricing.requireAuth),
+  channelStatusEnabled:
+    config.channelStatus?.enabled ?? HEADER_NAV_DEFAULT.channelStatus.enabled,
+  channelStatusRequireAuth: config.channelStatus?.requireAuth ?? false,
   rankingsEnabled:
     config.rankings?.enabled === undefined
       ? HEADER_NAV_DEFAULT.rankings.enabled
@@ -126,6 +130,10 @@ export function HeaderNavigationSection({
         ...(config.pricing ?? HEADER_NAV_DEFAULT.pricing),
         enabled: values.pricingEnabled,
         requireAuth: values.pricingRequireAuth,
+      },
+      channelStatus: {
+        enabled: values.channelStatusEnabled,
+        requireAuth: values.channelStatusRequireAuth,
       },
       rankings: {
         ...(config.rankings ?? HEADER_NAV_DEFAULT.rankings),
@@ -179,7 +187,10 @@ export function HeaderNavigationSection({
   const accessModules: Array<{
     enabledKey: keyof HeaderNavFormValues
     requireAuthKey: keyof HeaderNavFormValues
-    requireAuthDependsOn: 'pricingEnabled' | 'rankingsEnabled'
+    requireAuthDependsOn:
+      | 'pricingEnabled'
+      | 'rankingsEnabled'
+      | 'channelStatusEnabled'
     title: string
     description: string
     requireAuthTitle: string
@@ -197,6 +208,15 @@ export function HeaderNavigationSection({
       ),
     },
     {
+      enabledKey: 'channelStatusEnabled',
+      requireAuthKey: 'channelStatusRequireAuth',
+      requireAuthDependsOn: 'channelStatusEnabled',
+      title: t('Channel status'),
+      description: t('View service availability and uptime'),
+      requireAuthTitle: t('Require login to view channel status'),
+      requireAuthDescription: t('Applies to the status page and its API.'),
+    },
+    {
       enabledKey: 'rankingsEnabled',
       requireAuthKey: 'rankingsRequireAuth',
       requireAuthDependsOn: 'rankingsEnabled',
@@ -212,7 +232,7 @@ export function HeaderNavigationSection({
   return (
     <SettingsSection title={t('Header navigation')}>
       <Form {...form}>
-        <SettingsForm grouped onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             onReset={resetToDefault}
@@ -220,13 +240,37 @@ export function HeaderNavigationSection({
             resetLabel='Reset to default'
             saveLabel='Save navigation'
           />
-          <SettingsCard title={t('Navigation links')}>
-            <div className='grid gap-4 md:grid-cols-2'>
-              {simpleModules.map((module) => (
+          <div className='grid gap-4 md:grid-cols-2'>
+            {simpleModules.map((module) => (
+              <FormField
+                key={module.key}
+                control={form.control}
+                name={module.key}
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>{module.title}</FormLabel>
+                      <FormDescription>{module.description}</FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </SettingsSwitchItem>
+                )}
+              />
+            ))}
+          </div>
+
+          <div className='grid gap-4 lg:grid-cols-2'>
+            {accessModules.map((module) => (
+              <SettingsControlGroup key={module.enabledKey}>
                 <FormField
-                  key={module.key}
                   control={form.control}
-                  name={module.key}
+                  name={module.enabledKey}
                   render={({ field }) => (
                     <SettingsSwitchItem>
                       <SettingsSwitchContent>
@@ -243,65 +287,34 @@ export function HeaderNavigationSection({
                     </SettingsSwitchItem>
                   )}
                 />
-              ))}
-            </div>
-          </SettingsCard>
-          <SettingsCard title={t('Access rules')}>
-            <div className='grid gap-4 lg:grid-cols-2'>
-              {accessModules.map((module) => (
-                <SettingsControlGroup key={module.enabledKey}>
-                  <FormField
-                    control={form.control}
-                    name={module.enabledKey}
-                    render={({ field }) => (
-                      <SettingsSwitchItem>
+
+                <FormField
+                  control={form.control}
+                  name={module.requireAuthKey}
+                  render={({ field }) => (
+                    <SettingsControlChildren>
+                      <SettingsSwitchItem className='py-2'>
                         <SettingsSwitchContent>
-                          <FormLabel>{module.title}</FormLabel>
+                          <FormLabel>{module.requireAuthTitle}</FormLabel>
                           <FormDescription>
-                            {module.description}
+                            {module.requireAuthDescription}
                           </FormDescription>
                         </SettingsSwitchContent>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
+                            disabled={!form.watch(module.requireAuthDependsOn)}
                           />
                         </FormControl>
                         <FormMessage />
                       </SettingsSwitchItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name={module.requireAuthKey}
-                    render={({ field }) => (
-                      <SettingsControlChildren>
-                        <SettingsSwitchItem className='py-2'>
-                          <SettingsSwitchContent>
-                            <FormLabel>{module.requireAuthTitle}</FormLabel>
-                            <FormDescription>
-                              {module.requireAuthDescription}
-                            </FormDescription>
-                          </SettingsSwitchContent>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                              disabled={
-                                !form.watch(module.requireAuthDependsOn)
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </SettingsSwitchItem>
-                      </SettingsControlChildren>
-                    )}
-                  />
-                </SettingsControlGroup>
-              ))}
-            </div>
-          </SettingsCard>
+                    </SettingsControlChildren>
+                  )}
+                />
+              </SettingsControlGroup>
+            ))}
+          </div>
         </SettingsForm>
       </Form>
     </SettingsSection>

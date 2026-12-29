@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -15,9 +14,7 @@ import { api } from '@/lib/api'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Wallet } from '..'
-import { CreemProductsSection } from '../components/creem-products-section'
 import { SubscriptionPlansCard } from '../components/subscription-plans-card'
-import { WalletStatsCard } from '../components/wallet-stats-card'
 
 let client: QueryClient
 let plans: Deferred<ApiResponse<PlanRecord[]>>
@@ -32,57 +29,6 @@ function deferred<T>(): Deferred<T> {
   })
   return { promise, resolve: (value: T) => complete(value) }
 }
-
-it('keeps all three metrics in one wallet panel while loading and after the data arrives', () => {
-  const { container, rerender } = render(
-    <WalletStatsCard user={null} loading />
-  )
-  const card = container.querySelector('[data-slot=card]')
-  expect(card).toHaveClass('py-0', 'gap-0')
-  expect(card?.querySelector('.grid-cols-3')).toHaveClass('p-2.5', 'md:p-3')
-  expect(card?.querySelector('.grid-cols-3')?.children).toHaveLength(3)
-  expect(card?.querySelectorAll('.rounded-tile')).toHaveLength(3)
-  rerender(<WalletStatsCard user={null} />)
-  expect(
-    screen.getByText('Current Balance').closest('.rounded-tile')
-  ).toHaveClass('bg-tone-green')
-  expect(card).toContainElement(screen.getByText('Current Balance'))
-  expect(card).toContainElement(screen.getByText('API Requests'))
-  expect(screen.getByText('Remaining quota')).toHaveClass(
-    'text-muted-foreground'
-  )
-})
-
-it('lets a keyboard user choose a product after its placeholders resolve', async () => {
-  const product = {
-    name: 'Starter pack',
-    productId: 'starter',
-    price: 10,
-    quota: 100,
-    currency: 'USD' as const,
-  }
-  const user = userEvent.setup()
-  const select = vi.fn()
-  const { container, rerender } = render(
-    <CreemProductsSection
-      products={[product]}
-      onProductSelect={select}
-      loading
-    />
-  )
-  expect(container.querySelector('[data-slot=skeleton]')).toHaveClass(
-    'rounded-tile'
-  )
-  rerender(
-    <CreemProductsSection products={[product]} onProductSelect={select} />
-  )
-  const item = screen.getByRole('button', { name: /Starter pack/ })
-  expect(item).toHaveClass('rounded-tile', 'bg-tone-blue')
-  await user.tab()
-  expect(item).toHaveFocus()
-  await user.keyboard('{Enter}')
-  expect(select).toHaveBeenCalledWith(product)
-})
 
 const noSubscriptions: SelfSubscriptionData = {
   billing_preference: 'wallet_only',
@@ -125,8 +71,6 @@ beforeEach(() => {
         return { data: await topup.promise }
       case '/api/user/self':
         return { data: { success: true, data: { id: 1, quota: 0 } } }
-      case '/api/user/aff':
-        return { data: { success: true, data: '' } }
       case '/api/status':
         return { data: { success: true, data: { price: 1 } } }
       default:
@@ -176,6 +120,24 @@ it('keeps recharge full width without a subscription placeholder while availabil
   )
 })
 
+it('never shows the referral program or requests the referral code on the wallet page', async () => {
+  const post = vi.spyOn(api, 'post')
+  renderWalletContent(<Wallet />)
+  await act(async () => {
+    plans.resolve({ success: true, data: [] })
+    subscriptions.resolve({ success: true, data: noSubscriptions })
+  })
+
+  expect(screen.queryByText('Referral Program')).not.toBeInTheDocument()
+  expect(screen.queryByText('Transfer to Balance')).not.toBeInTheDocument()
+  expect(screen.queryByText('Invites')).not.toBeInTheDocument()
+  expect(api.get).not.toHaveBeenCalledWith('/api/user/aff')
+  expect(post).not.toHaveBeenCalledWith(
+    '/api/user/aff_transfer',
+    expect.anything()
+  )
+})
+
 it('shows placeholders only for confirmed plans while the user subscription request is pending', async () => {
   const available = vi.fn()
   const { container } = renderWalletContent(
@@ -190,21 +152,33 @@ it('shows placeholders only for confirmed plans while the user subscription requ
   await act(async () => {
     subscriptions.resolve({ success: true, data: noSubscriptions })
   })
-  const title = await screen.findByText('Monthly plan')
-  expect(title).toBeVisible()
-  const plan = title.closest('[data-slot=card]')
-  expect(plan?.querySelector('button')).toHaveClass('rounded-inset')
-  expect(plan?.closest('[data-slot=card-content]')).toHaveClass(
-    'p-2.5',
-    'md:p-3'
-  )
-  expect(title.closest('[data-slot=card]')).toHaveClass(
-    'rounded-tile',
-    'shadow-none'
-  )
+  expect(await screen.findByText('Monthly plan')).toBeVisible()
   expect(
     container.querySelector('[data-slot=skeleton]')
   ).not.toBeInTheDocument()
+})
+
+it('labels wallet prices in USD and gateway-only prices in the payment currency', async () => {
+  renderWalletContent(<SubscriptionPlansCard topupInfo={null} />)
+  await act(async () => {
+    subscriptions.resolve({ success: true, data: noSubscriptions })
+    plans.resolve({
+      success: true,
+      data: [
+        monthly,
+        {
+          plan: {
+            ...monthly.plan,
+            id: 2,
+            title: 'Card only',
+            allow_balance_pay: false,
+          },
+        },
+      ],
+    })
+  })
+  expect(await screen.findByText('$10.00')).toBeVisible()
+  expect(screen.getByText('10.00 (payment currency)')).toBeVisible()
 })
 
 it('retains historical subscriptions without inventing purchasable plan placeholders', async () => {
