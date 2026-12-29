@@ -322,7 +322,39 @@ it('preserves the aligned section across a resize and leaves a partial scroll al
   expect(scroll).not.toHaveBeenCalled()
 })
 
-it('connects five named sections to keyboard navigation without moving the focus outside the timeline', async () => {
+it('keeps only keyboard shortcuts for chapters and returns to the introduction from the footer', async () => {
+  const user = userEvent.setup()
+  mockChapterLayout()
+  const { main, router } = await renderHome({
+    user_agreement_enabled: true,
+    privacy_policy_enabled: true,
+  })
+  const nav = within(main.getByRole('navigation', { name: 'Home sections' }))
+  expect(nav.queryByRole('button')).toBeNull()
+  expect(nav.getByRole('link', { name: 'Model selection' })).toHaveTextContent(
+    'Model selection'
+  )
+  const footer = within(screen.getByRole('contentinfo'))
+  expect(footer.getByRole('link', { name: 'New API' })).toHaveAttribute(
+    'href',
+    'https://github.com/QuantumNous/new-api'
+  )
+  expect(footer.getByRole('link', { name: 'User Agreement' })).toHaveAttribute(
+    'href',
+    '/user-agreement'
+  )
+  expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+    'href',
+    '/privacy-policy'
+  )
+  await user.click(
+    footer.getByRole('button', { name: 'Back to the beginning' })
+  )
+  await waitFor(() => expect(router.state.location.hash).toBe('intro'))
+  expect(main.getByRole('region', { name: site })).toHaveFocus()
+})
+
+it('connects five named sections to the keyboard shortcuts and restores focus on activation', async () => {
   const user = userEvent.setup()
   mockChapterLayout()
   const { main, router } = await renderHome()

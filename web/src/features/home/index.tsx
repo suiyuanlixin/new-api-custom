@@ -16,12 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ArrowUp } from 'lucide-react'
 import { motion, useTransform, type MotionValue } from 'motion/react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
+import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
@@ -35,6 +37,7 @@ import { GatewayEntry } from './gateway-entry'
 import { GatewayScene, Confetti, Spot } from './gateway-scene'
 import { chapters, useChapters } from './use-chapters'
 
+import '@fontsource-variable/jetbrains-mono/index.css'
 import '@/styles/home.css'
 
 function ChapterPanel({
@@ -137,15 +140,36 @@ export function Home() {
     <PublicLayout
       frame='unframed'
       overlayHeader
-      mainClassName='home-main flex flex-1 px-4 md:px-6 xl:px-8'
+      mainClassName='home-main flex flex-1'
       headerProps={{
-        className: 'home-header',
+        className: 'home-header bg-transparent',
         containerClassName:
           'max-w-[calc(80rem+2rem)] md:max-w-[calc(80rem+3rem)] xl:max-w-[calc(80rem+4rem)]',
       }}
-      footer={<Footer />}
+      footer={
+        <Footer
+          className='home-footer'
+          trailing={
+            <Button
+              size='icon-lg'
+              variant='secondary'
+              className='size-11 rounded-full'
+              aria-label={t('Back to the beginning')}
+              title={t('Back to the beginning')}
+              onClick={() => jump('intro')}
+            >
+              <ArrowUp aria-hidden />
+            </Button>
+          }
+        />
+      }
     >
-      <div ref={track} className='home-track' data-continuous={continuous}>
+      <div
+        ref={track}
+        className='home-track'
+        data-continuous={continuous}
+        data-chapter={chapters[active].id}
+      >
         {continuous && (
           <GatewayScene
             track={track}

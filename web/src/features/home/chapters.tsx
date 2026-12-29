@@ -16,10 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowDown, ArrowUp, ArrowUpToLine } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-
-import { Button } from '@/components/ui/button'
 
 import { chapters, type Chapter } from './use-chapters'
 
@@ -30,11 +27,9 @@ type NavigationProps = {
 
 export function ChapterNavigation({ current, jump }: NavigationProps) {
   const { t } = useTranslation()
-  const last = current === chapters.length - 1
   return (
     <nav
-      data-home-nav=''
-      className='home-nav'
+      className='home-shortcuts'
       aria-label={t('Home sections')}
       onKeyDown={(e) => {
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -64,54 +59,28 @@ export function ChapterNavigation({ current, jump }: NavigationProps) {
           ?.focus({ preventScroll: true })
       }}
     >
-      <Button
-        size='icon-lg'
-        variant='ghost'
-        aria-label={t('Previous section')}
-        disabled={current === 0}
-        onClick={() => jump(chapters[current - 1].id)}
-      >
-        <ArrowUp aria-hidden='true' />
-      </Button>
-      <div className='home-timeline'>
-        {chapters.map(({ id, labelKey }, index) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            aria-label={t(labelKey)}
-            title={t(labelKey)}
-            aria-current={current === index ? 'location' : undefined}
-            onClick={(event) => {
-              if (
-                event.metaKey ||
-                event.altKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.button !== 0
-              ) {
-                return
-              }
-              event.preventDefault()
-              jump(id)
-            }}
-          >
-            <span aria-hidden='true' />
-          </a>
-        ))}
-      </div>
-      <Button
-        size='icon-lg'
-        variant='ghost'
-        aria-label={last ? t('Back to the beginning') : t('Next section')}
-        className='home-next'
-        onClick={() => jump(chapters[last ? 0 : current + 1].id)}
-      >
-        {last ? (
-          <ArrowUpToLine aria-hidden='true' />
-        ) : (
-          <ArrowDown aria-hidden='true' />
-        )}
-      </Button>
+      {chapters.map(({ id, labelKey }, index) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          aria-current={current === index ? 'location' : undefined}
+          onClick={(event) => {
+            if (
+              event.metaKey ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.button !== 0
+            ) {
+              return
+            }
+            event.preventDefault()
+            jump(id)
+          }}
+        >
+          {t(labelKey)}
+        </a>
+      ))}
     </nav>
   )
 }

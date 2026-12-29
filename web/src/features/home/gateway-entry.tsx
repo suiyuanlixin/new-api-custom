@@ -58,7 +58,7 @@ export function GatewayEntry({
       {command && (
         <div className='home-terminal'>
           <div className='flex items-center justify-between gap-3'>
-            <span className='flex items-center gap-2 font-medium'>
+            <span className='flex items-center gap-2 font-bold'>
               <Terminal aria-hidden size={18} /> cURL
             </span>
             <CopyButton

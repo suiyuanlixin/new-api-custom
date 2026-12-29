@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useStatus } from '@/hooks/use-status'
@@ -39,6 +39,7 @@ interface FooterProps {
   name?: string
   columns?: FooterColumnProps[]
   className?: string
+  trailing?: ReactNode
 }
 
 const NEW_API_FOOTER_ATTRIBUTION_KEY = [
@@ -136,7 +137,7 @@ function ProjectAttribution(props: { year: string; systemName: string }) {
       >
         {t('New API')}
       </a>{' '}
-      {t(NEW_API_FOOTER_ATTRIBUTION_KEY)}
+      <span>{t(NEW_API_FOOTER_ATTRIBUTION_KEY)}</span>
     </span>
   )
 }
@@ -148,9 +149,8 @@ export function Footer(props: FooterProps) {
   const displayName = systemName?.trim() || props.name || DEFAULT_SYSTEM_NAME
   const isDemoSiteMode = Boolean(demoSiteEnabled)
   const savedYear = footerHtml?.trim() ?? ''
-  const year = FOOTER_YEAR_PATTERN.test(savedYear)
-    ? savedYear
-    : String(new Date().getFullYear())
+  const [currentYear] = useState(() => String(new Date().getFullYear()))
+  const year = FOOTER_YEAR_PATTERN.test(savedYear) ? savedYear : currentYear
 
   const fallbackColumns = useMemo<FooterColumnProps[]>(
     () => [
@@ -235,9 +235,24 @@ export function Footer(props: FooterProps) {
           </div>
         )}
 
-        <div className='text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs'>
+        <div
+          data-slot='footer-attribution'
+          className='text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs'
+        >
           <ProjectAttribution year={year} systemName={displayName} />
-          <LegalLinks leadingSeparator />
+          {props.trailing ? (
+            <>
+              <div
+                data-slot='footer-legal'
+                className='flex flex-wrap items-center gap-2'
+              >
+                <LegalLinks />
+              </div>
+              {props.trailing}
+            </>
+          ) : (
+            <LegalLinks leadingSeparator />
+          )}
         </div>
       </div>
     </footer>
