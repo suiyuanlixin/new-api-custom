@@ -80,6 +80,12 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/teams/:teamId/billing/waffo-pancake/pay":          accessTokenSessionRule,
 	"POST /api/teams/:teamId/billing/waffo-pancake/amount":       accessTokenSessionRule,
 
+	// Moderation settings and evidence are browser-session only.
+	"GET /api/content_moderation/settings":       accessTokenSessionRule,
+	"PUT /api/content_moderation/settings":       accessTokenSessionRule,
+	"GET /api/content_moderation/violations":     accessTokenSessionRule,
+	"GET /api/content_moderation/violations/:id": accessTokenSessionRule,
+
 	// Personal support conversations are dashboard-session only.
 	"GET /api/tickets/self":                             accessTokenSessionRule,
 	"POST /api/tickets/self":                            accessTokenSessionRule,

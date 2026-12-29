@@ -217,6 +217,29 @@ func TestPersonalAccessTokenCannotEnterTeamWorkspaceOrAuthorizeTeamOperation(t *
 	assert.Contains(t, rec.Body.String(), "SECURITY_ACTION_FORBIDDEN")
 }
 
+func TestContentModerationRequiresRootBrowserSession(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	identity := dashboardScopeRequest(t, http.MethodGet, "/api/content_moderation/settings", common.RoleRootUser, "option:write")
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/content_moderation/settings"},
+		{http.MethodPut, "/api/content_moderation/settings"},
+		{http.MethodGet, "/api/content_moderation/violations"},
+		{http.MethodGet, "/api/content_moderation/violations/1"},
+	} {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			req := httptest.NewRequest(route.method, route.path, nil)
+			req.Header.Set("Authorization", identity.Header.Get("Authorization"))
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusForbidden, rec.Code)
+			assert.Contains(t, rec.Body.String(), "AUTH_SESSION_REQUIRED")
+		})
+	}
+}
+
 func TestModelSquareOrderRequiresRootWriteAccess(t *testing.T) {
 	setupRelayRouterTestDB(t)
 	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}))
