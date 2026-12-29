@@ -52,6 +52,7 @@ import { useTeamWorkspace } from '@/features/teams/workspace'
 import { WorkspaceLink as Link } from '@/features/teams/workspace-link'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { getUserModels } from '@/lib/api'
+import { buildCurlCommand, normalizeEndpoint } from '@/lib/chat-example'
 import { MOTION_TRANSITION } from '@/lib/motion'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -125,43 +126,8 @@ function saveSetupGuideExpanded(expanded: boolean): void {
   )
 }
 
-function getCurrentOrigin(): string {
-  if (typeof window === 'undefined') return ''
-  return window.location.origin
-}
-
-function normalizeEndpoint(sourceUrl?: string): string {
-  const fallback = `${getCurrentOrigin()}/v1/chat/completions`
-  const trimmed = sourceUrl?.trim()
-  if (!trimmed) return fallback
-
-  const withoutTrailingSlash = trimmed.replace(/\/+$/, '')
-  if (withoutTrailingSlash.endsWith('/v1/chat/completions')) {
-    return withoutTrailingSlash
-  }
-  if (withoutTrailingSlash.endsWith('/v1')) {
-    return `${withoutTrailingSlash}/chat/completions`
-  }
-  return `${withoutTrailingSlash}/v1/chat/completions`
-}
-
 function getPreferredKey(keys: ApiKey[]): ApiKey | null {
   return keys.find((item) => item.status === 1) ?? keys[0] ?? null
-}
-
-function buildCurlCommand(args: { endpoint: string; model: string }): string {
-  // Keep the two dynamic arguments literal in a POSIX shell.
-  const endpoint = args.endpoint.replaceAll("'", "'\\''")
-  const data = JSON.stringify({
-    model: args.model,
-    messages: [{ role: 'user', content: 'Say hello in one sentence.' }],
-  }).replaceAll("'", "'\\''")
-  return [
-    `curl '${endpoint}' \\`,
-    '  -H "Content-Type: application/json" \\',
-    '  -H "Authorization: Bearer $API_KEY" \\',
-    `  -d '${data}'`,
-  ].join('\n')
 }
 
 function StartStepItem(props: { step: StartStep; index: number }) {

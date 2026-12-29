@@ -17,14 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  AudioLines,
-  Braces,
-  Check,
+  ChartNoAxesColumn,
+  CircleCheck,
   CodeXml,
-  Image,
-  MessageSquareText,
-  Send,
-  Sparkles,
+  Timer,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   motion,
@@ -32,576 +29,381 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react'
-import { useId } from 'react'
+import { useContext, useEffect, type RefObject } from 'react'
 
-// All five poses share the same 720 × 660 coordinate system. Drawing the
-// moving pieces in local coordinates keeps their edges aligned in reverse.
-const stops = [0, 1, 2, 3, 4]
-const deck =
-  'M-193 -17 L-34 -108 Q0 -127 34 -108 L193 -17 Q223 0 193 17 L34 108 Q0 127 -34 108 L-193 17 Q-223 0 -193 -17Z'
-const edge =
-  'M-208 0 Q-208 8 -193 17 L-34 108 Q0 127 34 108 L193 17 Q208 8 208 0 V29 Q208 37 193 46 L34 137 Q0 156 -34 137 L-193 46 Q-208 37 -208 29Z'
-const bevel =
-  'M-208 0 Q-208 8 -193 17 L-34 108 Q0 127 34 108 L193 17 Q208 8 208 0'
-const sparkle =
-  'M-10 -89 C-15 -41 -41 -15 -89 -10 Q-105 0 -89 10 C-41 15 -15 41 -10 89 Q0 105 10 89 C15 41 41 15 89 10 Q105 0 89 -10 C41 -15 15 -41 10 -89 Q0 -105 -10 -89Z'
+import { getLobeIcon } from '@/lib/lobe-icon'
 
-function GlassPlate({
-  prefix,
-  material,
+import {
+  examples,
+  SharedStage,
+  routes,
+  trendPath,
+  type Sample,
+  type Journey,
+} from './demo'
+
+// The same three flat silhouettes travel between the chapter layouts.
+function Emblem({
+  sample,
+  progress,
+  icon: Icon,
+  routeIcon: RouteIcon,
+  statIcon: StatIcon,
 }: {
-  prefix: string
-  material: string
+  sample: Sample
+  progress?: MotionValue<number>
+  icon?: LucideIcon
+  routeIcon?: LucideIcon
+  statIcon?: LucideIcon
 }) {
-  return (
-    <>
-      <defs>
-        <linearGradient id={`${material}wall`}>
-          <stop stopColor='var(--rim)' />
-          <stop offset='.04' stopColor='var(--wall)' />
-          <stop offset='.31' stopColor='var(--lit)' />
-          <stop offset='.45' stopColor='var(--wall)' />
-          <stop offset='.49' stopColor='var(--lit)' />
-          <stop offset='.505' stopColor='#fff' stopOpacity='.95' />
-          <stop offset='.54' stopColor='var(--wall)' />
-          <stop offset='.73' stopColor='var(--depth)' />
-          <stop offset='.94' stopColor='var(--wall)' />
-          <stop offset='1' stopColor='var(--rim)' />
-        </linearGradient>
-        <linearGradient id={`${material}face`} x1='.23' y1='0' x2='.74' y2='1'>
-          <stop stopColor='var(--rim)' />
-          <stop offset='.26' stopColor='var(--lit)' />
-          <stop offset='.6' stopColor='var(--face)' />
-          <stop offset='1' stopColor='var(--lit)' />
-        </linearGradient>
-      </defs>
-      <g>
-        <path d={edge} fill={`url(#${material}wall)`} />
-        <path
-          d={bevel}
-          transform='translate(0 28)'
-          fill='none'
-          stroke='var(--depth)'
-          opacity='.46'
-          strokeWidth='1.5'
-        />
-        <path
-          d={bevel}
-          transform='translate(0 24)'
-          fill='none'
-          stroke='var(--rim)'
-          opacity='.55'
-          strokeWidth='2'
-        />
-        <path
-          d={deck}
-          fill={`url(#${material}face)`}
-          stroke='var(--rim)'
-          strokeWidth='3'
-        />
-        <path
-          d={deck}
-          transform='scale(.94)'
-          fill='none'
-          stroke='var(--rim)'
-          opacity='.85'
-          strokeWidth='1.5'
-        />
-        <path d={deck} fill={`url(#${prefix}sheen)`} opacity='.67' />
-        <path
-          d={bevel}
-          transform='translate(0 4)'
-          fill='none'
-          stroke='var(--rim)'
-          opacity='.75'
-          strokeWidth='2'
-        />
-      </g>
-    </>
+  const still = useMotionValue(0)
+  const rotate = useTransform(
+    progress ?? still,
+    [0, 1, 2, 3, 4],
+    [-12, 18, -24, 10, 45]
   )
-}
-
-function Materials({ prefix }: { prefix: string }) {
-  return (
-    <defs>
-      <linearGradient id={`${prefix}sheen`} x1='0' y1='.6' x2='1' y2='.35'>
-        <stop stopColor='white' stopOpacity='0' />
-        <stop offset='.19' stopColor='white' stopOpacity='.34' />
-        <stop offset='.44' stopColor='white' stopOpacity='0' />
-        <stop offset='.66' stopColor='white' stopOpacity='0' />
-        <stop offset='.81' stopColor='white' stopOpacity='.37' />
-        <stop offset='.83' stopColor='white' stopOpacity='.1' />
-        <stop offset='1' stopColor='white' stopOpacity='0' />
-      </linearGradient>
-      <linearGradient id={`${prefix}beam`} x1='.15' y1='0' x2='.85' y2='1'>
-        <stop stopColor='#a8d8ff' />
-        <stop offset='.36' stopColor='#528cdf' />
-        <stop offset='.68' stopColor='#4769c4' />
-        <stop offset='1' stopColor='#aa9cea' />
-      </linearGradient>
-      <linearGradient id={`${prefix}aurora`} x1='.04' y1='1' x2='1' y2='.08'>
-        <stop stopColor='#7c9df7' stopOpacity='0' />
-        <stop offset='.3' stopColor='#81aef4' />
-        <stop offset='.7' stopColor='#a493e2' />
-        <stop offset='1' stopColor='#beccff' stopOpacity='0' />
-      </linearGradient>
-      <radialGradient id={`${prefix}floor`}>
-        <stop stopColor='var(--floor)' stopOpacity='.5' />
-        <stop offset='1' stopColor='var(--floor)' stopOpacity='0' />
-      </radialGradient>
-      <radialGradient id={`${prefix}pearl`} cx='.26' cy='.18' r='.84'>
-        <stop stopColor='white' />
-        <stop offset='.32' stopColor='#cde7ff' />
-        <stop offset='.78' stopColor='#7caaed' />
-        <stop offset='1' stopColor='#b4c5f2' />
-      </radialGradient>
-      <linearGradient id={`${prefix}shine`} x1='0' x2='.7' y2='1'>
-        <stop stopColor='var(--rim)' />
-        <stop offset='.46' stopColor='var(--chip)' />
-        <stop offset='1' stopColor='var(--lit)' />
-      </linearGradient>
-      <pattern
-        id={`${prefix}matrix`}
-        width='13'
-        height='13'
-        patternUnits='userSpaceOnUse'
-      >
-        <circle cx='6.5' cy='6.5' r='1.4' fill='var(--depth)' opacity='.35' />
-      </pattern>
-    </defs>
+  const brand = useTransform(
+    progress ?? still,
+    [1.28, 1.39, 3.45, 3.56],
+    [1, 0, 0, 1]
   )
-}
-
-const layers = [
-  {
-    color: 'iris',
-    x: [0, 183, 159, 0, 0],
-    y: [99, -106, -37, 126, 68],
-    size: [0.97, 0.54, 0.58, 1, 0.94],
-    Icon: MessageSquareText,
-    ModelIcon: AudioLines,
-  },
-  {
-    color: 'blue',
-    x: [0, 0, -159, 0, 0],
-    y: [1, 0, -37, 108, -1],
-    size: [1, 0.54, 0.58, 1, 1],
-    Icon: Braces,
-    ModelIcon: MessageSquareText,
-  },
-  {
-    color: 'ice',
-    x: [0, -183, 0, 0, 0],
-    y: [-104, 106, 69, 89, -70],
-    size: [1, 0.54, 0.63, 1, 1],
-    Icon: CodeXml,
-    ModelIcon: Image,
-  },
-] as const
-
-type PartProps = { prefix: string; progress: MotionValue<number> }
-
-function Plate({ prefix, progress, index }: PartProps & { index: number }) {
-  const layer = layers[index]
-  const x = useTransform(progress, stops, [...layer.x])
-  const y = useTransform(progress, stops, [...layer.y])
-  const scale = useTransform(progress, stops, [...layer.size])
-  const flowOpacity = useTransform(
-    progress,
-    [0, 0.55, 0.9, 1.15, 1.52],
-    [0, 0, 1, 1, 0]
+  const routing = useTransform(
+    progress ?? still,
+    [1.4, 1.52, 2.22, 2.34],
+    [0, 1, 1, 0]
   )
-  const shadowOpacity = useTransform(
-    progress,
-    stops,
-    [0.78, 0.4, 0.35, 0.28, 0.72]
-  )
-  const markOpacity = useTransform(
-    progress,
-    [0, 0.48, 0.71, 3.3, 3.72, 4],
-    [1, 0.7, 0, 0, 0.6, 1]
-  )
-  const markAngle = useTransform(progress, [0, 1, 3, 4], [0, 48, -40, 0])
-  const success = useTransform(progress, [3.5, 3.9], [0, 1])
-  const initial = useTransform(progress, [0.18, 0.65], [1, 0])
-  const ModelIcon = layer.ModelIcon
-  const modelOpacity = useTransform(
-    progress,
-    [1.4, 1.85, 2.14, 2.7],
+  const metrics = useTransform(
+    progress ?? still,
+    [2.35, 2.47, 3.33, 3.44],
     [0, 1, 1, 0]
   )
   return (
-    <motion.g
-      style={{ x, y, scale, transformOrigin: '0px 0px' }}
-      className={`gateway-plate gateway-${layer.color}`}
-    >
-      <motion.ellipse
-        rx='251'
-        ry='131'
-        cy='65'
-        fill={`url(#${prefix}floor)`}
-        style={{ opacity: shadowOpacity }}
-      />
-      <GlassPlate prefix={prefix} material={prefix + layer.color} />
-      <path
-        transform='scale(.86)'
-        d={deck}
-        fill={`url(#${prefix}matrix)`}
-        opacity='.44'
-      />
-      <g transform='matrix(.9 -.51 0 1 110 72)'>
-        {[0, 1, 2].map((i) => (
+    <span className='home-emblem' data-motif={sample.motif} aria-hidden>
+      <motion.svg
+        viewBox='-100 -100 200 200'
+        fill='currentColor'
+        style={{ rotate }}
+        className='home-silhouette'
+      >
+        {sample.motif === 'bloom' &&
+          Array.from({ length: 6 }, (_, i) => (
+            <rect
+              key={i}
+              x='-29'
+              y='-99'
+              width='58'
+              height='198'
+              rx='29'
+              transform={`rotate(${i * 30})`}
+            />
+          ))}
+        {sample.motif === 'pebble' && (
+          <path d='M-87 -50 Q-69 -95 -20 -94 L42 -84 Q87 -76 94 -32 Q102 19 69 63 Q43 96 -15 96 Q-70 95 -89 44 Q-105 0 -87 -50Z' />
+        )}
+        {sample.motif === 'spark' && (
+          <path d='M-14 -88 Q0 -109 14 -88 Q36 -55 70 -54 Q98 -53 91 -26 Q80 8 95 36 Q105 62 77 67 Q44 68 20 91 Q0 110 -20 91 Q-44 68 -77 67 Q-105 62 -95 36 Q-80 8 -91 -26 Q-98 -53 -70 -54 Q-36 -55 -14 -88Z' />
+        )}
+      </motion.svg>
+      <motion.span
+        className='home-brand'
+        style={RouteIcon ? { opacity: brand } : undefined}
+      >
+        {Icon ? <Icon /> : getLobeIcon(sample.name, 64)}
+      </motion.span>
+      {RouteIcon && (
+        <motion.span className='home-brand' style={{ opacity: routing }}>
+          <RouteIcon />
+        </motion.span>
+      )}
+      {StatIcon && (
+        <motion.span className='home-brand' style={{ opacity: metrics }}>
+          <StatIcon />
+        </motion.span>
+      )}
+    </span>
+  )
+}
+
+export function Spot({ sample, icon }: { sample: Sample; icon?: LucideIcon }) {
+  const shared = useContext(SharedStage)
+  return (
+    <span aria-hidden className='home-spot' data-spot={sample.motif}>
+      {!shared && <Emblem sample={sample} icon={icon} />}
+    </span>
+  )
+}
+
+export function Confetti() {
+  return (
+    <div className='home-confetti' aria-hidden>
+      <svg className='home-fan' viewBox='0 0 200 200'>
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <rect
             key={i}
-            x={i * 15}
-            y='0'
-            rx='3'
-            width='8'
-            height='6'
-            fill='var(--rim)'
+            x='85'
+            y='2'
+            width='30'
+            height='196'
+            rx='15'
+            fill='currentColor'
+            transform={`rotate(${22.5 * i} 100 100)`}
           />
         ))}
-      </g>
-      {index === 2 && (
-        <motion.g style={{ opacity: markOpacity }}>
-          <g transform='scale(1 .58)'>
-            <motion.g
-              style={{
-                rotate: markAngle,
-                transformOrigin: '0px 0px',
-                opacity: initial,
-              }}
-            >
-              <path
-                d={sparkle}
-                transform='translate(0 9)'
-                fill='var(--depth)'
-                opacity='.56'
-              />
-              <path d={sparkle} fill='#3654a1' />
-              <path
-                d={sparkle}
-                transform='translate(0 -6)'
-                fill={`url(#${prefix}beam)`}
-                stroke='#c4dfff'
-                strokeWidth='1.7'
-              />
-              <path
-                d={sparkle}
-                transform='translate(79 -79) scale(.3)'
-                fill={`url(#${prefix}beam)`}
-              />
-            </motion.g>
-            <motion.g style={{ opacity: success }}>
-              <Check
-                x={-100}
-                y={-100}
-                width={200}
-                height={200}
-                strokeWidth={3}
-                stroke={`url(#${prefix}beam)`}
-              />
-            </motion.g>
-          </g>
-        </motion.g>
-      )}
-      <motion.g style={{ opacity: flowOpacity }}>
-        <layer.Icon
-          transform='matrix(1 .04 0 .72 -57 -52)'
-          width={114}
-          height={114}
-          color='var(--symbol)'
-          strokeWidth={1.8}
-        />
-      </motion.g>
-      <motion.g style={{ opacity: modelOpacity }}>
-        <g
-          className='gateway-model'
-          data-capability={layer.color}
-          transform='translate(0 -88)'
-        >
-          <rect
-            x='-82'
-            y='-74'
-            width='164'
-            height='166'
-            rx='48'
-            fill='var(--depth)'
-            opacity='.7'
-          />
-          <rect
-            x='-82'
-            y='-82'
-            width='164'
-            height='166'
-            rx='48'
-            fill={`var(--badge-fill, url(#${prefix}shine))`}
-            stroke='var(--rim)'
-            strokeWidth='4'
-          />
-          <ModelIcon
-            x={-44}
-            y={-44}
-            width={88}
-            height={88}
-            color='var(--badge-ink,var(--glyph))'
-            strokeWidth={1.7}
-          />
-        </g>
-      </motion.g>
-    </motion.g>
-  )
-}
-
-const chips = [
-  { x: -251, y: -151, angle: -11, Icon: CodeXml, tone: 'ice' },
-  { x: 246, y: -59, angle: 12, Icon: AudioLines, tone: 'iris' },
-  { x: 221, y: 183, angle: 9, Icon: Image, tone: 'ice' },
-  { x: -236, y: 133, angle: -9, Icon: MessageSquareText, tone: 'iris' },
-]
-
-function Satellites({ prefix, progress }: PartProps) {
-  const scale = useTransform(progress, stops, [1, 0.77, 1.07, 0.95, 1.08])
-  const rotate = useTransform(progress, stops, [0, 24, 60, 101, 130])
-  const orbitOpacity = useTransform(progress, stops, [1, 0.46, 0.86, 0.4, 1])
-  const opacity = useTransform(progress, [0, 0.68, 3.24, 3.8], [1, 0, 0, 1])
-  const turn = useTransform(progress, stops, [0, 43, 90, 41, 0])
-  const sweep = useTransform(progress, stops, [0.12, 0.48, 0.96, 0.6, 0.3])
-  return (
-    <>
-      <motion.g
-        style={{
-          rotate,
-          scale,
-          opacity: orbitOpacity,
-          transformOrigin: '0px 0px',
-        }}
-      >
-        <g transform='rotate(-24)' fill='none' stroke={`url(#${prefix}aurora)`}>
-          <ellipse rx='331' ry='200' strokeWidth='1.4' opacity='.54' />
-          <ellipse
-            rx='344'
-            ry='216'
-            strokeWidth='1.8'
-            strokeDasharray='1 9'
-            strokeLinecap='round'
-            opacity='.83'
-          />
-          <motion.path
-            d='M-331 0 A331 200 0 1 1 331 0'
-            style={{ pathLength: sweep }}
-            strokeWidth='3'
-            strokeLinecap='round'
-          />
-          <circle
-            cx='-311'
-            cy='68'
-            r='12'
-            fill={`url(#${prefix}pearl)`}
-            stroke='none'
-          />
-          <circle
-            cx='131'
-            cy='-184'
-            r='8'
-            fill={`url(#${prefix}pearl)`}
-            stroke='none'
-          />
-          <circle cx='9' cy='200' r='6' fill='var(--rim)' strokeWidth='2' />
-        </g>
-      </motion.g>
-      <motion.g style={{ opacity, rotate: turn, transformOrigin: '0px 0px' }}>
-        {chips.map(({ x, y, angle, Icon, tone }) => (
-          <g
-            key={x}
-            transform={`translate(${x} ${y}) rotate(${angle})`}
-            className={`gateway-${tone}`}
-          >
-            <ellipse
-              cy='35'
-              rx='62'
-              ry='33'
-              fill={`url(#${prefix}floor)`}
-              opacity='.46'
-            />
-            <rect
-              x='-39'
-              y='-33'
-              width='78'
-              height='78'
-              rx='23'
-              fill={`url(#${prefix}${tone}wall)`}
-            />
-            <rect
-              x='-39'
-              y='-39'
-              width='78'
-              height='78'
-              rx='23'
-              fill={`url(#${prefix}shine)`}
-              stroke='var(--rim)'
-              strokeWidth='2.5'
-            />
-            <Icon
-              x={-18}
-              y={-18}
-              width={36}
-              height={36}
-              color='var(--glyph)'
-              strokeWidth={1.9}
-            />
-          </g>
-        ))}
-      </motion.g>
-    </>
-  )
-}
-
-function Signals({ prefix, progress }: PartProps) {
-  const flow = useTransform(progress, [0.36, 0.9, 1.17, 1.6], [0, 1, 1, 0])
-  const chart = useTransform(progress, [2.36, 2.91, 3.17, 3.68], [0, 1, 1, 0])
-  const reveal = useTransform(progress, [2.46, 2.98], [0, 1])
-  const marker = useTransform(progress, [2.96, 3], [0, 1])
-  const grow = useTransform(
-    progress,
-    [2.36, 3, 3.25, 3.71],
-    [0.08, 1, 0.95, 0.08]
-  )
-  const flightX = useTransform(progress, [0.45, 1.55], [-218, 211])
-  const flightY = useTransform(progress, [0.45, 1.55], [21, -229])
-  return (
-    <>
-      <motion.g style={{ opacity: flow }}>
-        <path
-          d='M-232 29 L213 -230'
-          stroke='var(--rim)'
-          strokeWidth='6'
-          strokeLinecap='round'
-        />
-        <path
-          d='M-232 29 L213 -230'
-          stroke={`url(#${prefix}aurora)`}
-          strokeWidth='4'
-          strokeDasharray='6 12'
-          strokeLinecap='round'
-        />
-        {[-1, 0, 1].map((i) => (
-          <g key={i} transform={`translate(${183 * i} ${-107 * i - 106})`}>
-            <path
-              d='M0 0 V45'
-              stroke='var(--glyph)'
-              strokeOpacity='.5'
-              strokeDasharray='4 5'
-              strokeWidth='2'
-            />
-            <circle
-              r='10'
-              fill='var(--glyph)'
-              stroke='var(--rim)'
-              strokeWidth='4'
-            />
-          </g>
-        ))}
-        <motion.g style={{ x: flightX, y: flightY }}>
-          <circle r='33' fill='var(--glyph)' />
-          <Send x={-16} y={-16} width={32} height={32} color='var(--card)' />
-        </motion.g>
-      </motion.g>
-      <motion.g style={{ opacity: chart }}>
-        <motion.g style={{ scaleY: grow, transformOrigin: '0px 95px' }}>
-          {[67, 107, 91, 135, 190, 157, 221, 249, 216, 270].map((h, i) => (
-            <g
-              key={h}
-              transform={`translate(${i * 32 - 144} ${91 - Math.abs(5 - i) * 2})`}
-            >
-              <rect
-                x='-12'
-                y={-h}
-                width='24'
-                height={h}
-                rx='12'
-                fill={`url(#${prefix}beam)`}
-                opacity={0.59 + i * 0.04}
-              />
-              <rect
-                x='-8'
-                y={-h + 7}
-                width='4'
-                height={h - 14}
-                rx='2'
-                fill='white'
-                opacity='.38'
-              />
-            </g>
-          ))}
-        </motion.g>
-        <motion.path
-          d='M-213 3 Q-150 -98 -98 -79 T-14 -134 T59 -195 T136 -217 Q164 -229 192 -260'
-          style={{ pathLength: reveal }}
-          fill='none'
-          stroke='var(--glyph)'
-          strokeWidth='6'
-          strokeLinecap='round'
-        />
-        <motion.circle
-          style={{ opacity: marker }}
-          cx='192'
-          cy='-260'
-          r='14'
-          fill='var(--glyph)'
-          stroke='var(--rim)'
-          strokeWidth='6'
-        />
-      </motion.g>
-    </>
-  )
-}
-
-export function GatewayScene(
-  props:
-    | { progress: MotionValue<number>; frame?: never }
-    | { frame: number; progress?: never }
-) {
-  const prefix = useId().replaceAll(':', '')
-  const frame = useMotionValue(props.frame ?? 0)
-  const progress = props.progress ?? frame
-  return (
-    <div className='home-visual' aria-hidden='true'>
-      <svg
-        viewBox='0 0 720 660'
-        fill='none'
-        focusable='false'
-        className='gateway-ice'
-      >
-        <Materials prefix={prefix} />
-        <g transform='translate(360 330)'>
-          <ellipse
-            cy='204'
-            rx='285'
-            ry='106'
-            fill={`url(#${prefix}floor)`}
-            opacity='.65'
-          />
-          <Satellites prefix={prefix} progress={progress} />
-          {layers.map((layer, index) => (
-            <Plate
-              key={layer.color}
-              index={index}
-              prefix={prefix}
-              progress={progress}
-            />
-          ))}
-          <Signals prefix={prefix} progress={progress} />
-          <Sparkles
-            color='var(--glyph)'
-            x={-175}
-            y={-239}
-            width={30}
-            height={30}
-            strokeWidth={1.25}
-          />
-        </g>
+        <circle cx='100' cy='100' r='28' fill='var(--paper)' />
       </svg>
+      <svg className='home-rainbow' viewBox='0 0 200 200' fill='none'>
+        {[92, 71, 50, 29].map((r) => (
+          <path
+            key={r}
+            d={`M${100 - r} 100 a${r} ${r} 0 0 1 ${2 * r} 0 v85`}
+            stroke='currentColor'
+            strokeWidth='13'
+            strokeLinecap='round'
+          />
+        ))}
+      </svg>
+      <svg className='home-petals' viewBox='0 0 200 200'>
+        <path
+          d='M0 0H96V96Q0 96 0 0ZM104 96V0Q200 0 200 96ZM0 104Q96 104 96 200H0ZM104 200V104H200Q200 200 104 200Z'
+          fill='currentColor'
+        />
+      </svg>
+      <svg className='home-wave' viewBox='0 0 180 50' fill='none'>
+        <path
+          d='M8 34Q22 2 36 25T64 25T92 25T120 25T148 25T172 19'
+          stroke='currentColor'
+          strokeWidth='12'
+          strokeLinecap='round'
+        />
+      </svg>
+      <i className='home-star' />
+      <i className='home-star' />
+      <i className='home-seed' />
+      <i className='home-seed' />
+    </div>
+  )
+}
+
+type StageProps = Journey & {
+  track: RefObject<HTMLDivElement | null>
+  progress: MotionValue<number>
+}
+type Frame = { x: number; y: number; width: number; height: number }
+type Scene = {
+  marks: Record<Sample['motif'], Frame[]>
+  route: Frame
+  chart: Frame
+  tiles: Frame[]
+  terminal: Frame
+  width: number
+  height: number
+}
+
+function frameOf(slot: Element): Frame {
+  const rect = slot.getBoundingClientRect()
+  const canvas = slot.closest('.home-inner')?.getBoundingClientRect() ?? rect
+  return {
+    x: rect.left - canvas.left,
+    y: rect.top - canvas.top,
+    width: rect.width,
+    height: rect.height,
+  }
+}
+
+function Traveler({
+  sample,
+  progress,
+  model,
+  scene,
+}: Pick<StageProps, 'progress' | 'model'> & {
+  sample: Sample
+  scene: MotionValue<Scene | null>
+}) {
+  const index = examples.indexOf(sample)
+  const first = examples.find((item) => item !== model) === sample
+  const routeIcon = first ? CodeXml : CircleCheck
+  const statIcon = first ? Timer : ChartNoAxesColumn
+  const transform = useTransform(() => {
+    const layout = scene.get()
+    const t = Math.max(0, Math.min(4, progress.get()))
+    if (!layout) return 'scale(0)'
+    const poses = layout.marks[sample.motif]
+    const from = Math.min(Math.floor(t), 3)
+    const a = poses[from]
+    const b = poses[from + 1]
+    if (!a || !b) return 'scale(0)'
+    const fraction = Math.min(1, Math.max(0, (t - from - 0.23) / 0.54))
+    const spread = Math.sin(Math.PI * fraction) ** 2
+    // Give the marks their own lanes when two chapters trade positions.
+    const lane =
+      layout.width * (from === 3 ? 0.35 + index * 0.15 : 0.23 + index * 0.27)
+    // Separate crossing paths when the selected model changes columns.
+    const arc = index === 1 ? -0.13 : 0.08
+    const elevation = from === 0 || from === 3 ? 0.46 : 0.45 + arc
+    const lift = Math.sin(2 * Math.PI * fraction) * spread * layout.height * arc
+    const betweenX =
+      a.x + a.width / 2 + (b.x + b.width / 2 - a.x - a.width / 2) * fraction
+    const betweenY =
+      a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * fraction
+    const size =
+      (a.width + (b.width - a.width) * fraction) * (1 - spread) +
+      Math.min(
+        layout.height * 0.23,
+        layout.width * (from === 3 ? 0.095 : 0.14)
+      ) *
+        spread
+    const x = betweenX * (1 - spread) + lane * spread
+    const y =
+      betweenY * (1 - spread) + layout.height * elevation * spread + lift
+    return `translate(${x - size / 2}px,${y - size / 2}px) scale(${size / 200})`
+  })
+  return (
+    <motion.div style={{ transform }} className='home-traveler'>
+      <Emblem
+        sample={sample}
+        progress={progress}
+        routeIcon={model === sample ? undefined : routeIcon}
+        statIcon={model === sample ? undefined : statIcon}
+      />
+    </motion.div>
+  )
+}
+
+function ConnectingLine({
+  progress,
+  scene,
+  failover,
+}: {
+  progress: MotionValue<number>
+  scene: MotionValue<Scene | null>
+  failover: boolean
+}) {
+  const opacity = useTransform(progress, [2.12, 2.42, 2.58, 2.88], [0, 1, 1, 0])
+  const d = useTransform(
+    progress,
+    [2.12, 2.88],
+    [routes[failover ? 1 : 0], trendPath(failover)]
+  )
+  const transform = useTransform(() => {
+    const layout = scene.get()
+    const t = Math.max(0, Math.min(1, (progress.get() - 2.12) / 0.76))
+    if (!layout) return 'scale(0)'
+    const { route, chart } = layout
+    const stretch = Math.sin(Math.PI * t) ** 2
+    const blend = (k: keyof Frame, mid: number) =>
+      (route[k] * (1 - t) + chart[k] * t) * (1 - stretch) + mid * stretch
+    return `translate(${blend('x', layout.width * 0.1)}px,${blend('y', layout.height * 0.34)}px) scale(${blend('width', layout.width * 0.8) / 1000},${blend('height', layout.height * 0.32) / 240})`
+  })
+  return (
+    <motion.svg
+      className='home-ribbon'
+      width='1000'
+      height='240'
+      style={{ opacity, transform }}
+    >
+      <motion.path
+        d={d}
+        fill='none'
+        stroke='currentColor'
+        strokeWidth={4}
+        vectorEffect='non-scaling-stroke'
+        strokeLinecap='round'
+      />
+    </motion.svg>
+  )
+}
+
+// The dashboard surfaces converge on the measured code block, even when
+// long translated text or a custom endpoint changes its height.
+function MergingTile({
+  scene,
+  progress,
+  index,
+}: {
+  scene: MotionValue<Scene | null>
+  progress: MotionValue<number>
+  index: number
+}) {
+  const opacity = useTransform(
+    progress,
+    [3.22, 3.41, 3.58, 3.76],
+    [0, 0.88, 0.88, 0]
+  )
+  const transform = useTransform(() => {
+    const layout = scene.get()
+    const t = Math.min(1, Math.max(0, (progress.get() - 3.25) / 0.43))
+    const start = layout?.tiles[index]
+    if (!layout || !start) return 'scale(0)'
+    const end = layout.terminal
+    const mix = (key: keyof Frame) => start[key] + (end[key] - start[key]) * t
+    return `translate(${mix('x')}px,${mix('y')}px) scale(${mix('width') / 480},${mix('height') / 240})`
+  })
+  return (
+    <motion.div className='home-merging-tile' style={{ opacity, transform }} />
+  )
+}
+
+export function GatewayScene({ model, progress, track, failover }: StageProps) {
+  const scene = useMotionValue<Scene | null>(null)
+  useEffect(() => {
+    const root = track.current
+    const canvas = root?.querySelector('.home-stage')
+    const route = root?.querySelector('.home-branches>svg')
+    const chart = root?.querySelector('.home-plot svg')
+    const terminal = root?.querySelector('.home-terminal')
+    if (!root || !canvas || !route || !chart || !terminal) return
+    const tiles = [
+      ...root.querySelectorAll('.home-trend,.home-metrics>div,.home-health'),
+    ]
+    const measure = () => {
+      const { width, height } = canvas.getBoundingClientRect()
+      const marks: Scene['marks'] = { bloom: [], pebble: [], spark: [] }
+      for (const node of root.querySelectorAll<HTMLElement>('[data-spot]')) {
+        const motif = node.dataset.spot as Sample['motif']
+        marks[motif].push(frameOf(node))
+      }
+      scene.set({
+        width,
+        height,
+        marks,
+        route: frameOf(route),
+        chart: frameOf(chart),
+        terminal: frameOf(terminal),
+        tiles: tiles.map(frameOf),
+      })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    for (const element of root.querySelectorAll(
+      '.home-inner,.home-spot,.home-gallery>button,.home-inner>div,.home-plot,.home-terminal'
+    )) {
+      observer.observe(element)
+    }
+    return () => observer.disconnect()
+  }, [scene, track, model])
+
+  return (
+    <div className='home-stage' aria-hidden>
+      <div className='home-merge'>
+        {[0, 1, 2, 3].map((index) => (
+          <MergingTile
+            scene={scene}
+            progress={progress}
+            index={index}
+            key={index}
+          />
+        ))}
+      </div>
+      <ConnectingLine scene={scene} failover={failover} progress={progress} />
+      {examples.map((sample) => (
+        <Traveler
+          key={sample.id}
+          scene={scene}
+          sample={sample}
+          model={model}
+          progress={progress}
+        />
+      ))}
     </div>
   )
 }

@@ -343,6 +343,11 @@ export const STATIC_I18N_KEYS = [
 
   // Home page (constants-driven labels)
   'AI gateway',
+  'One API, many models',
+  'One call away',
+  'Track every call',
+  'One request, multiple routes',
+  'Choose a model',
   'Introduction',
   'Request flow',
   'Model selection',

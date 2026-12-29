@@ -31,9 +31,6 @@ type NavigationProps = {
 export function ChapterNavigation({ current, jump }: NavigationProps) {
   const { t } = useTranslation()
   const last = current === chapters.length - 1
-  let nextTitle = t('Explore the gateway')
-  if (last) nextTitle = t('Back to the beginning')
-  else if (current > 0) nextTitle = t(chapters[current + 1].labelKey)
   return (
     <nav
       data-home-nav=''
@@ -67,6 +64,15 @@ export function ChapterNavigation({ current, jump }: NavigationProps) {
           ?.focus({ preventScroll: true })
       }}
     >
+      <Button
+        size='icon-lg'
+        variant='ghost'
+        aria-label={t('Previous section')}
+        disabled={current === 0}
+        onClick={() => jump(chapters[current - 1].id)}
+      >
+        <ArrowUp aria-hidden='true' />
+      </Button>
       <div className='home-timeline'>
         {chapters.map(({ id, labelKey }, index) => (
           <a
@@ -93,35 +99,19 @@ export function ChapterNavigation({ current, jump }: NavigationProps) {
           </a>
         ))}
       </div>
-      <span className='home-caption text-muted-foreground text-sm font-medium'>
-        {t(chapters[current].labelKey)}
-      </span>
-      <div className='home-arrows'>
-        {current > 0 && (
-          <Button
-            size='icon-lg'
-            variant='ghost'
-            aria-label={t('Previous section')}
-            onClick={() => jump(chapters[current - 1].id)}
-          >
-            <ArrowUp aria-hidden='true' />
-          </Button>
+      <Button
+        size='icon-lg'
+        variant='ghost'
+        aria-label={last ? t('Back to the beginning') : t('Next section')}
+        className='home-next'
+        onClick={() => jump(chapters[last ? 0 : current + 1].id)}
+      >
+        {last ? (
+          <ArrowUpToLine aria-hidden='true' />
+        ) : (
+          <ArrowDown aria-hidden='true' />
         )}
-        <Button
-          size='lg'
-          variant='ghost'
-          aria-label={last ? t('Back to the beginning') : t('Next section')}
-          className='rounded-tile h-11 min-w-11'
-          onClick={() => jump(chapters[last ? 0 : current + 1].id)}
-        >
-          <span className='hidden sm:inline'>{nextTitle}</span>
-          {last ? (
-            <ArrowUpToLine aria-hidden='true' />
-          ) : (
-            <ArrowDown aria-hidden='true' />
-          )}
-        </Button>
-      </div>
+      </Button>
     </nav>
   )
 }

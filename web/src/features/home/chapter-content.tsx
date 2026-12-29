@@ -18,210 +18,293 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
 import {
-  ArrowRight,
   ArrowUpRight,
-  AudioLines,
-  Braces,
-  ChartNoAxesCombined,
-  Images,
-  Layers,
-  MessageSquareText,
-  Route,
-  ScanLine,
+  ChartNoAxesColumn,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  CodeXml,
+  Shuffle,
+  Timer,
+  Zap,
 } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { formatBaseBillingAmount } from '@/lib/currency'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 
-import { GatewayEntry, type Destinations } from './gateway-entry'
-import type { Chapter } from './use-chapters'
+import { examples, routes, trendPath, type Journey, type Sample } from './demo'
+import type { Destinations } from './gateway-entry'
+import { Spot } from './gateway-scene'
 
-// Illustrative token prices only. No model, vendor or live tariff is implied.
-const examples = [
-  { labelKey: 'Text', icon: MessageSquareText, price: '0.50' },
-  { labelKey: 'Image', icon: Images, price: '1.50' },
-  { labelKey: 'Audio', icon: AudioLines, price: '2.00' },
-] as const
+type GalleryProps = {
+  model: Sample
+  onSelect: (value: Sample) => void
+  showPricing: boolean
+  vertical: boolean
+}
 
-function PricePreview() {
+export function ModelGallery({
+  model,
+  onSelect,
+  showPricing,
+  vertical,
+}: GalleryProps) {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState<
-    (typeof examples)[number]['labelKey']
-  >(examples[0].labelKey)
-  const example =
-    examples.find((item) => item.labelKey === selected) ?? examples[0]
   return (
-    <div className='home-inset home-example'>
-      <ToggleGroup
-        aria-label={t('Model selection')}
-        value={[selected]}
-        onValueChange={(values) => {
-          const item = examples.find((item) => item.labelKey === values[0])
-          if (item) setSelected(item.labelKey)
-        }}
-        className='w-full flex-wrap gap-1'
-      >
-        {examples.map(({ labelKey, icon: Icon }) => (
-          <ToggleGroupItem
-            value={labelKey}
-            data-model={labelKey}
-            key={labelKey}
-            className='rounded-control min-h-11 flex-1 px-3'
+    <div className='home-models'>
+      <div className='home-gallery-title'>
+        <div>
+          <h2 id='models-heading'>{t('Choose a model')}</h2>
+          <p>{t('Switch models without changing your code.')}</p>
+        </div>
+        {showPricing && (
+          <Button
+            variant='secondary'
+            role='link'
+            render={<Link to='/pricing' />}
           >
-            <Icon aria-hidden />
-            {t(labelKey)}
+            {t('Model Square')} <ArrowUpRight aria-hidden />
+          </Button>
+        )}
+      </div>
+      <ToggleGroup
+        className='home-gallery'
+        aria-label={t('Model selection')}
+        orientation={vertical ? 'vertical' : 'horizontal'}
+        value={[model.id]}
+        onValueChange={(values) => {
+          const next = examples.find((item) => item.id === values[0])
+          if (next) onSelect(next)
+        }}
+      >
+        {examples.map((sample) => (
+          <ToggleGroupItem
+            key={sample.id}
+            value={sample.id}
+            aria-label={sample.id}
+            data-model={sample.id}
+            data-tone={sample.motif}
+          >
+            <Spot sample={sample} />
+            <span className='home-model-name'>{sample.name}</span>
+            <code>{sample.id}</code>
+            {sample === model && (
+              <span className='home-selected'>
+                <Check aria-hidden />
+              </span>
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <div
-        className='flex flex-wrap items-baseline gap-x-2 gap-y-1 px-2 py-2'
-        aria-live='polite'
-        aria-atomic='true'
-      >
-        <span className='text-muted-foreground text-sm'>
-          {t('Price example')}
-        </span>
-        <strong className='text-2xl font-semibold tabular-nums'>
-          {formatBaseBillingAmount(example.price)}
-        </strong>
-        <span className='text-muted-foreground text-sm'>
-          {t('per 1M input tokens')}
+      <div className='home-model-foot'>
+        <span>{t('Sample models')}</span>
+        <span aria-live='polite'>
+          {t('Selected model')} <code>{model.id}</code>
         </span>
       </div>
     </div>
   )
 }
 
-const details = {
-  intro: {
-    labelKey: 'AI gateway',
-    icon: Layers,
-    description: 'Send text, images and audio through a single API endpoint.',
-  },
-  flow: {
-    labelKey: 'Request flow',
-    icon: Route,
-    title: 'Follow a request',
-    description:
-      'Your app sends a request. The gateway chooses a channel and returns the model’s response.',
-  },
-  models: {
-    labelKey: 'Model selection',
-    icon: ScanLine,
-    title: 'Pick a model for the task',
-    description:
-      'Compare capabilities and prices before choosing a model for your app.',
-  },
-  insights: {
-    labelKey: 'Observability',
-    icon: ChartNoAxesCombined,
-    title: 'See how requests perform',
-    description:
-      'Check channel availability and follow usage trends in your dashboard.',
-  },
-  connect: {
-    labelKey: 'Connect',
-    icon: Braces,
-    title: 'Ready to connect?',
-    description:
-      'Copy the base URL and create an API key in the console to send your first request.',
-  },
-} as const
-
-type ChapterProps = {
-  id: Chapter
-  systemName: string
-  endpoint: string
-  destinations: Destinations
+export function RequestFlow({
+  model,
+  failover,
+  onSwitch,
+  active,
+}: Journey & { active: boolean; onSwitch: (value: boolean) => void }) {
+  const { t } = useTranslation()
+  const standby = examples.filter((item) => item !== model)
+  const current = failover ? 1 : 0
+  return (
+    <div className='home-flow'>
+      <h2 id='flow-heading'>{t('One request, multiple routes')}</h2>
+      <div className='home-pipeline'>
+        <div className='home-node home-app'>
+          <Spot sample={standby[0]} icon={CodeXml} />
+          <strong>{t('Your application')}</strong>
+        </div>
+        <div className='home-node home-gateway'>
+          <Spot sample={model} />
+          <strong>{t('Gateway')}</strong>
+          <span className='home-match'>{t('Match group')}</span>
+        </div>
+        <div className='home-branches'>
+          <svg
+            viewBox='0 0 1000 240'
+            preserveAspectRatio='none'
+            fill='none'
+            aria-hidden
+          >
+            {routes.map((d, index) => (
+              <path
+                key={d}
+                d={d}
+                className={index === current ? 'is-active' : undefined}
+                vectorEffect='non-scaling-stroke'
+              />
+            ))}
+            {active && (
+              <path
+                key={current}
+                className='home-packet'
+                pathLength='100'
+                d={routes[current]}
+              />
+            )}
+          </svg>
+          <div className='home-channels'>
+            {[
+              t('Primary channel'),
+              t('Backup channel'),
+              t('Standby channel'),
+            ].map((label, index) => (
+              <div
+                key={label}
+                data-live={index === current}
+                data-failed={index === 0 && failover}
+              >
+                {index === 0 && failover ? (
+                  <CircleX aria-hidden />
+                ) : (
+                  <span aria-hidden />
+                )}
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className='home-node home-result'>
+          <Spot sample={standby[1]} icon={CircleCheck} />
+          <strong>{t('Model response')}</strong>
+          <code>{model.id}</code>
+        </div>
+      </div>
+      <ToggleGroup
+        className='home-switch'
+        aria-label={t('Request flow')}
+        value={[failover ? 'backup' : 'primary']}
+        onValueChange={(values) => {
+          if (values.length) onSwitch(values[0] === 'backup')
+        }}
+      >
+        <ToggleGroupItem value='primary'>
+          <Zap aria-hidden />
+          {t('Normal request')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value='backup'>
+          <Shuffle aria-hidden />
+          {t('Simulate failover')}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <p className='home-request-state' aria-live='polite'>
+        <span>{t('Demo')}</span>
+        {failover ? t('Retried on the backup channel') : t('Request completed')}
+      </p>
+    </div>
+  )
 }
 
-export function ChapterContent({
-  id,
-  systemName,
-  endpoint,
+export function Insights({
+  model,
+  failover,
   destinations,
-}: ChapterProps) {
-  const { t } = useTranslation()
-  const info = details[id]
+}: Journey & { destinations: Destinations }) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const others = examples.filter((item) => item !== model)
+  const times = model.trend.map((n, i) => ({
+    sequence: i + 1,
+    value: n + (failover && i === 11 ? 3 : 0),
+  }))
   return (
-    <div className='home-copy'>
-      <div className='home-kicker'>
-        <info.icon aria-hidden size={17} />
-        {t(info.labelKey)}
+    <div className='home-insights'>
+      <div className='home-trend'>
+        <div className='home-trend-header'>
+          <div>
+            <h3>{t('Request trend')}</h3>
+            <span>{t('Last 12 requests')}</span>
+          </div>
+          <span className='home-source'>
+            <Spot sample={model} />
+            <code>{model.id}</code>
+          </span>
+        </div>
+        <div className='home-plot' aria-hidden>
+          {times.map(({ sequence, value }) => (
+            <i key={sequence} style={{ height: `${value * 5}%` }} />
+          ))}
+          <svg viewBox='0 0 1000 240' preserveAspectRatio='none' fill='none'>
+            <path
+              stroke='currentColor'
+              strokeWidth='4'
+              strokeLinecap='round'
+              vectorEffect='non-scaling-stroke'
+              d={trendPath(failover)}
+            />
+          </svg>
+        </div>
       </div>
-      {id === 'intro' ? (
-        <>
-          <h1 id='intro-heading' className='home-wordmark'>
-            {systemName}
-          </h1>
-          <p className='home-tagline'>{t('One API for every model')}</p>
-        </>
-      ) : (
-        <h2 id={`${id}-heading`} className='home-heading'>
-          {t(details[id].title)}
-        </h2>
-      )}
-      <p className='home-description'>{t(info.description)}</p>
-      {(id === 'intro' || id === 'connect') && (
-        <GatewayEntry
-          endpoint={endpoint}
-          destinations={destinations}
-          intro={id === 'intro'}
-        />
-      )}
-      {id === 'flow' && (
-        <ol className='home-steps'>
-          {['Your application', 'Gateway', 'Model response'].map(
-            (key, index) => (
-              <li key={key}>
-                <span className='home-step-index' aria-hidden>
-                  {['01', '02', '03'][index]}
-                </span>
-                {t(key)}
-              </li>
-            )
+      <dl className='home-metrics'>
+        <div>
+          <dt>
+            {t('Response time')}
+            <Spot sample={others[0]} icon={Timer} />
+          </dt>
+          <dd>
+            {formatNumber(model.time + (failover ? 189 : 0), locale)}{' '}
+            <small>ms</small>
+          </dd>
+        </div>
+        <div>
+          <dt>
+            {t('Token usage')}
+            <Spot sample={others[1]} icon={ChartNoAxesColumn} />
+          </dt>
+          <dd>{formatNumber(model.tokens, locale)}</dd>
+        </div>
+      </dl>
+      <div className='home-health'>
+        <div className='home-health-title'>
+          {destinations.status ? (
+            <Button
+              role='link'
+              variant='ghost'
+              render={<Link to='/channel-status' />}
+            >
+              {t('Channel status')}
+              <ArrowUpRight aria-hidden />
+            </Button>
+          ) : (
+            <span>{t('Channels')}</span>
           )}
-        </ol>
-      )}
-      {id === 'models' && (
-        <>
-          <PricePreview />
-          {destinations.pricing && (
-            <div className='home-actions'>
-              <Button role='link' render={<Link to='/pricing' />}>
-                {t('Model Square')} <ArrowUpRight aria-hidden />
-              </Button>
-            </div>
+          <span>{failover ? t('Backup channel') : t('Primary channel')}</span>
+        </div>
+        <div className='home-pulses' aria-hidden>
+          {Array.from({ length: 28 }, (_, i) => (
+            <i key={i} data-error={failover && i === 26} />
+          ))}
+        </div>
+      </div>
+      <div className='home-insight-title'>
+        <h2 id='insights-heading'>{t('Track every call')}</h2>
+        <div>
+          <span>{t('Illustrative data')}</span>
+          {destinations.console && (
+            <Button
+              variant='secondary'
+              role='link'
+              render={<Link to='/dashboard' />}
+            >
+              {t('Go to console')}
+              <ChevronRight aria-hidden />
+            </Button>
           )}
-        </>
-      )}
-      {id === 'insights' && (
-        <>
-          <div className='home-example-hint text-muted-foreground flex items-center gap-2 text-sm'>
-            <ChartNoAxesCombined aria-hidden className='size-4' />
-            {t('Illustrative data')}
-          </div>
-          <div className='home-actions'>
-            {destinations.status && (
-              <Button role='link' render={<Link to='/channel-status' />}>
-                {t('Channel status')} <ArrowUpRight aria-hidden />
-              </Button>
-            )}
-            {destinations.console && (
-              <Button
-                role='link'
-                variant='outline'
-                render={<Link to='/dashboard' />}
-              >
-                {t('Go to console')} <ArrowRight aria-hidden />
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+        </div>
+      </div>
     </div>
   )
 }

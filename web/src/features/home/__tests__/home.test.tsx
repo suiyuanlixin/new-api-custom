@@ -24,6 +24,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -87,22 +88,43 @@ async function renderHome(status: StatusData = {}, signedIn = false) {
     main,
     router,
     intro: within(main.getByRole('region', { name: site })),
-    connect: within(main.getByRole('region', { name: 'Ready to connect?' })),
+    models: within(main.getByRole('region', { name: 'Choose a model' })),
+    flow: within(
+      main.getByRole('region', { name: 'One request, multiple routes' })
+    ),
+    insights: within(main.getByRole('region', { name: 'Track every call' })),
+    connect: within(main.getByRole('region', { name: 'One call away' })),
   }
 }
 
 it.each([
-  [{ server_address: 'https://api.example.com' }, 'https://api.example.com'],
+  [
+    { server_address: 'https://api.example.com' },
+    'https://api.example.com',
+    'https://api.example.com/v1/chat/completions',
+  ],
   [
     {
       server_address: 'https://api.example.com/proxy',
       configured_server_address: 'https://api.example.com/proxy/',
     },
     'https://api.example.com/proxy/',
+    'https://api.example.com/proxy/v1/chat/completions',
   ],
   [
     { server_address: 'https://api.example.com/v1' },
     'https://api.example.com/v1',
+    'https://api.example.com/v1/chat/completions',
+  ],
+  [
+    { configured_server_address: 'https://api.example.com/proxy/v1/' },
+    'https://api.example.com/proxy/v1/',
+    'https://api.example.com/proxy/v1/chat/completions',
+  ],
+  [
+    { server_address: 'https://api.example.com/v1/chat/completions' },
+    'https://api.example.com/v1/chat/completions',
+    'https://api.example.com/v1/chat/completions',
   ],
   [
     {
@@ -110,11 +132,12 @@ it.each([
       configured_server_address: '',
     },
     window.location.origin,
+    `${window.location.origin}/v1/chat/completions`,
   ],
-  [{}, window.location.origin],
-])(
-  'displays and copies the same base URL at both ends for status %j',
-  async (status, expected) => {
+  [{}, window.location.origin, `${window.location.origin}/v1/chat/completions`],
+] as const)(
+  'preserves the base URL and normalizes only the cURL endpoint for %j',
+  async (status, expected, endpoint) => {
     const user = userEvent.setup()
     const { intro, connect } = await renderHome(status)
     for (const region of [intro, connect]) {
@@ -126,27 +149,43 @@ it.each([
       )
       expect(await navigator.clipboard.readText()).toBe(expected)
     }
+    const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
+    expect(command.textContent).toContain(endpoint)
+    expect(command.textContent).not.toContain('/chat/completions/v1/')
+    expect(command.textContent).toContain('Bearer $API_KEY')
+    await user.click(connect.getByRole('button', { name: 'Copy cURL' }))
+    expect(await navigator.clipboard.readText()).toBe(command.textContent)
   }
 )
 
 it.each([
-  [{}, false, 'Start building', '/sign-up'],
-  [{ register_enabled: false }, false, 'Sign in', '/sign-in'],
-  [{ self_use_mode_enabled: true }, false, 'Sign in', '/sign-in'],
-  [{ register_enabled: false }, true, 'Go to console', '/dashboard'],
+  [{}, 'Start building', '/sign-up'],
+  [{ register_enabled: false }, 'Sign in', '/sign-in'],
+  [{ self_use_mode_enabled: true }, 'Sign in', '/sign-in'],
 ] as const)(
-  'resolves the entry action for settings %j and signedIn=%s',
-  async (status, signedIn, name, path) => {
-    const { intro, connect } = await renderHome(status, signedIn)
+  'resolves guest actions at both ends for settings %j',
+  async (status, name, path) => {
+    const { intro, connect } = await renderHome(status)
     for (const region of [intro, connect]) {
       expect(region.getByRole('link', { name })).toHaveAttribute('href', path)
+      expect(region.getAllByRole('link')).toHaveLength(2)
     }
-    expect(intro.getByRole('link', { name: 'See models' })).toHaveAttribute(
-      'href',
-      '/pricing'
-    )
   }
 )
+
+it('takes signed-in readers to the console first and then to API key creation', async () => {
+  const { intro, connect } = await renderHome({ register_enabled: false }, true)
+  expect(intro.getByRole('link', { name: 'Go to console' })).toHaveAttribute(
+    'href',
+    '/dashboard'
+  )
+  expect(connect.getByRole('link', { name: 'Create API key' })).toHaveAttribute(
+    'href',
+    '/keys'
+  )
+  expect(intro.queryByRole('link', { name: 'Start building' })).toBeNull()
+  expect(connect.queryByRole('link', { name: 'Start building' })).toBeNull()
+})
 
 it.each([
   ['', '/docs'],
@@ -194,24 +233,30 @@ it('omits disabled destinations throughout the page while retaining the endpoint
 
 it('keeps guarded destinations under their existing routes for guests', async () => {
   const guarded = { enabled: true, requireAuth: true }
-  const { main } = await renderHome({
+  const { main, models, insights } = await renderHome({
     HeaderNavModules: JSON.stringify({
       pricing: guarded,
       channelStatus: guarded,
     }),
     uptime_kuma_enabled: true,
   })
-  expect(main.getByRole('link', { name: 'Channel status' })).toHaveAttribute(
-    'href',
-    '/channel-status'
-  )
-  expect(main.getByRole('link', { name: 'Model Square' })).toHaveAttribute(
+  expect(
+    insights.getByRole('link', { name: 'Channel status' })
+  ).toHaveAttribute('href', '/channel-status')
+  expect(models.getByRole('link', { name: 'Model Square' })).toHaveAttribute(
     'href',
     '/pricing'
   )
+  const destinations = main
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
+  expect(destinations.filter((href) => href === '/pricing')).toHaveLength(1)
+  expect(
+    destinations.filter((href) => href === '/channel-status')
+  ).toHaveLength(1)
 })
 
-const ids = ['intro', 'flow', 'models', 'insights', 'connect']
+const ids = ['intro', 'models', 'flow', 'insights', 'connect']
 
 function mockChapterLayout() {
   let height = 800
@@ -232,11 +277,42 @@ function mockChapterLayout() {
   }
 }
 
+it('restores visible, operable chapters when reduced motion is enabled mid-session', async () => {
+  mockChapterLayout()
+  const match = window.matchMedia
+  const query = '(prefers-reduced-motion: reduce)'
+  const listeners = new EventTarget()
+  let reduce = false
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => {
+    if (value !== query) return match(value)
+    return {
+      ...match(value),
+      matches: reduce,
+      addEventListener: listeners.addEventListener.bind(listeners),
+      removeEventListener: listeners.removeEventListener.bind(listeners),
+    }
+  })
+  const { models, connect } = await renderHome()
+  const picker = models.getByRole('button', { name: 'deepseek-chat' })
+  await waitFor(() => expect(picker).not.toBeVisible())
+  reduce = true
+  act(() => {
+    listeners.dispatchEvent(new Event('change'))
+  })
+  await waitFor(() => expect(picker).toBeVisible())
+  await userEvent.setup().click(picker)
+  const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
+  expect(command).toBeVisible()
+  expect(command).toHaveTextContent('deepseek-chat')
+})
+
 it('preserves the aligned section across a resize and leaves a partial scroll alone', async () => {
   const resize = mockChapterLayout()
   const { main } = await renderHome()
-  const models = main.getByRole('region', { name: 'Pick a model for the task' })
-  const scroll = vi.spyOn(models, 'scrollIntoView')
+  const flow = main.getByRole('region', {
+    name: 'One request, multiple routes',
+  })
+  const scroll = vi.spyOn(flow, 'scrollIntoView')
   vi.stubGlobal('scrollY', 1600)
   resize(620)
   expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' })
@@ -273,34 +349,61 @@ it('connects five named sections to keyboard navigation without moving the focus
   }
   const scroll = vi.spyOn(regions[1], 'scrollIntoView')
   await user.keyboard('{Tab}{Enter}')
-  await waitFor(() => expect(router.state.location.hash).toBe('flow'))
+  await waitFor(() => expect(router.state.location.hash).toBe('models'))
   expect(regions[1]).toHaveFocus()
   // The test environment requests reduced motion.
   expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
 })
 
-it('changes the illustrative token price and keeps exactly one model type selected', async () => {
+function responseTime(insights: ReturnType<typeof within>) {
+  const time = insights
+    .getByText('Response time')
+    .closest('dt')?.nextElementSibling
+  if (!(time instanceof HTMLElement)) throw new Error('Missing response time')
+  expect(time).toHaveTextContent(/\d/)
+  return time.textContent
+}
+
+it('uses the selected model in the timing preview and copied cURL command', async () => {
   const user = userEvent.setup()
-  const { main } = await renderHome()
-  const pane = within(
-    main.getByRole('region', { name: 'Pick a model for the task' })
-  )
-  const group = within(pane.getByRole('group', { name: 'Model selection' }))
-  expect(pane.getByText('Price example')).toBeVisible()
-  expect(pane.getByText('per 1M input tokens')).toBeVisible()
-  expect(
-    group.getByRole('button', { name: 'Text', pressed: true })
-  ).toBeVisible()
-  expect(pane.getByText('$0.50')).toBeVisible()
-  for (const [name, amount] of [
-    ['Image', '$1.50'],
-    ['Audio', '$2.00'],
-    ['Audio', '$2.00'],
-    ['Text', '$0.50'],
-  ]) {
-    await user.click(group.getByRole('button', { name }))
-    expect(group.getAllByRole('button', { pressed: true })).toHaveLength(1)
-    expect(group.getByRole('button', { name, pressed: true })).toBeVisible()
-    expect(pane.getByText(amount)).toBeVisible()
+  const { models, insights, connect } = await renderHome()
+  const picker = within(models.getByRole('group', { name: 'Model selection' }))
+  const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
+  const times = new Set<string>()
+  for (const name of ['gpt-4o-mini', 'deepseek-chat', 'gemini-2.5-flash']) {
+    const option = picker.getByRole('button', { name })
+    if (name !== 'gpt-4o-mini') await user.click(option)
+    expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(picker.getAllByRole('button', { pressed: true })).toHaveLength(1)
+    expect(insights.getByText(name)).toBeVisible()
+    times.add(responseTime(insights))
+    expect(command).toHaveTextContent(name)
   }
+  expect(times.size).toBeGreaterThan(1)
+  await user.click(connect.getByRole('button', { name: 'Copy cURL' }))
+  const copied = await navigator.clipboard.readText()
+  expect(copied).toBe(command.textContent)
+  expect(copied).toContain('gemini-2.5-flash')
+  expect(copied).not.toContain('gpt-4o-mini')
+})
+
+it('shows a retry and changes response time on failover, then restores the normal route', async () => {
+  const user = userEvent.setup()
+  const { flow, insights } = await renderHome()
+  const normal = flow.getByRole('button', {
+    name: 'Normal request',
+    pressed: true,
+  })
+  const backup = flow.getByRole('button', { name: 'Simulate failover' })
+  const retry = 'Retried on the backup channel'
+  const original = responseTime(insights)
+  expect(flow.queryByText(retry)).toBeNull()
+  await user.click(backup)
+  expect(backup).toHaveAttribute('aria-pressed', 'true')
+  expect(flow.getByText(retry)).toBeVisible()
+  expect(responseTime(insights)).not.toBe(original)
+  await user.click(normal)
+  expect(normal).toHaveAttribute('aria-pressed', 'true')
+  expect(flow.queryByText(retry)).toBeNull()
+  expect(responseTime(insights)).toBe(original)
 })

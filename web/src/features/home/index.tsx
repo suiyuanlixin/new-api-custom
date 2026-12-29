@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { motion, useMotionTemplate } from 'motion/react'
-import { useRef } from 'react'
+import { motion, useTransform, type MotionValue } from 'motion/react'
+import { useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
@@ -27,14 +28,79 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { ChapterContent } from './chapter-content'
+import { ModelGallery, RequestFlow, Insights } from './chapter-content'
 import { ChapterNavigation } from './chapters'
-import { GatewayScene } from './gateway-scene'
+import { examples, SharedStage, type Sample } from './demo'
+import { GatewayEntry } from './gateway-entry'
+import { GatewayScene, Confetti, Spot } from './gateway-scene'
 import { chapters, useChapters } from './use-chapters'
 
 import '@/styles/home.css'
 
+function ChapterPanel({
+  index,
+  position,
+  continuous,
+  children,
+}: {
+  index: number
+  position: MotionValue<number>
+  continuous: boolean
+  children: ReactNode
+}) {
+  const { id } = chapters[index]
+  const y = useTransform(
+    position,
+    [index - 1, index, index + 1],
+    ['-96%', '0%', '96%']
+  )
+  const opacity = useTransform(
+    position,
+    [index - 0.41, index - 0.16, index + 0.16, index + 0.41],
+    [0, 1, 1, 0]
+  )
+  const pointerEvents = useTransform(position, (value) =>
+    Math.abs(value - index) < 0.4 ? 'auto' : 'none'
+  )
+  return (
+    <section
+      id={id}
+      tabIndex={-1}
+      aria-labelledby={`${id}-heading`}
+      className='home-page focus:outline-none'
+      onFocusCapture={(event) => {
+        if (
+          continuous &&
+          event.currentTarget !== event.target &&
+          event.target.matches(':focus-visible') &&
+          Math.abs(position.get() - index) > 0.2
+        ) {
+          event.currentTarget.scrollIntoView({
+            block: 'start',
+            behavior: 'instant',
+          })
+        }
+      }}
+    >
+      <motion.div
+        className='home-inner'
+        style={
+          continuous
+            ? { y, opacity, pointerEvents }
+            : { y: 0, opacity: 1, pointerEvents: 'auto' }
+        }
+      >
+        {children}
+      </motion.div>
+    </section>
+  )
+}
+
 export function Home() {
+  const { t } = useTranslation()
+  const [model, setModel] = useState<Sample>(examples[0])
+  const [failover, setFailover] = useState(false)
+  const vertical = useMediaQuery('(width < 46rem)')
   const { status } = useStatus()
   const { systemName } = useSystemConfig()
   const signedIn = useAuthStore((state) => !!state.auth.user)
@@ -42,10 +108,12 @@ export function Home() {
   const track = useRef<HTMLDivElement>(null)
   const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
   const compact = useMediaQuery('(width < 60rem), (height < 37.5rem)')
-  const continuous = !compact && !reduce
-  const { active, progress, jump, scrollY } = useChapters(track, reduce)
+  const { active, progress, jump, position, oversized } = useChapters(
+    track,
+    reduce
+  )
+  const continuous = !compact && !reduce && !oversized
 
-  const maskPosition = useMotionTemplate`center ${scrollY}px`
   const address = status?.configured_server_address ?? status?.server_address
   const endpoint =
     typeof address === 'string' && address.trim()
@@ -79,36 +147,66 @@ export function Home() {
     >
       <div ref={track} className='home-track' data-continuous={continuous}>
         {continuous && (
-          <div
-            className='home-stage home-surface rounded-hero shadow-panel'
-            aria-hidden='true'
-          >
-            <GatewayScene progress={progress} />
-          </div>
+          <GatewayScene
+            track={track}
+            progress={progress}
+            model={model}
+            failover={failover}
+          />
         )}
         <ChapterNavigation current={active} jump={jump} />
-        <motion.div
-          className='home-pages'
-          style={continuous ? { maskPosition } : undefined}
-        >
-          {chapters.map(({ id }, index) => (
-            <section
-              key={id}
-              id={id}
-              tabIndex={-1}
-              aria-labelledby={`${id}-heading`}
-              className='home-page home-surface rounded-hero focus:outline-none'
-            >
-              <ChapterContent
-                id={id}
-                systemName={systemName}
-                endpoint={endpoint}
+        <SharedStage value={continuous}>
+          <div className='home-pages'>
+            <ChapterPanel index={0} position={position} continuous={continuous}>
+              <Confetti />
+              <div className='home-poster'>
+                {examples.map((sample) => (
+                  <Spot key={sample.id} sample={sample} />
+                ))}
+                <h1 id='intro-heading'>{systemName}</h1>
+                <p>{t('One API, many models')}</p>
+                <GatewayEntry endpoint={endpoint} destinations={destinations} />
+              </div>
+            </ChapterPanel>
+            <ChapterPanel index={1} position={position} continuous={continuous}>
+              <ModelGallery
+                model={model}
+                onSelect={setModel}
+                showPricing={destinations.pricing}
+                vertical={vertical}
+              />
+            </ChapterPanel>
+            <ChapterPanel index={2} position={position} continuous={continuous}>
+              <RequestFlow
+                active={active === 2}
+                model={model}
+                failover={failover}
+                onSwitch={setFailover}
+              />
+            </ChapterPanel>
+            <ChapterPanel index={3} position={position} continuous={continuous}>
+              <Insights
+                model={model}
+                failover={failover}
                 destinations={destinations}
               />
-              {!continuous && <GatewayScene frame={index} />}
-            </section>
-          ))}
-        </motion.div>
+            </ChapterPanel>
+            <ChapterPanel index={4} position={position} continuous={continuous}>
+              <Confetti />
+              <div className='home-connect'>
+                {examples.map((sample) => (
+                  <Spot key={sample.id} sample={sample} />
+                ))}
+                <h2 id='connect-heading'>{t('One call away')}</h2>
+                <GatewayEntry
+                  endpoint={endpoint}
+                  destinations={destinations}
+                  model={model.id}
+                />
+              </div>
+            </ChapterPanel>
+          </div>
+        </SharedStage>
       </div>
     </PublicLayout>
   )

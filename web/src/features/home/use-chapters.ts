@@ -27,8 +27,8 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 export const chapters = [
   { id: 'intro', labelKey: 'Introduction' },
-  { id: 'flow', labelKey: 'Request flow' },
   { id: 'models', labelKey: 'Model selection' },
+  { id: 'flow', labelKey: 'Request flow' },
   { id: 'insights', labelKey: 'Observability' },
   { id: 'connect', labelKey: 'Connect' },
 ] as const
@@ -53,13 +53,14 @@ export function useChapters(
 ) {
   const navigate = useNavigate()
   const hash = useLocation({ select: (location) => location.hash })
+  const [oversized, setOversized] = useState(false)
   const [active, setActive] = useState(0)
   const stops = useRef<number[]>([])
   const { scrollY } = useScroll()
   const position = useMotionValue(0)
   const progress = useSpring(position, {
-    stiffness: 240,
-    damping: 31,
+    stiffness: 460,
+    damping: 39,
     mass: 0.85,
   })
   useMotionValueEvent(scrollY, 'change', (y) =>
@@ -85,6 +86,15 @@ export function useChapters(
       const anchored = stops.current.findIndex(
         (y) => Math.abs(y - beforeResize) < 2
       )
+      // Long site names, custom URLs and zoom can outgrow a viewport.
+      // Keep those sections in normal flow so their actions remain reachable.
+      const inner = root.querySelector('.home-inner')
+      if (inner) {
+        const minHeight = Number.parseFloat(getComputedStyle(inner).minHeight)
+        setOversized(
+          sections.some((section) => section.offsetHeight > minHeight + 1)
+        )
+      }
       const top = root.getBoundingClientRect().top
       stops.current = sections.map(
         (item) => item.getBoundingClientRect().top - top
@@ -146,5 +156,5 @@ export function useChapters(
     return () => window.removeEventListener('hashchange', restore)
   }, [track])
 
-  return { active, progress, jump, scrollY }
+  return { active, progress, position, jump, oversized }
 }
