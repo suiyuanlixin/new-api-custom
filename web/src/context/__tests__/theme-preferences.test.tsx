@@ -20,6 +20,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ThemeSwitch } from '@/components/theme-switch'
 import { FontProvider } from '@/context/font-provider'
 import {
   ThemeCustomizationProvider,
@@ -254,3 +255,49 @@ it('ignores obsolete font preferences without resetting the selected theme', asy
   expect(document.body).not.toHaveAttribute('data-theme-font')
   expect(document.documentElement).not.toHaveClass('font-manrope')
 })
+
+it.each([true, false])(
+  'applies and saves a chosen theme with reduced motion set to %s',
+  async (reduce) => {
+    const user = userEvent.setup()
+    const original = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      query.includes('prefers-reduced-motion')
+        ? { ...original(query), matches: reduce }
+        : original(query)
+    )
+    const start = vi.fn((update: () => void) => {
+      update()
+      return { finished: Promise.resolve() }
+    })
+    const previous = Object.getOwnPropertyDescriptor(
+      document,
+      'startViewTransition'
+    )
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: start,
+    })
+    try {
+      render(
+        <ThemeProvider>
+          <ThemeSwitch />
+        </ThemeProvider>
+      )
+      await user.click(screen.getByRole('button', { name: 'Toggle theme' }))
+      await user.click(
+        await screen.findByRole('menuitemradio', { name: 'Dark' })
+      )
+      expect(start).toHaveBeenCalledTimes(reduce ? 0 : 1)
+      expect(document.documentElement).toHaveClass('dark')
+      expect(document.documentElement).not.toHaveAttribute('data-theme-reveal')
+      expect(localStorage.getItem('newapi:theme:v1:mode')).toBe('dark')
+    } finally {
+      if (previous) {
+        Object.defineProperty(document, 'startViewTransition', previous)
+      } else {
+        Reflect.deleteProperty(document, 'startViewTransition')
+      }
+    }
+  }
+)

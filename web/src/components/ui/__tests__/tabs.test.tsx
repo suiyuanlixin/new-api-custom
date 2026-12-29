@@ -81,3 +81,36 @@ it('keeps page navigation on a wrapping panel and switches sections by keyboard'
   )
   expect(screen.getByRole('tabpanel')).toHaveTextContent('Vendor list')
 })
+
+it('moves through a vertical toggle group without changing the existing selection', async () => {
+  const user = userEvent.setup()
+  render(
+    <ToggleGroup
+      aria-label='Columns'
+      orientation='vertical'
+      multiple
+      defaultValue={['model']}
+    >
+      <ToggleGroupItem value='model'>Model</ToggleGroupItem>
+      <ToggleGroupItem value='vendor'>Vendor</ToggleGroupItem>
+      <ToggleGroupItem disabled value='status'>
+        Status
+      </ToggleGroupItem>
+    </ToggleGroup>
+  )
+  const model = screen.getByRole('button', { name: 'Model' })
+  const vendor = screen.getByRole('button', { name: 'Vendor' })
+  await user.tab()
+  expect(model).toHaveFocus()
+  await user.keyboard('{ArrowDown}')
+  expect(vendor).toHaveFocus()
+  expect(vendor).toHaveAttribute('aria-pressed', 'false')
+  await user.keyboard(' ')
+  await user.click(screen.getByRole('button', { name: 'Status' }))
+  expect(model).toHaveAttribute('aria-pressed', 'true')
+  expect(vendor).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Status' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  )
+})

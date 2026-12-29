@@ -1,0 +1,119 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* Keep hit targets, focus rings and the scrollable sidebar stationary.
+   Only the rounded state layers move, entirely inside each destination. */
+:where([data-slot='header-links'], [data-slot='header-menu-links']) > a,
+:where([data-sidebar='menu-button'], [data-sidebar='menu-sub-button']) {
+  position: relative;
+  isolation: isolate;
+  transition-property: background-color, color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-standard);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    &:is([data-active], [aria-current]):hover::after {
+      opacity: 0.05;
+    }
+  }
+
+  &:not([aria-disabled='true'], :disabled):active::after {
+    opacity: 0.1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::after {
+      transition: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-nav-from][data-active] {
+    --nav-highlight: var(--sidebar-accent);
+    --nav-scale: 1 0.62;
+    --nav-origin: center top;
+
+    background-color: transparent;
+    transition-property: color;
+
+    &:where([data-nav-from='end']) {
+      --nav-origin: center bottom;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+      background: var(--nav-highlight);
+      transform-origin: var(--nav-origin);
+      animation: nav-highlight-enter var(--motion-standard)
+        var(--ease-emphasized);
+    }
+  }
+
+  [data-slot='header-links'] > [data-nav-from] {
+    --nav-highlight: var(--accent);
+    --nav-scale: 0.62 1;
+    --nav-origin: left center;
+
+    &[data-nav-from='end']:not(:dir(rtl)),
+    &[data-nav-from='start']:dir(rtl) {
+      --nav-origin: right center;
+    }
+  }
+}
+
+@keyframes nav-highlight-enter {
+  from {
+    opacity: 0.4;
+    scale: var(--nav-scale);
+  }
+}
+
+/* Keep the reserved space in step with the panel. */
+:is([data-slot='sidebar-gap'], [data-slot='sidebar-container']) {
+  transition-duration: var(--motion-standard);
+  transition-timing-function: var(--ease-emphasized);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot='sidebar-gap'],
+    [data-slot='sidebar-container'],
+    [data-sidebar='group-label']
+  ) {
+    transition: none;
+  }
+}

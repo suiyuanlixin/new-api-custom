@@ -60,15 +60,27 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = 'default',
+  children,
   ...props
 }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
   return (
     <TabsPrimitive.List
       data-slot='tabs-list'
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn(
+        'relative isolate',
+        tabsListVariants({ variant }),
+        className
+      )}
       {...props}
-    />
+    >
+      <TabsPrimitive.Indicator
+        data-slot='tabs-indicator'
+        aria-hidden
+        className='bg-accent group-data-[variant=panel]/tabs-list:rounded-tile pointer-events-none absolute top-0 left-0 -z-10 rounded-md'
+      />
+      {children}
+    </TabsPrimitive.List>
   )
 }
 
@@ -77,7 +89,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot='tabs-trigger'
       className={cn(
-        "text-muted-foreground hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring relative inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-medium whitespace-nowrap transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "text-muted-foreground hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring relative inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-medium whitespace-nowrap group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'data-active:bg-accent data-active:text-accent-foreground',
         'group-data-[variant=panel]/tabs-list:rounded-tile group-data-[variant=panel]/tabs-list:h-auto group-data-[variant=panel]/tabs-list:min-h-9 group-data-[variant=panel]/tabs-list:min-w-0 group-data-[variant=panel]/tabs-list:flex-auto group-data-[variant=panel]/tabs-list:px-4 group-data-[variant=panel]/tabs-list:py-2 group-data-[variant=panel]/tabs-list:wrap-anywhere group-data-[variant=panel]/tabs-list:whitespace-normal sm:group-data-[variant=panel]/tabs-list:flex-none',
         className
@@ -97,4 +109,4 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   )
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export { Tabs, TabsList, TabsTrigger, TabsContent }

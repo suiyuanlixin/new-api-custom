@@ -37,26 +37,14 @@ interface PageTransitionProps {
 }
 
 export function PageTransition(props: PageTransitionProps) {
-  const shouldReduce = useReducedMotion()
-
-  if (shouldReduce) {
-    return <div className={props.className}>{props.children}</div>
-  }
-
   return (
-    <motion.div
-      initial={MOTION_VARIANTS.pageEnter.initial}
-      animate={MOTION_VARIANTS.pageEnter.animate}
-      transition={MOTION_TRANSITION.default}
-      className={props.className}
-    >
+    <div data-page-motion='public' className={props.className}>
       {props.children}
-    </motion.div>
+    </div>
   )
 }
 
 export function AnimatedOutlet() {
-  const shouldReduce = useReducedMotion()
   // Key the page transition by the matched route id, not the resolved pathname.
   // Navigating between params of the same route (e.g. dashboard tabs served by
   // /dashboard/$section) then re-renders in place instead of remounting the
@@ -65,24 +53,14 @@ export function AnimatedOutlet() {
     select: (s) => s.matches.at(-1)?.routeId ?? s.location.pathname,
   })
 
-  if (shouldReduce) {
-    return (
-      <div className='flex min-h-0 flex-1 flex-col'>
-        <Outlet />
-      </div>
-    )
-  }
-
   return (
-    <motion.div
+    <div
       key={routeKey}
-      initial={MOTION_VARIANTS.pageEnter.initial}
-      animate={MOTION_VARIANTS.pageEnter.animate}
-      transition={MOTION_TRANSITION.fast}
+      data-page-motion='console'
       className='flex min-h-0 flex-1 flex-col'
     >
       <Outlet />
-    </motion.div>
+    </div>
   )
 }
 
@@ -132,7 +110,7 @@ export function TableStaggerContainer(props: StaggerContainerProps) {
   const shouldReduce = useReducedMotion()
 
   if (shouldReduce) {
-    return <>{props.children}</>
+    return <tbody className={props.className}>{props.children}</tbody>
   }
 
   return (

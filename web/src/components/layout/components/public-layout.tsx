@@ -65,6 +65,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       ) : (
         <main
           id='content'
+          data-page-motion={props.overlayHeader ? undefined : 'public'}
           tabIndex={-1}
           className={cn(
             'mx-auto w-full min-w-0 scroll-mt-20 focus:outline-none',

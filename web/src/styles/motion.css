@@ -1,0 +1,364 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+:root {
+  --motion-fast: 140ms;
+  --motion-standard: 220ms;
+  --motion-emphasized: 340ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Leave absolute action buttons, translation utilities and focus rings intact. */
+@layer components {
+  [data-motion-action] {
+    position: relative;
+  }
+}
+[data-motion-action='default']:is(.rounded-control, .rounded-md) {
+  border-radius: var(--radius-shell);
+}
+[data-motion-action]:not(
+  [data-motion-action='link'],
+  [data-disabled],
+  :disabled,
+  [aria-disabled='true']
+) {
+  &::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+  }
+  &:active::after {
+    opacity: 0.11;
+  }
+}
+
+[data-slot='accordion-item'][data-open] {
+  background-color: color-mix(in srgb, var(--tone-blue) 58%, var(--muted));
+}
+[data-slot='accordion-trigger'][aria-expanded='true']
+  [data-slot='accordion-trigger-icon'] {
+  rotate: 180deg;
+}
+
+/* Tonal shapes on the existing icon footprints. Never shift the label. */
+[data-icon-size='stat'] {
+  border-radius: 50%;
+  &[data-icon-tone='chart-2'] {
+    border-radius: 35% 55% 35% 55%;
+  }
+  &[data-icon-tone='chart-3'] {
+    border-radius: 55% 35% 55% 35%;
+  }
+}
+[data-slot='empty-icon'][data-variant='icon'] {
+  border-radius: 42% 56% 44% 54%;
+  background-color: var(--tone-blue);
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-icon-size='stat'] {
+    transition: border-radius var(--motion-emphasized) var(--ease-emphasized);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-slot='stat-card']:hover [data-icon-size='stat'] {
+      border-radius: 30%;
+    }
+  }
+  /* A fade on the shell never creates a new transform containing block for
+     pinned columns, floating editors or viewport-measured log pages. */
+  [data-page-motion] {
+    animation: surface-in var(--motion-standard) var(--ease-standard);
+  }
+
+  [data-page-motion='entry'] > .rounded-panel,
+  [data-slot='page-header'] :is(h1, h2),
+  [data-page-motion='article'],
+  [data-slot='empty-icon'],
+  [data-slot='field-error'],
+  [data-slot='form-message'],
+  [data-slot='alert']:not(.sticky, .fixed) {
+    animation: detail-in var(--motion-standard) var(--ease-emphasized);
+  }
+  [data-slot='table-toolbar'],
+  [data-slot='page-footer']:not(:empty) {
+    animation: surface-in var(--motion-standard) var(--ease-standard) backwards;
+  }
+
+  /* Cap sequencing at the first six items. Large result sets should never
+     hold back controls or replay a long cascade when filters change. */
+  :is(
+    [data-catalog-item],
+    [data-slot='data-table-card'],
+    [data-slot='table'] > tbody > tr
+  ):nth-child(-n + 6) {
+    animation: surface-in var(--motion-standard) var(--ease-emphasized)
+      backwards;
+    --reveal-offset: 0ms;
+    animation-delay: var(--reveal-offset);
+    &:nth-child(2) {
+      --reveal-offset: 16ms;
+    }
+    &:nth-child(3) {
+      --reveal-offset: 32ms;
+    }
+    &:nth-child(4) {
+      --reveal-offset: 48ms;
+    }
+    &:nth-child(5) {
+      --reveal-offset: 64ms;
+    }
+    &:nth-child(6) {
+      --reveal-offset: 80ms;
+    }
+  }
+  [data-catalog-item]:nth-child(-n + 6) {
+    animation-name: detail-in;
+  }
+  [data-slot='table'] > tbody > tr,
+  :is([data-page-table], [data-scroll-table]) > tbody > tr > td,
+  [data-slot='data-table-card'],
+  [data-slot='status-badge'],
+  [data-slot='accordion-item'],
+  [data-slot='collapsible-trigger'],
+  [data-slot='settings-control-group'] {
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+
+  [data-slot='settings-control-group']:focus-within {
+    background-color: color-mix(in srgb, var(--tone-blue) 44%, var(--muted));
+  }
+
+  [data-slot='data-table-card']:not(
+      [data-state='selected'],
+      [data-priority-drop]
+    ):focus-within {
+    background-color: color-mix(
+      in srgb,
+      var(--primary) 6%,
+      var(--data-table-card-bg, var(--card))
+    );
+  }
+  [data-motion-action] {
+    transition-property:
+      background-color, color, box-shadow, border-radius, scale;
+    transition-duration:
+      var(--motion-fast), var(--motion-fast), var(--motion-fast),
+      var(--motion-standard), var(--motion-standard);
+    transition-timing-function: var(--ease-emphasized);
+  }
+  [data-motion-action]:not(
+    [data-motion-action='link'],
+    [data-disabled],
+    :disabled,
+    [aria-disabled='true'],
+    [aria-busy='true']
+  ) {
+    &::after {
+      clip-path: circle(110% at var(--press-x, 50%) var(--press-y, 50%));
+      transition:
+        clip-path var(--motion-emphasized) var(--ease-standard),
+        opacity var(--motion-emphasized) var(--ease-standard);
+    }
+    /* Scaling the anchor would make an open popup chase its trigger. */
+    &:not([aria-haspopup], [role='combobox']):active {
+      scale: 0.97;
+      transition-duration: 80ms;
+    }
+    &:active::after {
+      clip-path: circle(20% at var(--press-x, 50%) var(--press-y, 50%));
+      transition: none;
+    }
+    &:focus-visible::after {
+      clip-path: none;
+    }
+    &:is(.rounded-control, .rounded-full, .rounded-md):active {
+      border-radius: var(--radius-inset);
+    }
+  }
+
+  [data-copy-state='copied'] > svg {
+    animation: confirm-in var(--motion-emphasized) var(--ease-emphasized);
+  }
+  [data-slot='progress-indicator'] {
+    transition-property: width, transform, background-color;
+    transition-duration: var(--motion-emphasized);
+    transition-timing-function: var(--ease-emphasized);
+  }
+  [data-slot='accordion-trigger-icon'] {
+    transition: rotate var(--motion-standard) var(--ease-emphasized);
+  }
+  [data-slot='accordion-content'] {
+    animation-timing-function: var(--ease-emphasized);
+    animation-duration: var(--motion-standard);
+    &[data-closed] {
+      animation-duration: var(--motion-fast);
+    }
+  }
+
+  /* Only actionable cards move. Structural panels and draggable rows do not. */
+  [data-slot='card']:is(
+      a,
+      button,
+      [role='button'],
+      [data-card-hover='true']
+    ):not([data-card-hover='false'], [aria-disabled='true'], :disabled),
+  [data-catalog-item='model'] {
+    transition:
+      translate var(--motion-standard) var(--ease-emphasized),
+      box-shadow var(--motion-standard) var(--ease-emphasized),
+      background-color var(--motion-fast) var(--ease-standard);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        translate: 0 -2px;
+        box-shadow: 0 4px 14px
+          color-mix(in srgb, var(--primary) 10%, transparent);
+      }
+    }
+  }
+
+  :is(
+    [data-slot='input'],
+    [data-slot='textarea'],
+    [data-slot='input-group'],
+    :is(input, textarea)[data-slot='form-control']
+  ) {
+    transition-property: box-shadow, background-color, color;
+    transition-timing-function: var(--ease-standard);
+    transition-duration: var(--motion-fast);
+  }
+  [data-slot='form-item']:focus-within
+    [data-slot='form-label']:not([data-error='true']) {
+    color: var(--primary);
+  }
+  [data-slot='form-label'],
+  [data-slot='input-group-addon'] {
+    transition: color var(--motion-fast) var(--ease-standard);
+  }
+  [data-slot='input-group']:focus-within [data-slot='input-group-addon'] {
+    color: var(--primary);
+  }
+  .stat-trend-line {
+    animation: trend-reveal 440ms var(--ease-emphasized);
+  }
+  .stat-trend-bar {
+    animation: trend-rise var(--motion-emphasized) var(--ease-emphasized);
+    transform-origin: center bottom;
+    transition: height var(--motion-standard) var(--ease-standard);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-action],
+  [data-motion-action]::after,
+  [data-motion-action] > svg,
+  :is(
+    [data-slot='table-row'],
+    [data-slot='data-table-card'],
+    [data-slot='input'],
+    [data-slot='input-group'],
+    [data-slot='textarea'],
+    :is(input, textarea)[data-slot='form-control'],
+    [data-slot='collapsible-trigger'],
+    [data-slot='accordion-trigger'],
+    [data-slot='progress-indicator']
+  ) {
+    transition: none;
+  }
+  [data-slot='accordion-content'] {
+    animation: none;
+  }
+}
+
+@keyframes surface-in {
+  from {
+    opacity: 0.54;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes detail-in {
+  from {
+    opacity: 0.25;
+    translate: 0 0.4rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes confirm-in {
+  from {
+    opacity: 0.3;
+    scale: 0.6;
+    rotate: -18deg;
+  }
+  68% {
+    scale: 1.09;
+    rotate: 3deg;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes trend-rise {
+  from {
+    scale: 1 0.15;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes trend-reveal {
+  from {
+    clip-path: inset(-5px 100% -5px -5px);
+  }
+  to {
+    clip-path: inset(-5px);
+  }
+}
+
+/* Leave router transitions and native cross-document navigation untouched. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-reveal]::view-transition-old(root),
+  :root[data-theme-reveal]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+  :root[data-theme-reveal]::view-transition-new(root) {
+    animation: theme-reveal var(--motion-emphasized) var(--ease-standard);
+  }
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-origin));
+  }
+  to {
+    clip-path: circle(145vmax at var(--theme-origin));
+  }
+}

@@ -18,36 +18,25 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Transition, Variants } from 'motion/react'
 
-const EASE_OUT_CUBIC = [0.33, 1, 0.68, 1] as const
+// Keep these timings aligned with the CSS motion tokens in styles/motion.css.
+const EASE_EMPHASIZED = [0.2, 0.8, 0.2, 1] as const
 
 const DURATION = {
   instant: 0,
-  fast: 0.15,
-  normal: 0.25,
-  slow: 0.35,
+  fast: 0.14,
+  normal: 0.22,
+  slow: 0.34,
 } as const
 
 export const MOTION_TRANSITION: Record<string, Transition> = {
-  default: { duration: DURATION.normal, ease: EASE_OUT_CUBIC },
-  fast: { duration: DURATION.fast, ease: EASE_OUT_CUBIC },
-  slow: { duration: DURATION.slow, ease: EASE_OUT_CUBIC },
-  spring: { type: 'spring', damping: 20, stiffness: 300 },
+  default: { duration: DURATION.normal, ease: EASE_EMPHASIZED },
+  fast: { duration: DURATION.fast, ease: EASE_EMPHASIZED },
+  slow: { duration: DURATION.slow, ease: EASE_EMPHASIZED },
+  spring: { type: 'spring', damping: 30, stiffness: 395 },
   none: { duration: DURATION.instant },
 }
 
 export const MOTION_VARIANTS = {
-  pageEnter: {
-    initial: { opacity: 0, y: 8, filter: 'blur(4px)' },
-    animate: {
-      opacity: 1,
-      y: 0,
-      // Exact zero blur can blank the page on some Android renderers.
-      // Preserve the blur animation, then release the filter after it finishes.
-      filter: 'blur(0.01px)',
-      transitionEnd: { filter: 'none' },
-    },
-    exit: { opacity: 0, y: -4, filter: 'blur(2px)' },
-  },
   fadeIn: {
     initial: { opacity: 0 },
     animate: { opacity: 1 },
@@ -73,7 +62,7 @@ export const MOTION_VARIANTS = {
     animate: { opacity: 1, y: 0 },
   },
   cardItem: {
-    initial: { opacity: 0, y: 12, scale: 0.98 },
+    initial: { opacity: 0, y: 8, scale: 0.99 },
     animate: { opacity: 1, y: 0, scale: 1 },
   },
   sidebarSlide: {
@@ -85,7 +74,7 @@ export const MOTION_VARIANTS = {
 
 export const STAGGER_VARIANTS: Variants = {
   initial: {},
-  animate: { transition: { staggerChildren: 0.04 } },
+  animate: { transition: { staggerChildren: 0.028 } },
 }
 
 export const STAGGER_ITEM_VARIANTS: Variants = {
@@ -95,7 +84,7 @@ export const STAGGER_ITEM_VARIANTS: Variants = {
 
 export const TABLE_STAGGER_VARIANTS: Variants = {
   initial: {},
-  animate: { transition: { staggerChildren: 0.03 } },
+  animate: { transition: { staggerChildren: 0.015 } },
 }
 
 export const TABLE_ROW_VARIANTS: Variants = {
@@ -105,11 +94,11 @@ export const TABLE_ROW_VARIANTS: Variants = {
 
 export const CARD_STAGGER_VARIANTS: Variants = {
   initial: {},
-  animate: { transition: { staggerChildren: 0.05 } },
+  animate: { transition: { staggerChildren: 0.035 } },
 }
 
 export const CARD_ITEM_VARIANTS: Variants = {
-  initial: { opacity: 0, y: 12, scale: 0.98 },
+  initial: { opacity: 0, y: 8, scale: 0.99 },
   animate: {
     opacity: 1,
     y: 0,

@@ -84,12 +84,12 @@ afterAll(() => {
   }
 })
 
-function mockMobileViewport(width = 390) {
+function mockMobileViewport(width = 390, reducedMotion = true) {
   const listeners = new Set<() => void>()
   vi.stubGlobal('innerWidth', width)
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
-      query.includes('prefers-reduced-motion') ||
+      (reducedMotion && query.includes('prefers-reduced-motion')) ||
       (query.includes('max-width') &&
         width <= Number(query.match(/max-width:\s*(\d+)/)?.[1])) ||
       (query.includes('min-width') && width >= 1024),
@@ -296,6 +296,53 @@ it('opens a channel status deep link in the centered header layout and restores 
     await screen.findByRole('button', { name: 'Search console' })
   ).toBeVisible()
 })
+
+it('moves the header highlight from the previous side across public and console pages', async () => {
+  mockMobileViewport(1280, false)
+  const router = await renderConsole()
+  const headerLink = (name: string) =>
+    within(screen.getByRole('banner')).getByRole('link', { name })
+  expect(headerLink('Console')).not.toHaveAttribute('data-nav-from')
+
+  await userEvent.setup().click(headerLink('Channel status'))
+  await screen.findByRole('heading', { name: 'Channel status' })
+  expect(headerLink('Channel status')).toHaveAttribute('data-nav-from', 'start')
+  expect(headerLink('Console')).not.toHaveAttribute('data-nav-from')
+
+  await act(() => router.history.back())
+  await screen.findByText('Key management content')
+  expect(headerLink('Console')).toHaveAttribute('data-nav-from', 'end')
+})
+
+it.each([false, true])(
+  'keeps sidebar selection and keyboard focus in sync when moving down and back up (reduced motion=%s)',
+  async (reducedMotion) => {
+    mockMobileViewport(1280, reducedMotion)
+    const router = await renderConsole()
+    const navigation = within(
+      screen.getByRole('navigation', { name: 'Console' })
+    )
+    const keys = navigation.getByRole('link', { name: 'API Keys' })
+    const profile = navigation.getByRole('link', { name: 'Profile' })
+    expect(keys).not.toHaveAttribute('data-nav-from')
+
+    profile.focus()
+    await userEvent.setup().keyboard('{Enter}')
+    await screen.findByText('Profile content')
+    expect(profile).toHaveFocus()
+    expect(profile).toHaveAttribute('aria-current', 'page')
+    expect(keys).not.toHaveAttribute('data-active')
+    if (reducedMotion) expect(profile).not.toHaveAttribute('data-nav-from')
+    else expect(profile).toHaveAttribute('data-nav-from', 'start')
+
+    await act(() => router.history.back())
+    await screen.findByText('Key management content')
+    expect(keys).toHaveAttribute('aria-current', 'page')
+    expect(profile).not.toHaveAttribute('data-nav-from')
+    if (reducedMotion) expect(keys).not.toHaveAttribute('data-nav-from')
+    else expect(keys).toHaveAttribute('data-nav-from', 'end')
+  }
+)
 
 it('opens channel status from the mobile header without leaving a sidebar or menu open', async () => {
   mockMobileViewport(390)

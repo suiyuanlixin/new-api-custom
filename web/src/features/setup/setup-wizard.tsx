@@ -286,7 +286,10 @@ export function SetupWizard() {
   }
 
   return (
-    <main className='mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:py-8 md:px-6'>
+    <main
+      data-page-motion='entry'
+      className='mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:py-8 md:px-6'
+    >
       <div className='flex justify-end pb-3'>
         <LanguageSwitcher />
       </div>

@@ -197,6 +197,7 @@ function LineSparkline(props: { values?: number[]; tone: StatCardTone }) {
         )}
         <path d={paths.areaPath} fill={`url(#${gradientId})`} />
         <path
+          className='stat-trend-line'
           d={paths.linePath}
           fill='none'
           stroke='currentColor'
@@ -219,7 +220,7 @@ function BarSparkline(props: { values?: number[]; tone: StatCardTone }) {
         <span
           key={bucket.position}
           className={cn(
-            'flex-1 rounded-control bg-linear-to-t',
+            'stat-trend-bar flex-1 rounded-control bg-linear-to-t',
             bucket.height <= 0 && 'opacity-20',
             TONE_CLASSES[props.tone]
           )}
@@ -332,6 +333,7 @@ export function StatCard(props: StatCardProps) {
 
   return (
     <div
+      data-slot='stat-card'
       className={cn(
         'group flex h-full min-w-0 flex-col sm:gap-3',
         props.showVisualization !== false && 'sm:min-h-32',

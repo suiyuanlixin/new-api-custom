@@ -38,6 +38,7 @@ import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 import { checkIsActive } from '../lib/url-utils'
 import { NavGroup } from './nav-group'
 import { SidebarViewHeader } from './sidebar-view-header'
+import { useNavigationMotion } from './use-navigation-motion'
 
 export function AppSidebar() {
   const { t } = useTranslation()
@@ -49,6 +50,8 @@ export function AppSidebar() {
   const compact = state === 'collapsed' && !isMobile
 
   const contentRef = useRef<HTMLDivElement>(null)
+  useNavigationMotion(contentRef, 'sidebar', isMobile ? undefined : href)
+
   useLayoutEffect(() => {
     const viewport = contentRef.current
     if (isMobile || !viewport) return

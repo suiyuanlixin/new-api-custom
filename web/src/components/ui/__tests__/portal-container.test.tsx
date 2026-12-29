@@ -132,7 +132,7 @@ describe('popups inside a drawer', () => {
 
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
     const option = await within(dialog).findByRole('option', { name: 'Google' })
-    expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(option).toHaveClass('rounded-control', 'min-h-9', 'overlay-option')
     expect(option.parentElement).toHaveClass('grid', 'gap-1')
     await user.hover(option)
     const current = within(dialog).getByRole('option', {
@@ -143,7 +143,7 @@ describe('popups inside a drawer', () => {
     expect(option).toHaveAttribute('data-highlighted')
     expect(
       option.closest('[data-slot=select-content],[data-slot=combobox-content]')
-    ).toHaveClass('rounded-tile')
+    ).toHaveClass('rounded-tile', 'overlay-popup')
     await user.click(option)
 
     expect(change).toHaveBeenCalledWith('gemini')
@@ -162,7 +162,7 @@ describe('popups inside a drawer', () => {
 
     await user.click(within(dialog).getByRole('combobox', { name: 'Provider' }))
     const option = await within(dialog).findByRole('option', { name: 'Google' })
-    expect(option).toHaveClass('rounded-control', 'min-h-9')
+    expect(option).toHaveClass('rounded-control', 'min-h-9', 'overlay-option')
     expect(option.parentElement).toHaveClass('grid', 'gap-1')
     await user.hover(option)
     const current = within(dialog).getByRole('option', {
@@ -173,7 +173,7 @@ describe('popups inside a drawer', () => {
     expect(option).toHaveAttribute('data-highlighted')
     expect(
       option.closest('[data-slot=select-content],[data-slot=combobox-content]')
-    ).toHaveClass('rounded-tile')
+    ).toHaveClass('rounded-tile', 'overlay-popup')
     await user.click(option)
 
     expect(change).toHaveBeenCalledWith('gemini', expect.anything())
@@ -193,6 +193,7 @@ describe('popups outside a drawer', () => {
     await user.click(screen.getByRole('button', { name: 'Row options' }))
     const menu = await screen.findByRole('menu')
     expect(menu).toHaveClass(
+      'overlay-popup',
       'grid',
       'gap-1',
       'rounded-tile',
@@ -216,8 +217,9 @@ describe('popups outside a drawer', () => {
       target: screen.getByText('Preview'),
     })
     const item = await screen.findByRole('menuitem', { name: 'Open' })
-    expect(item).toHaveClass('min-h-9', 'rounded-control')
+    expect(item).toHaveClass('min-h-9', 'rounded-control', 'overlay-option')
     expect(item.closest('[role=menu]')).toHaveClass(
+      'overlay-popup',
       'grid',
       'gap-1',
       'rounded-tile'

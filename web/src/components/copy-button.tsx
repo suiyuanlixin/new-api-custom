@@ -89,6 +89,7 @@ export function CopyButton({
           handleServerError(error, t('Failed to copy to clipboard'))
         }
       }}
+      data-copy-state={isCopied ? 'copied' : 'ready'}
       aria-label={isCopied ? copiedAriaLabel : resolvedAriaLabel}
     >
       {isCopied ? (

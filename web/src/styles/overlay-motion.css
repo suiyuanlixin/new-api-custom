@@ -1,0 +1,161 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/* Base UI owns positioning and keeps surfaces mounted until their transitions
+ * end. Individual scale leaves the centering translate intact. */
+/* Pressed feedback also applies when motion is reduced. */
+.overlay-option:not([data-disabled], [aria-disabled='true']):active,
+[data-slot='command-item']:not([data-disabled='true']):active {
+  background-color: color-mix(in oklab, currentColor 10%, var(--accent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay-backdrop {
+    transition: opacity var(--motion-standard) var(--ease-standard);
+  }
+
+  .overlay-dialog,
+  .overlay-popup {
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      scale var(--motion-standard) var(--ease-emphasized);
+  }
+
+  .overlay-dialog {
+    transform-origin: center;
+    transition-duration: var(--motion-standard), var(--motion-emphasized);
+  }
+
+  .overlay-popup {
+    /* Base UI resolves this point after flipping and shifting the popup. */
+    transform-origin: var(--transform-origin, center);
+  }
+
+  /* Manually positioned lists measure their own edges. Fade in place so
+   * an upward-opening list stays flush with the input. */
+  .overlay-surface:not(.overlay-popup) {
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+
+  .overlay-popup[data-slot='tooltip-content'] {
+    transition-duration: var(--motion-fast);
+  }
+
+  /* Keep the selected row under the pointer in trigger-aligned selects. */
+  .overlay-popup:is([data-align-trigger='true'], [data-side='none']) {
+    transition: opacity var(--motion-fast) var(--ease-standard);
+    --overlay-start-scale: none;
+  }
+
+  .overlay-sheet {
+    transition:
+      opacity var(--motion-standard) var(--ease-standard),
+      translate var(--motion-emphasized) var(--ease-emphasized);
+  }
+  .overlay-sheet[data-side='left'] {
+    --sheet-offset: -100% 0;
+  }
+  .overlay-sheet[data-side='right'] {
+    --sheet-offset: 100% 0;
+  }
+  .overlay-sheet[data-side='top'] {
+    --sheet-offset: 0 -100%;
+  }
+  .overlay-sheet[data-side='bottom'] {
+    --sheet-offset: 0 100%;
+  }
+
+  :is(.overlay-backdrop, .overlay-dialog, .overlay-popup, .overlay-sheet):is(
+    [data-starting-style],
+    [data-ending-style]
+  ) {
+    opacity: 0;
+  }
+  :is(.overlay-dialog, .overlay-popup):is(
+    [data-starting-style],
+    [data-ending-style]
+  ) {
+    scale: var(--overlay-start-scale, 0.975);
+  }
+  .overlay-sheet:is([data-starting-style], [data-ending-style]) {
+    translate: var(--sheet-offset);
+  }
+  :is(.overlay-dialog, .overlay-sheet)[data-ending-style] {
+    transition-duration: var(--motion-fast), var(--motion-standard);
+    transition-timing-function: var(--ease-standard);
+  }
+  .overlay-popup[data-ending-style] {
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  /* Some controlled dialogs mount already open. The free-entry combobox
+   * likewise mounts its portal directly, without Base UI transition states. */
+  @starting-style {
+    .overlay-surface,
+    .overlay-backdrop,
+    .overlay-dialog,
+    .overlay-popup,
+    .overlay-sheet {
+      opacity: 0;
+    }
+    .overlay-dialog,
+    .overlay-popup {
+      scale: var(--overlay-start-scale, 0.975);
+    }
+    .overlay-sheet {
+      translate: var(--sheet-offset);
+    }
+  }
+
+  .overlay-popup[data-instant='trigger-change'],
+  .overlay-popup[data-slot='tooltip-content'][data-instant] {
+    transition: none;
+  }
+
+  .overlay-option,
+  [data-slot='command-item'] {
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+
+  /* Vaul owns direction, snap points and the inline drag transform. */
+  :is(
+      [data-slot='drawer-content'],
+      [data-slot='drawer-overlay']
+    )[data-vaul-snap-points='false'][data-state='open'] {
+    animation-duration: var(--motion-emphasized);
+    animation-timing-function: var(--ease-emphasized);
+  }
+  :is(
+      [data-slot='drawer-content'],
+      [data-slot='drawer-overlay']
+    )[data-vaul-snap-points='false'][data-state='closed'] {
+    animation-duration: var(--motion-standard);
+    animation-timing-function: var(--ease-standard);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='drawer-content'][data-vaul-drawer],
+  [data-slot='drawer-overlay'][data-vaul-overlay] {
+    animation: none !important;
+    transition-duration: 0s !important;
+  }
+}

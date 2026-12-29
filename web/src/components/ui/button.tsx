@@ -73,12 +73,32 @@ function Button({
   variant = 'default',
   size = 'default',
   nativeButton,
+  onPointerDown,
   render,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
       data-slot='button'
+      data-motion-action={variant}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        const target = event.currentTarget
+        if (
+          variant === null ||
+          variant === 'link' ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          target.matches(':disabled,[aria-disabled="true"],[data-disabled]') ||
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          return
+        }
+        // Start the state layer at the contact point. No React state or timers.
+        const rect = target.getBoundingClientRect()
+        target.style.setProperty('--press-x', `${event.clientX - rect.left}px`)
+        target.style.setProperty('--press-y', `${event.clientY - rect.top}px`)
+      }}
       className={cn(buttonVariants({ variant, size, className }))}
       nativeButton={nativeButton ?? isNativeButtonRender(render)}
       render={render}

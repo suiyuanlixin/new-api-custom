@@ -18,10 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { TagInput } from '@/components/tag-input'
 
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../accordion'
 import { Badge } from '../badge'
 import { Button } from '../button'
 import {
@@ -39,6 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../select'
+import { Slider } from '../slider'
 import { Tabs, TabsList, TabsTrigger } from '../tabs'
 import { Toggle } from '../toggle'
 
@@ -220,6 +227,28 @@ it('does not animate toolbar action dimensions when a density preference is appl
   }
 })
 
+it('exposes one keyboard target per slider value and skips disabled thumbs', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <Slider thumbAlignment='center' defaultValue={0} />
+      <Slider thumbAlignment='center' disabled defaultValue={5} />
+      <Slider thumbAlignment='center' defaultValue={[10, 80]} />
+    </>
+  )
+  const thumbs = screen.getAllByRole('slider')
+  expect(thumbs).toHaveLength(4)
+  await user.tab()
+  expect(thumbs[0]).toHaveFocus()
+  await user.keyboard('{ArrowRight}{ArrowRight}')
+  expect(thumbs[0]).toHaveValue('2')
+  expect(thumbs[1]).toBeDisabled()
+  await user.tab()
+  expect(thumbs[2]).toHaveFocus()
+  await user.tab()
+  expect(thumbs[3]).toHaveFocus()
+})
+
 it.each([
   [undefined, 'h-8'],
   ['h-7', 'h-7'],
@@ -275,4 +304,52 @@ it('keeps neighboring fields top-aligned when one has longer help text', () => {
       'content-start'
     )
   }
+})
+
+it('keeps pointer handlers, keyboard activation and disabled buttons intact with press feedback', async () => {
+  const user = userEvent.setup()
+  const press = vi.fn()
+  const activate = vi.fn()
+  render(
+    <>
+      <Button onPointerDown={press} onClick={activate}>
+        Apply
+      </Button>
+      <Button disabled onClick={activate}>
+        Unavailable
+      </Button>
+    </>
+  )
+  const button = screen.getByRole('button', { name: 'Apply' })
+  await user.click(button)
+  expect(press).toHaveBeenCalledTimes(1)
+  // The test environment requests reduced motion. Pressing must not start a ripple.
+  expect(button.style.getPropertyValue('--press-x')).toBe('')
+  expect(activate).toHaveBeenCalledTimes(1)
+  expect(button).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(activate).toHaveBeenCalledTimes(2)
+  await user.click(screen.getByRole('button', { name: 'Unavailable' }))
+  expect(activate).toHaveBeenCalledTimes(2)
+})
+
+it('keeps a disclosure keyboard-operable through repeated direction changes', async () => {
+  const user = userEvent.setup()
+  render(
+    <Accordion>
+      <AccordionItem value='info'>
+        <AccordionTrigger>Details</AccordionTrigger>
+        <AccordionContent>Panel contents</AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  )
+  const trigger = screen.getByRole('button', { name: 'Details' })
+  await user.tab()
+  expect(trigger).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByText('Panel contents')).toBeVisible()
+  await user.keyboard('{Enter}{Enter}')
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  expect(trigger).toHaveFocus()
+  expect(screen.getByText('Panel contents')).toBeVisible()
 })

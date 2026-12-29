@@ -53,7 +53,7 @@ export function DocsArticle(props: {
     'https://docs.newapi.pro'
 
   return (
-    <div className='space-y-6 md:space-y-8'>
+    <div data-page-motion='article' className='space-y-6 md:space-y-8'>
       <p className='text-muted-foreground text-base leading-8'>
         {props.page.intro}
       </p>

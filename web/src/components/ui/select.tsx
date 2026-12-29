@@ -128,7 +128,7 @@ function SelectContent({
         className={cn(
           popupSurface,
           popupAnimation,
-          'relative isolate z-50 w-(--anchor-width) min-w-36 overflow-x-hidden overflow-y-auto overscroll-contain p-1 data-[align-trigger=true]:animate-none',
+          'relative isolate z-50 w-(--anchor-width) min-w-36 overflow-x-hidden overflow-y-auto overscroll-contain p-1',
           className
         )}
         {...props}

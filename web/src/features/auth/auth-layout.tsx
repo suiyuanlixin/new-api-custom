@@ -52,7 +52,10 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           )}
         </Link>
       </header>
-      <main className='mx-auto flex w-full max-w-[480px] min-w-0 flex-1 items-center py-8 sm:py-12'>
+      <main
+        data-page-motion='entry'
+        className='mx-auto flex w-full max-w-[480px] min-w-0 flex-1 items-center py-8 sm:py-12'
+      >
         <div className='rounded-panel bg-card shadow-panel w-full min-w-0 p-5 sm:p-8'>
           {children}
         </div>

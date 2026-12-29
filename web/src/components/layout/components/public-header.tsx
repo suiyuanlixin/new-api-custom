@@ -46,6 +46,7 @@ import { defaultTopNavLinks } from '../config/top-nav.config'
 import { normalizeHref } from '../lib/url-utils'
 import type { TopNavLink } from '../types'
 import { HeaderLogo } from './header-logo'
+import { useNavigationMotion } from './use-navigation-motion'
 
 const AUTH_PROMPT_SECONDS = 5
 
@@ -128,6 +129,12 @@ export function PublicHeader(props: PublicHeaderProps) {
     )
   })
 
+  useNavigationMotion(
+    linksRef,
+    'header',
+    compact ? undefined : activeLink?.href
+  )
+
   let logoContent: ReactNode = (
     <HeaderLogo
       src={systemLogo}
@@ -189,9 +196,8 @@ export function PublicHeader(props: PublicHeaderProps) {
     }
   }, [narrow])
 
-  useEffect(() => {
-    if (!compact) setMobileOpen(false)
-  }, [compact])
+  // Close the mobile dialog before committing the desktop navigation.
+  if (!compact && mobileOpen) setMobileOpen(false)
 
   useEffect(() => {
     if (!authPromptTarget) return
@@ -283,7 +289,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 to={homeUrl}
                 className='group flex min-w-0 items-center gap-2.5'
               >
-                <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
+                <div className='flex size-7 shrink-0 items-center justify-center motion-safe:transition-transform motion-safe:duration-(--motion-standard) motion-safe:ease-(--ease-standard) motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95'>
                   {logoContent}
                 </div>
                 <span
@@ -324,7 +330,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                       tabIndex={link.disabled ? -1 : undefined}
                       onClick={(event) => handleNavLinkClick(event, link)}
                       className={cn(
-                        'text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 whitespace-nowrap rounded-control px-3 py-1.5 text-sm font-medium transition-colors duration-200',
+                        'text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 whitespace-nowrap rounded-control px-3 py-1.5 text-sm font-medium',
                         link.disabled && 'pointer-events-none opacity-50'
                       )}
                     >
@@ -338,10 +344,11 @@ export function PublicHeader(props: PublicHeaderProps) {
                     to={link.href}
                     title={link.title}
                     disabled={link.disabled}
+                    data-active={isActive ? '' : undefined}
                     aria-current={isActive ? 'location' : undefined}
                     onClick={(event) => handleNavLinkClick(event, link)}
                     className={cn(
-                      'shrink-0 whitespace-nowrap rounded-control px-3 py-1.5 text-sm font-medium transition-colors duration-200',
+                      'shrink-0 whitespace-nowrap rounded-control px-3 py-1.5 text-sm font-medium',
                       isActive
                         ? 'bg-accent text-accent-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -412,14 +419,17 @@ export function PublicHeader(props: PublicHeaderProps) {
                     )
                   }
                 >
-                  <nav className='flex min-w-0 flex-col gap-1'>
+                  <nav
+                    data-slot='header-menu-links'
+                    className='flex min-w-0 flex-col gap-1'
+                  >
                     {links.map((link) => {
                       const isActive = link === activeLink
                       const linkClassName = cn(
-                        'flex min-w-0 items-center gap-3 rounded-control px-4 py-3 text-base font-medium tracking-tight wrap-anywhere transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+                        'flex min-w-0 items-center gap-3 rounded-control px-4 py-3 text-base font-medium tracking-tight wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
                         isActive
                           ? 'bg-accent text-accent-foreground'
-                          : 'text-muted-foreground',
+                          : 'text-muted-foreground hover:bg-muted',
                         link.disabled && 'pointer-events-none opacity-50'
                       )
                       if (link.external) {

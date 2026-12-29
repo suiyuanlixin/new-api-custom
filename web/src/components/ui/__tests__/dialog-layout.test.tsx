@@ -25,6 +25,7 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../dialog'
+import { Sheet, SheetContent, SheetTitle } from '../sheet'
 
 describe('dialog viewport layout', () => {
   test('long content shrinks independently of a stacked action footer', async () => {
@@ -51,6 +52,14 @@ describe('dialog viewport layout', () => {
       'max-h-[var(--dialog-available-height,calc(100dvh-2rem))]'
     )
     expect(dialog).toHaveClass('top-[var(--dialog-viewport-center,50dvh)]')
+    expect(dialog).toHaveClass(
+      'overlay-dialog',
+      '-translate-x-1/2',
+      '-translate-y-1/2'
+    )
+    expect(document.querySelector('[data-slot=dialog-overlay]')).toHaveClass(
+      'overlay-backdrop'
+    )
     // If header and footer alone exceed a short viewport, the popup itself
     // must remain scrollable instead of clipping its actions.
     expect(dialog).toHaveClass('overflow-y-auto', 'overscroll-contain')
@@ -82,6 +91,28 @@ describe('dialog viewport layout', () => {
     )
   })
 
+  test.each(['left', 'right', 'top', 'bottom'] as const)(
+    'uses the %s edge for sheet motion without changing Escape dismissal',
+    async (side) => {
+      const user = userEvent.setup()
+      render(
+        <Sheet defaultOpen>
+          <SheetContent side={side}>
+            <SheetTitle>Adjust filters</SheetTitle>
+          </SheetContent>
+        </Sheet>
+      )
+      const panel = screen.getByRole('dialog', { name: 'Adjust filters' })
+      expect(panel).toHaveAttribute('data-side', side)
+      expect(panel).toHaveClass('overlay-sheet')
+      expect(document.querySelector('[data-slot=sheet-overlay]')).toHaveClass(
+        'overlay-backdrop'
+      )
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    }
+  )
+
   test('confirmation dialogs scroll overflowing content and keep confirmation usable', async () => {
     const onConfirm = vi.fn()
     render(
@@ -96,6 +127,9 @@ describe('dialog viewport layout', () => {
     expect(
       screen.getByRole('alertdialog', { name: 'Confirm changes' })
     ).toHaveClass(
+      'overlay-dialog',
+      '-translate-x-1/2',
+      '-translate-y-1/2',
       'top-[var(--dialog-viewport-center,50dvh)]',
       'max-h-[var(--dialog-available-height,calc(100dvh-2rem))]',
       'overflow-y-auto',

@@ -1,0 +1,165 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* Base UI measures both axes, including the tab list's scroll offset. */
+[data-slot='tabs-indicator'] {
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  min-height: 0;
+  padding: 0;
+  translate: var(--active-tab-left) var(--active-tab-top);
+}
+
+/* Keep the trigger's own selected fill until the list has been measured. */
+[data-slot='tabs-indicator']:not([hidden])
+  ~ [data-slot='tabs-trigger'][data-active] {
+  background-color: transparent;
+}
+
+/* Only the state layer changes. Keep the hit target and focus ring still. */
+:where(
+  [data-slot='tabs-trigger'],
+  [data-slot='toggle'],
+  [data-slot='toggle-group-item']:not([data-model]),
+  :is([data-slot='checkbox'], [data-slot='form-control'][role='checkbox']),
+  :is([data-slot='radio-group-item'], [data-slot='form-control'][role='radio']),
+  :is([data-slot='switch'], [data-slot='form-control'][role='switch']),
+  [data-slot='slider-thumb']
+):not(:disabled, [data-disabled], [data-readonly], [aria-disabled='true']) {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: currentColor;
+    opacity: 0;
+  }
+
+  @media (hover: hover) {
+    &:hover::before {
+      opacity: 0.06;
+    }
+  }
+
+  &:active::before {
+    opacity: 0.1;
+  }
+}
+
+:where([data-slot='toggle'], [data-slot='toggle-group-item']) {
+  position: relative;
+}
+
+:is(
+  :is([data-slot='checkbox'], [data-slot='form-control'][role='checkbox']),
+  :is([data-slot='radio-group-item'], [data-slot='form-control'][role='radio']),
+  [data-slot='slider-thumb']
+)::before {
+  inset: -0.375rem;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+[data-slot='slider-thumb'][data-dragging]:focus-within::before {
+  opacity: 0.15;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='tabs-indicator']:not([data-activation-direction='none']) {
+    transition-property: translate, width, height;
+    transition-duration: var(--motion-standard);
+    transition-timing-function: var(--ease-emphasized);
+  }
+
+  [data-slot='tabs-content']:not([inert], [hidden]) {
+    transition: opacity var(--motion-fast) var(--ease-standard);
+
+    &[data-starting-style] {
+      opacity: 0.65;
+    }
+  }
+
+  :where(
+    [data-slot='tabs-trigger'],
+    [data-slot='toggle'],
+    [data-slot='toggle-group-item'],
+    :is([data-slot='checkbox'], [data-slot='form-control'][role='checkbox']),
+    :is(
+      [data-slot='radio-group-item'],
+      [data-slot='form-control'][role='radio']
+    ),
+    :is([data-slot='switch'], [data-slot='form-control'][role='switch'])
+  ) {
+    transition-property: background-color, color;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  :where(
+    [data-slot='tabs-trigger'],
+    [data-slot='toggle'],
+    [data-slot='toggle-group-item'],
+    :is([data-slot='checkbox'], [data-slot='form-control'][role='checkbox']),
+    :is(
+      [data-slot='radio-group-item'],
+      [data-slot='form-control'][role='radio']
+    ),
+    :is([data-slot='switch'], [data-slot='form-control'][role='switch']),
+    [data-slot='slider-thumb']
+  )::before {
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+
+  :is([data-slot='checkbox-indicator'], [data-slot='radio-group-indicator']) {
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      scale var(--motion-standard) var(--ease-emphasized);
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      scale: 0.55;
+    }
+  }
+
+  [data-slot='switch-thumb'] {
+    transition:
+      translate var(--motion-standard) var(--ease-emphasized),
+      scale var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard);
+  }
+
+  :is([data-slot='switch'], [data-slot='form-control'][role='switch']):not(
+      [data-disabled],
+      [data-readonly]
+    ):active
+    [data-slot='switch-thumb'] {
+    scale: 1.08 0.92;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot='toggle'],
+    [data-slot='toggle-group-item'],
+    :is([data-slot='checkbox'], [data-slot='form-control'][role='checkbox'])
+  ) {
+    transition: none;
+  }
+}

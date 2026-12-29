@@ -96,7 +96,12 @@ function FormValidationFocus() {
               '[aria-invalid="true"], input, textarea, select, button, [tabindex]:not([tabindex="-1"])'
             ) ?? null)
 
-      scrollTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      scrollTarget.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      })
       focusTarget?.focus({ preventScroll: true })
     })
 

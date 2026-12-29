@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Moon, Sun } from 'lucide-react'
+import { useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -31,12 +33,52 @@ import { useTheme } from '@/context/theme-provider'
 
 export function ThemeSwitch() {
   const { t } = useTranslation()
-  const { theme, setTheme } = useTheme()
+  const { theme, resolvedTheme, setTheme } = useTheme()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const changeTheme = (value: typeof theme) => {
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = value === 'dark' || (value === 'system' && systemDark)
+    if (
+      !trigger.current ||
+      dark === (resolvedTheme === 'dark') ||
+      !document.startViewTransition ||
+      document.documentElement.hasAttribute('data-theme-reveal') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTheme(value)
+      return
+    }
+
+    // Scope the reveal to a deliberate theme switch, never a system theme change.
+    const { left, top, width, height } = trigger.current.getBoundingClientRect()
+    const root = document.documentElement
+    root.style.setProperty(
+      '--theme-origin',
+      `${left + width / 2}px ${top + height / 2}px`
+    )
+    root.dataset.themeReveal = ''
+    const transition = document.startViewTransition(() => {
+      flushSync(() => setTheme(value))
+    })
+    // The browser can skip an animation on interruption. The theme change still applies.
+    const cleanUp = () => {
+      delete root.dataset.themeReveal
+      root.style.removeProperty('--theme-origin')
+    }
+    void transition.finished.then(cleanUp, cleanUp)
+  }
 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        render={<Button variant='ghost' size='icon-lg' className='relative' />}
+        render={
+          <Button
+            ref={trigger}
+            variant='ghost'
+            size='icon-lg'
+            className='relative'
+          />
+        }
       >
         <Sun
           aria-hidden
@@ -53,7 +95,7 @@ export function ThemeSwitch() {
           value={theme}
           onValueChange={(value) => {
             if (value === 'light' || value === 'dark' || value === 'system') {
-              setTheme(value)
+              changeTheme(value)
             }
           }}
         >

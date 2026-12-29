@@ -276,6 +276,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
 
   return (
     <Card
+      data-catalog-item={props.compact ? undefined : 'model'}
       data-card-hover={props.compact ? 'false' : undefined}
       className={cn(
         'rounded-business h-full min-w-0 gap-3',

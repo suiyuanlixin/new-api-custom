@@ -190,6 +190,7 @@ export const MonitorGroupCard = memo(function MonitorGroupCard(props: {
       role={selected ? 'region' : undefined}
       aria-label={selected?.label}
       size='sm'
+      data-catalog-item='monitor'
       data-card-hover='false'
       className='rounded-tile bg-muted h-full min-w-0 shadow-none'
     >

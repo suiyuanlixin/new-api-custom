@@ -61,7 +61,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 :is([data-page-table], [data-scroll-table]) > tbody > tr > td {
   background: var(--data-table-card-bg, var(--table-row));
-  transition: background-color 150ms;
 }
 
 :is([data-page-table], [data-scroll-table])
