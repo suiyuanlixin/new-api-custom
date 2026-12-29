@@ -804,6 +804,82 @@ it('reveals a clipped active link inside a short sidebar without scrolling the p
   expect(window.scrollY).toBe(0)
 })
 
+it.each([390, 1280])(
+  'reveals the first child of a group opened at the bottom of a short sidebar at %ipx',
+  async (width) => {
+    mockMobileViewport(width)
+    const observers = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: () => void
+        constructor(callback: () => void) {
+          this.callback = callback
+        }
+        observe(target: Element) {
+          observers.set(target, this.callback)
+        }
+        unobserve(target: Element) {
+          observers.delete(target)
+        }
+        disconnect() {}
+      }
+    )
+    await renderConsole(false, false, '/system-settings')
+    if (width === 390) {
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Toggle sidebar' }))
+      await screen.findByRole('dialog', { name: 'Sidebar' })
+    }
+    const nav = screen.getByRole('navigation', { name: 'Console' })
+    const viewport =
+      nav.closest<HTMLElement>('[data-slot=dialog-scroll]') ?? nav
+    const trigger = within(nav).getByRole('button', { name: 'Operations' })
+    await userEvent.setup().click(trigger)
+    const first = within(viewport).getByRole('link', {
+      name: 'System Behavior',
+    })
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 200, 240, 300)
+    )
+    vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 786 - viewport.scrollTop, 224, 44)
+    )
+    const panel = first.closest('[data-slot=collapsible-content]')
+    if (!panel) throw new Error('Missing operations panel')
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 500, 224, 360)
+    )
+    vi.spyOn(first, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 836 - viewport.scrollTop, 204, 40)
+    )
+    viewport.scrollTop = 330
+    const resize = observers.get(viewport)
+    if (!resize) throw new Error('Missing sidebar resize handler')
+    act(resize)
+    expect(trigger).toHaveFocus()
+    expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(200)
+    expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(500)
+    expect(window.scrollY).toBe(0)
+  }
+)
+
+it('keeps keyboard focus in the sidebar when a shortcut replaces the focused search control', async () => {
+  await renderConsole()
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
+  screen.getByRole('button', { name: 'Search console' }).focus()
+  await user.keyboard('{Control>}b{/Control}')
+  expect(toggle).toHaveFocus()
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const save = screen.getByRole('button', { name: 'Save changes' })
+  save.focus()
+  await user.keyboard('{Control>}b{/Control}')
+  expect(save).toHaveFocus()
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+})
+
 it('collapses and expands the console sidebar from its title', async () => {
   await renderConsole()
   const user = userEvent.setup()
@@ -816,11 +892,17 @@ it('collapses and expands the console sidebar from its title', async () => {
       { name: 'API Keys', current: 'page' }
     )
   const previous = current().getAttribute('href')
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(toggle).toHaveAttribute(
+    'aria-controls',
+    screen.getByRole('navigation', { name: 'Console' }).id
+  )
   await user.click(toggle)
   expect(
     screen.queryByRole('heading', { name: 'Console' })
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Search console' })).toBeVisible()
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(current()).toHaveAttribute('href', previous)
   expect(toggle).toHaveFocus()
   const viewport = document.querySelector('[data-sidebar=content]')

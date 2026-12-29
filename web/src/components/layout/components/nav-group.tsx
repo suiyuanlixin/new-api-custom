@@ -205,7 +205,10 @@ function SidebarMenuCollapsible({
           {item.title}
         </span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
-        <ChevronRight className='ms-auto hidden size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
+        <ChevronRight
+          aria-hidden
+          className='text-muted-foreground ms-auto size-4! shrink-0 group-aria-expanded/collapsible-trigger:rotate-90 motion-safe:transition-transform motion-safe:duration-150'
+        />
       </CollapsibleTrigger>
       <CollapsibleContent className='CollapsibleContent'>
         <SidebarMenuSub>
@@ -263,7 +266,6 @@ function SidebarMenuCollapsedDropdown({
             {item.title}
           </span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
-          <ChevronRight className='ms-auto hidden size-4 shrink-0 transition-transform duration-200 group-data-[popup-open]/dropdown-trigger:rotate-90' />
         </DropdownMenuTrigger>
         <DropdownMenuContent side='right' align='start' sideOffset={4}>
           <DropdownMenuGroup>

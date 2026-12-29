@@ -123,6 +123,10 @@ For commercial licensing, please contact support@quantumnous.com
       [data-sidebar='menu-button'] > .flex-1 {
         min-inline-size: calc(var(--sidebar-width) - 5rem);
       }
+      [data-sidebar='menu-button'][aria-expanded] > .flex-1 {
+        /* Leave room for the disclosure icon and its gap while expanding. */
+        min-inline-size: calc(var(--sidebar-width) - 6.75rem);
+      }
       [data-sidebar='menu-sub-button'] > .flex-1 {
         min-inline-size: calc(var(--sidebar-width) - 4.25rem);
       }
