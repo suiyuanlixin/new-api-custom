@@ -72,36 +72,56 @@ For commercial licensing, please contact support@quantumnous.com
     }
   }
 }
-/* Retain each hue at the chroma of the surrounding blue-grey palette.
-   Explicit color variants keep their own gradient and lightness detail. */
-[data-color-icon] {
-  filter: saturate(0.55);
+/* One lightness target for the whole catalog. Keep a little of the theme
+   hue in neutral marks and a wider range of shades in multicolor artwork. */
+:is([data-mono-icon], [data-color-icon]) {
+  --provider-lightness: 0.56;
+  --provider-chroma: 0.096;
+  --provider-ink: color-mix(
+    in oklab,
+    var(--primary) 38%,
+    var(--muted-foreground)
+  );
+  color: var(--provider-ink);
 }
-.dark [data-color-icon] {
-  filter: saturate(0.45);
-}
-[data-mono-icon] {
-  filter: none !important;
+.dark :is([data-mono-icon], [data-color-icon]) {
+  --provider-lightness: 0.745;
+  --provider-chroma: 0.076;
 }
 [data-provider-hue] {
-  color: color-mix(in oklab, var(--provider-color) 26%, var(--foreground));
+  color: color-mix(in oklab, var(--provider-color) 45%, var(--provider-ink));
 }
 @supports (color: oklch(from red l c h)) {
-  [data-provider-hue] {
-    color: oklch(
-      from var(--provider-color) clamp(0.43, l, 0.565)
-        min(calc(c * 0.52), 0.075) h
+  :is([data-mono-icon], [data-color-icon]) {
+    --provider-ink: oklch(
+      from var(--primary) var(--provider-lightness) min(calc(c * 0.45), 0.032) h
     );
   }
-  .dark [data-provider-hue] {
+  [data-provider-hue] {
     color: oklch(
-      from var(--provider-color) clamp(0.79, l, 0.87) min(calc(c * 0.42), 0.055)
-        h
+      from var(--provider-color)
+        calc(var(--provider-lightness) + (l - 0.63) * 0.32)
+        min(calc(c * 0.6), var(--provider-chroma)) h
     );
   }
 }
-[data-mono-icon='Sub2API'] g {
+[data-provider-hue='fill'] {
+  fill: currentColor;
+}
+[data-provider-hue='stroke'] {
   stroke: currentColor;
+}
+[data-provider-hue='stop-color'] {
+  stop-color: currentColor;
+}
+/* Bitmap assets and avatars are toned once as a complete image. */
+:is(img, [data-icon-avatar])[data-color-icon],
+[data-mono-icon] image {
+  filter: saturate(0.65) contrast(0.68);
+}
+.dark :is(img, [data-icon-avatar])[data-color-icon],
+.dark [data-mono-icon] image {
+  filter: saturate(0.6) brightness(1.14) contrast(0.48);
 }
 [data-mono-icon='LobeHub'] {
   & [fill] {
@@ -120,6 +140,12 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 :is([data-mono-icon='CogVideo'], [data-mono-icon='CogView']) {
+  /* The package applies an inline grayscale filter to the color artwork. */
+  filter: none !important;
+  & [fill='#000'],
+  & [fill='#191935'] {
+    fill: currentColor;
+  }
   & stop {
     stop-color: currentColor;
   }

@@ -19,13 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 // Official Wan favicon: https://g.alicdn.com/sail-web/wan-static-resources/0.0.30/images/favicon.ico
 import wanIcon from './wan.png'
 
-export function IconWan(props: { size?: number }) {
-  return (
-    <img
-      src={wanIcon}
-      alt=''
-      width={props.size ?? 20}
-      height={props.size ?? 20}
-    />
-  )
+export function IconWan({ size = 20, ...props }: { size?: number }) {
+  return <img {...props} src={wanIcon} alt='' width={size} height={size} />
 }

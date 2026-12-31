@@ -82,6 +82,42 @@ afterEach(() => {
 })
 
 describe('model cards', () => {
+  it.each([
+    ['anthropic/claude-sonnet-4', 'Anthropic', 'Anthropic', 'Claude'],
+    ['google/gemini-2.5-pro', 'Google', 'Google', 'Gemini'],
+    ['google/gemma-3', undefined, 'Google.Color', 'Gemma'],
+    ['kimi-k2', 'Moonshot', 'Moonshot', 'Kimi'],
+    ['deepseek-chat', undefined, undefined, 'DeepSeek'],
+    ['gemini-2.5-flash', 'DeepSeek', 'Google', 'DeepSeek'],
+    ['claude-sonnet-4', undefined, 'Google', 'Google'],
+    ['unrelated-gemini-experiment', 'Google', 'Google', 'Google'],
+  ])(
+    'shows the correct catalog artwork for %s',
+    async (model_name, icon, vendor_icon, title) => {
+      render(
+        <ModelCard model={pricingModel({ model_name, icon, vendor_icon })} />
+      )
+      const artwork = (await screen.findByTitle(title)).closest('svg')
+      expect(artwork).toHaveAttribute('data-color-icon', title)
+      expect(artwork).toHaveAttribute('width', '28')
+    }
+  )
+
+  it('keeps custom artwork parameters and falls back to the initial for unknown models', async () => {
+    const { rerender } = render(
+      <ModelCard
+        model={pricingModel({
+          model_name: 'gemini-2.5-flash',
+          icon: 'Google.Color.aria-label="Custom artwork"',
+          vendor_icon: 'Google',
+        })}
+      />
+    )
+    expect(await screen.findByLabelText('Custom artwork')).toBeInTheDocument()
+    rerender(<ModelCard model={pricingModel()} />)
+    expect(screen.getByText('E')).toBeInTheDocument()
+  })
+
   it('gives all three card actions matching icon sizes, colors and padding', () => {
     render(
       <ModelCard model={pricingModel()} onClick={vi.fn()} onCompare={vi.fn()} />

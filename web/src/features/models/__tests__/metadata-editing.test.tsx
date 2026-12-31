@@ -471,7 +471,7 @@ describe('metadata editing', () => {
             data: {
               items: [
                 { id: 3, name: 'Existing vendor', icon: 'Gemini.Color' },
-                { id: 4, name: 'Another vendor', icon: 'Gemini.Color' },
+                { id: 4, name: 'Another vendor', icon: 'Google' },
               ],
             },
           },
@@ -519,6 +519,22 @@ describe('metadata editing', () => {
     await user.type(vendorInput, 'Another')
     await user.click(screen.getByRole('option', { name: 'Another vendor' }))
     expect(vendorInput).toHaveValue('Another vendor')
+    expect((await screen.findByTitle('Google')).closest('svg')).toHaveAttribute(
+      'data-color-icon',
+      'Google'
+    )
+    await user.click(screen.getByRole('button', { name: 'Custom model icon' }))
+    const customIcon = screen.getByRole('combobox', { name: 'Icon' })
+    await user.type(customIcon, 'Google.Mo')
+    await user.click(await screen.findByRole('option', { name: 'Google.Mono' }))
+    expect(customIcon).toHaveValue('Google.Mono')
+    expect((await screen.findByTitle('Google')).closest('svg')).toHaveAttribute(
+      'data-mono-icon',
+      'Google'
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Inherit vendor icon' })
+    )
     await user.clear(description)
     await user.type(description, 'Updated metadata')
     await user.click(

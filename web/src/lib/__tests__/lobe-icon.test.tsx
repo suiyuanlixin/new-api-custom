@@ -23,7 +23,7 @@ import { runInNewContext } from 'node:vm'
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { getLobeIcon, getLobeIconNames } from '../lobe-icon'
+import { getCatalogIcon, getLobeIcon, getLobeIconNames } from '../lobe-icon'
 
 vi.mock('@lobehub/icons/es/Mistral/components/Color.js', () => {
   throw new Error('Icon chunk unavailable')
@@ -98,11 +98,11 @@ describe('Lobe icons', () => {
     'Anthropic',
     'Moonshot',
   ])(
-    'uses the theme for the neutral %s mark, even when a nonexistent color variant is requested',
+    'uses muted theme ink for %s even when a color variant is missing',
     async (name) => {
       render(getLobeIcon(`${name}.role="img".aria-label="neutral mark"`, 24))
       const icon = await screen.findByRole('img', { name: 'neutral mark' })
-      expect(icon).toHaveClass('text-primary')
+      expect(icon).toHaveClass('text-[color:var(--provider-ink)]')
       expect(icon.style.getPropertyValue('--provider-color')).toBe('')
       expect(icon).not.toHaveAttribute('data-color-icon')
     }
@@ -119,8 +119,116 @@ describe('Lobe icons', () => {
     expect(hero).toHaveClass('text-inherit')
     expect(hero).not.toHaveAttribute('data-mono-icon')
     expect(await screen.findByRole('img', { name: 'vendor' })).toHaveClass(
-      'text-primary'
+      'text-[color:var(--provider-ink)]'
     )
+  })
+
+  it('uses the actual multicolor artwork when the catalog swatch is white', async () => {
+    render(getCatalogIcon('Google.role="img".aria-label="Google"', 14))
+    const icon = await screen.findByRole('img', { name: 'Google' })
+    expect(icon).toHaveAttribute('width', '14')
+    expect(icon).toHaveAttribute('data-color-icon', 'Google')
+    const hues = Array.from(icon.querySelectorAll('path'), (path) =>
+      path.style.getPropertyValue('--provider-color')
+    )
+    expect(new Set(hues).size).toBe(4)
+    expect(hues).not.toContain('')
+  })
+
+  it('adjusts gradient stops without replacing the gradient or its transparency', async () => {
+    render(getCatalogIcon('Gemini.Color.role="img".aria-label="Gemini"'))
+    const icon = await screen.findByRole('img', { name: 'Gemini' })
+    expect(icon.querySelector('path[fill^="url("]')).not.toBeNull()
+    expect(icon.querySelector('stop[stop-opacity]')).not.toBeNull()
+    for (const stop of icon.querySelectorAll<SVGStopElement>(
+      'stop[stop-color]'
+    )) {
+      expect(stop.style.getPropertyValue('--provider-color')).toBe(
+        stop.getAttribute('stop-color')
+      )
+    }
+  })
+
+  it('distinguishes the neutral lettering and color accent of a mixed logo', async () => {
+    render(getCatalogIcon('Kimi.role="img".aria-label="Kimi"'))
+    const icon = await screen.findByRole('img', { name: 'Kimi' })
+    expect(icon.querySelector('[fill="#fff"]')).toHaveStyle({
+      fill: 'var(--provider-ink)',
+    })
+    expect(icon.querySelector('[fill="#1783FF"]')).toHaveAttribute(
+      'data-provider-hue'
+    )
+  })
+
+  it('tones inherited paint on the outer svg and preserves path opacity', async () => {
+    render(getCatalogIcon('Automatic.role="img".aria-label="Automatic"'))
+    const icon = await screen.findByRole('img', { name: 'Automatic' })
+    expect(icon.style.getPropertyValue('--provider-color')).toBe(
+      icon.getAttribute('fill')
+    )
+    expect(icon.querySelector('path[opacity]')).not.toBeNull()
+  })
+
+  it('softens implicit black gradient stops without overriding their opacity', async () => {
+    render(getCatalogIcon('Azure.role="img".aria-label="Azure"'))
+    const icon = await screen.findByRole('img', { name: 'Azure' })
+    const shade = icon.querySelector<SVGStopElement>(
+      'stop[stop-opacity]:not([stop-color])'
+    )
+    expect(shade?.style.stopColor).toContain('var(--provider-ink)')
+    expect(shade).toHaveAttribute('stop-opacity')
+  })
+
+  it.each(['SGLang', 'Sub2API', 'Wan'])(
+    'lets illustrations supply their own color for the local %s mark',
+    (name) => {
+      const { container } = render(getLobeIcon(name, 48, 'inherit'))
+      expect(container.firstChild).not.toHaveAttribute('data-mono-icon')
+      expect(container.firstChild).not.toHaveAttribute('data-provider-hue')
+    }
+  )
+
+  it('uses neutral ink and the card surface for black and white artwork with a colorful catalog swatch', async () => {
+    render(getCatalogIcon('LlmApi.role="img".aria-label="mono"'))
+    const icon = await screen.findByRole('img', { name: 'mono' })
+    expect(icon.querySelector('[fill="#000"]')).toHaveStyle({
+      fill: 'var(--provider-ink)',
+    })
+    expect(icon.querySelector('[fill="#fff"]')).toHaveStyle({
+      fill: 'var(--card)',
+    })
+  })
+
+  it('keeps white cutouts and masks distinct from the ink of transparent logos', async () => {
+    render(
+      <>
+        {getCatalogIcon('AiHubMix.role="img".aria-label="cutout"')}
+        {getCatalogIcon('Antigravity.role="img".aria-label="mask"')}
+      </>
+    )
+    const cutout = await screen.findByRole('img', { name: 'cutout' })
+    expect(cutout.querySelector('[fill="#fff"]')).not.toHaveStyle({
+      fill: 'var(--provider-ink)',
+    })
+    const mask = await screen.findByRole('img', { name: 'mask' })
+    expect(mask.querySelector('mask [fill="#fff"]')).not.toHaveAttribute(
+      'style'
+    )
+  })
+
+  it('preserves an explicit mono choice and leaves the icon picker variants distinct', async () => {
+    render(
+      <>
+        {getCatalogIcon('Google.Mono.role="img".aria-label="custom"')}
+        {getLobeIcon('Google.role="img".aria-label="picker"')}
+      </>
+    )
+    for (const name of ['custom', 'picker']) {
+      expect(await screen.findByRole('img', { name })).toHaveAttribute(
+        'data-mono-icon',
+        'Google'
+      )
+    }
   })
 
   it('keeps explicitly colored vendor icons independent from the theme color', async () => {
@@ -208,7 +316,7 @@ describe('Lobe icons', () => {
       )
       rerender(getLobeIcon(`${name}.Color`, 24))
       expect(container.firstChild).not.toHaveAttribute('data-mono-icon')
-      expect(container.firstChild).not.toHaveAttribute('data-color-icon')
+      expect(container.firstChild).toHaveAttribute('data-color-icon', name)
       expect(container.firstChild).toHaveAttribute('width', '24')
       expect(getLobeIconNames()).toContain(`${name}.Color`)
     }

@@ -16,12 +16,44 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { resolveModelProvider } from '@/lib/model-provider'
+
 import { EXCLUDED_GROUPS, FILTER_ALL, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
 
 // ----------------------------------------------------------------------------
 // Model Helper Utilities
 // ----------------------------------------------------------------------------
+
+// Some catalogs repeat the company icon for every model they publish.
+const PRODUCT_ICONS = [
+  { vendor: 'Anthropic', icon: 'Claude' },
+  { vendor: 'Google', icon: 'Gemini' },
+  { vendor: 'Google', icon: 'Gemma' },
+  { vendor: 'Moonshot', icon: 'Kimi' },
+].map(({ vendor, icon }) => ({
+  vendor,
+  icon,
+  family: new RegExp(`(?:^|[/.:])${icon}(?=$|[-_.:0-9])`, 'i'),
+}))
+
+export function resolveCatalogModelIcon(
+  model: PricingModel
+): string | undefined {
+  const icon = model.icon?.trim()
+  const vendorIcon = model.vendor_icon?.trim()
+  if (icon && icon !== vendorIcon) return icon
+
+  const name = model.model_name.trim()
+  const product = PRODUCT_ICONS.find(({ family }) => family.test(name))
+  if (
+    product &&
+    (!vendorIcon || vendorIcon.replace(/\.Color$/, '') === product.vendor)
+  ) {
+    return product.icon
+  }
+  return vendorIcon || resolveModelProvider(name)?.icon
+}
 
 /**
  * Get available groups for a model

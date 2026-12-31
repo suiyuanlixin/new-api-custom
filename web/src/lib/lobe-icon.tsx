@@ -32,6 +32,7 @@ import {
   type ComponentType,
   type LazyExoticComponent,
   type ReactNode,
+  type RefCallback,
 } from 'react'
 
 import sglangLogo from '@/assets/brand-icons/sglang.svg'
@@ -40,14 +41,18 @@ import { IconWan } from '@/assets/custom/icon-wan'
 import wanLogo from '@/assets/custom/wan.png'
 import { cn } from '@/lib/utils'
 
-const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
-  SGLang: (props) => (
+const CUSTOM_ICONS: Record<
+  string,
+  ComponentType<{ size?: number; ref?: RefCallback<Element> }>
+> = {
+  SGLang: ({ size = 20, ...props }) => (
     <img
+      {...props}
       src={sglangLogo}
       alt=''
       aria-hidden='true'
-      width={props.size ?? 20}
-      height={props.size ?? 20}
+      width={size}
+      height={size}
       className='object-contain'
     />
   ),
@@ -62,18 +67,19 @@ const CUSTOM_COLORS: Readonly<Record<string, string>> = {
   Wan: '#6549e8',
 }
 
-// The catalog uses both short and long hex colors. Treat black, white and
-// near-neutral artwork as theme ink instead of inventing a brand hue.
+// Neutral catalog swatches can still have multicolor artwork (e.g. Google).
+function isNeutral(color: string): boolean {
+  if (!color.startsWith('#')) return /^(black|white|gr[ae]y)$/i.test(color)
+  const hex = color.slice(1)
+  const rgb = hex.length <= 4 ? hex.replaceAll(/./g, '$&$&') : hex
+  const channels = [0, 2, 4].map((i) =>
+    Number.parseInt(rgb.slice(i, i + 2), 16)
+  )
+  return Math.max(...channels) - Math.min(...channels) < 16
+}
+
 const ICON_METADATA = new Map(
-  toc.map((icon) => {
-    const hex = icon.color.slice(1)
-    const rgb = hex.length === 3 ? hex.replaceAll(/./g, '$&$&') : hex
-    const channels = [0, 2, 4].map((i) =>
-      Number.parseInt(rgb.slice(i, i + 2), 16)
-    )
-    const neutral = Math.max(...channels) - Math.min(...channels) < 16
-    return [icon.id, { ...icon, neutral }] as const
-  })
+  toc.map((icon) => [icon.id, { ...icon, neutral: isNeutral(icon.color) }])
 )
 const ICON_VARIANTS = {
   Avatar: 'hasAvatar',
@@ -90,13 +96,58 @@ const LAZY_ICONS = new Map<
   LazyExoticComponent<ComponentType<Record<string, unknown>>>
 >()
 
+// Expose the original paint to CSS once on mount. Switching themes then needs
+// no DOM reads, and gradient references, masks and opacity stay intact.
+function prepareProviderArtwork(root: Element | null): void {
+  if (!root) return
+  const layers = root.querySelectorAll<SVGElement>('[fill], [stroke], stop')
+  const neutral: { node: SVGElement; paint: string; source: string }[] = []
+  let hasHue = false
+  for (const node of root instanceof SVGElement ? [root, ...layers] : layers) {
+    if (node.closest('mask, clipPath')) continue
+    for (const paint of ['fill', 'stroke', 'stop-color']) {
+      // A gradient stop without a color defaults to black, even at partial opacity.
+      const source =
+        node.getAttribute(paint) ??
+        (paint === 'stop-color' && node.localName === 'stop' ? '#000' : null)
+      if (!source || /^(none|currentColor|transparent|url\()/i.test(source)) {
+        continue
+      }
+      if (isNeutral(source)) {
+        neutral.push({ node, paint, source })
+        continue
+      }
+      hasHue = true
+      node.style.setProperty('--provider-color', source)
+      node.setAttribute('data-provider-hue', paint)
+    }
+  }
+
+  if (!neutral.length) return
+  const brand = ICON_METADATA.get(root.getAttribute('data-color-icon') ?? '')
+  const white = /^(#fff(?:fff)?|white)$/i
+  const hasDarkInk = neutral.some(({ source }) => !white.test(source))
+  // A black brand with white lettering and a colored accent (e.g. Kimi)
+  // needs theme ink on both surfaces. In a badge, keep the internal contrast.
+  const whiteGlyph = !hasDarkInk && /^#0{3}(?:000)?$/.test(brand?.color ?? '')
+  for (const { node, paint, source } of neutral) {
+    let color = 'var(--provider-ink)'
+    if (!hasHue && hasDarkInk && white.test(source)) {
+      color = 'var(--card)'
+    } else if (hasHue && !(whiteGlyph && paint === 'fill')) {
+      color = `color-mix(in oklab, ${source} 76%, var(--provider-ink))`
+    }
+    node.style.setProperty(paint, color)
+  }
+}
+
 function renderLobeIconFallback(
   name: string,
   size: number | string
 ): ReactNode {
   return (
     <div
-      className='bg-muted text-primary flex items-center justify-center rounded-full text-xs font-medium'
+      className='bg-muted text-muted-foreground flex items-center justify-center rounded-full text-xs font-medium'
       style={{ width: size, height: size }}
     >
       {name.charAt(0).toUpperCase() || '?'}
@@ -138,11 +189,21 @@ function parseValue(raw: string | undefined | null): string | number | boolean {
   return v
 }
 
+// The marketplace prefers the original artwork. The picker and explicitly
+// selected variants keep the distinction between Mono and Color.
+export function getCatalogIcon(
+  iconName: string | undefined | null,
+  size = 20
+): ReactNode {
+  return getLobeIcon(iconName, size, 'catalog')
+}
+
 /**
  * Get LobeHub icon component by name
  * @param iconName - Icon name/description (e.g., "OpenAI", "OpenAI.Color", "Claude.Avatar")
  * @param size - Icon size (default: 20)
- * @param palette - Use catalog colors or let an illustration supply its own ink.
+ * @param palette - Respect the selected variant, prefer full catalog artwork,
+ * or let an illustration supply its own ink.
  * @returns Icon component or fallback
  *
  * @example
@@ -153,7 +214,7 @@ function parseValue(raw: string | undefined | null): string | number | boolean {
 export function getLobeIcon(
   iconName: string | undefined | null,
   size: number = 20,
-  palette: 'provider' | 'inherit' = 'provider'
+  palette: 'provider' | 'catalog' | 'inherit' = 'provider'
 ): ReactNode {
   const trimmedName = typeof iconName === 'string' ? iconName.trim() : ''
   const fallback = renderLobeIconFallback(trimmedName, size)
@@ -161,27 +222,37 @@ export function getLobeIcon(
 
   const segments = trimmedName.split('.')
   const baseKey = segments[0] === 'ChatGPT' ? 'OpenAI' : segments[0]
+  const hasVariant = /^[A-Z]/.test(segments[1] ?? '')
+  const variantKey = (
+    palette === 'catalog' && !hasVariant ? 'Color' : segments[1]
+  ) as keyof typeof ICON_VARIANTS
+  const usePalette = palette !== 'inherit'
   const CustomIcon = Object.hasOwn(CUSTOM_ICONS, baseKey)
     ? CUSTOM_ICONS[baseKey]
     : undefined
   if (CustomIcon) {
-    if (palette === 'provider' && segments[1] === 'Color') {
-      return <CustomIcon size={size} />
+    if (usePalette && variantKey === 'Color') {
+      return (
+        <CustomIcon
+          size={size}
+          data-color-icon={baseKey}
+          ref={prepareProviderArtwork}
+        />
+      )
     }
     const style = {
-      '--provider-color':
-        palette === 'provider' ? CUSTOM_COLORS[baseKey] : undefined,
+      '--provider-color': usePalette ? CUSTOM_COLORS[baseKey] : undefined,
       width: size,
       height: size,
     }
-    const useHue = palette === 'provider'
     if (baseKey === 'Sub2API') {
       return (
         <IconSub2api
           size={size}
           style={style}
-          data-mono-icon={baseKey}
-          data-provider-hue={useHue || undefined}
+          className='[&_g]:stroke-current'
+          data-mono-icon={usePalette ? baseKey : undefined}
+          data-provider-hue={usePalette || undefined}
           aria-hidden
         />
       )
@@ -189,8 +260,8 @@ export function getLobeIcon(
     const src = baseKey === 'Wan' ? wanLogo : sglangLogo
     return (
       <span
-        data-mono-icon={baseKey}
-        data-provider-hue={useHue || undefined}
+        data-mono-icon={usePalette ? baseKey : undefined}
+        data-provider-hue={usePalette || undefined}
         aria-hidden
         className='inline-block shrink-0 bg-current'
         style={{
@@ -204,7 +275,6 @@ export function getLobeIcon(
   const metadata = ICON_METADATA.get(baseKey)
   if (!metadata) return fallback
 
-  const variantKey = segments[1] as keyof typeof ICON_VARIANTS
   const variantFlag = ICON_VARIANTS[variantKey]
   let variant: string =
     variantFlag && metadata.param[variantFlag] ? variantKey : 'Mono'
@@ -215,9 +285,8 @@ export function getLobeIcon(
   ) {
     variant = segments[1]
   }
-  const propStartIndex =
-    segments.length > 1 && /^[A-Z]/.test(segments[1]) ? 2 : 1
-  if (palette === 'inherit') variant = 'Mono'
+  const propStartIndex = hasVariant ? 2 : 1
+  if (!usePalette) variant = 'Mono'
   const cacheKey = `${baseKey}.${variant}`
   let IconComponent = LAZY_ICONS.get(cacheKey)
   if (!IconComponent) {
@@ -264,15 +333,22 @@ export function getLobeIcon(
   }
 
   // Resolve variants before applying color. Some providers have no Color export.
-  if (variant === 'Mono') {
+  if (variant === 'Avatar') {
+    // Tone the avatar as one image so its foreground and backplate stay paired.
+    props['data-color-icon'] = baseKey
+    props['data-icon-avatar'] = true
+  } else if (variant.endsWith('Color') || variant === 'Combine') {
+    props['data-color-icon'] = baseKey
+    props.ref = prepareProviderArtwork
+  } else {
     delete props.fill
     delete props.color
     delete props.stroke
     delete props.style
     let colorClass = 'text-inherit'
-    if (palette === 'provider') {
+    if (usePalette) {
       props['data-mono-icon'] = baseKey
-      colorClass = 'text-primary'
+      colorClass = 'text-[color:var(--provider-ink)]'
       if (!metadata.neutral) {
         props['data-provider-hue'] = true
         props.style = { '--provider-color': metadata.color }
@@ -283,8 +359,6 @@ export function getLobeIcon(
       typeof props.className === 'string' && props.className,
       colorClass
     )
-  } else if (variant.endsWith('Color')) {
-    props['data-color-icon'] = baseKey
   }
 
   return (

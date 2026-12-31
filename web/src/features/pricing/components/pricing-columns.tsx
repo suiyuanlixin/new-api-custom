@@ -27,9 +27,10 @@ import {
 } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
-import { getLobeIcon } from '@/lib/lobe-icon'
+import { getCatalogIcon } from '@/lib/lobe-icon'
 
 import { parseTags } from '../lib/filters'
+import { resolveCatalogModelIcon } from '../lib/model-helpers'
 import type { ModelRecommendations, PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
@@ -60,8 +61,10 @@ export function usePricingColumns(
         ),
         cell: ({ row }) => {
           const model = row.original
-          const modelIconKey = model.icon || model.vendor_icon
-          const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 14) : null
+          const modelIconKey = resolveCatalogModelIcon(model)
+          const modelIcon = modelIconKey
+            ? getCatalogIcon(modelIconKey, 14)
+            : null
 
           const usageRank = options.recommendations?.rankByName.get(
             model.model_name
@@ -134,7 +137,7 @@ export function usePricingColumns(
             return <span className='text-muted-foreground/50 text-xs'>—</span>
           }
           const vendorIcon = model.vendor_icon
-            ? getLobeIcon(model.vendor_icon, 12)
+            ? getCatalogIcon(model.vendor_icon, 12)
             : null
           return (
             <BadgeCell className='gap-1.5'>

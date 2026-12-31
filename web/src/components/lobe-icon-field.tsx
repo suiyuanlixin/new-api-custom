@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { getLobeIcon, getLobeIconNames } from '@/lib/lobe-icon'
+import { getCatalogIcon, getLobeIconNames } from '@/lib/lobe-icon'
 
 export function LobeIconField(props: {
   id?: string
@@ -34,15 +34,15 @@ export function LobeIconField(props: {
   const { t } = useTranslation()
   const [custom, setCustom] = useState(false)
   const usesCustom = !props.allowInheritance || Boolean(props.value) || custom
-  const options = useMemo(
-    () =>
-      getLobeIconNames().map((name) => ({
-        value: name,
-        label: name,
-        icon: getLobeIcon(name, 18),
-      })),
-    []
-  )
+  const options = useMemo(() => {
+    const names = new Set(getLobeIconNames())
+    return Array.from(names, (key) => {
+      // Bare keys automatically use the full artwork in the catalog. Store
+      // an explicit variant when the administrator chooses the mono option.
+      const name = names.has(`${key}.Color`) ? `${key}.Mono` : key
+      return { value: name, label: name, icon: getCatalogIcon(name, 18) }
+    })
+  }, [])
   const effectiveIcon = props.value || props.inheritedIcon
   return (
     <div className='space-y-3'>
@@ -97,7 +97,7 @@ export function LobeIconField(props: {
       )}
       <div className='bg-field rounded-tile flex items-center gap-3 p-3'>
         <span className='flex size-9 shrink-0 items-center justify-center'>
-          {getLobeIcon(effectiveIcon, 28)}
+          {getCatalogIcon(effectiveIcon, 28)}
         </span>
         <div className='min-w-0 text-xs'>
           <p className='font-medium'>{t('Effective icon')}</p>

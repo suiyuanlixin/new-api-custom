@@ -37,7 +37,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { compareCatalogNames } from '@/lib/catalog-sorting'
-import { getLobeIcon } from '@/lib/lobe-icon'
+import { getCatalogIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
 import {
@@ -201,7 +201,7 @@ export const PricingSidebar = memo(function PricingSidebar(
         value: vendor.name,
         label: vendor.name,
         count: counts.vendors.get(vendor.name) ?? 0,
-        icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
+        icon: vendor.icon ? getCatalogIcon(vendor.icon, 14) : undefined,
       }))
       .filter((vendor) => vendor.count > 0)
       .sort((left, right) => compareCatalogNames(left.label, right.label)),
