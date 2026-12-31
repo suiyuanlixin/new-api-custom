@@ -266,6 +266,7 @@ export function TicketList({
             <DataTableBulkActions
               table={table}
               entityName={t('Support tickets')}
+              placement='sticky'
             >
               <Button
                 variant='destructive'

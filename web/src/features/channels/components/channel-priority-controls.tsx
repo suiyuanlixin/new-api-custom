@@ -144,6 +144,7 @@ export function ChannelSortControl(props: {
 
 export function ChannelPriorityModeToggle(props: {
   active: boolean
+  compact?: boolean
   viewMode: DataTableViewMode
   reason: 'sort' | 'tag' | 'permission' | 'busy' | null
   onChange: () => void
@@ -180,6 +181,7 @@ export function ChannelPriorityModeToggle(props: {
     hint = t('You do not have permission to edit channels')
   }
   if (props.reason === 'busy') hint = t('Saving...')
+  const label = props.active ? t('Finish reordering') : t('Drag mode')
   return (
     <ButtonGroup aria-label={t('Drag mode')} className='shrink-0'>
       <Tooltip>
@@ -187,7 +189,9 @@ export function ChannelPriorityModeToggle(props: {
           <Button
             type='button'
             variant='outline'
-            className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent'
+            size={props.compact ? 'icon' : 'default'}
+            className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent max-sm:min-h-11 max-sm:min-w-11'
+            aria-label={label}
             aria-pressed={props.active}
             disabled={!!props.reason}
             onClick={() => {
@@ -198,7 +202,7 @@ export function ChannelPriorityModeToggle(props: {
             }}
           >
             <GripVertical className='size-4' aria-hidden />
-            {props.active ? t('Finish reordering') : t('Drag mode')}
+            {!props.compact && label}
           </Button>
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>

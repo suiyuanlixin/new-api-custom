@@ -283,6 +283,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       data-card-hover={props.compact ? 'false' : undefined}
       className={cn(
         'rounded-business h-full min-w-0 gap-3',
+        !props.compact && '[&>[data-slot=card-header]]:flex-wrap',
         props.compact &&
           'h-auto gap-2 rounded-tile bg-transparent py-3 shadow-none ring-0 hover:ring-0'
       )}
@@ -294,12 +295,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         initial={initial}
       >
         {!props.compact && (
-          <Actions className='shrink-0 gap-2'>
+          <Actions className='shrink-0 gap-2 @max-[20rem]/card-header:basis-full @max-[20rem]/card-header:justify-end'>
             {props.onCompare && (
               <Action
                 variant='outline'
                 size='icon'
-                className='size-8 p-1'
+                className='size-8 p-1 max-sm:size-11'
                 label={t('Compare model')}
                 onClick={() => props.onCompare?.(props.model.model_name)}
               >
@@ -310,13 +311,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               value={props.model.model_name}
               tooltip={t('Copy model name')}
               variant='outline'
-              className='text-muted-foreground hover:text-foreground size-8 p-1'
+              className='text-muted-foreground hover:text-foreground size-8 p-1 max-sm:size-11'
               iconClassName='size-4'
             />
             <Action
               variant='outline'
               size='icon'
-              className='size-8 p-1'
+              className='size-8 p-1 max-sm:size-11'
               label={t('Details')}
               onClick={() => props.onClick?.(props.model.model_name || '')}
             >

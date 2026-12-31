@@ -27,13 +27,16 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 
 const fields = z.object({ title: z.string().trim(), body: z.string().trim() })
 const fileHelp = 'PNG or JPEG · up to 3 screenshots · 3 MiB each'
-export function TicketComposer(props: {
+export function TicketComposer<TResult>(props: {
   creating?: boolean
-  submit: (data: FormData) => Promise<void>
+  submit: (data: FormData) => Promise<TResult>
+  onSubmitted?: (result: TResult) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -53,6 +56,8 @@ export function TicketComposer(props: {
       setFileError('')
     },
   })
+  const submitLabel = props.creating ? t('Create ticket') : t('Send reply')
+  const pendingLabel = props.creating ? t('Creating...') : t('Sending...')
   function addFiles(incoming: File[]) {
     if (!incoming.length) return
     if (files.length + incoming.length > 3) {
@@ -126,10 +131,16 @@ export function TicketComposer(props: {
             file.type === 'image/png' ? 'screenshot.png' : 'screenshot.jpg'
           )
         )
-        send.mutate(data)
+        // Per-call callbacks stop when the submitting composer unmounts.
+        send.mutate(data, { onSuccess: props.onSubmitted })
       })}
     >
-      <fieldset disabled={send.isPending} className='min-w-0 space-y-4'>
+      <FormNavigationGuard when={form.formState.isDirty || files.length > 0} />
+      <fieldset
+        disabled={send.isPending}
+        aria-busy={send.isPending}
+        className='min-w-0 space-y-4'
+      >
         {props.creating && (
           <div className='space-y-2'>
             <Label htmlFor={`${id}-title`}>{t('Title')}</Label>
@@ -240,9 +251,9 @@ export function TicketComposer(props: {
               {t('Add screenshots')}
             </Button>
           </div>
-          <Button type='submit'>
-            <Send />
-            {props.creating ? t('Create ticket') : t('Send reply')}
+          <Button type='submit' disabled={send.isPending}>
+            {send.isPending ? <Spinner aria-hidden /> : <Send aria-hidden />}
+            {send.isPending ? pendingLabel : submitLabel}
           </Button>
         </div>
         <p className='text-muted-foreground text-xs'>{t(fileHelp)}</p>

@@ -156,6 +156,15 @@ async function renderUsers(initialEntry = '/users/') {
   return { get, router }
 }
 
+it('keeps user row actions available without offering an empty bulk selection', async () => {
+  await renderUsers()
+  const table = within(screen.getByRole('table'))
+  expect(
+    table.queryAllByRole('checkbox', { name: /Select all|Select row/ })
+  ).toHaveLength(0)
+  expect(table.getByRole('button', { name: 'Open menu' })).toBeEnabled()
+})
+
 it.each([
   ['Manage Bindings', 'bindings', 'Account Binding Management'],
   ['Manage Subscriptions', 'subscriptions', 'User Subscription Management'],
@@ -344,6 +353,24 @@ it('shows and searches a user group named like a translated unit key verbatim', 
   )
   expect(getGroupFilterTrigger()).toHaveTextContent('image')
   expect(screen.queryByText('张')).not.toBeInTheDocument()
+})
+
+it('counts and clears a saved mobile user filter without requiring a second search', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === '(max-width: 640px)',
+  }))
+  const { router } = await renderUsers('/users/?group=%5B%22premium%22%5D')
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(toggle).toHaveTextContent('1')
+  expect(screen.getByText('User Group')).toHaveClass('text-xs', 'wrap-anywhere')
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+  await waitFor(() =>
+    expect(router.state.location.search).not.toHaveProperty('group')
+  )
+  expect(toggle).not.toHaveTextContent('1')
 })
 
 it('restores the user group filter from the page URL on load', async () => {

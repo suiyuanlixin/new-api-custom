@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency, getCurrencyLabel } from '@/lib/currency'
-import { formatTimestampToDate } from '@/lib/format'
+import { formatNumber, formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   createServerError,
@@ -728,7 +728,9 @@ export function useChannelsColumns(
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-6 w-6 p-0'
+                  className='size-8 shrink-0 p-0 pointer-coarse:size-11'
+                  aria-expanded={row.getIsExpanded()}
+                  aria-label={`${row.getIsExpanded() ? t('Collapse') : t('Expand')} ${tag || t('Tag')}`}
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
@@ -737,10 +739,12 @@ export function useChannelsColumns(
                     <ChevronRight className='h-4 w-4' />
                   )}
                 </Button>
-                <div className='flex items-center gap-1.5'>
-                  <span className='font-semibold'>Tag：{tag}</span>
+                <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                  <span className='font-semibold wrap-anywhere whitespace-normal'>
+                    {t('Tag:')} {tag || '—'}
+                  </span>
                   <StatusBadge
-                    label={`${childrenCount} channels`}
+                    label={`${t('Channels')} · ${formatNumber(childrenCount, locale)}`}
                     variant='blue'
                     size='sm'
                     copyable={false}

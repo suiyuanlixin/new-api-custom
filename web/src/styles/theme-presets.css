@@ -630,6 +630,20 @@ For commercial licensing, please contact support@quantumnous.com
   --skeleton-highlight: oklch(0.41 0.004 60);
 }
 
+/* Keep the chosen fill and chart colors. Small text and focus rings need
+   their own contrast against a tinted surface, especially on pale presets. */
+[data-theme-preset]:not([data-theme-preset='simple-large']) {
+  --primary-ink: color-mix(in oklab, var(--primary) 60%, var(--foreground));
+  --ring: var(--primary-ink);
+  --sidebar-ring: var(--primary-ink);
+}
+:root:not(.dark) [data-theme-preset='lake-view'] {
+  --primary-ink: color-mix(in oklab, var(--primary) 36%, var(--foreground));
+}
+:root:not(.dark) [data-theme-preset='anthropic'] {
+  --primary-ink: color-mix(in oklab, var(--primary) 56%, var(--foreground));
+}
+
 /* ── Border radius ────────────────────────────────────────────────────── */
 [data-theme-radius='none'] {
   --radius: 0rem;

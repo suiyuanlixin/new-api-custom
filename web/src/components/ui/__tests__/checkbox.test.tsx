@@ -22,6 +22,14 @@ import { expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
 
+it('leaves a visible outline and an empty center when unchecked', () => {
+  render(<Checkbox aria-label='Select row' />)
+  const item = screen.getByRole('checkbox')
+  expect(item).not.toBeChecked()
+  expect(item).toHaveClass('border-2', 'border-choice')
+  expect(item).not.toHaveClass('bg-choice')
+})
+
 it('distinguishes a partial selection from all rows selected by keyboard', async () => {
   const user = userEvent.setup()
   const onCheckedChange = vi.fn()

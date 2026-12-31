@@ -575,9 +575,15 @@ it('keeps the team navigation in the chooser and after creating a team until a c
     await screen.findByRole('heading', { name: 'Workspaces' })
   ).toBeVisible()
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(
-    await screen.findByRole('link', { name: 'Studio', current: true })
-  ).toHaveTextContent('Current')
+  const activeWorkspace = await screen.findByRole('link', {
+    name: 'Studio',
+    current: true,
+  })
+  expect(activeWorkspace).toHaveTextContent('Current')
+  expect(activeWorkspace).toHaveClass('ring-2', 'ring-ring')
+  expect(screen.getByRole('link', { name: 'Personal' })).not.toHaveClass(
+    'ring-2'
+  )
   expect(router.state.location.pathname).toBe('/teams/9/workspaces')
   expect(nav.getByRole('group', { name: 'Team' })).toHaveTextContent('Wallet')
   expect(nav.queryByRole('group', { name: 'Personal' })).toBeNull()

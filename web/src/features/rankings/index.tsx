@@ -21,7 +21,8 @@ import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
-import { PageTransition } from '@/components/page-transition'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import {
@@ -57,47 +58,63 @@ export function Rankings() {
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
-      <div className='relative'>
-        <PageTransition className='relative mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-4 pt-20 pb-8 sm:pb-10 md:gap-4 md:px-6 md:pt-24 xl:px-8'>
-          <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
+    <PublicLayout mainClassName='flex flex-col gap-3 pb-8 sm:pb-10 md:gap-4'>
+      <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
-          {rankingsQuery.isLoading && <RankingsLoading />}
-          {!rankingsQuery.isLoading && !snapshot && (
-            <ErrorState
-              className='bg-card rounded-business shadow-panel wrap-anywhere'
-              title={t('Unable to load rankings')}
-              onRetry={() => void rankingsQuery.refetch()}
-              retrying={rankingsQuery.isFetching}
-              description={
-                rankingsQuery.error instanceof Error
-                  ? rankingsQuery.error.message
-                  : t('Unable to load rankings data')
-              }
-            />
+      {rankingsQuery.isLoading && <RankingsLoading />}
+      {!rankingsQuery.isLoading && !snapshot && (
+        <ErrorState
+          className='bg-card rounded-business shadow-panel wrap-anywhere'
+          title={t('Unable to load rankings')}
+          onRetry={() => void rankingsQuery.refetch()}
+          retrying={rankingsQuery.isFetching}
+          description={
+            rankingsQuery.error instanceof Error
+              ? rankingsQuery.error.message
+              : t('Unable to load rankings data')
+          }
+        />
+      )}
+      {!rankingsQuery.isLoading && snapshot && (
+        <>
+          {rankingsQuery.isError && (
+            <Alert
+              variant='destructive'
+              className='flex flex-wrap items-center justify-between gap-2'
+            >
+              <AlertDescription className='min-w-0 flex-auto basis-52 wrap-anywhere'>
+                {t(
+                  'Refresh failed. Showing the last successfully fetched data.'
+                )}
+              </AlertDescription>
+              <Button
+                variant='outline'
+                disabled={rankingsQuery.isFetching}
+                aria-busy={rankingsQuery.isFetching}
+                onClick={() => void rankingsQuery.refetch()}
+              >
+                {rankingsQuery.isFetching ? t('Refreshing...') : t('Retry')}
+              </Button>
+            </Alert>
           )}
-          {!rankingsQuery.isLoading && snapshot && (
-            <>
-              <ModelsSection
-                history={snapshot.models_history}
-                rows={snapshot.models}
-                period={period}
-              />
+          <ModelsSection
+            history={snapshot.models_history}
+            rows={snapshot.models}
+            period={period}
+          />
 
-              <MarketShareSection
-                history={snapshot.vendor_share_history}
-                rows={snapshot.vendors}
-                period={period}
-              />
+          <MarketShareSection
+            history={snapshot.vendor_share_history}
+            rows={snapshot.vendors}
+            period={period}
+          />
 
-              <PulseSection
-                movers={snapshot.top_movers}
-                droppers={snapshot.top_droppers}
-              />
-            </>
-          )}
-        </PageTransition>
-      </div>
+          <PulseSection
+            movers={snapshot.top_movers}
+            droppers={snapshot.top_droppers}
+          />
+        </>
+      )}
     </PublicLayout>
   )
 }

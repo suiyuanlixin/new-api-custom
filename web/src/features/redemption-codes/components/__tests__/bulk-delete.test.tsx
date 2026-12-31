@@ -125,6 +125,9 @@ test('shows deletion only for selected codes and cancellation sends no requests'
   const button = screen.getByRole('button', {
     name: 'Delete selected redemption codes',
   })
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+  ).toHaveClass('sticky')
   button.focus()
   await user.keyboard('{Enter}')
   const dialog = await screen.findByRole('alertdialog')

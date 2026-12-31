@@ -17,17 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, RotateCcw, Send, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CodeBlockEditor } from '@/components/ai-elements/code-block'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 
 import { getMessageEditorState } from '../../lib'
 import type { Message } from '../../types'
 
 type PlaygroundMessageEditorProps = {
+  disabled?: boolean
   editText: string
   message: Message
   onCancelEdit?: (open: boolean) => void
@@ -38,6 +40,7 @@ type PlaygroundMessageEditorProps = {
 }
 
 export function PlaygroundMessageEditor({
+  disabled,
   editText,
   message,
   onCancelEdit,
@@ -54,19 +57,6 @@ export function PlaygroundMessageEditor({
     originalText
   )
 
-  useEffect(() => {
-    if (!hasChanged) return
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-      return ''
-    }
-
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [hasChanged])
-
   const leaveEdit = () => {
     setShowLeaveDialog(false)
     onCancelEdit?.(false)
@@ -82,16 +72,18 @@ export function PlaygroundMessageEditor({
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.isComposing || showLeaveDialog) return
     if (event.key === 'Escape') {
       event.preventDefault()
-      if (showLeaveDialog) return
+      // The newly opened confirmation must not also receive this Escape.
+      event.stopPropagation()
       handleCancel()
       return
     }
 
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault()
-      if (!canSave) return
+      if (!canSave || disabled || event.repeat) return
 
       if (showSaveAndSubmit) {
         onSaveEditAndSubmit?.(editText)
@@ -106,7 +98,8 @@ export function PlaygroundMessageEditor({
       {showSaveAndSubmit && (
         <Button
           aria-label={t('Save & Submit')}
-          disabled={!canSave}
+          className='pointer-coarse:size-11'
+          disabled={!canSave || disabled}
           onClick={() => onSaveEditAndSubmit?.(editText)}
           size='icon-sm'
           type='button'
@@ -117,7 +110,8 @@ export function PlaygroundMessageEditor({
 
       <Button
         aria-label={t('Save')}
-        disabled={!canSave}
+        className='pointer-coarse:size-11'
+        disabled={!canSave || disabled}
         onClick={() => onSaveEdit?.(editText)}
         size='icon-sm'
         type='button'
@@ -129,6 +123,7 @@ export function PlaygroundMessageEditor({
       {hasChanged && (
         <Button
           aria-label={t('Reset')}
+          className='pointer-coarse:size-11'
           onClick={() => onEditTextChange(originalText)}
           size='icon-sm'
           type='button'
@@ -140,6 +135,7 @@ export function PlaygroundMessageEditor({
 
       <Button
         aria-label={t('Cancel')}
+        className='pointer-coarse:size-11'
         onClick={handleCancel}
         size='icon-sm'
         type='button'
@@ -152,18 +148,19 @@ export function PlaygroundMessageEditor({
 
   return (
     <>
+      <FormNavigationGuard when={hasChanged} />
       <CodeBlockEditor
         actions={editorActions}
         ariaLabel={t('Edit')}
-        className='my-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-[78ch] group-[.is-user]:max-w-[85%] sm:group-[.is-user]:max-w-[62ch] md:group-[.is-user]:max-w-[68ch] lg:group-[.is-user]:max-w-[72ch]'
+        className='my-0 group-[.is-assistant]:w-full group-[.is-assistant]:max-w-[78ch] sm:group-[.is-user]:max-w-[62ch] md:group-[.is-user]:max-w-[68ch] lg:group-[.is-user]:max-w-[72ch]'
         language='markdown'
         onChange={onEditTextChange}
         onKeyDown={handleKeyDown}
         rows={8}
         title={
-          <span className='inline-flex items-center gap-2'>
-            <span>{t('Edit')}</span>
-            <span className='text-muted-foreground/80 normal-case'>
+          <span className='inline-flex max-w-full items-center gap-2'>
+            <span className='max-sm:sr-only'>{t('Edit')}</span>
+            <span className='text-muted-foreground wrap-anywhere whitespace-normal normal-case'>
               {hasChanged ? t('Unsaved changes') : t('No changes')}
             </span>
           </span>

@@ -388,6 +388,12 @@ describe('model comparison', () => {
 
   it('uses borderless headers and matching responsive padding for all three sections', async () => {
     await renderComparison('/pricing/compare?first=model-a&second=model-b')
+    const main = await screen.findByRole('main')
+    expect(main).toHaveAttribute('id', 'content')
+    expect(main).toHaveAttribute('tabindex', '-1')
+    expect(
+      within(main).getByRole('heading', { name: 'Model comparison' })
+    ).toBeVisible()
     for (const title of [
       'Model selection',
       'Price comparison',

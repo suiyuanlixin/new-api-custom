@@ -59,6 +59,11 @@ export interface PublicHeaderProps {
   activeHref?: string
   navLinks?: TopNavLink[]
   mobileLinks?: TopNavLink[]
+  mobileMenu?: {
+    render: (siteNavigation: ReactNode) => ReactNode
+    search: ReactNode
+    onNavigate: () => void
+  }
   navContent?: React.ReactNode
   showThemeSwitch?: boolean
   showLanguageSwitcher?: boolean
@@ -225,6 +230,7 @@ export function PublicHeader(props: PublicHeaderProps) {
     navigate({ to: '/sign-in', search: { redirect } })
   }, [authPromptTarget?.href, navigate])
 
+  const onMenuNavigate = props.mobileMenu?.onNavigate
   const handleNavLinkClick = useCallback(
     (
       event: React.MouseEvent<HTMLAnchorElement>,
@@ -236,11 +242,12 @@ export function PublicHeader(props: PublicHeaderProps) {
         return
       }
 
+      if (closeMobile) {
+        setMobileOpen(false)
+        onMenuNavigate?.()
+      }
       if (link.requiresAuth) {
         event.preventDefault()
-        if (closeMobile) {
-          setMobileOpen(false)
-        }
         setAuthPromptSecondsLeft(AUTH_PROMPT_SECONDS)
         setAuthPromptTarget({
           title: link.title,
@@ -248,18 +255,73 @@ export function PublicHeader(props: PublicHeaderProps) {
         })
         return
       }
-
-      if (closeMobile) {
-        setMobileOpen(false)
-      }
     },
-    []
+    [onMenuNavigate]
+  )
+
+  const menuLinks = (
+    <nav
+      data-slot='header-menu-links'
+      aria-label={t('Navigation links')}
+      className={
+        props.mobileMenu
+          ? 'flex flex-wrap gap-x-1'
+          : 'flex min-w-0 flex-col gap-1'
+      }
+    >
+      {links.map((link) => {
+        const isActive = link === activeLink
+        const linkClassName = cn(
+          'flex min-w-0 items-center gap-3 rounded-control font-medium tracking-tight wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+          props.mobileMenu ? 'min-h-11 px-2.5 text-sm' : 'px-4 py-3 text-base',
+          isActive
+            ? 'bg-accent text-accent-foreground'
+            : 'text-muted-foreground hover:bg-muted',
+          link.disabled && 'pointer-events-none opacity-50'
+        )
+        if (link.external) {
+          return (
+            <a
+              key={`${link.title}:${link.href}`}
+              href={link.href}
+              target='_blank'
+              rel='noopener noreferrer'
+              aria-disabled={link.disabled}
+              tabIndex={link.disabled ? -1 : undefined}
+              onClick={(event) => handleNavLinkClick(event, link, true)}
+              className={linkClassName}
+            >
+              {link.title}
+            </a>
+          )
+        }
+        return (
+          <Link
+            key={`${link.title}:${link.href}`}
+            to={link.href}
+            disabled={link.disabled}
+            aria-current={isActive ? 'location' : undefined}
+            onClick={(event) => handleNavLinkClick(event, link, true)}
+            className={linkClassName}
+          >
+            {link.title}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+  const preferences = (
+    <>
+      {showLanguageSwitcher && <LanguageSwitcher />}
+      {showThemeSwitch && <ThemeSwitch />}
+    </>
   )
 
   return (
     <>
       <header
         data-slot='site-header'
+        data-console-mobile={props.mobileMenu ? true : undefined}
         className={cn(
           'pointer-events-none bg-background fixed inset-x-0 top-0 z-50 pb-3 md:pb-4',
           props.className
@@ -281,6 +343,19 @@ export function PublicHeader(props: PublicHeaderProps) {
             )}
           >
             <div className='@container/system-brand flex min-w-0 items-center gap-1'>
+              {props.mobileMenu?.render(
+                <div className='rounded-tile bg-muted w-full px-2 pb-1'>
+                  <div className='flex items-center justify-between gap-1 ps-3'>
+                    <span className='text-muted-foreground text-sm font-semibold'>
+                      {t('Navigation links')}
+                    </span>
+                    <div className='flex shrink-0 [&>button]:size-11'>
+                      {preferences}
+                    </div>
+                  </div>
+                  {menuLinks}
+                </div>
+              )}
               {props.leftContent}
               <Link
                 to={homeUrl}
@@ -362,8 +437,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 ref={actionsRef}
                 className='flex w-max items-center gap-1'
               >
-                {showLanguageSwitcher && <LanguageSwitcher />}
-                {showThemeSwitch && <ThemeSwitch />}
+                {props.mobileMenu ? props.mobileMenu.search : preferences}
                 {showNotifications && (
                   <NotificationPopover
                     open={notifications.popoverOpen}
@@ -387,88 +461,46 @@ export function PublicHeader(props: PublicHeaderProps) {
                   authContent}
                 {props.rightContent}
               </div>
-              <div hidden={!compact}>
-                <Dialog
-                  open={mobileOpen}
-                  onOpenChange={setMobileOpen}
-                  title={t('Navigation links')}
-                  contentClassName='sm:max-w-sm'
-                  headerClassName='pr-8'
-                  trigger={
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-lg'
-                      aria-label={t('Toggle navigation menu')}
-                    >
-                      <Menu className='size-4.5' aria-hidden='true' />
-                    </Button>
-                  }
-                  footer={
-                    showAuthButtons && (
+              {!props.mobileMenu && (
+                <div hidden={!compact}>
+                  <Dialog
+                    open={mobileOpen}
+                    onOpenChange={setMobileOpen}
+                    title={t('Navigation links')}
+                    contentClassName='sm:max-w-sm'
+                    headerClassName='pr-8'
+                    trigger={
                       <Button
-                        className='h-10 w-full'
-                        render={
-                          <Link
-                            to={isAuthenticated ? '/dashboard' : '/sign-in'}
-                          />
-                        }
-                        onClick={() => setMobileOpen(false)}
+                        type='button'
+                        variant='ghost'
+                        size='icon-lg'
+                        aria-label={t('Toggle navigation menu')}
                       >
-                        {isAuthenticated ? t('Go to Dashboard') : t('Sign in')}
+                        <Menu className='size-4.5' aria-hidden='true' />
                       </Button>
-                    )
-                  }
-                >
-                  <nav
-                    data-slot='header-menu-links'
-                    className='flex min-w-0 flex-col gap-1'
-                  >
-                    {links.map((link) => {
-                      const isActive = link === activeLink
-                      const linkClassName = cn(
-                        'flex min-w-0 items-center gap-3 rounded-control px-4 py-3 text-base font-medium tracking-tight wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
-                        isActive
-                          ? 'bg-accent text-accent-foreground'
-                          : 'text-muted-foreground hover:bg-muted',
-                        link.disabled && 'pointer-events-none opacity-50'
-                      )
-                      if (link.external) {
-                        return (
-                          <a
-                            key={`${link.title}:${link.href}`}
-                            href={link.href}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                            aria-disabled={link.disabled}
-                            tabIndex={link.disabled ? -1 : undefined}
-                            onClick={(event) =>
-                              handleNavLinkClick(event, link, true)
-                            }
-                            className={linkClassName}
-                          >
-                            {link.title}
-                          </a>
-                        )
-                      }
-                      return (
-                        <Link
-                          key={`${link.title}:${link.href}`}
-                          to={link.href}
-                          disabled={link.disabled}
-                          aria-current={isActive ? 'location' : undefined}
-                          onClick={(event) =>
-                            handleNavLinkClick(event, link, true)
+                    }
+                    footer={
+                      showAuthButtons && (
+                        <Button
+                          className='h-10 w-full'
+                          render={
+                            <Link
+                              to={isAuthenticated ? '/dashboard' : '/sign-in'}
+                            />
                           }
-                          className={linkClassName}
+                          onClick={() => setMobileOpen(false)}
                         >
-                          {link.title}
-                        </Link>
+                          {isAuthenticated
+                            ? t('Go to Dashboard')
+                            : t('Sign in')}
+                        </Button>
                       )
-                    })}
-                  </nav>
-                </Dialog>
-              </div>
+                    }
+                  >
+                    {menuLinks}
+                  </Dialog>
+                </div>
+              )}
             </div>
           </nav>
         </div>

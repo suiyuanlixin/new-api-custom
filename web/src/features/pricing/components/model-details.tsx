@@ -36,7 +36,6 @@ import { CopyButton } from '@/components/copy-button'
 import { StaticDataTable } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { PublicLayout } from '@/components/layout'
-import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -1691,7 +1690,7 @@ export function ModelDetails() {
 
   return (
     <PublicLayout>
-      <PageTransition className='min-w-0 px-0'>
+      <div className='min-w-0 px-0'>
         <ModelDetailsContent
           onBack={handleBack}
           model={model}
@@ -1708,7 +1707,7 @@ export function ModelDetails() {
             >) || {}
           }
         />
-      </PageTransition>
+      </div>
     </PublicLayout>
   )
 }

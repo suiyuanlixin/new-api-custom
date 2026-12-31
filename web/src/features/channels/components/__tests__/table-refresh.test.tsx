@@ -142,7 +142,14 @@ it('keeps disabled status visible and separates channel controls, metrics and gr
   expect(card?.querySelector('[data-slot=channel-state]')).toHaveTextContent(
     'Disabled'
   )
+  expect(screen.getByText('Response').closest('dl')).toHaveClass(
+    '@max-[17rem]/channel:grid-cols-2'
+  )
+  expect(screen.getByText('Used / Remaining').closest('dl > div')).toHaveClass(
+    '@max-[17rem]/channel:col-span-2'
+  )
   for (const label of ['Used / Remaining', 'Response', 'Last Tested']) {
+    expect(screen.getByText(label)).toHaveClass('text-xs', 'wrap-anywhere')
     expect(screen.getByText(label).closest('dl > div')).toHaveClass(
       'bg-muted',
       'rounded-tile'

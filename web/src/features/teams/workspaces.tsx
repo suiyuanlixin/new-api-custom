@@ -124,9 +124,15 @@ function WorkspaceCard({ team, current }: { team?: Team; current: boolean }) {
           })}
       aria-label={title}
       aria-current={current || undefined}
-      className='group/workspace focus-visible:ring-ring block min-w-0 focus-visible:ring-2 focus-visible:outline-none'
+      className={cn(
+        'group/workspace rounded-panel block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        current && 'ring-2 ring-ring'
+      )}
     >
-      <Card className='h-full min-w-0 gap-3'>
+      <Card
+        data-card-hover={!current}
+        className={cn('h-full min-w-0 gap-3', current && 'bg-tone-blue')}
+      >
         <CatalogCardHeader
           title={title}
           subtitle={current ? `${subtitle} · ${t('Current')}` : subtitle}
@@ -212,7 +218,7 @@ export function Workspaces() {
           )}
           {!query.isError && query.data && (
             <>
-              <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+              <div className='grid grid-cols-1 gap-3 sm:gap-4 @min-[42rem]/content:grid-cols-2 @min-[64rem]/content:grid-cols-3'>
                 <WorkspaceCard current={currentTeamId === undefined} />
                 {query.data.teams.map((team) => (
                   <WorkspaceCard

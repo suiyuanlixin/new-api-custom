@@ -46,7 +46,9 @@ describe('rankings header', () => {
       'p-1'
     )
     expect(within(periods).getByRole('tab', { selected: true })).toHaveClass(
-      'rounded-control'
+      'rounded-control',
+      'max-sm:min-h-11',
+      'whitespace-normal'
     )
     expect(periods).toHaveClass('group-data-horizontal/tabs:h-auto')
     expect(periods).not.toHaveClass('border-b')

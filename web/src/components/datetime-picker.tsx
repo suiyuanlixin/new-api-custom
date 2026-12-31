@@ -43,6 +43,8 @@ const calendarLocales = {
 } as const
 
 interface DateTimePickerProps {
+  triggerId?: string
+  label?: string
   value?: Date
   onChange?: (date: Date | undefined) => void
   placeholder?: string
@@ -50,6 +52,8 @@ interface DateTimePickerProps {
 }
 
 export function DateTimePicker({
+  triggerId,
+  label,
   value,
   onChange,
   placeholder,
@@ -59,19 +63,20 @@ export function DateTimePicker({
   const placeholderText = placeholder ?? t('Select date')
   const calendarLocale =
     calendarLocales[i18n.language as keyof typeof calendarLocales] ?? enUS
-  const currentYear = new Date().getFullYear()
+  const [currentYear] = React.useState(() => new Date().getFullYear())
   const [open, setOpen] = React.useState(false)
   const [date, setDate] = React.useState<Date | undefined>(value)
   const [month, setMonth] = React.useState<Date | undefined>(value)
-  const [time, setTime] = React.useState<string>('00:00:00')
-
-  React.useEffect(() => {
+  const [time, setTime] = React.useState(() =>
+    value ? dayjs(value).format('HH:mm:ss') : '00:00:00'
+  )
+  const [previousValue, setPreviousValue] = React.useState(value)
+  if (value !== previousValue) {
+    setPreviousValue(value)
     setDate(value)
     setMonth(value)
-    if (value) {
-      setTime(dayjs(value).format('HH:mm:ss'))
-    }
-  }, [value])
+    setTime(value ? dayjs(value).format('HH:mm:ss') : '00:00:00')
+  }
 
   const handleDateSelect = (selectedDate: Date | undefined) => {
     if (selectedDate) {
@@ -113,13 +118,16 @@ export function DateTimePicker({
     onChange?.(undefined)
   }
 
+  const dateText = date ? dayjs(date).format('YYYY-MM-DD') : placeholderText
   return (
     <div className={cn('flex gap-2', className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
             <Button
+              id={triggerId}
               variant='outline'
+              aria-label={label ? `${label} ${dateText}` : undefined}
               className={cn(
                 'bg-field min-w-0 flex-1 justify-between font-normal',
                 !date && 'text-muted-foreground'
@@ -127,9 +135,7 @@ export function DateTimePicker({
             />
           }
         >
-          <span className='truncate'>
-            {date ? dayjs(date).format('YYYY-MM-DD') : placeholderText}
-          </span>
+          <span className='truncate'>{dateText}</span>
           <CalendarIcon
             className='text-muted-foreground ms-auto size-4'
             aria-hidden
@@ -156,7 +162,7 @@ export function DateTimePicker({
         type='time'
         step={1}
         value={time}
-        aria-label={t('Time')}
+        aria-label={label ?? t('Time')}
         onChange={handleTimeChange}
         className='w-32 appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none'
         disabled={!date}
@@ -168,7 +174,7 @@ export function DateTimePicker({
           size='icon'
           onClick={handleClear}
           className='shrink-0'
-          aria-label={t('Clear')}
+          aria-label={label ? `${t('Clear')} ${label}` : t('Clear')}
         >
           <X aria-hidden className='size-4' />
         </Button>

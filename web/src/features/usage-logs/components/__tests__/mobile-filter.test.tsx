@@ -24,7 +24,6 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import {
   render,
   screen,
@@ -37,6 +36,7 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { useDataTable } from '@/components/data-table'
 import zhTW from '@/i18n/locales/zh-TW.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
@@ -59,11 +59,7 @@ beforeEach(() => {
 })
 
 function Fixture() {
-  const table = useReactTable({
-    data: [],
-    columns: [],
-    getCoreRowModel: getCoreRowModel(),
-  })
+  const { table } = useDataTable({ data: [], columns: [] })
   return (
     <UsageLogsProvider>
       <CommonLogsFilterBar table={table} />
@@ -187,11 +183,7 @@ it('keeps all quick actions visible without opening a menu', async () => {
 })
 
 function LoadingFixture(props: { loading: boolean; onSearch: () => void }) {
-  const table = useReactTable({
-    data: [],
-    columns: [],
-    getCoreRowModel: getCoreRowModel(),
-  })
+  const { table } = useDataTable({ data: [], columns: [] })
   return (
     <LogsFilterToolbar
       table={table}
@@ -229,11 +221,7 @@ it('keeps Search visible while loading and prevents repeated searches', async ()
 
 it('places the end action between Search and View on desktop', () => {
   function DesktopFixture() {
-    const table = useReactTable({
-      data: [],
-      columns: [],
-      getCoreRowModel: getCoreRowModel(),
-    })
+    const { table } = useDataTable({ data: [], columns: [] })
     return (
       <LogsFilterToolbar
         table={table}
@@ -252,20 +240,18 @@ it('places the end action between Search and View on desktop', () => {
   expect(names.slice(-4)).toEqual(['Reset', 'Search', 'Export', 'View'])
 })
 
-it('collapses only date and statistics while keeping the right-hand quick actions visible', async () => {
+it('keeps the date visible and defaults secondary mobile statistics to collapsed', async () => {
   await renderMobileFilter()
   const user = userEvent.setup()
   const date =
     screen
       .getByRole('button', { name: /^\d{4}-\d{2}/ })
       .getAttribute('aria-label') ?? ''
-  expect(await screen.findByText('Usage')).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Collapse' }))
   expect(screen.getByRole('button', { name: 'Expand' })).toHaveAttribute(
     'aria-expanded',
     'false'
   )
-  expect(screen.queryByRole('button', { name: date })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: date })).toBeVisible()
   expect(screen.queryByText('Usage')).not.toBeInTheDocument()
   const actions = screen.getByRole('group', { name: 'Actions' })
   for (const name of ['Hide', 'Filter', 'Search', 'Export', 'View']) {
@@ -281,6 +267,22 @@ it('collapses only date and statistics while keeping the right-hand quick action
   )
   expect(screen.getByRole('button', { name: date })).toBeVisible()
   expect(await screen.findByText('Usage')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Collapse' }))
+  expect(screen.queryByText('Usage')).toBeNull()
+  expect(screen.getByRole('button', { name: date })).toBeVisible()
+})
+
+it('clears hidden log filters directly without opening the drawer', async () => {
+  const router = await renderMobileFilter()
+  const user = userEvent.setup()
+  const filter = screen.getByRole('button', { name: 'Filter' })
+  expect(filter).toHaveTextContent('2')
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  await waitFor(() =>
+    expect(router.state.location.search).not.toHaveProperty('group')
+  )
+  expect(filter).not.toHaveTextContent('2')
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it.each([

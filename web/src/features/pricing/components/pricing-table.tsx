@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { OnChangeFn, Row, PaginationState } from '@tanstack/react-table'
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -29,11 +29,13 @@ import {
 import { Card, CardFooter } from '@/components/ui/card'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
+import type { PricingSearch } from '../lib/search'
 import type { ModelRecommendations, PricingModel, TokenUnit } from '../types'
 import { usePricingColumns } from './pricing-columns'
 
 export interface PricingTableProps {
   models: PricingModel[]
+  catalogSearch?: PricingSearch
   recommendations?: ModelRecommendations
   pagination?: PaginationState
   onPaginationChange?: OnChangeFn<PaginationState>
@@ -64,6 +66,8 @@ export function PricingTable(props: PricingTableProps) {
   const columnOptions = useMemo(
     () => ({
       recommendations: props.recommendations,
+      catalogSearch: props.catalogSearch,
+      onModelClick,
       tokenUnit,
       priceRate,
       usdExchangeRate,
@@ -72,6 +76,8 @@ export function PricingTable(props: PricingTableProps) {
     }),
     [
       props.recommendations,
+      props.catalogSearch,
+      onModelClick,
       tokenUnit,
       priceRate,
       usdExchangeRate,
@@ -107,13 +113,6 @@ export function PricingTable(props: PricingTableProps) {
     withFacetedRowModel: false,
   })
 
-  const handleRowClick = useCallback(
-    (model: PricingModel) => {
-      onModelClick?.(model.model_name)
-    },
-    [onModelClick]
-  )
-
   return (
     <Card className='rounded-business gap-0 py-0'>
       <DataTableView
@@ -132,8 +131,15 @@ export function PricingTable(props: PricingTableProps) {
             key={row.id}
             row={row}
             cellRenderColumns={table.options.columns}
-            className='hover:bg-accent cursor-pointer transition-colors'
-            onClick={() => handleRowClick(row.original)}
+            className='hover:bg-accent focus-within:bg-accent cursor-pointer transition-colors'
+            onClick={(event) => {
+              if (
+                (event.target as Element).closest('a,button,[role="button"]')
+              ) {
+                return
+              }
+              onModelClick?.(row.original.model_name)
+            }}
           />
         )}
       />

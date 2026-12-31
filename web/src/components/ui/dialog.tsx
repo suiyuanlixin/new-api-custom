@@ -20,6 +20,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -69,6 +70,7 @@ function DialogContent({
   showCloseButton?: boolean
   page?: boolean
 }) {
+  const { t } = useTranslation()
   const back = React.useRef<HTMLButtonElement>(null)
   return (
     <DialogPortal>
@@ -99,13 +101,13 @@ function DialogContent({
             render={
               <Button
                 variant='ghost'
-                className='absolute top-2 right-2'
-                size='icon-sm'
+                className='absolute end-2 top-2 max-md:size-11'
+                size='icon-lg'
               />
             }
           >
             <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-            <span className='sr-only'>Close</span>
+            <span className='sr-only'>{t('Close')}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -117,7 +119,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot='dialog-header'
-      className={cn('flex flex-col gap-2', className)}
+      className={cn('flex min-w-0 flex-col gap-2 wrap-anywhere', className)}
       {...props}
     />
   )
@@ -131,6 +133,7 @@ function DialogFooter({
 }: React.ComponentProps<'div'> & {
   showCloseButton?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div
       data-slot='dialog-footer'
@@ -143,7 +146,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant='outline' />}>
-          Close
+          {t('Close')}
         </DialogPrimitive.Close>
       )}
     </div>

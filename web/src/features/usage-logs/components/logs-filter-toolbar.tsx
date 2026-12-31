@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Table } from '@tanstack/react-table'
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2, RotateCcw } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/hooks'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface LogsFilterToolbarProps<TData> {
@@ -126,8 +127,8 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
     >
       {advancedOpen ? t('Collapse') : t('Expand')}
       {activeAdvancedCount > 0 && (
-        <Badge className='ml-0.5 size-5 justify-center p-0 text-[10px]'>
-          {activeAdvancedCount}
+        <Badge className='ml-0.5 size-5 justify-center p-0 text-xs'>
+          {formatNumber(activeAdvancedCount)}
         </Badge>
       )}
       <ChevronDown
@@ -143,7 +144,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
     return (
       <Drawer open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <DataTableMobileFilterPanel
-          compact={props.compactMobile}
+          primary={props.mobilePinnedFilters}
           className={props.className}
           actions={
             <>
@@ -165,10 +166,10 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                     <Badge
                       className={cn(
                         !props.compactMobile &&
-                          'ml-0.5 size-5 justify-center p-0 text-[10px]'
+                          'ml-0.5 size-5 justify-center p-0 text-xs'
                       )}
                     >
-                      {activeMobileFilterCount}
+                      {formatNumber(activeMobileFilterCount)}
                     </Badge>
                   )}
                 </Button>
@@ -184,22 +185,22 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
               </Button>
               {props.actionEnd}
               <DataTableViewOptions table={props.table} />
+              {props.hasActiveFilters && (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  onClick={handleMobileReset}
+                  aria-label={t('Reset')}
+                  title={t('Reset filters')}
+                >
+                  <RotateCcw aria-hidden />
+                </Button>
+              )}
             </>
           }
         >
-          {props.compactMobile ? (
-            <div className='flex min-w-0 flex-col gap-2.5'>
-              {props.stats}
-              <div className='w-full min-w-0 [&_button]:min-h-9'>
-                {props.mobilePinnedFilters}
-              </div>
-            </div>
-          ) : (
-            <div className='grid gap-2'>
-              <div className='grid gap-2'>{props.mobilePinnedFilters}</div>
-              {props.stats}
-            </div>
-          )}
+          {props.stats}
         </DataTableMobileFilterPanel>
 
         <DrawerContent className='max-h-[85dvh] p-0'>

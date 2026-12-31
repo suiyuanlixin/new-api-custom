@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Table } from '@tanstack/react-table'
+import { Columns3 } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -58,10 +59,12 @@ export function DataTableViewOptions<TData>({
             variant='outline'
             className='shrink-0'
             aria-label={t('View')}
+            title={t('Toggle columns')}
           />
         }
       >
-        {t('View')}
+        <Columns3 className='sm:hidden' aria-hidden />
+        <span className='hidden sm:inline'>{t('View')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent compact align='end' className='w-[150px]'>
         <DropdownMenuGroup>

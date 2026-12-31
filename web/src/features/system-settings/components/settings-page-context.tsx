@@ -27,6 +27,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 type SettingsPageContextValue = {
@@ -99,6 +100,31 @@ export function SettingsPageActionsPortal(
   )
 }
 
+export function SettingsRefreshError(props: {
+  retrying: boolean
+  onRetry: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Alert
+      variant='destructive'
+      className='flex shrink-0 flex-wrap items-center gap-2'
+    >
+      <AlertDescription className='grow basis-40 text-left'>
+        {t('Refresh failed. Showing the last successfully fetched data.')}
+      </AlertDescription>
+      <Button
+        variant='outline'
+        size='sm'
+        disabled={props.retrying}
+        onClick={props.onRetry}
+      >
+        {t('Retry')}
+      </Button>
+    </Alert>
+  )
+}
+
 type SettingsPageFormActionsProps = {
   onSave: () => void
   onReset?: () => void
@@ -112,7 +138,10 @@ type SettingsPageFormActionsProps = {
   saveButtonRef?: RefObject<HTMLButtonElement | null>
 }
 
-export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
+export function SettingsPageFormActions({
+  saveButtonRef,
+  ...props
+}: SettingsPageFormActionsProps) {
   const { t } = useTranslation()
   const saveLabel = props.isSaving
     ? (props.savingLabel ?? 'Saving...')
@@ -124,6 +153,7 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
         <Button
           type='button'
           size='sm'
+          className='min-h-10 pointer-coarse:min-h-12'
           variant={props.resetVariant ?? 'outline'}
           onClick={props.onReset}
           disabled={props.isResetDisabled || props.isSaving}
@@ -133,9 +163,10 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
         </Button>
       )}
       <Button
-        ref={props.saveButtonRef}
+        ref={saveButtonRef}
         type='button'
         size='sm'
+        className='min-h-10 pointer-coarse:min-h-12'
         onClick={props.onSave}
         disabled={props.isSaving || props.isSaveDisabled}
       >

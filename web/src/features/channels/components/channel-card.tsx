@@ -75,7 +75,8 @@ function ChannelCardComponent({
   const responseCell = renderCell('response_time')
   const testCell = renderCell('test_time')
 
-  const labelClass = 'text-muted-foreground text-[11px] font-medium select-none'
+  const labelClass =
+    'text-muted-foreground text-xs font-medium wrap-anywhere select-none'
 
   const showStatusBadge =
     isTagRow || row.original.status !== CHANNEL_STATUS.ENABLED
@@ -84,7 +85,7 @@ function ChannelCardComponent({
     <ChannelRowActionsLayoutContext.Provider value='card'>
       <div
         data-state={isSelected ? 'selected' : undefined}
-        className='flex min-w-0 flex-col gap-3'
+        className='@container/channel flex min-w-0 flex-col gap-3'
       >
         {/* Keep actions in the first row even when the channel name wraps. */}
         <div className='flex items-center justify-between gap-2'>
@@ -117,7 +118,7 @@ function ChannelCardComponent({
 
         <StatusBadgeTypeContext.Provider value='text'>
           <div className='flex min-w-0 flex-col gap-2'>
-            <div className='grid grid-cols-2 gap-2'>
+            <div className='grid grid-cols-2 gap-2 @max-[17rem]/channel:[&>div]:flex-col @max-[17rem]/channel:[&>div]:items-start'>
               <div
                 data-column-id='priority'
                 className='bg-muted rounded-tile flex min-w-0 flex-wrap items-center justify-between gap-1.5 px-2 py-2'
@@ -133,8 +134,8 @@ function ChannelCardComponent({
                 {weightCell}
               </div>
             </div>
-            <dl className='grid grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1'>
-              <div className='bg-muted rounded-tile row-span-2 grid min-w-0 grid-rows-subgrid p-2'>
+            <dl className='grid grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1 @max-[17rem]/channel:grid-cols-2'>
+              <div className='bg-muted rounded-tile row-span-2 grid min-w-0 grid-rows-subgrid p-2 @max-[17rem]/channel:col-span-2'>
                 <dt className={labelClass}>{t('Used / Remaining')}</dt>
                 <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0 [&>div]:ml-0 [&>div]:flex-wrap [&>div]:gap-x-2'>
                   {balanceCell ?? (

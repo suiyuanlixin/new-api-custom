@@ -194,6 +194,11 @@ it.each([
       `Pay ${full}`
     )
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
+    expect(screen.getByText('Amount to pay:')).toHaveClass('wrap-anywhere')
+    expect(screen.getByRole('button', { name: /^\$100 / })).toHaveClass(
+      'min-w-0',
+      'wrap-anywhere'
+    )
   }
 )
 

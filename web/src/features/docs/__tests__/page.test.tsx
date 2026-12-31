@@ -660,6 +660,84 @@ describe('documentation center', () => {
     )
   })
 
+  it('highlights the first section again after later sections move out of view', async () => {
+    await renderPage()
+    const nav = within(
+      await screen.findByRole('navigation', { name: 'On this page' })
+    )
+    const first = nav.getByRole('link', { name: 'Your first connection' })
+    const second = nav.getByRole('link', { name: 'Explore the console' })
+    let offset = 0
+    const sections = [...document.querySelectorAll('article section')]
+    for (const [index, section] of sections.entries()) {
+      vi.spyOn(section, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, [304, 488, 1136][index] - offset, 600, 154)
+      )
+    }
+    offset = 488
+    fireEvent.scroll(window)
+    await waitFor(() =>
+      expect(second).toHaveAttribute('aria-current', 'location')
+    )
+    offset = 140
+    fireEvent.scroll(window)
+    await waitFor(() =>
+      expect(first).toHaveAttribute('aria-current', 'location')
+    )
+    expect(second).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps an explicit anchor current when the remaining sections share the same bottom scroll position', async () => {
+    await renderPage('/docs?page=features#console')
+    const nav = within(
+      await screen.findByRole('navigation', { name: 'On this page' })
+    )
+    const selected = nav.getByRole('link', { name: 'Explore the console' })
+    let offset = 0
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(
+      window.innerHeight + 608
+    )
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => offset)
+    const sections = [...document.querySelectorAll('article section')]
+    for (const [index, section] of sections.entries()) {
+      vi.spyOn(section, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, [304, 872, 1136][index] - offset, 600, 154)
+      )
+    }
+    fireEvent.scroll(window)
+    await waitFor(() => expect(selected).not.toHaveAttribute('aria-current'))
+    offset = 608
+    fireEvent.scroll(window)
+    await waitFor(() =>
+      expect(selected).toHaveAttribute('aria-current', 'location')
+    )
+  })
+
+  it('updates the section indicator when history moves between anchors on the same article', async () => {
+    const { router } = await renderPage('/docs?page=management-api#endpoints')
+    const nav = within(
+      await screen.findByRole('navigation', { name: 'On this page' })
+    )
+    const endpoints = nav.getByRole('link', { name: 'Common endpoints' })
+    const example = nav.getByRole('link', {
+      name: 'Example: read your profile',
+    })
+    expect(endpoints).toHaveAttribute('aria-current', 'location')
+    await act(async () => {
+      await router.navigate({
+        to: '/docs',
+        search: { page: 'management-api' },
+        hash: 'example',
+      })
+    })
+    expect(example).toHaveAttribute('aria-current', 'location')
+    expect(endpoints).not.toHaveAttribute('aria-current')
+    await act(async () => router.history.back())
+    await waitFor(() =>
+      expect(endpoints).toHaveAttribute('aria-current', 'location')
+    )
+  })
+
   it('searches article text and opens the matching section with the keyboard', async () => {
     const user = userEvent.setup()
     await renderPage()

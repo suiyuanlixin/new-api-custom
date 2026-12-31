@@ -43,7 +43,7 @@ export function StepNavigation({
   const isLastStep = currentStep === totalSteps - 1
 
   return (
-    <div className='flex w-full flex-wrap items-center justify-end gap-2'>
+    <div className='flex w-full flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal'>
       {!isFirstStep && (
         <Button
           type='button'

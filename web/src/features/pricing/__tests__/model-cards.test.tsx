@@ -127,6 +127,7 @@ describe('model cards', () => {
       const button = screen.getByRole('button', { name })
       expect(button).toHaveClass(
         'size-8',
+        'max-sm:size-11',
         'p-1',
         'text-muted-foreground',
         'hover:text-foreground'
@@ -308,7 +309,10 @@ describe('model cards', () => {
     expect(heading).toHaveAttribute('title', name)
     expect(header).toContainElement(details)
     const copy = screen.getByRole('button', { name: 'Copy model name' })
-    expect(details.parentElement).toHaveClass('gap-2')
+    expect(details.parentElement).toHaveClass(
+      'gap-2',
+      '@max-[20rem]/card-header:basis-full'
+    )
     expect(copy).toHaveClass('size-8', 'bg-secondary')
     expect(details).toHaveClass('size-8', 'bg-secondary')
     expect(details.querySelector('svg')).toHaveClass('size-4')

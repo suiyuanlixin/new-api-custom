@@ -24,11 +24,19 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
+import { api } from '@/lib/api'
 
 import { Rankings } from '..'
 import { GrowthText } from '../components/growth-text'
@@ -155,6 +163,7 @@ async function renderRankings() {
       finishLoading({ success: true, data })
       await loaded
     })
+    return client
   }
 }
 
@@ -237,6 +246,27 @@ const ranked: RankingsSnapshot = {
 }
 
 describe('rankings layout', () => {
+  it('retains the leaderboard on a failed background refresh until a retry succeeds', async () => {
+    const user = userEvent.setup()
+    const finish = await renderRankings()
+    const client = await finish(ranked)
+    await screen.findByRole('list', { name: 'LLM Leaderboard' })
+    vi.spyOn(api, 'get')
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ data: { success: true, data: ranked } })
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['rankings', 'week'] })
+    })
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(
+      'Refresh failed. Showing the last successfully fetched data.'
+    )
+    expect(screen.getByRole('list', { name: 'LLM Leaderboard' })).toBeVisible()
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByRole('list', { name: 'LLM Leaderboard' })).toBeVisible()
+  })
+
   it('uses three named models plus Other and retains each tooltip contribution and bucket total', async () => {
     const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Others']
     const history = {
@@ -461,6 +491,9 @@ describe('rankings layout', () => {
     })
     const hero = heading.closest('section')
     const page = hero?.parentElement
+    expect(screen.getByRole('main')).toBe(page)
+    expect(page).toHaveAttribute('id', 'content')
+    expect(page).toHaveAttribute('tabindex', '-1')
     expect(hero).not.toHaveClass('pt-5')
     expect(hero).not.toHaveClass('sm:pt-7')
     expect(page).toHaveClass(

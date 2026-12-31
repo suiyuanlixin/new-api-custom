@@ -59,6 +59,18 @@ function renderAddresses(status: StatusData) {
   )
 }
 
+it('aligns the API addresses trigger with the create action when their heights differ', () => {
+  renderAddresses({ api_info: [] })
+  const actions = screen.getByRole('group', { name: 'Actions' })
+  expect(actions).toHaveClass('items-center', 'flex-wrap')
+  expect(
+    within(actions).getByRole('button', { name: 'API Addresses' })
+  ).toBeEnabled()
+  expect(
+    within(actions).getByRole('button', { name: 'Create API Key' })
+  ).toBeEnabled()
+})
+
 it('shows every configured address and copies only the chosen visible URL', async () => {
   const user = userEvent.setup()
   const writeText = vi.spyOn(navigator.clipboard, 'writeText')

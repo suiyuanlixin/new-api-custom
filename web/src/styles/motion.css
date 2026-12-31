@@ -74,17 +74,9 @@ For commercial licensing, please contact support@quantumnous.com
 [data-slot='empty-icon'][data-variant='icon'] {
   border-radius: 42% 56% 44% 54%;
   background-color: var(--tone-blue);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-icon-size='stat'] {
-    transition: border-radius var(--motion-emphasized) var(--ease-emphasized);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    [data-slot='stat-card']:hover [data-icon-size='stat'] {
-      border-radius: 30%;
-    }
-  }
   /* A fade on the shell never creates a new transform containing block for
      pinned columns, floating editors or viewport-measured log pages. */
   [data-page-motion] {
@@ -251,14 +243,14 @@ For commercial licensing, please contact support@quantumnous.com
   }
   [data-slot='form-item']:focus-within
     [data-slot='form-label']:not([data-error='true']) {
-    color: var(--primary);
+    color: var(--primary-ink);
   }
   [data-slot='form-label'],
   [data-slot='input-group-addon'] {
     transition: color var(--motion-fast) var(--ease-standard);
   }
   [data-slot='input-group']:focus-within [data-slot='input-group-addon'] {
-    color: var(--primary);
+    color: var(--primary-ink);
   }
   .stat-trend-line {
     animation: trend-reveal 440ms var(--ease-emphasized);

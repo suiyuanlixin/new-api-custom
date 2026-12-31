@@ -63,7 +63,11 @@ export function ApiKeysPrimaryButtons() {
       ]
 
   return (
-    <div className='flex flex-wrap gap-2'>
+    <div
+      role='group'
+      aria-label={t('Actions')}
+      className='flex flex-wrap items-center gap-2'
+    >
       <Popover>
         <PopoverTrigger render={<Button variant='outline' size='sm' />}>
           <Globe aria-hidden='true' />

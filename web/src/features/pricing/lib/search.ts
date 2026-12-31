@@ -33,3 +33,5 @@ export const pricingSearchSchema = z.object({
   tokenUnit: z.enum(['M', 'K']).optional().catch(undefined),
   view: z.enum(['card', 'table']).optional().catch(undefined),
 })
+
+export type PricingSearch = z.infer<typeof pricingSearchSchema>

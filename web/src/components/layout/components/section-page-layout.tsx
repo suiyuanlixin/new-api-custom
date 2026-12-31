@@ -68,6 +68,7 @@ export type SectionPageLayoutProps = {
   /** Constrain embedded editors only. Lists use document scrolling. */
   fixedContent?: boolean
   stackActionsOnMobile?: boolean
+  stickyHeader?: boolean
 }
 
 export function SectionPageLayout(props: SectionPageLayoutProps) {
@@ -145,10 +146,12 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
   return (
     <PageFooterProvider container={footerContainer}>
       <Main
+        data-slot='section-page'
         ref={pageRef}
         className={cn('gap-3 md:gap-4', props.fixedContent && 'flex-none')}
       >
         <SectionPageHeader
+          sticky={props.stickyHeader && !props.fixedContent}
           variant={props.headerVariant}
           title={title}
           description={description}

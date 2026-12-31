@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDown, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, RotateCcw } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -107,13 +107,16 @@ function FilterChip(props: {
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='bg-secondary hover:bg-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-inset h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold'
+      className='bg-card hover:bg-secondary aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-inset h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold any-pointer-coarse:min-h-12'
       title={props.option.label}
     >
+      {props.active && <Check aria-hidden className='size-3.5' />}
       {props.option.icon && (
         <span className='shrink-0'>{props.option.icon}</span>
       )}
-      <span className='truncate'>{props.option.label}</span>
+      <span className='min-w-0 text-start wrap-anywhere whitespace-normal'>
+        {props.option.label}
+      </span>{' '}
       {(props.option.suffix || props.option.count != null) && (
         <span
           className={cn(
@@ -136,7 +139,7 @@ function FilterSection(props: FilterSectionProps) {
       defaultOpen
       className='bg-muted rounded-tile w-full min-w-0 p-2'
     >
-      <CollapsibleTrigger className='group rounded-inset focus-visible:outline-ring flex w-full items-center justify-between px-1 py-1 text-left focus-visible:outline-2'>
+      <CollapsibleTrigger className='group rounded-inset focus-visible:outline-ring flex w-full items-center justify-between px-1 py-1 text-left focus-visible:outline-2 any-pointer-coarse:min-h-12'>
         <span className='text-foreground text-sm font-semibold'>
           {props.title}
         </span>

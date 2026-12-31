@@ -246,6 +246,37 @@ afterEach(async () => {
   await i18n.changeLanguage('en')
 })
 
+it('keeps Add Model prominent on mobile and groups the other management tools in its menu', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === '(max-width: 640px)',
+  }))
+  const user = userEvent.setup()
+  const { router } = await renderList([metadata], { routed: true })
+  const add = await screen.findByRole('button', { name: 'Add Model' })
+  expect(add).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Sync metadata' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+  await user.click(await screen.findByRole('button', { name: /^Filters/ }))
+  expect(screen.getByRole('button', { name: 'View' })).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: /^Filters/ }))
+  const header = within(add.closest('[data-slot=page-header]') as HTMLElement)
+  await user.click(header.getByRole('button', { name: 'Open menu' }))
+  const menu = within(await screen.findByRole('menu'))
+  for (const name of [
+    'Sync metadata',
+    'Sync pricing',
+    'Recommendation settings',
+    'Missing Models',
+  ]) {
+    expect(menu.getByRole('menuitem', { name })).toBeVisible()
+  }
+  await user.click(menu.getByRole('menuitem', { name: 'Prefill Groups' }))
+  await screen.findByRole('dialog', { name: 'Prefill Group Management' })
+  expect(router.state.location.search).toEqual({ panel: 'prefill-groups' })
+})
+
 it('opens model metadata on its own URL and restores filters on return', async () => {
   const user = userEvent.setup()
   const { router, client } = await renderList([metadata], {

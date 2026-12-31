@@ -16,6 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
@@ -36,6 +42,10 @@ function renderEditor(options: {
   editText: string
   onCancelEdit?: (open: boolean) => void
 }) {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
   return render(
     <PlaygroundMessageEditor
       editText={options.editText}
@@ -43,7 +53,14 @@ function renderEditor(options: {
       onCancelEdit={options.onCancelEdit}
       onEditTextChange={() => undefined}
       originalText='original'
-    />
+    />,
+    {
+      wrapper: ({ children }) => (
+        <RouterContextProvider router={router}>
+          {children}
+        </RouterContextProvider>
+      ),
+    }
   )
 }
 
@@ -55,6 +72,15 @@ describe('PlaygroundMessageEditor leave warning', () => {
       Stay: 'Stay',
       [leavePrompt]: leavePrompt,
     })
+  })
+
+  test('gives each action a full touch target when editing a message', () => {
+    renderEditor({ editText: 'changed' })
+    for (const name of ['Save & Submit', 'Save', 'Reset', 'Cancel']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        'pointer-coarse:size-11'
+      )
+    }
   })
 
   test('cancels immediately when the edit has no unsaved changes', async () => {
@@ -92,6 +118,27 @@ describe('PlaygroundMessageEditor leave warning', () => {
 
     expect(onCancelEdit).not.toHaveBeenCalled()
     expect(screen.queryByText(leavePrompt)).not.toBeInTheDocument()
+  })
+
+  test('Escape from the editor opens the unsaved dialog without also dismissing it', async () => {
+    const user = userEvent.setup()
+    const onCancelEdit = vi.fn()
+    renderEditor({ editText: 'changed', onCancelEdit })
+    // A parent overlay can also use Escape to dismiss itself.
+    const dismissParent = vi.fn()
+    document.addEventListener('keydown', dismissParent)
+    try {
+      await user.keyboard('{Escape}')
+      expect(dismissParent).not.toHaveBeenCalled()
+    } finally {
+      document.removeEventListener('keydown', dismissParent)
+    }
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(leavePrompt)
+    await user.click(screen.getByRole('button', { name: 'Stay' }))
+    expect(screen.getByRole('textbox', { name: 'Edit' })).toHaveTextContent(
+      'changed'
+    )
+    expect(onCancelEdit).not.toHaveBeenCalled()
   })
 })
 

@@ -109,7 +109,7 @@ it('keeps model tabs and filters together in a responsive toolbar above the char
   )
   const filter = within(tools).getByRole('button', { name: 'Filter' })
   expect(filter).toBeEnabled()
-  expect(filter).toHaveClass('h-9', '@max-xl/content:flex-1')
+  expect(filter).toHaveClass('h-10', '@max-xl/content:flex-1')
   expect(
     within(tools).getByRole('button', { name: 'Preferences' })
   ).toBeEnabled()

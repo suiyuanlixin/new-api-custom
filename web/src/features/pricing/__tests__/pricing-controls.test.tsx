@@ -117,9 +117,13 @@ describe('pricing controls', () => {
     }
   )
 
-  it.each(['card', 'table'] as const)(
-    'opens a full model page from the %s view and restores the catalog filters on return',
-    async (view) => {
+  it.each([
+    ['card', 'Details'],
+    ['table', 'row'],
+    ['table', 'keyboard'],
+  ] as const)(
+    'opens model details from the %s view via %s and restores the catalog filters on return',
+    async (view, action) => {
       vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -190,6 +194,10 @@ describe('pricing controls', () => {
       )
       const user = userEvent.setup()
       expect(await screen.findByText('unrelated-model')).toBeVisible()
+      const catalog = screen.getByRole('main')
+      expect(catalog).toHaveAttribute('id', 'content')
+      expect(catalog).toHaveAttribute('tabindex', '-1')
+      expect(within(catalog).getByRole('textbox')).toBeVisible()
       await user.type(await screen.findByRole('textbox'), 'provider/')
       await waitFor(() =>
         expect(screen.queryByText('unrelated-model')).toBeNull()
@@ -197,8 +205,22 @@ describe('pricing controls', () => {
       await user.click(screen.getByRole('button', { name: '/1K' }))
       if (view === 'card') {
         await user.click(screen.getByRole('button', { name: 'Details' }))
+      } else if (action === 'keyboard') {
+        const link = within(screen.getByRole('table')).getByRole('link', {
+          name: modelName,
+        })
+        const url = new URL((link as HTMLAnchorElement).href)
+        expect(url.pathname).toBe('/pricing/provider%2Fexample-model')
+        expect(url.searchParams.get('search')).toBe('provider/')
+        expect(url.searchParams.get('tokenUnit')).toBe('K')
+        link.focus()
+        await user.keyboard('{Enter}')
       } else {
-        await user.click(within(screen.getByRole('table')).getByText(modelName))
+        await user.click(
+          within(screen.getByRole('table')).getByRole('cell', {
+            name: modelName,
+          })
+        )
       }
 
       const heading = await screen.findByRole('heading', {
@@ -243,6 +265,11 @@ describe('pricing controls', () => {
     }
   )
 
+  it('keeps the unfiltered model total readable when a filter is applied', () => {
+    render(<PricingToolbar {...toolbarProps()} filteredCount={1} />)
+    expect(screen.getByText('/ 2')).toHaveClass('text-muted-foreground')
+  })
+
   it('wraps a long unmatched query in the results panel and keeps the reset action available', async () => {
     const user = userEvent.setup()
     const onClearFilters = vi.fn()
@@ -270,7 +297,12 @@ describe('pricing controls', () => {
     expect(headers.length).toBeGreaterThan(0)
     for (const header of headers) {
       const actions = header.lastElementChild
-      expect(actions).toHaveClass('flex', 'shrink-0', 'gap-2')
+      expect(actions).toHaveClass(
+        'flex',
+        'shrink-0',
+        'gap-2',
+        '@max-[20rem]/card-header:basis-full'
+      )
       expect(actions?.querySelectorAll('[data-slot=skeleton]')).toHaveLength(3)
       expect(
         header
@@ -626,6 +658,7 @@ describe('pricing controls', () => {
     const selected = screen.getByRole('button', { name: '/1K' })
     const group = selected.closest('[data-slot=toggle-group]')
     expect(group).toHaveClass('rounded-control', 'p-0.5')
+    expect(group).toHaveClass('*:h-8', 'max-sm:*:h-11')
     expect(group).not.toHaveClass('data-[size=sm]:rounded-md')
     expect(selected).toHaveClass('rounded-md')
     expect(selected).toHaveAttribute('aria-pressed', 'true')
@@ -650,21 +683,28 @@ describe('pricing controls', () => {
     )
   })
 
-  it('keeps the selected sort label within the toolbar beside the view switch on a phone', () => {
+  it('places the view switch beside the mobile filter and reserves the remaining second row for sorting', () => {
+    const matchMedia = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === '(width < 40rem)',
+    }))
     render(<PricingToolbar {...toolbarProps()} sortBy='recommended' />)
     const label = screen.getByText('Pinned recommendations')
     expect(label).toHaveClass('truncate')
     expect(label.closest('button')).toHaveClass(
       'min-w-0',
       'shrink',
+      'max-sm:h-12',
       'max-sm:grow'
     )
-    expect(
-      screen.getByRole('group', { name: 'View mode' }).parentElement
-    ).toHaveClass('max-sm:w-full')
-    expect(screen.getByRole('group', { name: 'View mode' })).toHaveClass(
-      'shrink-0'
+    const viewMode = screen.getByRole('group', { name: 'View mode' })
+    expect(viewMode.parentElement).toContainElement(
+      screen.getByRole('button', { name: 'Filter' })
     )
+    expect(viewMode.parentElement).not.toContainElement(label)
+    expect(label.closest('button')?.parentElement).toHaveClass('max-sm:w-full')
+    expect(viewMode).toHaveClass('shrink-0', 'max-sm:h-12')
   })
 
   it('selects recommendation sorting from the shared dropdown', async () => {
@@ -708,5 +748,34 @@ describe('pricing controls', () => {
     expect(props.onClearFilters).toHaveBeenCalledOnce()
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('button', { name: /Filter/ })).toHaveFocus()
+  })
+
+  it('shows the updated count in the mobile filter drawer and returns to results without clearing filters', async () => {
+    const props = toolbarProps()
+    const user = userEvent.setup()
+    const { rerender } = render(<PricingToolbar {...props} />)
+    const trigger = screen.getByRole('button', { name: 'Filter' })
+    await user.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(dialog).getByRole('button', { name: 'View models 2' })
+    ).toBeVisible()
+    rerender(
+      <PricingToolbar
+        {...props}
+        filteredCount={0}
+        groupFilter='premium'
+        hasActiveFilters
+        activeFilterCount={1}
+      />
+    )
+    const done = within(dialog).getByRole('button', { name: 'View models 0' })
+    expect(done).toBeEnabled()
+    await user.click(done)
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(props.onClearFilters).not.toHaveBeenCalled()
+    expect(screen.getByText('/ 2')).toBeVisible()
   })
 })

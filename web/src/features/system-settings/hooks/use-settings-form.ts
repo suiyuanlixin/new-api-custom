@@ -26,6 +26,8 @@ import {
 } from 'react-hook-form'
 import { toast } from 'sonner'
 
+import { resetAfterSettingsSave } from './use-reset-form'
+
 type SettingsFormOptions<T extends FieldValues> = UseFormProps<T> & {
   onSubmit: (data: T, changedFields: Record<string, unknown>) => Promise<void>
   compareValues?: (a: unknown, b: unknown) => boolean
@@ -164,8 +166,7 @@ function expandDotPaths<T extends FieldValues>(
  * Unified hook for system settings forms
  *
  * Key features:
- * - Initializes form with defaultValues only on mount
- * - No automatic resets that could overwrite user input
+ * - Refreshes unchanged fields while preserving in-progress edits
  * - Tracks changed fields to minimize API calls
  * - Provides manual reset functionality
  *
@@ -194,6 +195,7 @@ export function useSettingsForm<T extends FieldValues>({
   )
 
   const form = useForm<T>({ ...formOptions, defaultValues: expandedDefaults })
+  const { dirtyFields } = form.formState
 
   const defaultValuesRef = useRef<T>((expandedDefaults ?? ({} as T)) as T)
   const baselineRef = useRef<Record<string, unknown>>(
@@ -219,7 +221,7 @@ export function useSettingsForm<T extends FieldValues>({
     baselineRef.current = flattened
     defaultValuesRef.current = expandedDefaults as T
     serializedDefaultsRef.current = serialized
-    form.reset(expandedDefaults as T)
+    form.reset(expandedDefaults as T, { keepDirtyValues: true })
   }, [expandedDefaults, form])
 
   const defaultCompare = (a: unknown, b: unknown): boolean => {
@@ -243,7 +245,7 @@ export function useSettingsForm<T extends FieldValues>({
   const compare = compareValues || defaultCompare
 
   const handleSubmit = async (data: T) => {
-    const dirtyValues = collectDirtyValues(form.formState.dirtyFields, data)
+    const dirtyValues = collectDirtyValues(dirtyFields, data)
     const changedEntries = Object.entries(dirtyValues).filter(
       ([key, value]) => !compare(value, baselineRef.current[key])
     )
@@ -261,13 +263,14 @@ export function useSettingsForm<T extends FieldValues>({
       {}
     )
 
+    const submitted = JSON.stringify(form.getValues())
     await onSubmit(data, changedFields)
 
     const flattenedValues = flattenValues(data)
     baselineRef.current = flattenedValues
     defaultValuesRef.current = data
     serializedDefaultsRef.current = JSON.stringify(flattenedValues)
-    form.reset(data)
+    resetAfterSettingsSave(form, submitted, data)
   }
 
   const handleReset = () => {

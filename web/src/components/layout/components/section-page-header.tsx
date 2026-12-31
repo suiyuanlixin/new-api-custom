@@ -27,6 +27,7 @@ export type SectionPageHeaderProps = {
   actions?: ReactNode
   description?: ReactNode
   breadcrumb?: ReactNode
+  sticky?: boolean
   stackActionsOnMobile?: boolean
 }
 
@@ -58,18 +59,19 @@ export function SectionPageHeader(props: SectionPageHeaderProps) {
   return (
     <div
       data-slot='page-header'
+      data-sticky={props.sticky || undefined}
       className='rounded-panel bg-card shadow-panel flex min-w-0 shrink-0 flex-col gap-2 px-4 py-3 md:px-5 md:py-4'
     >
       {props.breadcrumb}
-      <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3'>
-        <h2
+      <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+        <h1
           className={cn(
-            'min-w-0 text-lg font-semibold tracking-tight wrap-anywhere sm:text-xl',
+            'min-w-0 text-xl leading-tight font-semibold tracking-tight wrap-anywhere lg:text-2xl',
             props.stackActionsOnMobile && 'max-sm:basis-full'
           )}
         >
           {props.title}
-        </h2>
+        </h1>
         {props.actions != null && (
           <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2 empty:hidden md:justify-end'>
             {props.actions}

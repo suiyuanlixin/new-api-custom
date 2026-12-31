@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Table } from '@tanstack/react-table'
 import { X } from 'lucide-react'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useId, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -29,11 +29,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type DataTableBulkActionsProps<TData> = {
   table: Table<TData>
-  placement?: 'floating' | 'inline'
+  placement?: 'floating' | 'inline' | 'sticky'
   entityName: string
   children: React.ReactNode
 }
@@ -55,8 +56,9 @@ export function DataTableBulkActions<TData>({
   children,
 }: DataTableBulkActionsProps<TData>): React.ReactNode | null {
   const { t } = useTranslation()
-  const selectedRows = table.getFilteredSelectedRowModel().rows
-  const selectedCount = selectedRows.length
+  // A child can be selected even when its group header is not selectable.
+  const selectedCount = table.getFilteredSelectedRowModel().flatRows.length
+  const descriptionId = useId()
   const toolbarRef = useRef<HTMLDivElement>(null)
   const buttonsRef = useRef<HTMLButtonElement[]>([])
   const [announcement, setAnnouncement] = useState('')
@@ -171,20 +173,24 @@ export function DataTableBulkActions<TData>({
         aria-label={t('Bulk actions for {{count}} selected records', {
           count: selectedCount,
         })}
-        aria-describedby='bulk-actions-description'
+        aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         className={cn(
-          placement === 'floating'
-            ? 'fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-tile transition-colors'
-            : 'shrink-0 rounded-tile',
+          placement === 'floating' &&
+            'fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 transition-colors',
+          placement === 'sticky' &&
+            'sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 mx-auto mt-3 w-fit max-w-full',
+          'shrink-0 rounded-tile',
           'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none'
         )}
       >
         <div
           className={cn(
             'bg-card rounded-tile flex flex-wrap items-center gap-2 p-2',
-            placement === 'floating' && 'shadow-lg'
+            placement !== 'inline' && 'shadow-lg',
+            placement === 'sticky' &&
+              'max-sm:justify-center max-sm:gap-1 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11'
           )}
         >
           <Tooltip>
@@ -194,7 +200,7 @@ export function DataTableBulkActions<TData>({
                   variant='outline'
                   size='icon'
                   onClick={handleClearSelection}
-                  className='size-6'
+                  className='size-8'
                   aria-label={t('Clear selection')}
                   title={t('Clear selection (Escape)')}
                 />
@@ -214,16 +220,13 @@ export function DataTableBulkActions<TData>({
             aria-hidden='true'
           />
 
-          <div
-            className='flex items-center gap-x-1 text-sm'
-            id='bulk-actions-description'
-          >
+          <div className='flex items-center gap-x-1 text-sm' id={descriptionId}>
             <Badge
               variant='default'
               className='min-w-8 rounded-lg'
               aria-label={t('{{count}} selected', { count: selectedCount })}
             >
-              {selectedCount}
+              {formatNumber(selectedCount)}
             </Badge>{' '}
             <span className='hidden sm:inline'>
               {entityName}

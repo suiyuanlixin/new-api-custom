@@ -1,3 +1,6 @@
+import i18next from 'i18next'
+import { z } from 'zod'
+
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -18,16 +21,30 @@ export type PolicyEvent = {
   health?: string
 }
 type Response<T> = { success: boolean; message?: string; data: T }
+// The server returns a string map, including RetryTimes even at zero. Leave
+// optional fields and number conversion to the routing form.
+const policyConfigSchema = z.object({
+  options: z.object({ RetryTimes: z.string() }).catchall(z.string()),
+})
+
+function parsePolicyConfig(response: Response<PolicyConfig>): PolicyConfig {
+  const parsed = policyConfigSchema.safeParse(
+    requireServerSuccess(response).data
+  )
+  if (!parsed.success) throw new Error(i18next.t('Invalid response'))
+  return parsed.data
+}
+
 export async function getPolicyConfig() {
   const response = await api.get<Response<PolicyConfig>>(
     '/api/option/request_policy'
   )
-  return requireServerSuccess(response.data).data
+  return parsePolicyConfig(response.data)
 }
 export async function savePolicyConfig(options: Record<string, string>) {
   const response = await api.patch<Response<PolicyConfig>>(
     '/api/option/request_policy',
     { options }
   )
-  return requireServerSuccess(response.data).data
+  return parsePolicyConfig(response.data)
 }

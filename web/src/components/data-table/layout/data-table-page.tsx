@@ -141,7 +141,7 @@ export type DataTablePageProps<TData> = {
 
   /**
    * Bulk action bar — typically a wrapped {@link DataTableBulkActions} component.
-   * Rendered only on desktop (mobile selection is uncommon).
+   * Set showMobileBulkActions for mobile lists that provide selection controls.
    */
   bulkActions?: React.ReactNode
 
@@ -349,7 +349,8 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
     <DataTableViewModeToggle value={viewMode} onChange={setViewMode} />
   ) : undefined
 
-  const toolbarNode = renderToolbar(props, viewToggle)
+  const customMobileList = showMobile && props.mobile !== undefined
+  const toolbarNode = renderToolbar(props, viewToggle, customMobileList)
   const failed = props.loadError != null && !props.loadError.showExistingData
   const noMatches =
     props.filtered && !props.isLoading && !props.table.getRowModel().rows.length
@@ -427,8 +428,7 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
         {!failed && props.afterTable}
       </div>
 
-      {/* Bulk actions are typically a fixed-position toolbar; let the consumer
-          handle its own visibility, we just gate it to non-mobile. */}
+      {/* Only show mobile actions on lists that support selecting records. */}
       {!failed &&
         (!showMobile || props.showMobileBulkActions) &&
         props.bulkActions}
@@ -440,7 +440,8 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
 
 function renderToolbar<TData>(
   props: DataTablePageProps<TData>,
-  viewToggle: React.ReactNode
+  viewToggle: React.ReactNode,
+  customMobileList: boolean
 ): React.ReactNode {
   if (props.toolbar !== undefined) {
     // Fully custom toolbar: the consumer owns layout, including any toggle.
@@ -453,6 +454,8 @@ function renderToolbar<TData>(
     return (
       <DataTableToolbar
         table={props.table}
+        collapsibleOnMobile={Boolean(props.toolbarProps.filters?.length)}
+        hideViewOptions={customMobileList}
         {...props.toolbarProps}
         viewToggle={props.toolbarProps.viewToggle ?? viewToggle}
       />

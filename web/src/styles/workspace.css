@@ -38,6 +38,87 @@ For commercial licensing, please contact support@quantumnous.com
   mask-repeat: no-repeat;
   mask-size: contain;
 }
+/* Reserve the fixed bar and the page action row when jumping to a field. */
+@media (min-height: 600px) {
+  [data-slot='page-header'][data-sticky] {
+    position: sticky;
+    inset-block-start: var(--page-sticky-top);
+    z-index: 20;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--foreground) 8%, transparent);
+  }
+  [data-slot='page-header'][data-sticky]
+    ~ *
+    :is(input, textarea, button, [tabindex], [data-slot='form-item']) {
+    scroll-margin-block-start: 8rem;
+  }
+}
+
+[data-slot='sheet-content']:has(> [data-slot='sheet-close'])
+  > [data-slot='sheet-header'] {
+  padding-inline-end: 3.5rem;
+}
+[data-slot='dialog-content']:has(> [data-slot='dialog-close'])
+  > [data-slot='dialog-title'] {
+  padding-inline-end: 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+.auth-panel
+  :is(
+    [data-slot='input-group'],
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='hidden'],
+      [data-slot='input-group-control']
+    ),
+    button[type='submit']
+  ) {
+  min-height: 2.75rem;
+}
+
+@media (width < 48rem) {
+  /* Keep a full hit area without enlarging icons or compact table actions. */
+  [data-console-mobile] [data-slot='header-actions'] > [data-motion-action],
+  [data-console-mobile] [aria-haspopup='dialog'] {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-shell);
+  }
+  [data-console-mobile] [data-slot='header-actions'] {
+    gap: 0;
+  }
+  [data-console-mobile] .site-brand {
+    gap: clamp(0.125rem, 8vw - 1.5rem, 0.625rem);
+  }
+  [data-console-mobile] > div > nav {
+    padding-inline: 0.5rem;
+    column-gap: 0.25rem;
+  }
+  :is(
+      [data-slot='page-header'],
+      [data-slot='dialog-footer'],
+      [data-slot='sheet-footer'],
+      [data-slot='alert-dialog-footer']
+    )
+    [data-motion-action='default'],
+  [data-slot='form-item']
+    :is(
+      input:not(
+        [type='hidden'],
+        [type='checkbox'],
+        [type='radio'],
+        [data-slot='input-group-control']
+      ),
+      [data-slot='input-group'],
+      [data-slot='select-trigger']
+    ) {
+    min-height: 2.75rem;
+  }
+  [data-slot='page-header'][data-sticky] [data-motion-action] {
+    min-height: 2.75rem;
+  }
+}
 .auth-link,
 .auth-panel [data-motion-action='link'] {
   border-radius: var(--radius-inset);
@@ -46,7 +127,7 @@ For commercial licensing, please contact support@quantumnous.com
     color var(--motion-fast),
     background-color var(--motion-fast);
   &:is(:hover, :focus-visible) {
-    color: var(--primary-hover);
+    color: var(--primary-ink);
     background-color: var(--tone-blue);
   }
   &:active {

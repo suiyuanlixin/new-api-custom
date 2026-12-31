@@ -545,8 +545,14 @@ it('searches monitor names and both group labels, then resets combined status fi
   expect(screen.getByText('Showing 1 of 5 monitors')).toBeVisible()
 
   const reset = screen.getByRole('button', { name: 'Reset filters' })
-  expect(reset).toHaveClass('bg-muted', 'h-8', 'rounded-control', 'text-sm')
-  expect(reset).not.toHaveClass('h-7')
+  expect(reset).toHaveClass('bg-muted', 'rounded-control', 'text-sm')
+  for (const control of [
+    search.closest('[data-slot=input-group]'),
+    filter,
+    reset,
+  ]) {
+    expect(control).toHaveClass('h-9', 'max-sm:min-h-11')
+  }
   reset.focus()
   await user.keyboard('{Enter}')
   expect(search).toHaveValue('')

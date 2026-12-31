@@ -29,61 +29,51 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useCanEditModelPricing } from '@/features/model-pricing/api'
+import { useMediaQuery } from '@/hooks'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
+import type { ModelPanel } from '../lib/workspace'
 import { useModels } from './models-provider'
 
 export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen } = useModels()
   const canPrice = useCanEditModelPricing()
+  const isMobile = useMediaQuery('(max-width: 640px)')
   // The order is a site setting, which only the root user can save.
   const isRoot = useAuthStore(
     (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
   )
 
-  const handleCreateModel = () => {
-    setOpen('create-model')
-  }
-
-  const handleMissingModels = () => {
-    setOpen('missing-models')
-  }
-
-  const handleSync = () => {
-    setOpen('sync-wizard')
-  }
-
-  const handlePrefillGroups = () => {
-    setOpen('prefill-groups')
+  const tools: { panel: ModelPanel; label: string }[] = [
+    { panel: 'sync-wizard', label: t('Sync metadata') },
+  ]
+  if (canPrice) tools.push({ panel: 'price-sync', label: t('Sync pricing') })
+  if (isRoot) {
+    tools.push({
+      panel: 'model-square-order',
+      label: t('Recommendation settings'),
+    })
   }
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <Button onClick={handleSync} variant='outline' size='sm'>
-        {t('Sync metadata')}
-      </Button>
-      {canPrice && (
-        <Button
-          onClick={() => setOpen('price-sync')}
-          variant='outline'
-          size='sm'
-        >
-          {t('Sync pricing')}
-        </Button>
-      )}
-      {isRoot && (
-        <Button
-          onClick={() => setOpen('model-square-order')}
-          variant='outline'
-          size='sm'
-        >
-          {t('Recommendation settings')}
-        </Button>
-      )}
+      {!isMobile &&
+        tools.map((tool) => (
+          <Button
+            key={tool.panel}
+            variant='outline'
+            onClick={() => setOpen(tool.panel)}
+          >
+            {tool.label}
+          </Button>
+        ))}
       {/* Create Model */}
-      <Button onClick={handleCreateModel} size='sm'>
+      <Button
+        onClick={() => setOpen('create-model')}
+        className='max-sm:min-h-11'
+      >
         <Plus className='h-4 w-4' />
         {t('Add Model')}
       </Button>
@@ -92,13 +82,31 @@ export function ModelsPrimaryButtons() {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant='outline' size='sm' aria-label={t('Open menu')} />
+            <Button
+              variant='outline'
+              size='icon-lg'
+              className='max-sm:size-11'
+              aria-label={t('Open menu')}
+            />
           }
         >
           <MoreHorizontal className='h-4 w-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
-          <DropdownMenuItem onClick={handleMissingModels}>
+          {isMobile && (
+            <>
+              {tools.map((tool) => (
+                <DropdownMenuItem
+                  key={tool.panel}
+                  onClick={() => setOpen(tool.panel)}
+                >
+                  {tool.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem onClick={() => setOpen('missing-models')}>
             {t('Missing Models')}
             <DropdownMenuShortcut>
               <AlertCircle className='h-4 w-4' />
@@ -107,7 +115,7 @@ export function ModelsPrimaryButtons() {
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuItem onClick={handlePrefillGroups}>
+          <DropdownMenuItem onClick={() => setOpen('prefill-groups')}>
             {t('Prefill Groups')}
             <DropdownMenuShortcut>
               <List className='h-4 w-4' />

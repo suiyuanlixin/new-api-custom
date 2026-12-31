@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useContext } from 'react'
+
+import { WorkspaceHeader } from '@/components/ui/workspace-page'
 import { cn } from '@/lib/utils'
 
 type MainProps = React.ComponentProps<'main'> & {
@@ -23,8 +26,10 @@ type MainProps = React.ComponentProps<'main'> & {
 }
 
 export function Main({ className, fluid = true, ...props }: MainProps) {
+  // The console already provides a single persistent main landmark in SidebarInset.
+  const Container = useContext(WorkspaceHeader) ? 'section' : 'main'
   return (
-    <main
+    <Container
       className={cn(
         'flex min-h-0 min-w-0 flex-1 flex-col',
         !fluid &&

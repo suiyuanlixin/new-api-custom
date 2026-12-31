@@ -62,7 +62,7 @@ export function SearchBar(props: SearchBarProps) {
             variant='ghost'
             size='icon'
             onClick={props.onClear}
-            className='text-muted-foreground/60 hover:text-foreground size-7'
+            className='text-muted-foreground hover:text-foreground size-8'
             aria-label={t('Clear search')}
           >
             <X className='size-4' />

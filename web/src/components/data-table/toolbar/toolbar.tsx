@@ -81,7 +81,7 @@ export type DataTableToolbarProps<TData> = {
    */
   additionalSearch?: ReactNode
   /**
-   * Collapse the complete filter panel on mobile while keeping actions visible.
+   * Collapse secondary filters on mobile, keeping the search and actions visible.
    */
   collapsibleOnMobile?: boolean
   /**
@@ -166,8 +166,9 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const hasExpandable = props.expandable != null
   const hasSearch = props.onSearch != null
 
+  const columnFilters = props.table.getState().columnFilters
   const isFiltered =
-    props.table.getState().columnFilters.length > 0 ||
+    columnFilters.length > 0 ||
     !!props.table.getState().globalFilter ||
     !!props.hasAdditionalFilters
 
@@ -350,9 +351,15 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const hasLeftActions = props.leftActions != null
 
   if (isMobile && props.collapsibleOnMobile) {
+    const activeCount =
+      columnFilters.filter((filter) => filter.id !== props.searchKey).length +
+      Number(Boolean(props.hasAdditionalFilters))
     return (
       <DataTableMobileFilterPanel
-        compact
+        primary={
+          props.customSearch !== undefined ? props.customSearch : searchInput
+        }
+        activeCount={activeCount}
         className={props.className}
         actions={
           <>
@@ -361,16 +368,15 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
             {resetButton}
             {searchButton}
             {viewToggleNode}
-            {viewOptionsNode}
+            {viewToggleNode && viewOptionsNode}
           </>
         }
       >
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
-          {expanded && hasExpandable && props.expandable}
-          {expandToggle}
+          {props.expandable}
+          {!viewToggleNode && viewOptionsNode}
         </div>
       </DataTableMobileFilterPanel>
     )

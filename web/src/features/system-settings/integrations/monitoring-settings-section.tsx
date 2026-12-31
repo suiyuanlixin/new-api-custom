@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useMemo, useRef, type FormEvent } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
@@ -50,7 +50,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useResetForm } from '../hooks/use-reset-form'
+import { resetAfterSettingsSave, useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 
@@ -133,7 +133,7 @@ export function MonitoringSettingsSection({
     defaultValues: formDefaults,
   })
 
-  useResetForm(form, formDefaults)
+  useResetForm(form, formDefaults, { keepDirtyValues: true })
 
   useEffect(() => {
     const normalized = normalizeDefaults(defaultValues)
@@ -143,7 +143,10 @@ export function MonitoringSettingsSection({
     baselineSerializedRef.current = serialized
   }, [defaultValues])
 
-  const perfMetricsEnabled = form.watch('perf_metrics_setting.enabled')
+  const perfMetricsEnabled = useWatch({
+    control: form.control,
+    name: 'perf_metrics_setting.enabled',
+  })
 
   const onSubmit = async (values: MonitoringFormValues) => {
     const normalized = normalizeFormValues(values)
@@ -156,6 +159,7 @@ export function MonitoringSettingsSection({
       return
     }
 
+    const submitted = JSON.stringify(form.getValues())
     for (const key of updates) {
       await updateOption.mutateAsync({
         key,
@@ -165,15 +169,22 @@ export function MonitoringSettingsSection({
 
     baselineRef.current = normalized
     baselineSerializedRef.current = JSON.stringify(normalized)
+    resetAfterSettingsSave(form, submitted, values)
+  }
+  const submit = (event?: FormEvent<HTMLFormElement>) => {
+    // The option mutation reports failures and leaves changes available to retry.
+    void form
+      .handleSubmit(onSubmit)(event)
+      .catch(() => {})
   }
 
   return (
     <SettingsSection title={t('Model performance metrics')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={submit}>
           <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
-            isSaving={updateOption.isPending}
+            onSave={submit}
+            isSaving={form.formState.isSubmitting}
           />
           <p className='text-muted-foreground text-xs'>
             {t(

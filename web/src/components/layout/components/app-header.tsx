@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { TopNavLink } from '../types'
-import { PublicHeader } from './public-header'
+import { PublicHeader, type PublicHeaderProps } from './public-header'
 
 type AppHeaderProps = {
   navLinks?: TopNavLink[]
   showTopNav?: boolean
   leftContent?: React.ReactNode
-  /** Search now lives in the console sidebar. */
+  mobileMenu?: PublicHeaderProps['mobileMenu']
   showSearch?: boolean
   rightContent?: React.ReactNode
   showNotifications?: boolean
@@ -36,6 +36,7 @@ export function AppHeader(props: AppHeaderProps) {
   return (
     <PublicHeader
       activeHref='/dashboard'
+      mobileMenu={props.mobileMenu}
       navLinks={props.navLinks}
       showNavigation={props.showTopNav}
       showNotifications={props.showNotifications}

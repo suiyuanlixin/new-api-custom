@@ -562,16 +562,19 @@ export function SubscriptionPlansCard({
                 <Card
                   key={plan.id}
                   data-card-hover='false'
-                  className={cn(isPopular && 'bg-tone-blue')}
+                  className={cn(
+                    'min-w-0 gap-0 py-0',
+                    isPopular && 'bg-tone-blue'
+                  )}
                 >
                   <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
-                    <div className='mb-2 flex items-start justify-between gap-3'>
+                    <div className='mb-2 flex flex-wrap items-start justify-between gap-2'>
                       <div className='min-w-0'>
-                        <h4 className='truncate font-semibold'>
+                        <h4 className='font-semibold wrap-anywhere'>
                           {plan.title || t('Subscription Plans')}
                         </h4>
                         {plan.subtitle && (
-                          <p className='text-muted-foreground truncate text-xs'>
+                          <p className='text-muted-foreground text-xs wrap-anywhere'>
                             {plan.subtitle}
                           </p>
                         )}
@@ -589,7 +592,7 @@ export function SubscriptionPlansCard({
                     </div>
 
                     <div className='py-2'>
-                      <span className='text-primary text-2xl font-bold'>
+                      <span className='text-primary text-2xl font-bold wrap-anywhere tabular-nums'>
                         {formatPlanPrice(plan, t)}
                       </span>
                     </div>
@@ -598,7 +601,7 @@ export function SubscriptionPlansCard({
                       {benefits.map((label) => (
                         <div
                           key={label}
-                          className='text-muted-foreground flex items-center gap-2 text-xs'
+                          className='text-muted-foreground flex items-center gap-2 text-xs wrap-anywhere'
                         >
                           <Check className='text-primary h-3 w-3 shrink-0' />
                           <span>{label}</span>

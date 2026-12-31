@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { type Table } from '@tanstack/react-table'
+import type { Table } from '@tanstack/react-table'
 import { Power, PowerOff, Tag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,7 @@ import {
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
 } from '@/lib/admin-permissions'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -59,6 +61,7 @@ export function DataTableBulkActions<TData>({
   const queryClient = useQueryClient()
   const [showTagDialog, setShowTagDialog] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [tagValue, setTagValue] = useState('')
   const currentUser = useAuthStore((s) => s.auth.user)
   const canEditSensitive = hasPermission(
@@ -67,7 +70,7 @@ export function DataTableBulkActions<TData>({
     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
   )
 
-  const selectedRows = table.getFilteredSelectedRowModel().rows
+  const selectedRows = table.getFilteredSelectedRowModel().flatRows
   const selectedIds = selectedRows.reduce<number[]>((ids, row) => {
     const id = (row.original as Channel).id
 
@@ -90,12 +93,17 @@ export function DataTableBulkActions<TData>({
     handleBatchDisable(selectedIds, queryClient, handleClearSelection)
   }
 
-  const handleDeleteAll = () => {
-    if (!canEditSensitive) return
-    handleBatchDelete(selectedIds, queryClient, () => {
-      setShowDeleteConfirm(false)
-      handleClearSelection()
-    })
+  const handleDeleteAll = async () => {
+    if (!canEditSensitive || deleting || selectedIds.length === 0) return
+    setDeleting(true)
+    try {
+      await handleBatchDelete(selectedIds, queryClient, () => {
+        setShowDeleteConfirm(false)
+        handleClearSelection()
+      })
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleSetTag = () => {
@@ -108,7 +116,11 @@ export function DataTableBulkActions<TData>({
 
   return (
     <>
-      <BulkActionsToolbar table={table} entityName='channel'>
+      <BulkActionsToolbar
+        table={table}
+        entityName={t('Channel')}
+        placement='sticky'
+      >
         <Tooltip>
           <TooltipTrigger
             render={
@@ -219,7 +231,7 @@ export function DataTableBulkActions<TData>({
         description={
           <>
             {t('Set a tag for')}
-            {selectedIds.length}{' '}
+            {formatNumber(selectedIds.length)}{' '}
             {t('selected channel(s). Leave empty to remove tag.')}
           </>
         }
@@ -254,38 +266,25 @@ export function DataTableBulkActions<TData>({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog
+      <ConfirmDialog
         open={showDeleteConfirm}
-        onOpenChange={setShowDeleteConfirm}
+        onOpenChange={(open) => {
+          if (!deleting) setShowDeleteConfirm(open)
+        }}
         title={t('Delete Channels?')}
-        description={
+        desc={
           <>
             {t('Are you sure you want to delete')}
-            {selectedIds.length}{' '}
+            {formatNumber(selectedIds.length)}{' '}
             {t('channel(s)? This action cannot be undone.')}
           </>
         }
-        contentHeight='auto'
-        footer={
-          <>
-            <Button
-              variant='outline'
-              onClick={() => setShowDeleteConfirm(false)}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button
-              variant='destructive'
-              onClick={handleDeleteAll}
-              disabled={!canEditSensitive}
-            >
-              {t('Delete')}
-            </Button>
-          </>
-        }
-      >
-        {' '}
-      </Dialog>
+        destructive
+        handleConfirm={handleDeleteAll}
+        disabled={!canEditSensitive || selectedIds.length === 0}
+        isLoading={deleting}
+        confirmText={t('Delete')}
+      />
     </>
   )
 }

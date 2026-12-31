@@ -58,15 +58,15 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
           </div>
           <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
             <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center justify-between gap-3 p-3 md:p-4'>
-              <div className='flex items-center gap-2'>
-                <Skeleton className='h-8 w-20 xl:hidden' />
-                <Skeleton className='h-5 w-20' />
+              <div className='flex items-center gap-2 max-sm:w-full'>
+                <Skeleton className='h-9 w-20 max-sm:h-11 xl:hidden' />
+                <Skeleton className='h-5 w-20 min-w-0 max-sm:flex-1' />
+                <Skeleton className='h-12 w-24 sm:hidden' />
               </div>
-              <div className='flex w-full max-w-sm gap-2'>
-                <Skeleton className='h-8 flex-[2]' />
-                <Skeleton className='h-8 flex-1' />
-                <Skeleton className='h-8 flex-1' />
-                <Skeleton className='h-8 w-16' />
+              <div className='flex w-full gap-2 sm:max-w-sm'>
+                <Skeleton className='h-9 w-20 max-sm:h-12 max-sm:w-24' />
+                <Skeleton className='h-9 flex-1 max-sm:h-12' />
+                <Skeleton className='h-9 w-16 max-sm:hidden' />
               </div>
             </div>
             {props.viewMode === VIEW_MODES.TABLE ? (
@@ -79,16 +79,16 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
                     data-card-hover='false'
                     className='rounded-business gap-3'
                   >
-                    <CardHeader className='flex flex-row gap-3'>
+                    <CardHeader className='flex flex-row flex-wrap gap-3'>
                       <Skeleton className='size-10 shrink-0' />
                       <div className='flex min-w-0 flex-1 flex-col gap-2'>
                         <Skeleton className='h-5 w-40 max-w-full' />
                         <Skeleton className='h-3 w-20' />
                       </div>
-                      <Actions className='shrink-0 gap-2'>
-                        <Skeleton className='rounded-control size-8' />
-                        <Skeleton className='rounded-control size-8' />
-                        <Skeleton className='rounded-control size-8' />
+                      <Actions className='shrink-0 gap-2 @max-[20rem]/card-header:basis-full @max-[20rem]/card-header:justify-end'>
+                        <Skeleton className='rounded-control size-8 max-sm:size-11' />
+                        <Skeleton className='rounded-control size-8 max-sm:size-11' />
+                        <Skeleton className='rounded-control size-8 max-sm:size-11' />
                       </Actions>
                     </CardHeader>
                     <CardContent className='flex flex-1 flex-col gap-3'>

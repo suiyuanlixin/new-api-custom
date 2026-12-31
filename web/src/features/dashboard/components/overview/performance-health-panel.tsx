@@ -65,18 +65,18 @@ export function PerformanceHealthPanel() {
   const hasData = models.length > 0
 
   return (
-    <section className='bg-card rounded-panel shadow-panel h-full overflow-hidden'>
-      <div className='flex items-center gap-2 px-4 py-3 sm:px-5'>
+    <section className='bg-card rounded-panel shadow-panel @container/health h-full overflow-hidden'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-4 sm:px-5'>
         <IconBadge tone='success' size='sm'>
           <HeartPulse />
         </IconBadge>
         <h3 className='text-sm font-semibold'>{t('Performance health')}</h3>
-        <span className='text-muted-foreground ml-auto text-xs'>
+        <span className='text-muted-foreground ms-auto text-xs wrap-anywhere'>
           {t('Performance metrics for the last 24 hours')}
         </span>
       </div>
 
-      <div className='space-y-3 p-4 sm:p-5'>
+      <div className='space-y-3 p-3 sm:p-4'>
         {metricsQuery.isError ? (
           <ErrorState
             title={t('Failed to load')}
@@ -86,7 +86,7 @@ export function PerformanceHealthPanel() {
           />
         ) : (
           <>
-            <div className='grid grid-cols-3 gap-2'>
+            <div className='grid grid-cols-3 gap-2 @max-[19rem]/health:grid-cols-1'>
               <MetricCell
                 icon={HeartPulse}
                 label={t('Success rate')}
@@ -174,19 +174,19 @@ function MetricCell(props: {
 }) {
   const Icon = props.icon
   return (
-    <div className='bg-muted rounded-tile p-3'>
-      <div className='text-muted-foreground flex items-center gap-1.5 text-xs font-medium'>
+    <div className='bg-muted rounded-tile flex min-w-0 flex-col justify-between gap-2 p-3 @max-[19rem]/health:flex-row @max-[19rem]/health:items-center'>
+      <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium @min-[19rem]/health:@max-[27rem]/health:flex-col @min-[19rem]/health:@max-[27rem]/health:items-start'>
         <IconBadge tone={props.tone} size='xs'>
           <Icon />
         </IconBadge>
-        <span className='truncate'>{props.label}</span>
+        <span className='wrap-anywhere'>{props.label}</span>
       </div>
       {props.loading ? (
-        <Skeleton className='mt-1.5 h-5 w-16' />
+        <Skeleton className='h-5 w-16 max-w-full' />
       ) : (
         <div
           className={cn(
-            'mt-1.5 tabular-nums text-sm font-semibold',
+            'text-sm font-semibold wrap-anywhere tabular-nums sm:text-base',
             props.valueClassName
           )}
         >

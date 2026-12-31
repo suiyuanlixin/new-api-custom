@@ -84,14 +84,13 @@ const INSTANCE_SKELETON_KEYS = [
 ]
 
 const STATUS_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online:
-    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  stale: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  online: 'bg-tone-green text-success',
+  stale: 'bg-tone-orange text-warning',
 }
 
 const STATUS_DOT_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online: 'bg-emerald-500',
-  stale: 'bg-amber-500',
+  online: 'bg-success',
+  stale: 'bg-warning',
 }
 
 function roleLabel(instance: SystemInstance) {
@@ -146,9 +145,9 @@ function formatBytes(bytes?: number): string {
 
 function ringColorClass(percent: number | null) {
   if (percent === null) return 'text-muted-foreground/40'
-  if (percent >= 90) return 'text-red-500'
-  if (percent >= 70) return 'text-amber-500'
-  return 'text-emerald-500'
+  if (percent >= 90) return 'text-destructive'
+  if (percent >= 70) return 'text-warning'
+  return 'text-success'
 }
 
 type RingProgressProps = {
@@ -334,11 +333,16 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
   const { t, i18n } = useTranslation()
 
   return (
-    <div className='min-w-0 px-4 pb-4 sm:px-5 sm:pb-5'>
-      <Table pageHeader className='min-w-[1340px]'>
+    <div className='min-w-0'>
+      <Table
+        pageHeader
+        aria-label={t('Instances')}
+        className='min-w-[1340px]'
+        containerClassName='focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+      >
         <TableHeader>
           <TableRow className='bg-muted/40 hover:bg-muted/40'>
-            <TableHead className='h-9 min-w-[240px] px-4 text-xs'>
+            <TableHead className='h-9 w-40 min-w-36 px-4 text-xs sm:w-60'>
               {t('Instances')}
             </TableHead>
             <TableHead className='h-9 w-[110px] text-xs'>
@@ -384,7 +388,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
             return (
               <TableRow key={instance.node_name} className='hover:bg-muted/30'>
                 <TableCell className='px-4 py-2.5 align-middle'>
-                  <div className='flex min-w-0 items-center gap-2'>
+                  <div className='flex max-w-36 min-w-0 items-center gap-2 sm:max-w-56'>
                     <span
                       className={cn(
                         'size-2 shrink-0 rounded-full',
@@ -394,7 +398,10 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                     />
                     <div className='min-w-0'>
                       <div className='flex min-w-0 items-center gap-1.5'>
-                        <span className='truncate text-sm font-medium'>
+                        <span
+                          className='truncate text-sm font-medium'
+                          title={getNodeName(instance)}
+                        >
                           {getNodeName(instance)}
                         </span>
                         {shouldConfigure && (
@@ -405,7 +412,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             >
                               <Badge
                                 variant='outline'
-                                className='border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
+                                className='bg-tone-orange text-warning'
                               >
                                 <AlertTriangle
                                   className='size-3'
@@ -610,6 +617,7 @@ export function SystemInstancesPanel() {
     },
     staleTime: 30 * 1000,
     retry: false,
+    meta: { errorToast: false },
     refetchInterval: INSTANCE_POLL_INTERVAL_MS,
   })
   const syncQuery = useNodeSync()
@@ -690,6 +698,7 @@ export function SystemInstancesPanel() {
   } else if (instancesQuery.isError) {
     instancesContent = (
       <ErrorState
+        retrying={instancesQuery.isFetching}
         title={t('We could not load instances.')}
         description={
           instancesQuery.error instanceof Error

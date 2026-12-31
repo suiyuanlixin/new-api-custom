@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Filter, RotateCcw, Calendar, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateTimePicker } from '@/components/datetime-picker'
@@ -78,12 +78,13 @@ function detectQuickRangeDays(
   const start = filters?.start_timestamp
   const end = filters?.end_timestamp
   if (!start || !end) return null
-  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
+  const days = (end.getTime() - start.getTime()) / 86_400_000
   return TIME_RANGE_PRESETS.some((preset) => preset.days === days) ? days : null
 }
 
 export function ModelsFilter(props: ModelsFilterProps) {
   const { t } = useTranslation()
+  const id = useId()
   // 使用已缓存的用户数据，避免重复调用 API
   const user = useAuthStore((state) => state.auth.user)
   const team = useTeamWorkspace()
@@ -217,8 +218,10 @@ export function ModelsFilter(props: ModelsFilterProps) {
           {/* Custom time range */}
           <div className='grid gap-2.5'>
             <div className='grid gap-2'>
-              <Label htmlFor='start_timestamp'>{t('Start Time')}</Label>
+              <Label htmlFor={`${id}-start`}>{t('Start Time')}</Label>
               <DateTimePicker
+                triggerId={`${id}-start`}
+                label={t('Start Time')}
                 value={filters.start_timestamp}
                 onChange={(date) =>
                   handleChange('start_timestamp', date || undefined)
@@ -228,8 +231,10 @@ export function ModelsFilter(props: ModelsFilterProps) {
             </div>
 
             <div className='grid gap-2'>
-              <Label htmlFor='end_timestamp'>{t('End Time')}</Label>
+              <Label htmlFor={`${id}-end`}>{t('End Time')}</Label>
               <DateTimePicker
+                triggerId={`${id}-end`}
+                label={t('End Time')}
                 value={filters.end_timestamp}
                 onChange={(date) =>
                   handleChange('end_timestamp', date || undefined)
@@ -244,7 +249,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           </h3>
 
           <div className='grid gap-2'>
-            <Label htmlFor='time_granularity'>{t('Time Granularity')}</Label>
+            <Label htmlFor={`${id}-granularity`}>{t('Time Granularity')}</Label>
             <Select
               items={TIME_GRANULARITY_OPTIONS.map((option) => ({
                 value: option.value,
@@ -255,7 +260,10 @@ export function ModelsFilter(props: ModelsFilterProps) {
                 handleChange('time_granularity', value as TimeGranularity)
               }
             >
-              <SelectTrigger>
+              <SelectTrigger
+                id={`${id}-granularity`}
+                aria-label={t('Time Granularity')}
+              >
                 <SelectValue placeholder={t('Select time granularity')} />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>

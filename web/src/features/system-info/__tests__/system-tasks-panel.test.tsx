@@ -280,3 +280,25 @@ it('refreshes history when the last running task finishes', async () => {
   expect(screen.getByText('history-runner')).toBeVisible()
   client.clear()
 })
+
+it('shows one local explanation for an invalid active task list and retries in place', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async (_url, config?: ApiRequestConfig) => ({
+      data: {
+        success: true,
+        data: config?.params?.scope === 'active' ? null : [],
+        total: 0,
+      },
+    })
+  )
+  const client = renderPanel()
+  const failure = 'We could not load system tasks.'
+  expect(await screen.findAllByText(failure)).toHaveLength(1)
+  vi.mocked(api.get).mockResolvedValue({
+    data: { success: true, data: [], total: 0 },
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('No active system tasks.')).toBeVisible()
+  expect(screen.queryByText(failure)).toBeNull()
+  client.clear()
+})

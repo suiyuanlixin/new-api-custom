@@ -29,6 +29,34 @@ import {
 } from '@/components/ui/table'
 
 import { StaticDataTable } from '../static-data-table'
+import { staticDataTableClassNames } from '../static-data-table-classnames'
+
+it('keeps compact headings on the readable label scale and aligns numeric headings to their values', () => {
+  render(
+    <StaticDataTable
+      columns={[
+        {
+          id: 'name',
+          header: 'Model',
+          className: staticDataTableClassNames.compactHeaderCell,
+        },
+        {
+          id: 'calls',
+          header: 'Requests',
+          className: staticDataTableClassNames.compactHeaderCellRight,
+        },
+      ]}
+      data={[{ name: 'Example', calls: 1 }]}
+    />
+  )
+  expect(screen.getByRole('columnheader', { name: 'Model' })).toHaveClass(
+    'text-xs'
+  )
+  expect(screen.getByRole('columnheader', { name: 'Requests' })).toHaveClass(
+    'text-xs',
+    'text-right'
+  )
+})
 
 it('distinguishes header, body and total by color while keeping horizontal scrolling inside the panel', () => {
   render(

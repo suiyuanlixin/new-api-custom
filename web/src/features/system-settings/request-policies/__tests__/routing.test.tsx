@@ -118,6 +118,142 @@ function show() {
     </QueryClientProvider>
   )
 }
+it('shows a retry action instead of an editable form for a malformed policy response', async () => {
+  client.setQueryDefaults(['request-policy'], { retry: 1, retryDelay: 0 })
+  const malformed = {
+    data: { success: true, data: [] },
+  }
+  vi.mocked(api.get).mockResolvedValueOnce(malformed)
+  show()
+  expect(await screen.findByText('Failed to load settings')).toBeVisible()
+  expect(api.get).toHaveBeenCalledTimes(1)
+  expect(
+    screen.queryByRole('button', { name: 'Save Changes' })
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(
+    await screen.findByRole('spinbutton', { name: 'Maximum retries' })
+  ).toHaveValue(2)
+  expect(api.patch).not.toHaveBeenCalled()
+})
+
+it('loads older policy snapshots with zero limits and missing optional affinity fields', async () => {
+  currentOptions.RetryTimes = '+0'
+  currentOptions['channel_affinity_setting.max_entries'] = ' 0 '
+  currentOptions['channel_affinity_setting.default_ttl_seconds'] = '0'
+  delete currentOptions['channel_affinity_setting.session_mode']
+  show()
+  expect(
+    await screen.findByRole('spinbutton', { name: 'Maximum retries' })
+  ).toHaveValue(0)
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Affinity cache settings' })
+  )
+  expect(
+    screen.getByRole('spinbutton', { name: 'Maximum cached sessions' })
+  ).toHaveValue(0)
+  expect(
+    screen.getByRole('spinbutton', {
+      name: 'Default session lifetime (seconds)',
+    })
+  ).toHaveValue(0)
+  expect(api.patch).not.toHaveBeenCalled()
+})
+
+it('keeps edits and offers a retry when reloading the request policy fails', async () => {
+  show()
+  const retries = await screen.findByRole('spinbutton', {
+    name: 'Maximum retries',
+  })
+  fireEvent.change(retries, { target: { value: '4' } })
+  vi.mocked(api.get).mockRejectedValueOnce(new Error('offline'))
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['request-policy'] })
+  })
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(retries).toBeInTheDocument()
+  expect(retries).toHaveValue(4)
+  await userEvent.click(retry)
+  await waitFor(() => expect(retry).not.toBeInTheDocument())
+  expect(
+    screen.getByRole('spinbutton', { name: 'Maximum retries' })
+  ).toHaveValue(4)
+})
+
+it('keeps the draft after a malformed save response and accepts an explicit retry', async () => {
+  show()
+  const retries = await screen.findByRole('spinbutton', {
+    name: 'Maximum retries',
+  })
+  fireEvent.change(retries, { target: { value: '7' } })
+  vi.mocked(api.patch).mockResolvedValueOnce({
+    data: { success: true, data: { options: {} } },
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(await screen.findByText('Invalid response')).toBeVisible()
+  expect(retries).toHaveValue(7)
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(screen.queryByText('Invalid response')).not.toBeInTheDocument()
+  )
+  expect(api.patch).toHaveBeenCalledTimes(2)
+  expect(currentOptions.RetryTimes).toBe('7')
+})
+
+it('merges later edits with the saved policy without sending stale sibling fields back', async () => {
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.mocked(api.patch).mockImplementationOnce(async () => {
+    await pending
+    currentOptions = {
+      ...currentOptions,
+      RetryTimes: '5',
+      'channel_affinity_setting.max_entries': '4444',
+      AutomaticRetryStatusCodes: '500-503',
+    }
+    return { data: { success: true, data: { options: currentOptions } } }
+  })
+  show()
+  const user = userEvent.setup()
+  const retries = await screen.findByRole('spinbutton', {
+    name: 'Maximum retries',
+  })
+  await user.click(
+    screen.getByRole('button', { name: 'Affinity cache settings' })
+  )
+  const capacity = screen.getByRole('spinbutton', {
+    name: 'Maximum cached sessions',
+  })
+  const lifetime = screen.getByRole('spinbutton', {
+    name: 'Default session lifetime (seconds)',
+  })
+  const codes = screen.getByRole('textbox', { name: 'Auto-retry status codes' })
+  fireEvent.change(retries, { target: { value: '5' } })
+  fireEvent.change(codes, { target: { value: '500-503 ' } })
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledOnce())
+  fireEvent.change(retries, { target: { value: '6' } })
+  fireEvent.change(lifetime, { target: { value: '900' } })
+  await act(async () => finish())
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+  )
+  expect(capacity).toHaveValue(4444)
+  expect(codes).toHaveValue('500-503')
+  expect(lifetime).toHaveValue(900)
+  expect(retries).toHaveValue(6)
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(api.patch).mock.calls[1][1]).toEqual({
+    options: {
+      RetryTimes: '6',
+      'channel_affinity_setting.default_ttl_seconds': '900',
+    },
+  })
+})
+
 it('opens global affinity settings and the complete rules table without switching views', async () => {
   show()
   expect(await screen.findByRole('table')).toBeVisible()

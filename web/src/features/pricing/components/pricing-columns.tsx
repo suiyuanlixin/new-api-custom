@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +32,7 @@ import { getCatalogIcon } from '@/lib/lobe-icon'
 
 import { parseTags } from '../lib/filters'
 import { resolveCatalogModelIcon } from '../lib/model-helpers'
+import type { PricingSearch } from '../lib/search'
 import type { ModelRecommendations, PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
@@ -43,6 +45,8 @@ import { ModelRecommendationBadges } from './model-recommendation-badges'
 
 export type PricingColumnsOptions = ModelPriceCellOptions & {
   recommendations?: ModelRecommendations
+  catalogSearch?: PricingSearch
+  onModelClick?: (name: string) => void
 }
 
 export function usePricingColumns(
@@ -78,12 +82,29 @@ export function usePricingColumns(
               />
               <div className='flex max-w-full min-w-0 items-center gap-2'>
                 {modelIcon}
-                <span
+                <Link
+                  to='/pricing/$modelId'
+                  params={{ modelId: model.model_name }}
+                  search={options.catalogSearch}
+                  onClick={(event) => {
+                    if (
+                      !options.onModelClick ||
+                      event.button !== 0 ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.altKey ||
+                      event.shiftKey
+                    ) {
+                      return
+                    }
+                    event.preventDefault()
+                    options.onModelClick(model.model_name)
+                  }}
                   title={model.model_name}
-                  className='truncate text-sm font-medium'
+                  className='text-primary focus-visible:ring-ring line-clamp-2 min-w-0 rounded-sm text-sm font-medium wrap-anywhere whitespace-normal underline-offset-4 outline-none hover:underline focus-visible:ring-2'
                 >
                   {model.model_name}
-                </span>
+                </Link>
               </div>
             </div>
           )
@@ -134,7 +155,7 @@ export function usePricingColumns(
         cell: ({ row }) => {
           const model = row.original
           if (!model.vendor_name) {
-            return <span className='text-muted-foreground/50 text-xs'>—</span>
+            return <span className='text-muted-foreground text-xs'>—</span>
           }
           const vendorIcon = model.vendor_icon
             ? getCatalogIcon(model.vendor_icon, 12)

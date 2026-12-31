@@ -125,7 +125,7 @@ function ModelsContent() {
 
   return (
     <>
-      <SectionPageLayout stackActionsOnMobile={activeSection === 'metadata'}>
+      <SectionPageLayout>
         <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
         <SectionPageLayout.Content>

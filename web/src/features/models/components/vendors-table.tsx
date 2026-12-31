@@ -274,7 +274,11 @@ export function VendorsTable() {
           ],
         }}
         bulkActions={
-          <DataTableBulkActions table={table} entityName={t('vendor')}>
+          <DataTableBulkActions
+            table={table}
+            entityName={t('vendor')}
+            placement='sticky'
+          >
             <Button
               variant='outline'
               size='sm'

@@ -191,3 +191,13 @@ test('hovering a node lists each topic with its state and failures', async () =>
     'search_indexUpdate failedindex busy',
   ])
 })
+
+test('names the scrollable instances table and keeps the status beside the node on narrow screens', async () => {
+  renderPanel()
+  const table = await screen.findByRole('table', { name: 'Instances' })
+  const first = within(table).getAllByRole('columnheader')[0]
+  expect(first).toHaveClass('min-w-36')
+  expect(table.closest('[data-slot=table-container]')).toHaveClass(
+    'overflow-x-auto'
+  )
+})

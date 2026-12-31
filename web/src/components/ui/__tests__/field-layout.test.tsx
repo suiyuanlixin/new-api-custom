@@ -72,9 +72,21 @@ it('uses the same radius for links, buttons and text controls', () => {
     screen.getByRole('button', { name: 'Cancel' }),
     screen.getByRole('textbox'),
   ]) {
-    expect(control).toHaveClass('rounded-control')
+    expect(control).toHaveClass('rounded-control', 'h-9')
     expect(control).not.toHaveClass('rounded-full')
   }
+})
+
+it('distinguishes selected alternatives without depending on the fill alone', () => {
+  render(
+    <Button variant='choice' aria-pressed>
+      Monthly
+    </Button>
+  )
+  expect(screen.getByRole('button', { pressed: true })).toHaveClass(
+    'aria-pressed:ring-2',
+    'aria-pressed:ring-inset'
+  )
 })
 
 it('highlights the selected tab while keeping the select a standalone control', async () => {
@@ -250,7 +262,7 @@ it('exposes one keyboard target per slider value and skips disabled thumbs', asy
 })
 
 it.each([
-  [undefined, 'h-8'],
+  [undefined, 'h-9'],
   ['h-7', 'h-7'],
   ['h-9', 'h-9'],
 ] as const)(

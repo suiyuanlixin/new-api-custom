@@ -328,7 +328,7 @@ export function SetupWizard() {
         </CardHeader>
 
         <CardContent className='space-y-6'>
-          <ol className='grid gap-x-4 sm:grid-cols-2 lg:grid-cols-4'>
+          <ol className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
             {STEPS.map((step, index) => {
               const isActive = currentStep === index
               const isCompleted = currentStep > index
@@ -336,9 +336,12 @@ export function SetupWizard() {
                 <li
                   key={step.titleKey}
                   aria-current={isActive ? 'step' : undefined}
-                  className={cn('min-w-0 py-2.5', isActive && 'bg-muted')}
+                  className={cn(
+                    'min-w-0 rounded-tile p-3',
+                    isActive && 'bg-accent text-accent-foreground'
+                  )}
                 >
-                  <div className='flex items-start gap-3'>
+                  <div className='flex items-start gap-2 max-sm:flex-col'>
                     <span
                       className={cn(
                         'tabular-nums flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold bg-muted',
@@ -360,7 +363,12 @@ export function SetupWizard() {
                       <p className='text-sm font-semibold'>
                         {t(step.titleKey)}
                       </p>
-                      <p className='text-muted-foreground text-xs'>
+                      <p
+                        className={cn(
+                          'text-muted-foreground text-xs',
+                          !isActive && 'max-sm:sr-only'
+                        )}
+                      >
                         {t(step.descriptionKey)}
                       </p>
                     </div>

@@ -20,17 +20,21 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { handleServerError } from '@/lib/handle-server-error'
 import { parseHttpStatusCodeRules } from '@/lib/http-status-code-rules'
 
+import { FormNavigationGuard } from '../components/form-navigation-guard'
 import { SettingsAccordion } from '../components/settings-accordion'
 import { SettingsCard } from '../components/settings-card'
 import {
   SettingsControlChildren,
   SettingsSwitchField,
 } from '../components/settings-form-layout'
-import { SettingsPageFormActions } from '../components/settings-page-context'
+import {
+  SettingsPageFormActions,
+  SettingsRefreshError,
+} from '../components/settings-page-context'
 import { ChannelAffinitySection } from '../general/channel-affinity'
+import { resetAfterSettingsSave } from '../hooks/use-reset-form'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { getPolicyConfig, type PolicyConfig } from './api'
 import { policyLabel } from './policy-label'
@@ -49,17 +53,30 @@ export function RoutingPolicySection() {
     queryKey: ['request-policy'],
     queryFn: getPolicyConfig,
     staleTime: Infinity,
+    retry: false,
+    meta: { errorToast: false, errorRedirect: false },
   })
   if (query.isPending) return <LoadingState />
-  if (query.isError) {
+  if (!query.data) {
     return (
       <ErrorState
         title={t('Failed to load settings')}
         onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
       />
     )
   }
-  return <RoutingPolicyEditor config={query.data} />
+  return (
+    <>
+      {query.isError && (
+        <SettingsRefreshError
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      )}
+      <RoutingPolicyEditor config={query.data} />
+    </>
+  )
 }
 
 function RoutingPolicyEditor(props: { config: PolicyConfig }) {
@@ -75,7 +92,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
     defaultValues: defaults,
   })
   // Subscribe so refreshes can preserve every dirty field, including rule JSON.
-  const { dirtyFields } = form.formState
+  const { dirtyFields, isDirty } = form.formState
   useEffect(() => {
     form.reset(defaults, { keepDirtyValues: true })
   }, [defaults, form])
@@ -105,14 +122,21 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
       })
     )
     if (Object.keys(delta).length === 0) {
+      // Equivalent JSON or status-code formatting needs no write or leave prompt.
+      form.reset(defaults)
       toast.info(t('No changes to save'))
       return
     }
     try {
+      const snapshot = JSON.stringify(form.getValues())
       const data = await mutation.mutateAsync(delta)
-      form.reset(routingPolicyFormValues(data.options))
-    } catch (error) {
-      handleServerError(error)
+      resetAfterSettingsSave(
+        form,
+        snapshot,
+        routingPolicyFormValues(data.options)
+      )
+    } catch {
+      // The mutation reports errors. Keep the draft available for retry.
     }
   }
   const submit = form.handleSubmit((submitted) => save(submitted))
@@ -121,6 +145,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
   // inherit and the retry budget.
   return (
     <Form {...form}>
+      <FormNavigationGuard when={isDirty} />
       <div className='min-w-0 space-y-5'>
         <SettingsPageFormActions
           onSave={submit}

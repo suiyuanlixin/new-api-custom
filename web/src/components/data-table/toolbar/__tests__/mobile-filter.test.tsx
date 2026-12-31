@@ -137,6 +137,7 @@ it('shows a raw group named like a translated unit key verbatim in the mobile pa
     />
   )
 
+  await user.click(screen.getByRole('button', { name: /^Filters/ }))
   expect(screen.getByRole('button', { name: /^Status/ })).toHaveTextContent(
     '已启用'
   )
@@ -250,19 +251,23 @@ it('hides the mobile filter group while keeping reset and quick actions accessib
   const user = userEvent.setup()
   render(<Fixture collapsibleOnMobile />)
 
-  const collapse = screen.getByRole('button', { name: 'Collapse' })
-  expect(collapse).toHaveAttribute('aria-expanded', 'true')
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(toggle).toHaveTextContent('1')
   expect(screen.getByPlaceholderText('Search channels')).toBeVisible()
+  expect(
+    screen.queryByRole('textbox', { name: 'Model' })
+  ).not.toBeInTheDocument()
+  toggle.focus()
+  await user.keyboard('{Enter}')
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByRole('textbox', { name: 'Model' })).toBeVisible()
   expect(screen.getByRole('button', { name: /^Status/ })).toBeVisible()
-  collapse.focus()
   await user.keyboard('{Enter}')
 
-  expect(screen.getByRole('button', { name: 'Expand' })).toHaveAttribute(
-    'aria-expanded',
-    'false'
-  )
-  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(toggle).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Search channels' })).toBeVisible()
   expect(
     screen.queryByRole('button', { name: /^Status/ })
   ).not.toBeInTheDocument()
@@ -280,14 +285,17 @@ it('retains mobile search and filter values after expanding and resets them whil
   expect(screen.getByPlaceholderText('Search channels')).toHaveClass(
     'rounded-control'
   )
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  await user.click(toggle)
   expect(screen.getByRole('button', { name: /^Status/ })).toHaveAttribute(
     'data-filtered',
     'true'
   )
   await user.type(screen.getByPlaceholderText('Search channels'), 'production')
   await user.type(screen.getByRole('textbox', { name: 'Model' }), 'gpt')
-  await user.click(screen.getByRole('button', { name: 'Collapse' }))
-  await user.click(screen.getByRole('button', { name: 'Expand' }))
+  await user.click(toggle)
+  expect(toggle).toHaveTextContent('2')
+  await user.click(toggle)
 
   expect(screen.getByPlaceholderText('Search channels')).toHaveValue(
     'production'
@@ -296,9 +304,10 @@ it('retains mobile search and filter values after expanding and resets them whil
   expect(screen.getByRole('button', { name: /^Status/ })).toHaveTextContent(
     'Enabled'
   )
-  await user.click(screen.getByRole('button', { name: 'Collapse' }))
+  await user.click(toggle)
   await user.click(screen.getByRole('button', { name: 'Reset' }))
-  await user.click(screen.getByRole('button', { name: 'Expand' }))
+  expect(toggle).not.toHaveTextContent('2')
+  await user.click(toggle)
 
   expect(screen.getByPlaceholderText('Search channels')).toHaveValue('')
   expect(screen.getByRole('textbox', { name: 'Model' })).toHaveValue('')
@@ -322,6 +331,6 @@ it.each([
   expect(screen.getByRole('textbox', { name: 'Model' })).toBeVisible()
   expect(screen.getByRole('button', { name: /^Status/ })).toBeVisible()
   expect(
-    screen.queryByRole('button', { name: /^(Collapse|Expand)$/ })
+    screen.queryByRole('button', { name: /^Filters/ })
   ).not.toBeInTheDocument()
 })

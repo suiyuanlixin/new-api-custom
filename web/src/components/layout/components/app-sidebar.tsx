@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useLocation } from '@tanstack/react-router'
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MobileSectionNavigation } from '@/components/mobile-section-navigation'
@@ -84,7 +90,7 @@ function observeSidebarMenu(menu: HTMLElement | null) {
   return () => observer.disconnect()
 }
 
-export function AppSidebar() {
+export function AppSidebar(props: { siteNavigation?: ReactNode }) {
   const { t } = useTranslation()
   const { key, view, navGroups } = useSidebarView()
   const { state, isMobile, openMobile, setOpenMobile } = useSidebar()
@@ -137,31 +143,28 @@ export function AppSidebar() {
     )
 
     return (
-      <aside aria-label={t('Console')} className='min-w-0'>
-        <MobileSectionNavigation
-          title={t('Console')}
-          currentTitle={
-            activeSubItem?.title ?? activeItem?.title ?? t('Console')
-          }
-          navigationLabel={t('Toggle sidebar')}
-          dialogTitle={t('Sidebar')}
-          search={<Search compact className='rounded-xl' />}
-          open={openMobile}
-          onOpenChange={setOpenMobile}
-          triggerRef={navigationTriggerRef}
-          finalFocus={searchOpen ? false : navigationTriggerRef}
+      <MobileSectionNavigation
+        title={t('Console')}
+        currentTitle={activeSubItem?.title ?? activeItem?.title ?? t('Console')}
+        navigationLabel={t('Toggle sidebar')}
+        dialogTitle={t('Sidebar')}
+        inline
+        footer={props.siteNavigation}
+        open={openMobile}
+        onOpenChange={setOpenMobile}
+        triggerRef={navigationTriggerRef}
+        finalFocus={searchOpen ? false : navigationTriggerRef}
+      >
+        <nav
+          ref={observeSidebarMenu}
+          aria-label={t('Console')}
+          className='flex flex-col gap-5'
         >
-          <nav
-            ref={observeSidebarMenu}
-            aria-label={t('Console')}
-            className='flex flex-col gap-5'
-          >
-            <WorkspaceSwitcher onSwitch={() => setOpenMobile(false)} />
-            {view && <SidebarViewHeader view={view} />}
-            {navigation}
-          </nav>
-        </MobileSectionNavigation>
-      </aside>
+          <WorkspaceSwitcher onSwitch={() => setOpenMobile(false)} />
+          {view && <SidebarViewHeader view={view} />}
+          {navigation}
+        </nav>
+      </MobileSectionNavigation>
     )
   }
 

@@ -60,7 +60,7 @@ export function RankingsHero(props: RankingsHeroProps) {
               <TabsTrigger
                 key={period.id}
                 value={period.id}
-                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-9 min-w-0 px-2 text-xs data-active:font-semibold sm:px-3 sm:text-sm'
+                className='rounded-control data-active:bg-accent data-active:text-accent-foreground h-auto min-h-9 min-w-0 px-2 text-center text-xs wrap-anywhere whitespace-normal data-active:font-semibold max-sm:min-h-11 sm:px-3 sm:text-sm'
               >
                 {period.label}
               </TabsTrigger>

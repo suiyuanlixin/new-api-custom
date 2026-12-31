@@ -142,12 +142,19 @@ beforeEach(() => {
       },
     ]),
   }
-  vi.spyOn(api, 'patch').mockResolvedValue({
+  vi.spyOn(api, 'patch').mockImplementation(async (_url, body) => ({
     data: {
       success: true,
-      data: { options: {} },
+      data: {
+        options: {
+          ...Object.fromEntries(
+            optionsResponse().data.map(({ key, value }) => [key, value])
+          ),
+          ...(body as { options: Record<string, string> }).options,
+        },
+      },
     },
-  })
+  }))
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/option/') return { data: optionsResponse() }
     if (url === '/api/option/request_policy') {
@@ -188,6 +195,86 @@ afterEach(() => {
 })
 
 describe('request policy settings', () => {
+  it('blocks leaving an edited routing policy and clears the guard on successful save', async () => {
+    const router = await renderPolicies(
+      '/system-settings/request-policies/routing'
+    )
+    const user = userEvent.setup()
+    const retries = await screen.findByRole('spinbutton', {
+      name: 'Maximum retries',
+    })
+    fireEvent.change(retries, { target: { value: '6' } })
+    await act(async () =>
+      router.history.push('/system-settings/request-policies/health')
+    )
+    await user.click(await screen.findByRole('button', { name: 'Stay' }))
+    expect(retries).toHaveValue(6)
+    expect(router.state.location.pathname).toBe(
+      '/system-settings/request-policies/routing'
+    )
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledOnce())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    )
+    await act(async () =>
+      router.history.push('/system-settings/request-policies/health')
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/system-settings/request-policies/health'
+      )
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('leaves without a prompt after saving a formatting-only change to a retry rule', async () => {
+    const router = await renderPolicies(
+      '/system-settings/request-policies/routing'
+    )
+    const codes = await screen.findByRole('textbox', {
+      name: 'Auto-retry status codes',
+    })
+    fireEvent.change(codes, { target: { value: '500-503, 429' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect(api.patch).not.toHaveBeenCalled()
+    expect(codes).toHaveValue('429,500-503')
+    await act(async () =>
+      router.history.push('/system-settings/request-policies/health')
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/system-settings/request-policies/health'
+      )
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('keeps an edited health setting when another setting refreshes and only writes the edit', async () => {
+    await renderPolicies('/system-settings/request-policies/health')
+    const concurrency = await screen.findByRole('spinbutton', {
+      name: 'Channel test concurrency',
+    })
+    fireEvent.change(concurrency, { target: { value: '4' } })
+    settings['monitor_setting.auto_test_channel_minutes'] = 15
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['system-options'] })
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('spinbutton', { name: 'Test interval (minutes)' })
+      ).toHaveValue(15)
+    )
+    expect(concurrency).toHaveValue(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledExactlyOnceWith(
+        '/api/option/request_policy',
+        { options: { 'monitor_setting.channel_test_concurrency': '4' } }
+      )
+    )
+  })
+
   it.each([
     ['retry', 'Save Changes'],
     ['health', 'Save Changes'],

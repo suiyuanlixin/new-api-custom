@@ -139,7 +139,7 @@ export function ChannelStatus() {
           </div>
           <Button
             variant='outline'
-            className='bg-card rounded-inset'
+            className='bg-card rounded-inset max-sm:min-h-11'
             aria-label={t('Refresh')}
             aria-busy={query.isFetching}
             disabled={query.isFetching}
@@ -213,7 +213,7 @@ export function ChannelStatus() {
                     ))}
                   </div>
                   <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-center gap-2 p-3 md:p-4'>
-                    <InputGroup className='w-full sm:max-w-sm sm:min-w-36 sm:flex-1'>
+                    <InputGroup className='w-full max-sm:min-h-11 sm:max-w-sm sm:min-w-36 sm:flex-1'>
                       <InputGroupAddon>
                         <Search aria-hidden='true' />
                       </InputGroupAddon>
@@ -231,7 +231,7 @@ export function ChannelStatus() {
                     >
                       <SelectTrigger
                         aria-label={t('Filter by status')}
-                        className='min-w-36 max-sm:flex-1'
+                        className='min-w-36 max-sm:min-h-11 max-sm:flex-1'
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -248,6 +248,7 @@ export function ChannelStatus() {
                     {(search || activeStatus !== 'all') && (
                       <Button
                         variant='secondary'
+                        className='max-sm:min-h-11'
                         onClick={() => {
                           setSearch('')
                           setStatus('all')

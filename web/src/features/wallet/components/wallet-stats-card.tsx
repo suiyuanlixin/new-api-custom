@@ -110,41 +110,29 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
         <div
           key={item.label}
           className={cn(
-            'min-w-0 rounded-tile bg-muted p-2.5 sm:p-4',
+            'flex min-w-0 flex-col rounded-tile bg-muted p-2.5 sm:p-4',
             item.tone === 'success' && 'bg-tone-green',
             item.tone === 'info' && 'bg-tone-blue',
-            item.tone === 'chart-4' && 'bg-tone-violet',
-            teamStats && 'flex flex-col'
+            item.tone === 'chart-4' && 'bg-tone-violet'
           )}
         >
-          <div
-            className={cn(
-              'flex items-center gap-1.5 sm:gap-2.5',
-              teamStats && 'grow'
-            )}
-          >
+          <div className='flex grow flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-2.5'>
             <IconBadge tone={item.tone} size='stat'>
               <item.icon />
             </IconBadge>
-            <div
-              className={cn(
-                'text-muted-foreground min-w-0 text-xs font-medium',
-                teamStats ? 'wrap-anywhere' : 'truncate'
-              )}
-            >
+            <div className='text-muted-foreground min-w-0 text-xs font-medium wrap-anywhere'>
               {item.label}
             </div>
           </div>
 
-          <div className='text-foreground mt-1.5 text-sm font-semibold break-all tabular-nums sm:mt-2.5 sm:text-2xl'>
+          <div className='text-foreground mt-1.5 text-sm font-semibold wrap-anywhere tabular-nums sm:mt-2.5 sm:text-2xl'>
             {item.value}
           </div>
           <div
-            className={
-              item.showDescriptionOnMobile
-                ? 'text-muted-foreground mt-1 text-xs'
-                : 'text-muted-foreground/60 mt-1 hidden text-xs md:block'
-            }
+            className={cn(
+              'text-muted-foreground mt-1 text-xs wrap-anywhere',
+              !item.showDescriptionOnMobile && 'hidden md:block'
+            )}
           >
             {item.description}
           </div>

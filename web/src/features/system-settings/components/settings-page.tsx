@@ -23,13 +23,14 @@ import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { useSystemOptions, getOptionValue } from '../hooks/use-system-options'
 import type { SystemOption } from '../types'
-import { SettingsPageProvider } from './settings-page-context'
+import {
+  SettingsPageProvider,
+  SettingsRefreshError,
+} from './settings-page-context'
 
 type SettingsPageProps<
   TSettings extends Record<string, string | number | boolean | unknown[]>,
@@ -75,7 +76,10 @@ export function SettingsPageFrame(props: SettingsPageFrameProps) {
       actionsContainer={actionsContainer}
       titleStatusContainer={titleStatusContainer}
     >
-      <SectionPageLayout fixedContent={props.fixedContent}>
+      <SectionPageLayout
+        fixedContent={props.fixedContent}
+        stickyHeader={!props.fixedContent}
+      >
         <SectionPageLayout.Title>
           <span className='inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 align-middle'>
             <span className='min-w-0 wrap-anywhere'>{props.title}</span>
@@ -186,22 +190,10 @@ export function SettingsPage<
       grouped={sectionMeta.grouped}
     >
       {isError && (
-        <Alert
-          variant='destructive'
-          className='flex shrink-0 flex-wrap items-center gap-2'
-        >
-          <AlertDescription className='grow basis-40 text-left'>
-            {t('Refresh failed. Showing the last successfully fetched data.')}
-          </AlertDescription>
-          <Button
-            variant='outline'
-            size='sm'
-            disabled={isFetching}
-            onClick={() => void refetch()}
-          >
-            {t('Retry')}
-          </Button>
-        </Alert>
+        <SettingsRefreshError
+          retrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       )}
       {sectionContent}
     </SettingsPageFrame>

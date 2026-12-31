@@ -754,6 +754,90 @@ it('does not open AstrLink when resolving the API key fails', async () => {
   }
 })
 
+it('keeps selected key actions in the table flow above pagination', async () => {
+  await renderKeysPage()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select row' }))
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+  ).toHaveClass('sticky')
+})
+
+it.each(['reset', 'next page'])(
+  'does not transfer a selection to a different key in the same row after %s',
+  async (action) => {
+    const user = userEvent.setup()
+    await renderKeysPage(1, {}, {}, false, '/keys/?pageSize=1')
+    const get = vi.mocked(api.get)
+    const initialGet = get.getMockImplementation()
+    if (!initialGet) throw new Error('Missing key list fixture')
+    get.mockImplementation(async (url, config) => {
+      if (!url.startsWith('/api/token/search')) return initialGet(url, config)
+      const page = new URL(url, window.location.origin).searchParams.get('p')
+      const item =
+        page === '2'
+          ? { ...key, id: 9, name: 'staging-b' }
+          : { ...key, id: 8, name: 'staging-a' }
+      return { data: { success: true, data: { items: [item], total: 2 } } }
+    })
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Filter by name...' }),
+      'staging'
+    )
+    await screen.findByText('staging-a')
+    await user.click(screen.getByRole('checkbox', { name: 'Select row' }))
+    expect(
+      screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+    ).toBeVisible()
+    const reset = action === 'reset'
+    await user.click(
+      screen.getByRole('button', { name: reset ? 'Reset' : 'Go to next page' })
+    )
+    await screen.findByText(reset ? 'production' : 'staging-b')
+    expect(
+      screen.getByRole('checkbox', { name: 'Select row' })
+    ).not.toBeChecked()
+    expect(screen.queryByRole('toolbar')).toBeNull()
+  }
+)
+
+it('counts and resets a hidden mobile key search without exposing its value in the route', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === '(max-width: 640px)',
+  }))
+  const { router } = await renderKeysPage()
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  expect(
+    screen.getByText('sk-demo********1234').closest('[data-slot=key-preview]')
+  ).toHaveClass('[&_[data-slot=popover-trigger]]:shrink')
+  expect(
+    screen.getByRole('textbox', { name: 'Filter by name...' })
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('textbox', { name: 'Filter by API key...' })
+  ).toBeNull()
+  expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+  await user.click(toggle)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Filter by API key...' }),
+    'demo-filter'
+  )
+  await user.click(toggle)
+  await screen.findByText('No matching results')
+  expect(toggle).toHaveTextContent('1')
+  expect(router.state.location.search).toEqual({})
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  await screen.findByText('production')
+  await user.click(toggle)
+  expect(
+    screen.getByRole('textbox', { name: 'Filter by API key...' })
+  ).toHaveValue('')
+  expect(router.state.location.search).toEqual({})
+})
+
 it('keeps full mobile information without group or quota section headings', async () => {
   const matchMedia = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({

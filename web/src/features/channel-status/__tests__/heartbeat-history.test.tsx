@@ -16,11 +16,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
 import { HeartbeatHistory } from '../components/heartbeat-history'
+
+it('lets touch users review checks in order and keeps the chosen observation across refreshes', async () => {
+  const user = userEvent.setup()
+  const first = { status: 1, time: '2026-10-13T01:00:00Z', ping: 0 }
+  const second = { status: 0, time: '2026-10-13T01:01:00Z' }
+  const third = { status: 1, time: '2026-10-13T01:02:00Z', ping: 23 }
+  const { rerender } = render(
+    <HeartbeatHistory name='API' heartbeats={[first, second]} />
+  )
+  const trigger = screen.getByRole('button', {
+    name: 'Heartbeat history for API',
+  })
+  await user.pointer([{ keys: '[TouchA]', target: trigger }])
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Heartbeat history for API',
+  })
+  expect(within(dialog).getByText('Down')).toBeVisible()
+  expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled()
+  const previous = within(dialog).getByRole('button', { name: 'Previous' })
+  await user.click(previous)
+  expect(within(dialog).getByText('Response time: 0 ms')).toBeVisible()
+  expect(previous).toBeDisabled()
+  rerender(<HeartbeatHistory name='API' heartbeats={[first, second, third]} />)
+  expect(dialog.querySelector('time')).toHaveAttribute('datetime', first.time)
+  rerender(<HeartbeatHistory name='API' heartbeats={[second, third]} />)
+  expect(dialog.querySelector('time')).toHaveAttribute('datetime', third.time)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(trigger).toHaveFocus()
+})
 
 it.each([
   { status: 1, label: 'Operational', color: 'bg-success' },

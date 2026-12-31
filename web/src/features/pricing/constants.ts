@@ -136,4 +136,4 @@ export type ViewMode = (typeof VIEW_MODES)[keyof typeof VIEW_MODES]
 export const DEFAULT_PRICING_PAGE_SIZE = 20
 
 export const PRICING_TOGGLE_CLASS_NAME =
-  'bg-muted rounded-control p-0.5 *:aria-pressed:bg-accent *:aria-pressed:text-accent-foreground *:aria-pressed:font-semibold *:hover:bg-secondary *:h-7 *:px-2 *:text-xs'
+  'bg-muted rounded-control p-0.5 *:aria-pressed:bg-accent *:aria-pressed:text-accent-foreground *:aria-pressed:font-semibold *:hover:bg-secondary *:h-8 *:px-2 *:text-xs max-sm:*:h-11 max-sm:*:min-w-11'

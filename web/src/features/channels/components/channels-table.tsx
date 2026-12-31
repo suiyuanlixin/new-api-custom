@@ -75,6 +75,7 @@ import {
   ChannelPriorityHandle,
   ChannelPriorityModeToggle,
   ChannelPriorityStatus,
+  ChannelSortControl,
 } from './channel-priority-controls'
 import { ChannelPriorityDropHint } from './channel-priority-drop-hint'
 import { ChannelTypeLogo } from './channel-type-badge'
@@ -502,18 +503,21 @@ export function ChannelsTable() {
     })),
   ]
 
+  const dragToggle = (
+    <ChannelPriorityModeToggle
+      compact={isMobile}
+      active={reorderActive}
+      viewMode={viewMode}
+      reason={dragReason}
+      onChange={() => setReorderEnabled((value) => !value)}
+    />
+  )
+
   return (
     <ChannelPriorityContext.Provider value={dragControls}>
-      {priorityActionContainer &&
-        createPortal(
-          <ChannelPriorityModeToggle
-            active={reorderActive}
-            viewMode={viewMode}
-            reason={dragReason}
-            onChange={() => setReorderEnabled((value) => !value)}
-          />,
-          priorityActionContainer
-        )}
+      {!isMobile &&
+        priorityActionContainer &&
+        createPortal(dragToggle, priorityActionContainer)}
       <ChannelPriorityDropHint
         container={feedbackContainer}
         order={priorityOrder}
@@ -556,25 +560,35 @@ export function ChannelsTable() {
               reorderEnabled={reorderActive}
             />
           )}
-          cardGridClassName='grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3'
           applyHeaderSize
+          showMobileBulkActions={batchMode}
           afterTable={<ChannelPriorityStatus order={priorityOrder} />}
           toolbarProps={{
-            collapsibleOnMobile: true,
+            hideViewOptions: viewMode === 'card',
             searchPlaceholder: t('Filter by name, ID, or key...'),
             searchDebounceMs: 500,
             onReset: () => {
               resetModelFilterInput()
             },
             additionalSearch: (
-              <Input
-                placeholder={t('Filter by model...')}
-                value={modelFilterInput}
-                onChange={onModelFilterInputChange}
-                onCompositionStart={onModelFilterCompositionStart}
-                onCompositionEnd={onModelFilterCompositionEnd}
-                className='w-full sm:w-[150px] lg:w-[180px]'
-              />
+              <>
+                <Input
+                  placeholder={t('Filter by model...')}
+                  aria-label={t('Filter by model...')}
+                  value={modelFilterInput}
+                  onChange={onModelFilterInputChange}
+                  onCompositionStart={onModelFilterCompositionStart}
+                  onCompositionEnd={onModelFilterCompositionEnd}
+                  className='w-full sm:w-[150px] lg:w-[180px]'
+                />
+                {isMobile && (
+                  <ChannelSortControl
+                    field={sortField}
+                    desc={sortDesc}
+                    onChange={(id, desc) => handleSortingChange([{ id, desc }])}
+                  />
+                )}
+              </>
             ),
             filters: [
               {
@@ -599,6 +613,7 @@ export function ChannelsTable() {
             ],
             preActions: (
               <>
+                {isMobile && dragToggle}
                 <Tooltip>
                   <TooltipTrigger
                     render={

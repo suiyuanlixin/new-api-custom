@@ -22,9 +22,10 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  RouterContextProvider,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, assert, expect, it, vi } from 'vitest'
 
@@ -32,6 +33,7 @@ import { Route as ChatRoute } from '@/routes/_authenticated/chat/$chatId'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { Playground } from '..'
+import { PlaygroundChat } from '../components/chat/playground-chat'
 import { saveMessages } from '../lib/storage/storage'
 
 afterEach(() => {
@@ -59,6 +61,124 @@ function renderPlayground() {
     </QueryClientProvider>
   )
 }
+
+const questions = Array.from({ length: 49 }, (_, index) => ({
+  key: `question-${index}`,
+  from: 'user' as const,
+  versions: [{ id: 'a', content: `Question-${index}` }],
+}))
+
+it('preserves an edit on unrelated message updates and asks before switching edits or submitting over later messages', async () => {
+  const user = userEvent.setup()
+  const onEditMessage = vi.fn()
+  const onSaveEditAndSubmit = vi.fn()
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  function chat(count: number) {
+    return (
+      <RouterContextProvider router={router}>
+        <PlaygroundChat
+          editingKey={questions[0].key}
+          messages={questions.slice(0, count)}
+          onEditMessage={onEditMessage}
+          onSaveEditAndSubmit={onSaveEditAndSubmit}
+        />
+      </RouterContextProvider>
+    )
+  }
+  const view = render(chat(2))
+  const text = screen.getByRole('textbox', { name: 'Edit' })
+  await user.paste('draft')
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  )
+  view.rerender(chat(3))
+  expect(text).toHaveTextContent('draft')
+  await user.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+  expect(onEditMessage).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Stay' }))
+  expect(text).toHaveTextContent('draft')
+  await user.click(screen.getByRole('button', { name: 'Save & Submit' }))
+  expect(onSaveEditAndSubmit).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(onSaveEditAndSubmit).toHaveBeenCalledOnce()
+  expect(onSaveEditAndSubmit).toHaveBeenCalledWith(
+    expect.stringContaining('draft')
+  )
+})
+
+it('reveals older messages in pages while keeping the current history accessible', async () => {
+  const user = userEvent.setup()
+  render(<PlaygroundChat messages={questions} />)
+  expect(await screen.findByText('Question-25')).toBeVisible()
+  expect(screen.queryByText('Question-24')).not.toBeInTheDocument()
+  await user.click(
+    screen.getByRole('button', { name: 'Load earlier messages' })
+  )
+  expect(screen.getByText('Question-1')).toBeVisible()
+  expect(screen.queryByText('Question-0')).not.toBeInTheDocument()
+  await user.click(
+    screen.getByRole('button', { name: 'Load earlier messages' })
+  )
+  expect(screen.getByText('Question-0')).toBeVisible()
+  expect(screen.getByText('Question-48')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Load earlier messages' })
+  ).not.toBeInTheDocument()
+})
+
+it('keeps expanded history visible after removing its first message', async () => {
+  const user = userEvent.setup()
+  const view = render(<PlaygroundChat messages={questions} />)
+  await user.click(
+    await screen.findByRole('button', { name: 'Load earlier messages' })
+  )
+  expect(screen.getByText('Question-1')).toBeVisible()
+  view.rerender(
+    <PlaygroundChat
+      messages={questions.filter((q) => q.key !== 'question-1')}
+    />
+  )
+  expect(screen.getByText('Question-2')).toBeVisible()
+  await user.click(
+    screen.getByRole('button', { name: 'Load earlier messages' })
+  )
+  expect(screen.getByText('Question-0')).toBeVisible()
+  view.rerender(<PlaygroundChat messages={[]} />)
+  view.rerender(<PlaygroundChat messages={questions} />)
+  expect(screen.queryByText('Question-0')).toBeNull()
+  expect(screen.getByText('Question-25')).toBeVisible()
+})
+
+it('shows focused message actions and confirms replacement of subsequent messages only once', async () => {
+  const user = userEvent.setup()
+  const regenerate = vi.fn()
+  render(
+    <PlaygroundChat
+      messages={questions.slice(0, 2)}
+      onRegenerateMessage={regenerate}
+    />
+  )
+  const [first, last] = screen.getAllByRole('button', { name: 'Regenerate' })
+  first.focus()
+  expect(first).toHaveFocus()
+  expect(first.closest('.transition-opacity')).toHaveClass(
+    'focus-within:opacity-100'
+  )
+  await user.keyboard('{Enter}')
+  const dialog = await screen.findByRole('alertdialog')
+  expect(regenerate).not.toHaveBeenCalled()
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(regenerate).not.toHaveBeenCalled()
+  await user.click(first)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await waitFor(() => expect(regenerate).toHaveBeenCalledOnce())
+  expect(regenerate).toHaveBeenCalledWith(questions[0])
+  await user.click(last)
+  expect(regenerate).toHaveBeenLastCalledWith(questions[1])
+})
 
 it('keeps starter prompts scrollable from the top without following the bottom of a chat log', async () => {
   renderPlayground()

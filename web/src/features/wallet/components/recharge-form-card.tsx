@@ -260,11 +260,11 @@ export function RechargeFormCard({
                           key={preset.value}
                           variant='choice'
                           aria-pressed={selectedPreset === preset.value}
-                          className='h-auto min-h-16 flex-col items-start px-2 py-2.5 text-start whitespace-normal sm:min-h-[72px] sm:px-3'
+                          className='h-auto min-h-16 min-w-0 flex-col items-start px-3 py-2.5 text-start wrap-anywhere whitespace-normal sm:min-h-[72px] sm:px-3'
                           onClick={() => onSelectPreset(preset)}
                         >
-                          <div className='flex w-full items-center justify-between'>
-                            <div className='text-base font-semibold sm:text-lg'>
+                          <div className='flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5'>
+                            <div className='text-base font-semibold tabular-nums sm:text-lg'>
                               {formatTopupCredit(preset.value, t)}
                             </div>
                             {hasDiscount && (
@@ -310,7 +310,7 @@ export function RechargeFormCard({
                     : 'USD'}
                   )
                 </Label>
-                <div className='grid grid-cols-[minmax(0,1fr)_minmax(110px,0.55fr)] gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center'>
+                <div className='grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,0.8fr)]'>
                   <Input
                     id='topup-amount'
                     type='number'
@@ -318,10 +318,10 @@ export function RechargeFormCard({
                     onChange={(e) => handleAmountChange(e.target.value)}
                     min={minTopup}
                     placeholder={t('Minimum {{amount}}', { amount: minTopup })}
-                    className='h-9 text-base sm:h-10 sm:text-lg'
+                    className='h-11 text-base sm:h-10 sm:text-lg'
                   />
-                  <div className='bg-muted/30 flex min-h-9 items-center justify-between gap-2 rounded-md px-3 lg:min-w-52'>
-                    <span className='text-muted-foreground truncate text-xs'>
+                  <div className='bg-tone-blue rounded-control flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 wrap-anywhere tabular-nums'>
+                    <span className='text-muted-foreground text-sm wrap-anywhere'>
                       {t('Amount to pay:')}
                     </span>
                     {calculating ? (

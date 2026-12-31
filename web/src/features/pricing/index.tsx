@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
-import { PageTransition } from '@/components/page-transition'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
@@ -203,6 +202,7 @@ export function Pricing() {
     return (
       <PricingTable
         models={filteredModels}
+        catalogSearch={catalogSearch}
         pagination={pagination}
         onPaginationChange={setPagination}
         priceRate={priceRate}
@@ -218,124 +218,118 @@ export function Pricing() {
   if (isLoading) {
     return (
       <PublicLayout
-        showMainContainer={false}
+        frame='wide'
         headerProps={{ containerClassName: 'max-w-[1800px]' }}
       >
-        <div className='mx-auto w-full max-w-[1800px] px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8'>
-          <LoadingSkeleton viewMode={viewMode} />
-        </div>
+        <LoadingSkeleton viewMode={viewMode} />
       </PublicLayout>
     )
   }
 
   return (
     <PublicLayout
-      showMainContainer={false}
+      frame='wide'
       headerProps={{ containerClassName: 'max-w-[1800px]' }}
     >
-      <div className='relative'>
-        <PageTransition className='relative mx-auto w-full max-w-[1800px] px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8'>
-          <PricingHeader
-            action={
-              <Button
-                variant='outline'
-                size='sm'
-                role='link'
-                render={
-                  <Link
-                    to='/pricing/compare'
-                    search={catalogSearch}
-                    onClick={(event) => {
-                      if (
-                        event.button !== 0 ||
-                        event.ctrlKey ||
-                        event.metaKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      ) {
-                        return
-                      }
-                      event.preventDefault()
-                      void handleCompare()
-                    }}
-                  />
-                }
-              >
-                <GitCompareArrows aria-hidden className='size-4' />
-                {t('Model comparison')}
-              </Button>
+      <PricingHeader
+        action={
+          <Button
+            variant='outline'
+            size='sm'
+            role='link'
+            render={
+              <Link
+                to='/pricing/compare'
+                search={catalogSearch}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
+                  void handleCompare()
+                }}
+              />
             }
-            count={models?.length || 0}
-            searchInput={searchInput}
-            onSearchChange={setSearchInput}
-            onClearSearch={clearSearch}
+          >
+            <GitCompareArrows aria-hidden className='size-4' />
+            {t('Model comparison')}
+          </Button>
+        }
+        count={models?.length || 0}
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        onClearSearch={clearSearch}
+      />
+
+      <div className='grid gap-3 md:gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
+        <PricingSidebar
+          quotaTypeFilter={quotaTypeFilter}
+          endpointTypeFilter={endpointTypeFilter}
+          vendorFilter={vendorFilter}
+          groupFilter={groupFilter}
+          tagFilter={tagFilter}
+          onQuotaTypeChange={setQuotaTypeFilter}
+          onEndpointTypeChange={setEndpointTypeFilter}
+          onVendorChange={setVendorFilter}
+          onGroupChange={setGroupFilter}
+          onTagChange={setTagFilter}
+          vendors={vendors || []}
+          groups={availableGroups}
+          groupRatios={groupRatio}
+          tags={availableTags}
+          models={models || []}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearFilters}
+          className='no-scrollbar sticky top-24 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto xl:block'
+        />
+
+        <div className='min-w-0 space-y-3 md:space-y-4'>
+          <PricingToolbar
+            filteredCount={filteredModels.length}
+            totalCount={models?.length}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            tokenUnit={tokenUnit}
+            onTokenUnitChange={setTokenUnit}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            quotaTypeFilter={quotaTypeFilter}
+            endpointTypeFilter={endpointTypeFilter}
+            vendorFilter={vendorFilter}
+            groupFilter={groupFilter}
+            tagFilter={tagFilter}
+            onQuotaTypeChange={setQuotaTypeFilter}
+            onEndpointTypeChange={setEndpointTypeFilter}
+            onVendorChange={setVendorFilter}
+            onGroupChange={setGroupFilter}
+            onTagChange={setTagFilter}
+            vendors={vendors || []}
+            groups={availableGroups}
+            groupRatios={groupRatio}
+            tags={availableTags}
+            models={models || []}
+            hasActiveFilters={hasActiveFilters}
+            activeFilterCount={activeFilterCount}
+            onClearFilters={clearFilters}
           />
 
-          <div className='grid gap-3 md:gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
-            <PricingSidebar
-              quotaTypeFilter={quotaTypeFilter}
-              endpointTypeFilter={endpointTypeFilter}
-              vendorFilter={vendorFilter}
-              groupFilter={groupFilter}
-              tagFilter={tagFilter}
-              onQuotaTypeChange={setQuotaTypeFilter}
-              onEndpointTypeChange={setEndpointTypeFilter}
-              onVendorChange={setVendorFilter}
-              onGroupChange={setGroupFilter}
-              onTagChange={setTagFilter}
-              vendors={vendors || []}
-              groups={availableGroups}
-              groupRatios={groupRatio}
-              tags={availableTags}
-              models={models || []}
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={clearFilters}
-              className='no-scrollbar sticky top-24 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto xl:block'
-            />
-
-            <main className='min-w-0 space-y-3 md:space-y-4'>
-              <PricingToolbar
-                filteredCount={filteredModels.length}
-                totalCount={models?.length}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
-                tokenUnit={tokenUnit}
-                onTokenUnitChange={setTokenUnit}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                quotaTypeFilter={quotaTypeFilter}
-                endpointTypeFilter={endpointTypeFilter}
-                vendorFilter={vendorFilter}
-                groupFilter={groupFilter}
-                tagFilter={tagFilter}
-                onQuotaTypeChange={setQuotaTypeFilter}
-                onEndpointTypeChange={setEndpointTypeFilter}
-                onVendorChange={setVendorFilter}
-                onGroupChange={setGroupFilter}
-                onTagChange={setTagFilter}
-                vendors={vendors || []}
-                groups={availableGroups}
-                groupRatios={groupRatio}
-                tags={availableTags}
-                models={models || []}
-                hasActiveFilters={hasActiveFilters}
-                activeFilterCount={activeFilterCount}
-                onClearFilters={clearFilters}
-              />
-
-              {error && hasData && (
-                <Alert variant='destructive'>
-                  <AlertDescription>
-                    {t(
-                      'Refresh failed. Showing the last successfully fetched data.'
-                    )}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {renderPricingContent()}
-            </main>
-          </div>
-        </PageTransition>
+          {error && hasData && (
+            <Alert variant='destructive'>
+              <AlertDescription>
+                {t(
+                  'Refresh failed. Showing the last successfully fetched data.'
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          {renderPricingContent()}
+        </div>
       </div>
     </PublicLayout>
   )

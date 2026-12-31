@@ -21,6 +21,7 @@ import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
+  RouterContextProvider,
   RouterProvider,
 } from '@tanstack/react-router'
 import {
@@ -33,6 +34,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -40,6 +42,7 @@ import { SectionPageLayout } from '@/components/layout'
 import { api } from '@/lib/http-client'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { Tickets } from '..'
 import { useTicketClient, type Ticket } from '../api'
 import { TicketComposer } from '../ticket-composer'
 import { TicketDetail } from '../ticket-detail'
@@ -61,11 +64,136 @@ function ticketFixture() {
   const cache = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
   function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={cache}>{children}</QueryClientProvider>
+    return (
+      <QueryClientProvider client={cache}>
+        <RouterContextProvider router={router}>
+          {children}
+        </RouterContextProvider>
+      </QueryClientProvider>
+    )
   }
   return { cache, Wrapper }
 }
+
+async function showTicketDraft(
+  create: () => Promise<Ticket>,
+  history = createMemoryHistory({ initialEntries: ['/?compose=true'] })
+) {
+  const { Wrapper } = ticketFixture()
+  useAuthStore.getState().auth.setUser({ id: 23, username: 'writer', role: 1 })
+  vi.spyOn(api, 'request').mockImplementation(async (config) => ({
+    data: {
+      success: true,
+      data: config.method === 'post' ? await create() : { total: 0, items: [] },
+    },
+  }))
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => <Tickets scope='self' /> }),
+    history,
+  })
+  await router.load()
+  render(<RouterProvider router={router} />, { wrapper: Wrapper })
+  return await screen.findByRole('dialog')
+}
+
+it('protects screenshot-only drafts on Back and Escape, keeping attachments when staying', async () => {
+  const page = await showTicketDraft(vi.fn())
+  const shot = new File(['pic'], 'clip.png', { type: 'image/png' })
+  fireEvent.change(
+    within(page).getByLabelText('Add screenshots', { selector: 'input' }),
+    { target: { files: [shot] } }
+  )
+  fireEvent.click(within(page).getByRole('button', { name: 'Back' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Stay' }))
+  expect(within(page).getByText('clip.png')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  )
+  await userEvent.keyboard('{Escape}')
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+  await waitFor(() => expect(page).not.toBeInTheDocument())
+  expect(mocks.navigate).not.toHaveBeenCalled()
+})
+
+it('does not navigate back into a ticket after leaving while the request is pending', async () => {
+  let resolve!: (value: Ticket) => void
+  const pending = new Promise<Ticket>((done) => {
+    resolve = done
+  })
+  const create = vi.fn().mockReturnValue(pending)
+  const page = await showTicketDraft(create)
+  fireEvent.change(within(page).getByLabelText('Title'), {
+    target: { value: 'Issue' },
+  })
+  fireEvent.change(within(page).getByLabelText('Problem description'), {
+    target: { value: 'Details' },
+  })
+  fireEvent.click(within(page).getByRole('button', { name: 'Create ticket' }))
+  await waitFor(() => expect(create).toHaveBeenCalledOnce())
+  expect(
+    await within(page).findByRole('button', { name: 'Creating...' })
+  ).toBeDisabled()
+  fireEvent.click(within(page).getByRole('button', { name: 'Back' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+  await waitFor(() => expect(page).not.toBeInTheDocument())
+  await act(async () => resolve(deletionTickets[0]))
+  expect(mocks.navigate).not.toHaveBeenCalled()
+})
+
+it('keeps a new draft after Back and Forward restore the history entry of a pending creation', async () => {
+  const history = createMemoryHistory({
+    initialEntries: ['/', '/?compose=true'],
+  })
+  let finish!: (value: Ticket) => void
+  const pending = new Promise<Ticket>((resolve) => {
+    finish = resolve
+  })
+  const page = await showTicketDraft(() => pending, history)
+  fireEvent.change(within(page).getByLabelText('Title'), {
+    target: { value: 'First issue' },
+  })
+  fireEvent.change(within(page).getByLabelText('Problem description'), {
+    target: { value: 'First description' },
+  })
+  fireEvent.click(within(page).getByRole('button', { name: 'Create ticket' }))
+  await within(page).findByRole('button', { name: 'Creating...' })
+  await act(async () => history.back())
+  await waitFor(() => expect(page).not.toBeInTheDocument())
+  await act(async () => history.forward())
+  const reopened = within(await screen.findByRole('dialog'))
+  const title = reopened.getByLabelText('Title')
+  fireEvent.change(title, { target: { value: 'Second issue' } })
+  await act(async () => finish(deletionTickets[0]))
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  expect(title).toHaveValue('Second issue')
+})
+
+it('opens a newly created ticket directly without a second leave prompt', async () => {
+  const page = await showTicketDraft(async () => deletionTickets[0])
+  fireEvent.change(within(page).getByLabelText('Title'), {
+    target: { value: 'Issue' },
+  })
+  fireEvent.change(within(page).getByLabelText('Problem description'), {
+    target: { value: 'Details' },
+  })
+  fireEvent.click(within(page).getByRole('button', { name: 'Create ticket' }))
+  await waitFor(() =>
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        search: { ticket: 7 },
+        replace: true,
+        ignoreBlocker: true,
+      })
+    )
+  )
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
 it('requires a title and description, keeps the draft on failure, and submits text with a private screenshot on retry', async () => {
   const { Wrapper } = ticketFixture()
   const submit = vi

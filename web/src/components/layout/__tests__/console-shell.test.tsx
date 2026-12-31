@@ -92,6 +92,9 @@ function mockMobileViewport(width = 390, reducedMotion = true) {
       (reducedMotion && query.includes('prefers-reduced-motion')) ||
       (query.includes('max-width') &&
         width <= Number(query.match(/max-width:\s*(\d+)/)?.[1])) ||
+      (query.includes('max-height') &&
+        window.innerHeight <=
+          Number(query.match(/max-height:\s*(\d+)/)?.[1])) ||
       (query.includes('min-width') && width >= 1024),
     media: query,
     onchange: null,
@@ -105,9 +108,10 @@ function mockMobileViewport(width = 390, reducedMotion = true) {
     }),
     dispatchEvent: vi.fn(),
   }))
-  return (nextWidth: number) => {
+  return (nextWidth: number, nextHeight = window.innerHeight) => {
     width = nextWidth
     vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', nextHeight)
     act(() => {
       for (const listener of listeners) listener()
     })
@@ -356,14 +360,51 @@ it.each([false, true])(
   }
 )
 
+it('moves site links into the console scroll area on short screens and restores the separate footer on rotation', async () => {
+  const resize = mockMobileViewport()
+  await renderConsole()
+  const user = userEvent.setup()
+  const trigger = screen.getByRole('button', { name: 'Toggle sidebar' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const menu = await screen.findByRole('dialog', { name: 'Sidebar' })
+  const navigation = within(menu).getByRole('navigation', { name: 'Console' })
+  const scroll = navigation.closest('[data-slot=dialog-scroll]')
+  expect(scroll).toHaveClass('overflow-y-auto')
+  const profile = within(navigation).getByRole('link', { name: 'Profile' })
+  profile.focus()
+  resize(640, 320)
+  expect(profile).toHaveFocus()
+  const docs = within(menu).getByRole('link', { name: 'Docs' })
+  expect(scroll).toContainElement(docs)
+  expect(navigation).toAppearBefore(docs)
+  expect(menu.querySelector('[data-slot=dialog-footer]')).toBeNull()
+  resize(390, 844)
+  expect(menu.querySelector('[data-slot=dialog-footer]')).toContainElement(
+    within(menu).getByRole('link', { name: 'Docs' })
+  )
+  resize(620, 270)
+  const status = within(menu).getByRole('link', { name: 'Channel status' })
+  expect(scroll).toContainElement(status)
+  status.focus()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(trigger).toHaveFocus())
+  await user.keyboard('{Enter}')
+  const reopened = await screen.findByRole('dialog', { name: 'Sidebar' })
+  within(reopened).getByRole('link', { name: 'Channel status' }).focus()
+  await user.keyboard('{Enter}')
+  expect(
+    await screen.findByRole('heading', { name: 'Channel status' })
+  ).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('opens channel status from the mobile header without leaving a sidebar or menu open', async () => {
   mockMobileViewport(390)
   await renderConsole()
   const user = userEvent.setup()
-  await user.click(
-    screen.getByRole('button', { name: 'Toggle navigation menu' })
-  )
-  const menu = screen.getByRole('dialog', { name: 'Navigation links' })
+  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }))
+  const menu = screen.getByRole('dialog', { name: 'Sidebar' })
   const link = within(menu).getByRole('link', { name: 'Channel status' })
   expect(link).toHaveAttribute('href', '/channel-status')
   await user.click(link)
@@ -605,14 +646,16 @@ it('keeps a fixed table page above the screen bottom as the page scrolls and res
   const originalBounds = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
-      if (this.tagName === 'MAIN') {
+      if (this.matches('[data-slot=section-page]')) {
         return new DOMRect(0, pageTop, 1200, 0)
       }
       return originalBounds.call(this)
     }
   )
   await renderConsole(false, true)
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest<HTMLElement>('[data-slot=section-page]')
   const workspace = document.querySelector<HTMLElement>(
     '[data-slot=console-workspace]'
   )
@@ -635,7 +678,9 @@ it('keeps a fixed table page above the screen bottom as the page scrolls and res
 
 it('lets ordinary content pages grow naturally without a fixed table height', async () => {
   await renderConsole()
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest<HTMLElement>('[data-slot=section-page]')
   expect(page?.style.height).toBe('')
 })
 
@@ -649,12 +694,16 @@ it('fits the table page to the visible area when the mobile keyboard changes the
   const originalBounds = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
-      if (this.tagName === 'MAIN') return new DOMRect(0, 260, 358, 0)
+      if (this.matches('[data-slot=section-page]')) {
+        return new DOMRect(0, 260, 358, 0)
+      }
       return originalBounds.call(this)
     }
   )
   await renderConsole(false, true)
-  const page = screen.getByRole('heading', { name: 'API Keys' }).closest('main')
+  const page = screen
+    .getByRole('heading', { name: 'API Keys' })
+    .closest<HTMLElement>('[data-slot=section-page]')
   expect(page).toHaveStyle({ height: '260px' })
   viewport.height = 700
   viewport.dispatchEvent(new Event('resize'))
@@ -720,14 +769,16 @@ it.each([true, false])(
     await renderConsole(publicPage)
     const user = userEvent.setup()
     const toggle = screen.getByRole('button', {
-      name: 'Toggle navigation menu',
+      name: publicPage ? 'Toggle navigation menu' : 'Toggle sidebar',
     })
     await user.click(toggle)
-    const menu = screen.getByRole('dialog', { name: 'Navigation links' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const lastLink = within(menu).getByRole('button', {
-      name: 'Go to Dashboard',
+    const menu = screen.getByRole('dialog', {
+      name: publicPage ? 'Navigation links' : 'Sidebar',
     })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const lastLink = publicPage
+      ? within(menu).getByRole('button', { name: 'Go to Dashboard' })
+      : within(menu).getByRole('link', { name: 'Profile' })
     expect(within(menu).getByRole('link', { name: 'Docs' })).toBeVisible()
     lastLink.focus()
     await user.tab()
@@ -818,7 +869,7 @@ it.each([390, 1280])(
 
 it('releases the mobile menu scroll lock when switching to desktop', async () => {
   const resize = mockMobileViewport(390)
-  await renderConsole()
+  await renderConsole(true)
   const toggle = screen.getByRole('button', { name: 'Toggle navigation menu' })
   await userEvent.setup().click(toggle)
   expect(screen.getByRole('dialog', { name: 'Navigation links' })).toBeVisible()
@@ -1075,25 +1126,22 @@ it.each([390, 720])(
     mockMobileViewport(width)
     await renderConsole()
     const user = userEvent.setup()
-    const card = screen
-      .getByRole('heading', { name: 'Console' })
-      .closest('[data-slot=card]')
-    const search = screen.getByRole('button', { name: 'Search console' })
-    expect(card).toContainElement(search)
-    expect(card).toHaveClass('rounded-2xl', 'py-2')
-    expect(search.closest('[data-slot=card-header]')).toHaveClass('px-2')
-    expect(search).toHaveClass('size-9')
-    expect(search).not.toHaveClass('w-full', 'h-11')
-    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
-    expect(search.parentElement).toContainElement(toggle)
-    expect(search.parentElement).toHaveClass('flex', 'shrink-0', 'gap-1')
-    expect(search.parentElement?.parentElement).toHaveClass(
-      'flex-row',
-      'justify-between'
-    )
+    const bar = within(screen.getByRole('banner'))
+    const search = bar.getByRole('button', { name: 'Search console' })
+    expect(bar.getByRole('button', { name: 'Toggle sidebar' })).toBeVisible()
+    expect(bar.getByRole('button', { name: 'Alice' })).toBeVisible()
+    expect(bar.getByRole('link', { name: 'Notifications' })).toBeVisible()
+    for (const name of [
+      'Toggle navigation menu',
+      'Change language',
+      'Toggle theme',
+    ]) {
+      expect(bar.queryByRole('button', { name })).toBeNull()
+    }
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'content')
     expect(
-      card?.parentElement?.querySelectorAll('[data-slot=card]')
-    ).toHaveLength(1)
+      screen.getByRole('heading', { name: 'API Keys', level: 1 })
+    ).toBeVisible()
     expect(document.querySelector('[data-slot=console-workspace]')).toHaveClass(
       'px-4'
     )
@@ -1149,7 +1197,7 @@ it.each([390, 720])(
     const user = userEvent.setup()
     const pageSearch = screen.getByRole('button', { name: 'Search console' })
     const toggle = screen.getByRole('button', { name: 'Toggle sidebar' })
-    expect(screen.getAllByRole('heading', { name: 'Console' })).toHaveLength(1)
+    expect(screen.getByRole('banner')).toContainElement(toggle)
     expect(
       screen.getAllByRole('button', { name: 'Search console' })
     ).toHaveLength(1)
@@ -1177,8 +1225,16 @@ it.each([390, 720])(
       'rounded-control'
     )
     expect(
-      toggle.closest('[data-slot=console-workspace]')
-    ).not.toContainElement(navigation)
+      within(directory).getByRole('button', { name: 'Change language' })
+    ).toBeVisible()
+    expect(
+      within(directory).getByRole('button', { name: 'Toggle theme' })
+    ).toBeVisible()
+    const docs = within(directory).getByRole('link', { name: 'Docs' })
+    expect(docs).toBeVisible()
+    expect(
+      navigation.closest('[data-slot=dialog-scroll]')
+    ).not.toContainElement(docs)
     await user.keyboard('{Control>}k{/Control}')
     const search = await screen.findByRole('dialog', { name: 'Search console' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')

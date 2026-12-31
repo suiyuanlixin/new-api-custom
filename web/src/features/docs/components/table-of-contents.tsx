@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { createLink } from '@tanstack/react-router'
+import { useEffect, useState, type ComponentPropsWithRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent } from '@/components/ui/card'
@@ -26,39 +26,91 @@ import { cn } from '@/lib/utils'
 
 import type { DocumentationPage } from '../lib/content'
 
+// The router marks matching page links as current even when the visible
+// section differs from the URL hash after scrolling.
+const SectionLink = createLink(function SectionAnchor({
+  current,
+  ...props
+}: ComponentPropsWithRef<'a'> & { current: boolean }) {
+  return <a {...props} aria-current={current ? 'location' : undefined} />
+})
+
 export function TableOfContents(props: {
   page: DocumentationPage
   hash: string
 }) {
   const { t } = useTranslation()
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const [activeId, setActiveId] = useState(
-    props.hash || props.page.sections[0].id
+  const anchor = props.page.sections.find(
+    (section) => section.id === props.hash
   )
+  const target = anchor?.id ?? props.page.sections[0].id
+  const [previousTarget, setPreviousTarget] = useState(target)
+  const [activeId, setActiveId] = useState(target)
+  if (previousTarget !== target) {
+    setPreviousTarget(target)
+    setActiveId(target)
+  }
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (visible[0]) setActiveId(visible[0].target.id)
-      },
-      { rootMargin: '-96px 0px -60% 0px', threshold: 0 }
-    )
-    for (const section of props.page.sections) {
-      const element = document.querySelector(`#${section.id}`)
-      if (element) observer.observe(element)
+    const sections = props.page.sections
+      .map((section) => document.querySelector<HTMLElement>(`#${section.id}`))
+      .filter((section) => section !== null)
+    if (!sections.length) return
+    const linkedSection = sections.find((section) => section.id === props.hash)
+    const root = document.documentElement
+    let frame: number | undefined
+    // Follow the same reading position as scrollIntoView, including both
+    // the fixed site header and the article's own scroll margin.
+    const update = () => {
+      frame = undefined
+      const header =
+        Number.parseFloat(getComputedStyle(root).scrollPaddingTop) || 0
+      const margin =
+        Number.parseFloat(getComputedStyle(sections[0]).scrollMarginTop) || 0
+      const atEnd = window.scrollY + window.innerHeight >= root.scrollHeight - 1
+      if (atEnd && linkedSection) {
+        const rect = linkedSection.getBoundingClientRect()
+        // The last few headings can share the same clamped scroll position.
+        if (rect.top >= header && rect.top < window.innerHeight) {
+          setActiveId(linkedSection.id)
+          return
+        }
+      }
+      const readingLine =
+        atEnd && window.scrollY > 0 ? window.innerHeight : header + margin + 1
+      let current = sections[0]
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top > readingLine) break
+        current = section
+      }
+      setActiveId(current.id)
     }
-    return () => observer.disconnect()
-  }, [props.page])
+    const schedule = () => {
+      if (frame === undefined) frame = requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(schedule)
+    for (const section of sections) observer?.observe(section)
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      observer?.disconnect()
+    }
+  }, [props.page, props.hash])
   return (
     <Card data-card-hover='false' className='sticky top-24 gap-0 py-3'>
       <CardContent className='max-h-[calc(100svh-12rem)] overflow-y-auto px-3'>
         <nav aria-label={t('On this page')} className='space-y-1'>
           {props.page.sections.map((section) => (
-            <Link
+            <SectionLink
               key={section.id}
+              current={activeId === section.id}
+              activeOptions={{ includeHash: true }}
               to='/docs'
               search={{ page: props.page.id }}
               hash={section.id}
@@ -67,8 +119,17 @@ export function TableOfContents(props: {
                 behavior: reduceMotion ? 'auto' : 'smooth',
                 block: 'start',
               }}
-              onClick={() => setActiveId(section.id)}
-              aria-current={activeId === section.id ? 'location' : undefined}
+              onClick={(event) => {
+                if (
+                  event.button === 0 &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
+                  setActiveId(section.id)
+                }
+              }}
               className={cn(
                 'text-muted-foreground hover:bg-muted hover:text-foreground block rounded-tile px-3 py-1.5 text-sm leading-6 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
                 activeId === section.id &&
@@ -79,7 +140,7 @@ export function TableOfContents(props: {
                 <code className='mr-1.5 font-mono'>{section.statusCode}</code>
               )}
               {section.title}
-            </Link>
+            </SectionLink>
           ))}
         </nav>
       </CardContent>

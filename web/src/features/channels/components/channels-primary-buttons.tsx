@@ -52,6 +52,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
+import { useMediaQuery } from '@/hooks'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -74,6 +75,7 @@ const route = getRouteApi('/_authenticated/channels/')
 export function ChannelsPrimaryButtons() {
   const { t } = useTranslation()
   const navigate = route.useNavigate()
+  const isMobile = useMediaQuery('(max-width: 640px)')
   const {
     openEditor,
     enableTagMode,
@@ -150,17 +152,19 @@ export function ChannelsPrimaryButtons() {
           </div>
         </div>
 
-        <ChannelSortControl
-          field={(sorting[0]?.id ?? 'priority') as ChannelSortBy}
-          desc={sorting[0]?.desc ?? true}
-          onChange={(field, desc) => {
-            setSorting([{ id: field, desc }])
-            void navigate({
-              search: (previous) => ({ ...previous, page: 1 }),
-              replace: true,
-            })
-          }}
-        />
+        {!isMobile && (
+          <ChannelSortControl
+            field={(sorting[0]?.id ?? 'priority') as ChannelSortBy}
+            desc={sorting[0]?.desc ?? true}
+            onChange={(field, desc) => {
+              setSorting([{ id: field, desc }])
+              void navigate({
+                search: (previous) => ({ ...previous, page: 1 }),
+                replace: true,
+              })
+            }}
+          />
+        )}
 
         <div
           data-slot='channel-actions'
@@ -175,13 +179,16 @@ export function ChannelsPrimaryButtons() {
                   openEditor()
                 }}
                 data-channel-create=''
+                className='max-[360px]:size-11 max-[360px]:px-0'
                 disabled={!canEditSensitive}
               >
                 <Plus className='h-4 w-4' />
                 <span className='hidden @4xl/content:inline'>
                   {t('Create Channel')}
                 </span>
-                <span className='@4xl/content:hidden'>{t('Create')}</span>
+                <span className='max-[360px]:sr-only @4xl/content:hidden'>
+                  {t('Create')}
+                </span>
               </Button>
             </TooltipTrigger>
             {!canEditSensitive && (

@@ -173,7 +173,10 @@ function ApiKeysMobileList({
             </div>
 
             <div className='flex min-w-0 items-center justify-between gap-2'>
-              <div className='min-w-0 flex-1 [&_button:first-child]:max-w-full [&_button:first-child]:truncate [&_button:first-child]:px-0'>
+              <div
+                data-slot='key-preview'
+                className='min-w-0 flex-1 [&_[data-slot=popover-trigger]]:shrink [&>span]:block'
+              >
                 <ApiKeyCell apiKey={apiKey} />
               </div>
               <DataTableRowActions row={row} />
@@ -260,7 +263,10 @@ export function ApiKeysTable() {
   const {
     value: tokenFilter,
     inputValue: tokenFilterInput,
-    setInputValue: setTokenFilterInput,
+    onChange: onTokenInputChange,
+    onCompositionStart: onTokenCompositionStart,
+    onCompositionEnd: onTokenCompositionEnd,
+    resetInput: resetTokenInput,
   } = useDebouncedColumnFilter({
     // Key searches stay in memory, including when a routed editor opens.
     columnFilters: privateSearch.filters,
@@ -341,6 +347,7 @@ export function ApiKeysTable() {
 
   const { table } = useDataTable({
     data: apiKeys,
+    getRowId: (row) => `${uid}:${teamId ?? 'personal'}:${row.id}`,
     columns,
     enableRowSelection: true,
     columnFilters,
@@ -400,12 +407,19 @@ export function ApiKeysTable() {
       toolbarProps={{
         searchPlaceholder: t('Filter by name...'),
         searchDebounceMs: 500,
+        hasAdditionalFilters: Boolean(tokenFilterInput || tokenFilter),
+        onReset: () => {
+          resetTokenInput()
+          setPrivateSearch({ filters: [], key: '' })
+        },
         additionalSearch: (
           <Input
             placeholder={t('Filter by API key...')}
             aria-label={t('Filter by API key...')}
             value={tokenFilterInput}
-            onChange={(e) => setTokenFilterInput(e.target.value)}
+            onChange={onTokenInputChange}
+            onCompositionStart={onTokenCompositionStart}
+            onCompositionEnd={onTokenCompositionEnd}
             className='w-full sm:w-50 lg:w-60'
           />
         ),

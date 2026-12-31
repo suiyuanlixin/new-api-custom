@@ -37,7 +37,7 @@ import {
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
-import { useResetForm } from '../hooks/use-reset-form'
+import { resetAfterSettingsSave, useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 const behaviorSchema = z.object({
@@ -63,16 +63,18 @@ export function SystemBehaviorSection({
     defaultValues,
   })
 
-  useResetForm(form, defaultValues)
+  useResetForm(form, defaultValues, { keepDirtyValues: true })
 
   const onSubmit = async (data: BehaviorFormValues) => {
     const updates = Object.entries(data).filter(
       ([key, value]) => value !== defaultValues[key as keyof BehaviorFormValues]
     )
 
+    const submitted = JSON.stringify(form.getValues())
     for (const [key, value] of updates) {
       await updateOption.mutateAsync({ key, value })
     }
+    resetAfterSettingsSave(form, submitted, data)
   }
 
   return (

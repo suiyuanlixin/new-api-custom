@@ -86,7 +86,11 @@ export function Dialog({
         }
       >
         <DialogHeader
-          className={cn('flex-shrink-0 text-start', headerClassName)}
+          className={cn(
+            'flex-shrink-0 text-start',
+            !page && showCloseButton !== false && 'pe-10',
+            headerClassName
+          )}
         >
           <DialogTitle className={titleClassName}>{title}</DialogTitle>
           {description ? (

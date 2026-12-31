@@ -96,6 +96,7 @@ function channel(item: { id: number; priority: number | null }): Channel {
     id: item.id,
     priority: item.priority,
     name: `Channel ${item.id}`,
+    tag: item.id === 3 ? 'group-b' : 'group-a',
     type: 1,
     status: 1,
     group: 'default',
@@ -360,6 +361,141 @@ test('card and table views share the saved order', async () => {
   expect(orderInView()).toEqual(['channel:1', 'channel:3', 'channel:2'])
 })
 
+test('card view fits the content width and shows column visibility only in table view', async () => {
+  await mount('card', false)
+  const card = (await screen.findByText('#3')).closest(
+    '[data-slot=data-table-card]'
+  )
+  expect(card?.parentElement).toHaveClass(
+    '@min-[42rem]/content:grid-cols-2',
+    '@min-[64rem]/content:grid-cols-3'
+  )
+  expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Table view' }))
+  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Weight' })
+  )
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Card view' }))
+  expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Table view' }))
+  expect(screen.queryByRole('columnheader', { name: /Weight/ })).toBeNull()
+})
+
+test('mobile batch actions follow selection across views and clear on request', async () => {
+  const original = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...original(query),
+    matches: query === '(max-width: 640px)',
+  }))
+  await mount('card', false)
+  const user = userEvent.setup()
+  await user.click(
+    within(screen.getByRole('banner')).getByRole('button', {
+      name: 'More actions',
+    })
+  )
+  await user.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Batch Operations' })
+  )
+  await user.keyboard('{Escape}')
+  await user.click(
+    (await screen.findAllByRole('checkbox', { name: 'Select row' }))[0]
+  )
+  const toolbar = screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+  expect(toolbar).toHaveClass('sticky')
+  expect(
+    within(toolbar).getByRole('button', { name: 'Enable selected channels' })
+  ).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: 'Table view' }))
+  await user.click(
+    (await screen.findAllByRole('checkbox', { name: 'Select row' }))[1]
+  )
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 2/ })
+  ).toBeVisible()
+  await user.click(
+    screen.getByRole('button', { name: 'Delete selected channels' })
+  )
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Delete Channels?',
+  })
+  expect(dialog).toHaveTextContent('2 channel(s)')
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 2/ })
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+  expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull()
+  expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+})
+
+test('keeps the selected channel IDs across tag groups and views', async () => {
+  localStorage.setItem('enable-tag-mode', 'true')
+  await mount('table', false)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('switch', { name: 'Batch Operations' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Expand group-a' })
+  )
+  await user.click(
+    (await screen.findAllByRole('checkbox', { name: 'Select row' }))[1]
+  )
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Card view' }))
+  await user.click(screen.getByRole('button', { name: 'Expand group-b' }))
+  await user.click(screen.getAllByRole('checkbox', { name: 'Select row' })[2])
+  const actions = screen.getByRole('toolbar', { name: /Bulk actions for 2/ })
+  await user.click(
+    within(actions).getByRole('button', { name: 'Delete selected channels' })
+  )
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('2 channel(s)')
+  await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      '/api/channel/batch',
+      { ids: [2, 3] },
+      expect.anything()
+    )
+  )
+})
+
+test('disables repeated submission while a batch channel deletion is pending', async () => {
+  await mount('card', false)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('switch', { name: 'Batch Operations' }))
+  await user.click(
+    (await screen.findAllByRole('checkbox', { name: 'Select row' }))[0]
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Delete selected channels' })
+  )
+  const dialog = within(await screen.findByRole('alertdialog'))
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.mocked(api.post).mockImplementationOnce(async () => {
+    await pending
+    return { data: { success: true, data: 1 } }
+  })
+  const confirm = dialog.getByRole('button', { name: 'Delete' })
+  await user.click(confirm)
+  try {
+    expect(confirm).toBeDisabled()
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  } finally {
+    finish()
+  }
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull()
+})
+
 test('mobile view controls stay available with the filter panel collapsed', async () => {
   const original = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
@@ -368,10 +504,20 @@ test('mobile view controls stay available with the filter panel collapsed', asyn
   }))
   await mount('card', false)
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Collapse' }))
   expect(
-    screen.queryByPlaceholderText('Filter by name, ID, or key...')
+    screen.getByPlaceholderText('Filter by name, ID, or key...')
+  ).toBeVisible()
+  expect(
+    screen.queryByPlaceholderText('Filter by model...')
   ).not.toBeInTheDocument()
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await user.click(toggle)
+  expect(screen.getByPlaceholderText('Filter by model...')).toBeVisible()
+  expect(
+    screen.getByRole('combobox', { name: 'Sort channels by' })
+  ).toBeVisible()
+  await user.click(toggle)
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Drag mode' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Table view' }))
@@ -791,6 +937,12 @@ test('sorting a table column updates the header selection and remains active in 
     header.getByRole('combobox', { name: 'Sort channels by' })
   ).toHaveTextContent('Name')
   expect(header.getByRole('button', { name: 'Ascending' })).toBeEnabled()
+  expect(
+    screen.getByRole('button', { name: 'Name' }).closest('th')
+  ).toHaveAttribute('aria-sort', 'ascending')
+  expect(
+    screen.getByRole('table').querySelectorAll('[aria-sort]')
+  ).toHaveLength(1)
   const cards = screen.getByRole('button', {
     name: 'Card view',
     pressed: false,

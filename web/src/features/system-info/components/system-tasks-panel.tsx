@@ -46,6 +46,7 @@ export function SystemTasksPanel() {
     },
     staleTime: 30 * 1000,
     retry: false,
+    meta: { errorToast: false },
     refetchInterval: (query) =>
       query.state.data?.length ? ACTIVE_POLL_INTERVAL_MS : false,
   })
@@ -81,7 +82,7 @@ export function SystemTasksPanel() {
             <span
               className={cn(
                 'size-1.5 rounded-full',
-                hasActiveTasks ? 'bg-emerald-500' : 'bg-muted-foreground/40'
+                hasActiveTasks ? 'bg-success' : 'bg-muted-foreground/40'
               )}
               aria-hidden='true'
             />
@@ -120,6 +121,7 @@ export function SystemTasksPanel() {
         )}
         {!loading && tasksQuery.isError && (
           <ErrorState
+            retrying={tasksQuery.isFetching}
             title={t('We could not load system tasks.')}
             description={
               tasksQuery.error instanceof Error

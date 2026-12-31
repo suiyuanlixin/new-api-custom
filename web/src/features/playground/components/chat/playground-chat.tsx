@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { StickToBottomContext } from 'use-stick-to-bottom'
 
 import {
   Conversation,
@@ -26,6 +27,8 @@ import {
 } from '@/components/ai-elements/conversation'
 import { Loader } from '@/components/ai-elements/loader'
 import { Message } from '@/components/ai-elements/message'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Button } from '@/components/ui/button'
 
 import {
   getChatMessageRenderState,
@@ -44,7 +47,12 @@ import { PlaygroundMessageContent } from '../message/playground-message-content'
 import { PlaygroundMessageEditor } from '../message/playground-message-editor'
 import { PlaygroundEmptyState } from './playground-empty-state'
 
-const MAX_RENDERED_HISTORY_MESSAGES = 24
+const HISTORY_PAGE_SIZE = 24
+
+type PendingAction = {
+  kind: 'edit' | 'regenerate' | 'submit'
+  message: MessageType
+}
 
 interface PlaygroundChatProps {
   messages: MessageType[]
@@ -78,14 +86,30 @@ export function PlaygroundChat({
   messageLayoutMode = 'alternating',
 }: PlaygroundChatProps) {
   const { t } = useTranslation()
-  const [editText, setEditText] = useState('')
-  const [originalText, setOriginalText] = useState('')
+  const [draft, setDraft] = useState<{ key: string; text: string } | null>(null)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const originalText = getEditingMessageContent(messages, editingKey)
+  const editText = draft && draft.key === editingKey ? draft.text : originalText
+  const dirty = editText !== originalText
   const [sourceMessageKeys, setSourceMessageKeys] = useState<
     ReadonlySet<string>
   >(() => new Set())
-  const visibleMessageOffset = Math.max(
-    0,
-    messages.length - MAX_RENDERED_HISTORY_MESSAGES
+  const conversation = useRef<StickToBottomContext>(null)
+  const distanceFromBottom = useRef<number | null>(null)
+  // Only visible messages can be removed. The hidden prefix stays the same
+  // length even when the first message on a loaded page is deleted.
+  const [historyStart, setHistoryStart] = useState<number>()
+  if (messages.length === 0 && historyStart !== undefined) {
+    setHistoryStart(undefined)
+  }
+  const editingIndex = editingKey
+    ? messages.findIndex((m) => m.key === editingKey)
+    : -1
+  // Never unmount the active editor when a new reply arrives.
+  const visibleMessageOffset = Math.min(
+    Math.max(0, messages.length - HISTORY_PAGE_SIZE),
+    historyStart ?? messages.length,
+    editingIndex >= 0 ? editingIndex : messages.length
   )
   const visibleMessages = messages.slice(visibleMessageOffset)
 
@@ -103,14 +127,55 @@ export function PlaygroundChat({
     })
   }
 
-  useEffect(() => {
-    if (!editingKey) return
-    const content = getEditingMessageContent(messages, editingKey)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEditText(content)
+  useLayoutEffect(() => {
+    const scroll = conversation.current?.scrollRef.current
+    if (scroll && distanceFromBottom.current !== null) {
+      scroll.scrollTop = scroll.scrollHeight - distanceFromBottom.current
+      distanceFromBottom.current = null
+    }
+  }, [historyStart])
 
-    setOriginalText(content)
-  }, [editingKey, messages])
+  function runAction(action: PendingAction) {
+    if (isGenerating) return
+    setPending(null)
+    const { message, kind } = action
+    if (kind === 'regenerate') {
+      if (editingIndex >= messages.indexOf(message)) {
+        setDraft(null)
+        onCancelEdit?.(false)
+      }
+      onRegenerateMessage?.(message)
+      return
+    }
+    setDraft(null)
+    if (kind === 'edit') onEditMessage?.(message)
+    else onSaveEditAndSubmit?.(editText)
+  }
+
+  function requestAction(kind: PendingAction['kind'], message: MessageType) {
+    const confirm =
+      kind === 'edit' ? dirty : message.key !== messages.at(-1)?.key
+    if (confirm) setPending({ kind, message })
+    else runAction({ kind, message })
+  }
+
+  const switchEdit = pending?.kind === 'edit'
+  let confirmation = t(
+    'This will remove all following messages in this conversation. Continue?'
+  )
+  if (switchEdit) {
+    confirmation = t(
+      'You have unsaved changes. Are you sure you want to leave?'
+    )
+  } else if (
+    pending?.kind === 'regenerate' &&
+    dirty &&
+    editingIndex >= messages.indexOf(pending.message)
+  ) {
+    confirmation = t(
+      'The unsaved edit will be discarded and all following messages will be removed. Continue?'
+    )
+  }
 
   // The welcome panel must open at the top. Only a conversation should follow new messages.
   if (!isLoadingMessages && !visibleMessages.length && onSelectPrompt) {
@@ -143,10 +208,17 @@ export function PlaygroundChat({
             <PlaygroundMessageEditor
               editText={editText}
               message={message}
-              onCancelEdit={onCancelEdit}
-              onEditTextChange={setEditText}
-              onSaveEdit={onSaveEdit}
-              onSaveEditAndSubmit={onSaveEditAndSubmit}
+              disabled={isGenerating}
+              onCancelEdit={() => {
+                setDraft(null)
+                onCancelEdit?.(false)
+              }}
+              onEditTextChange={(text) => setDraft({ key: message.key, text })}
+              onSaveEdit={(text) => {
+                setDraft(null)
+                onSaveEdit?.(text)
+              }}
+              onSaveEditAndSubmit={() => requestAction('submit', message)}
               originalText={originalText}
             />
           ) : (
@@ -156,9 +228,14 @@ export function PlaygroundChat({
                 <MessageActions
                   message={message}
                   onCopy={onCopyMessage}
-                  onRegenerate={onRegenerateMessage}
+                  onRegenerate={
+                    onRegenerateMessage &&
+                    ((item) => requestAction('regenerate', item))
+                  }
                   onToggleSource={handleToggleMessageSource}
-                  onEdit={onEditMessage}
+                  onEdit={
+                    onEditMessage && ((item) => requestAction('edit', item))
+                  }
                   onDelete={onDeleteMessage}
                   isSourceVisible={isSourceVisible}
                   isGenerating={isGenerating}
@@ -174,12 +251,12 @@ export function PlaygroundChat({
                     disabled={isGenerating}
                     onRetry={
                       onRegenerateMessage
-                        ? () => onRegenerateMessage(message)
+                        ? () => requestAction('regenerate', message)
                         : undefined
                     }
                     onEditPrompt={
                       onEditMessage && previousUserMessage
-                        ? () => onEditMessage(previousUserMessage)
+                        ? () => requestAction('edit', previousUserMessage)
                         : undefined
                     }
                     onDelete={
@@ -211,17 +288,54 @@ export function PlaygroundChat({
   }
 
   return (
-    <Conversation>
+    <Conversation contextRef={conversation}>
       {/* Remove outer padding; apply padding to inner centered container to align with input */}
       <ConversationContent
         scrollClassName='overflow-y-auto overscroll-contain [@media(max-height:32rem)]:overscroll-auto'
         className='flex min-h-full flex-col p-0'
       >
         <div className='mx-auto flex w-full max-w-4xl flex-1 flex-col p-3 md:p-4 [@media(max-height:32rem)]:py-1'>
+          {visibleMessageOffset > 0 && !isLoadingMessages && (
+            <Button
+              type='button'
+              variant='outline'
+              className='my-2 self-center'
+              onClick={() => {
+                const scroll = conversation.current?.scrollRef.current
+                conversation.current?.stopScroll()
+                if (scroll) {
+                  distanceFromBottom.current =
+                    scroll.scrollHeight - scroll.scrollTop
+                }
+                setHistoryStart(
+                  Math.max(0, visibleMessageOffset - HISTORY_PAGE_SIZE)
+                )
+              }}
+            >
+              {t('Load earlier messages')}
+            </Button>
+          )}
           {chatContent}
         </div>
       </ConversationContent>
       <ConversationScrollButton />
+      {pending && (
+        <ConfirmDialog
+          open
+          destructive
+          title={
+            switchEdit ? t('Unsaved changes') : t('Replace later messages?')
+          }
+          desc={confirmation}
+          disabled={isGenerating}
+          confirmText={switchEdit ? t('Leave') : t('Continue')}
+          cancelBtnText={switchEdit ? t('Stay') : t('Cancel')}
+          onOpenChange={(open) => {
+            if (!open) setPending(null)
+          }}
+          handleConfirm={() => runAction(pending)}
+        />
+      )}
     </Conversation>
   )
 }

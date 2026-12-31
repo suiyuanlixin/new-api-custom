@@ -86,6 +86,10 @@ describe('dialog viewport layout', () => {
       'max-h-[var(--dialog-available-height,calc(100dvh-2rem))]'
     )
     expect(dialog).toHaveClass('top-[var(--dialog-viewport-center,50dvh)]')
+    expect(dialog.querySelector('[data-slot=dialog-header]')).toHaveClass(
+      'pe-10'
+    )
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('end-2')
     expect(dialog).toHaveClass(
       'overlay-dialog',
       '-translate-x-1/2',

@@ -21,8 +21,13 @@ import { useState } from 'react'
 
 import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
+import { Search } from '@/components/search'
 import { SkipToMain } from '@/components/skip-to-main'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import {
+  SidebarInset,
+  SidebarProvider,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { WorkspaceHeader } from '@/components/ui/workspace-page'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
@@ -38,10 +43,6 @@ type AuthenticatedLayoutProps = {
 }
 
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
-  const editor = useLocation({
-    select: (location) =>
-      /^\/channels\/(?:new|[^/]+\/edit)\/?$/.test(location.pathname),
-  })
   const narrow = useMediaQuery('(max-width: 1023px)')
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     const saved = getCookie('sidebar_state')
@@ -57,29 +58,58 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
         <SidebarProvider
           open={sidebarOpen ?? !narrow}
           onOpenChange={setSidebarOpen}
-          className='bg-background min-h-svh flex-col [--console-page-height:calc(100svh-9.75rem)] sm:[--console-page-height:calc(100svh-10.25rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
+          className='bg-background min-h-svh flex-col [--console-page-height:calc(100svh-5.75rem)] sm:[--console-page-height:calc(100svh-6.25rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
           style={{ '--sidebar-width': '16.5rem' } as React.CSSProperties}
         >
-          <SkipToMain />
-          <AppHeader />
-          <div
-            data-slot='console-workspace'
-            className='mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col justify-center gap-3 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:gap-4 md:px-6 md:pt-24 xl:px-8'
-          >
-            {!editor && <AppSidebar />}
-            <SidebarInset
-              id='content'
-              tabIndex={-1}
-              className='@container/content mx-0 min-h-(--console-page-height) max-w-none min-w-0 bg-transparent outline-none'
-            >
-              <WorkspaceHeader value={<AppHeader />}>
-                {props.children ?? <AnimatedOutlet />}
-              </WorkspaceHeader>
-            </SidebarInset>
-          </div>
+          <ConsoleWorkspace>{props.children}</ConsoleWorkspace>
         </SidebarProvider>
         <CommandMenu />
       </SearchProvider>
     </LayoutProvider>
+  )
+}
+
+function ConsoleWorkspace(props: AuthenticatedLayoutProps) {
+  const { isMobile, setOpenMobile } = useSidebar()
+  const editor = useLocation({
+    select: (location) =>
+      /^\/channels\/(?:new|[^/]+\/edit)\/?$/.test(location.pathname),
+  })
+
+  return (
+    <>
+      <SkipToMain />
+      <AppHeader
+        mobileMenu={
+          isMobile && !editor
+            ? {
+                render: (links) => <AppSidebar siteNavigation={links} />,
+                search: (
+                  <Search
+                    compact
+                    className='rounded-full max-md:size-11 [&_svg]:size-4.5'
+                  />
+                ),
+                onNavigate: () => setOpenMobile(false),
+              }
+            : undefined
+        }
+      />
+      <div
+        data-slot='console-workspace'
+        className='mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col justify-center gap-3 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:gap-4 md:px-6 md:pt-24 xl:px-8'
+      >
+        {!editor && !isMobile && <AppSidebar />}
+        <SidebarInset
+          id='content'
+          tabIndex={-1}
+          className='@container/content mx-0 min-h-(--console-page-height) max-w-none min-w-0 bg-transparent outline-none'
+        >
+          <WorkspaceHeader value={<AppHeader />}>
+            {props.children ?? <AnimatedOutlet />}
+          </WorkspaceHeader>
+        </SidebarInset>
+      </div>
+    </>
   )
 }

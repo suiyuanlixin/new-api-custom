@@ -79,7 +79,7 @@ export function CachedPriceCell(props: {
   if (dynamicSummary) {
     if (dynamicSummary.isSpecialExpression) {
       return (
-        <span className='text-muted-foreground/50 text-xs'>
+        <span className='text-muted-foreground text-xs'>
           {t('Special billing expression')}
         </span>
       )
@@ -90,7 +90,7 @@ export function CachedPriceCell(props: {
         entry.field === 'cacheReadPrice' || entry.field === 'imageCachePrice'
     )
     if (!cacheEntries.length) {
-      return <span className='text-muted-foreground/30 text-xs'>—</span>
+      return <span className='text-muted-foreground text-xs'>—</span>
     }
 
     return (
@@ -110,21 +110,19 @@ export function CachedPriceCell(props: {
             <span className='text-sm tabular-nums'>{entry.formatted}</span>
           </div>
         ))}
-        <div className='text-muted-foreground/50 text-xs'>
-          / {tokenUnitLabel}
-        </div>
+        <div className='text-muted-foreground text-xs'>/ {tokenUnitLabel}</div>
       </div>
     )
   }
 
   if (isUnconfiguredTaskUsageModel(model)) {
-    return <span className='text-muted-foreground/30 text-xs'>—</span>
+    return <span className='text-muted-foreground text-xs'>—</span>
   }
 
   const isTokenBased = isTokenBasedModel(model)
 
   if (!isTokenBased || model.cache_ratio == null) {
-    return <span className='text-muted-foreground/30 text-xs'>—</span>
+    return <span className='text-muted-foreground text-xs'>—</span>
   }
 
   const cachedPrice = formatPrice(
@@ -140,7 +138,7 @@ export function CachedPriceCell(props: {
   return (
     <div className='max-w-full min-w-0'>
       <span className='text-sm tabular-nums'>{cachedPrice}</span>
-      <div className='text-muted-foreground/50 text-xs'>/ {tokenUnitLabel}</div>
+      <div className='text-muted-foreground text-xs'>/ {tokenUnitLabel}</div>
     </div>
   )
 }

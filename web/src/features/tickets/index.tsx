@@ -17,7 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
+import {
+  Navigate,
+  useNavigate,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +45,7 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
   const client = useTicketClient(props.scope)
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const router = useRouter()
   const creating = useSearch({
     strict: false,
     select: (search) => search.compose === true,
@@ -98,17 +104,24 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
             )}
           >
             <TicketComposer
+              key={`${user?.id}:${props.scope}`}
               creating
               submit={async (data) => {
+                const source = router.state.location.state.__TSR_key
                 const result = await client.request<Ticket>('', {
                   method: 'post',
                   data,
                 })
                 void client.refresh()
-                await navigate({
+                return { source, id: result.id }
+              }}
+              onSubmitted={({ source, id }) => {
+                if (router.state.location.state.__TSR_key !== source) return
+                void navigate({
                   ...client.route,
-                  search: { ticket: result.id },
+                  search: { ticket: id },
                   replace: true,
+                  ignoreBlocker: true,
                 })
               }}
             />

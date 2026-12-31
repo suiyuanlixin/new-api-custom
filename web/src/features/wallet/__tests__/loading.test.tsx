@@ -99,6 +99,9 @@ function renderWalletContent(children: ReactNode) {
 
 it('keeps recharge full width without a subscription placeholder while availability is unknown or empty', async () => {
   renderWalletContent(<Wallet />)
+  expect(await screen.findByText('Current Balance')).toHaveClass(
+    'wrap-anywhere'
+  )
   const grid = document.querySelector('#wallet-add-funds')?.parentElement
   expect(grid).toBeInTheDocument()
   expect(grid?.parentElement).toHaveClass('w-full')
@@ -178,7 +181,11 @@ it('labels wallet prices in USD and gateway-only prices in the payment currency'
     })
   })
   expect(await screen.findByText('$10.00')).toBeVisible()
-  expect(screen.getByText('10.00 (payment currency)')).toBeVisible()
+  expect(screen.getByText('10.00 (payment currency)')).toHaveClass(
+    'wrap-anywhere',
+    'tabular-nums'
+  )
+  expect(screen.getByText('Card only')).not.toHaveClass('truncate')
 })
 
 it('retains historical subscriptions without inventing purchasable plan placeholders', async () => {

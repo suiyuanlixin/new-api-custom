@@ -69,6 +69,7 @@ export function SystemTaskHistory(props: { activeRefreshAt: number }) {
       return { tasks: res.data, total: res.total }
     },
     retry: false,
+    meta: { errorToast: false },
   })
 
   // A completed active task must appear in history on the same refresh, even
@@ -187,6 +188,7 @@ export function SystemTaskHistory(props: { activeRefreshAt: number }) {
         {historyQuery.isLoading && <Skeleton className='h-24 w-full' />}
         {historyQuery.isError && (
           <ErrorState
+            retrying={historyQuery.isFetching}
             title={t('We could not load system tasks.')}
             description={historyQuery.error.message}
             onRetry={() => void historyQuery.refetch()}

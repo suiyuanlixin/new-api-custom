@@ -58,7 +58,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-shortcuts a:is(:focus, :hover) {
   background: var(--tone-blue);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .home-footer {
@@ -90,7 +90,7 @@ For commercial licensing, please contact support@quantumnous.com
   text-wrap: balance;
 }
 .home-footer [data-slot='footer-attribution'] > span a {
-  color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 680;
 }
 .home-footer a:hover {
@@ -312,7 +312,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-endpoint dt {
   background: var(--card);
-  color: var(--primary);
+  color: var(--primary-ink);
   font-size: 0.75rem;
   font-weight: 650;
   border-radius: 99rem;
@@ -965,7 +965,7 @@ For commercial licensing, please contact support@quantumnous.com
   border-radius: 99rem;
 }
 .home-terminal pre::first-line {
-  color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 700;
 }
 .home-inner .home-terminal button {
