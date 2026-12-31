@@ -39,7 +39,7 @@ type MarketShareSectionProps = {
 
 export function MarketShareSection(props: MarketShareSectionProps) {
   const { t } = useTranslation()
-  const chart = useRankingSeries(props.history.vendors)
+  const chart = useRankingSeries(props.history)
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
   const descriptions = {
     today: t('Token share by model author across the last 24 hours'),
@@ -54,7 +54,6 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         title={t('Market Share')}
         description={descriptions[props.period]}
         chart={chart}
-        points={props.history.points}
       />
       <section className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-2.5 pt-4 md:gap-4 md:p-3 md:pt-5'>
         <header className='flex items-center gap-3 px-1.5 md:px-2'>

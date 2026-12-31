@@ -267,6 +267,8 @@ export interface ChartRank {
 }
 
 export interface ProcessedChartData {
+  models: string[]
+  focusedModel?: string
   spec_pie: VChartSpec
   spec_line: VChartSpec
   spec_area: VChartSpec

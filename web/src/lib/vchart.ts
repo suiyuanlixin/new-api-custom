@@ -26,40 +26,47 @@ export const VCHART_OPTION = {
   mode: 'desktop-browser',
 } as const
 
-function stackSegment(
+export const MAX_STACK_SEGMENTS = 4
+const BAR_WIDTH_PERCENT = 80
+
+// Measure after scale and legend changes. Reserve a gap only at the inner
+// edge, leaving the baseline, subpixel marks and the column total intact.
+function segmentInnerEdge(
   datum: Record<string, unknown>,
   context: Record<string, unknown>
 ) {
   const scale = context.valueToY as (value: number) => number
   const start = Number(datum[STACK_FIELD_START] ?? 0)
-  const bottom = scale(start)
-  const delta = scale(Number(datum[STACK_FIELD_END] ?? start)) - bottom
+  const base = scale(start)
+  if (start === 0) return base
+  const delta = scale(Number(datum[STACK_FIELD_END] ?? start)) - base
   const height = Math.abs(delta)
-  // Open the inner gap gradually between 2 and 5px. Never move the baseline.
-  const gap = start === 0 ? 0 : Math.min(1, Math.max(0, (height - 2) / 3))
-  return { y1: bottom + Math.sign(delta) * gap, height: height - gap }
+  if (height <= 4) return base
+  const bandwidth = context.xBandwidth as () => number
+  const width = (bandwidth() * BAR_WIDTH_PERCENT) / 100
+  const gap = Math.min(2, width / 8, (height - 4) * 0.2)
+  return base + Math.sign(delta) * gap
 }
 
-export function roundedBarStyle(radius = 10) {
-  const maxRadius = Math.min(6, Math.max(0, radius))
-  const cornerRadius = (
-    datum: Record<string, unknown>,
-    context: Record<string, unknown>
-  ) => {
-    // Leave a straight side even on short segments, instead of a full pill.
-    return Math.min(maxRadius, stackSegment(datum, context).height / 4)
-  }
+export function stackedBarStyle(radius = 10, reducedMotion = false) {
   return {
-    style: {
-      cornerRadius: maxRadius === 0 ? 0 : cornerRadius,
-      lineWidth: 0,
-      fillOpacity: 0.92,
-      y1: (datum: Record<string, unknown>, context: Record<string, unknown>) =>
-        stackSegment(datum, context).y1,
-    },
-    state: {
-      hover: { fillOpacity: 1, lineWidth: 0 },
-      selected: { fillOpacity: 1, lineWidth: 0 },
+    stack: true,
+    barWidth: `${BAR_WIDTH_PERCENT}%`,
+    barMaxWidth: 96,
+    crosshair: { xField: { visible: false } },
+    animation: !reducedMotion,
+    animationAppear: { preset: 'fadeIn' as const, duration: 280 },
+    bar: {
+      style: {
+        cornerRadius: Math.max(0, Math.min(8, radius)),
+        y1: segmentInnerEdge,
+        lineWidth: 0,
+        fillOpacity: 0.92,
+      },
+      state: {
+        dimension_hover: { fillOpacity: 1, lineWidth: 0 },
+        selected: { fillOpacity: 1, lineWidth: 0 },
+      },
     },
   }
 }

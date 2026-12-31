@@ -34,7 +34,7 @@ type ModelsSectionProps = {
 
 export function ModelsSection(props: ModelsSectionProps) {
   const { t } = useTranslation()
-  const chart = useRankingSeries(props.history.models)
+  const chart = useRankingSeries(props.history)
   const descriptions = {
     today: t('Hourly token usage by model across the last 24 hours'),
     week: t('Daily token usage by model over the last 7 days'),
@@ -48,7 +48,6 @@ export function ModelsSection(props: ModelsSectionProps) {
         title={t('Top Models')}
         description={descriptions[props.period]}
         chart={chart}
-        points={props.history.points}
       />
       <section className='bg-card rounded-business shadow-panel flex min-w-0 flex-col gap-3 p-2.5 pt-4 md:gap-4 md:p-3 md:pt-5'>
         <header className='flex items-center gap-3 px-1.5 md:px-2'>

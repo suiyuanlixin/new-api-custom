@@ -23,30 +23,47 @@ import {
 } from '@visactor/vchart/esm/constant/data'
 import { expect, test } from 'vitest'
 
-import { roundedBarStyle, chartTooltipStyle } from '../vchart'
+import { chartTooltipStyle, stackedBarStyle } from '../vchart'
 
-test.each([
-  { start: 0, end: 20, edge: 100, radius: 6 },
-  { start: 10, end: 15, edge: 79, radius: 2.25 },
-  { start: 10, end: 11.75, edge: 79.5, radius: 0.75 },
-  { start: 10, end: 10.25, edge: 80, radius: 0.125 },
-  { start: 10, end: 10, edge: 80, radius: 0 },
-  { start: -10, end: -15, edge: 121, radius: 2.25 },
-])(
-  'sizes the gap and corners to the painted stack segment from $start to $end',
-  ({ start, end, edge, radius }) => {
-    const { style } = roundedBarStyle()
-    const datum = { [STACK_FIELD_START]: start, [STACK_FIELD_END]: end }
-    const context = { valueToY: (n: number) => 100 - 2 * n }
-    expect(style.y1(datum, context)).toBeCloseTo(edge)
-    const corner = style.cornerRadius
-    expect(
-      typeof corner === 'function' ? corner(datum, context) : corner
-    ).toBeCloseTo(radius)
+function segment(start: number, end: number, radius = 10, bandwidth = 100) {
+  const { style } = stackedBarStyle(radius).bar
+  const datum = { [STACK_FIELD_START]: start, [STACK_FIELD_END]: end }
+  const context = {
+    valueToY: (n: number) => 100 - n,
+    xBandwidth: () => bandwidth,
   }
-)
+  return { corner: style.cornerRadius, edge: style.y1(datum, context) }
+}
+
+test('applies one radius at every position without clipping the outer segments again', () => {
+  const spec = stackedBarStyle()
+  expect(spec.stack).toBe(true)
+  expect(spec).not.toHaveProperty('stackCornerRadius')
+  expect(spec.crosshair.xField.visible).toBe(false)
+  expect(spec.bar.state.dimension_hover.fillOpacity).toBeGreaterThan(
+    spec.bar.style.fillOpacity
+  )
+  expect(segment(0, 30)).toEqual({ corner: 8, edge: 100 })
+  expect(segment(30, 60)).toEqual({ corner: 8, edge: 68 })
+  expect(segment(60, 90)).toEqual({ corner: 8, edge: 38 })
+  expect(segment(-30, -60)).toEqual({ corner: 8, edge: 132 })
+})
+
+test('reduces only the gap on thin and narrow segments without inflating their values', () => {
+  expect(segment(30, 30)).toEqual({ corner: 8, edge: 70 })
+  expect(segment(30, 30.5)).toEqual({ corner: 8, edge: 70 })
+  expect(segment(30, 38).edge).toBeGreaterThan(68)
+  expect(segment(30, 60, 10, 10).corner).toBe(8)
+  expect(segment(30, 60, 10, 10).edge).toBe(69)
+  expect(stackedBarStyle()).not.toHaveProperty('barMinHeight')
+})
+
+test('shows the rounded silhouette throughout entry and respects reduced motion', () => {
+  expect(stackedBarStyle().animationAppear).toMatchObject({ preset: 'fadeIn' })
+  expect(stackedBarStyle(10, true).animation).toBe(false)
+})
 
 test('zero-radius preferences persist on bars and tooltip surfaces', () => {
-  expect(roundedBarStyle(0).style.cornerRadius).toBe(0)
+  expect(segment(30, 60, 0).corner).toBe(0)
   expect(chartTooltipStyle(0).panel.border.radius).toBe(0)
 })

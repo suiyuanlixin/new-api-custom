@@ -28,25 +28,25 @@ import { useMediaQuery } from '@/hooks'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { useThemeColor } from '@/lib/theme-color'
-import { chartTooltipStyle, roundedBarStyle, VCHART_OPTION } from '@/lib/vchart'
+import { chartTooltipStyle, stackedBarStyle, VCHART_OPTION } from '@/lib/vchart'
 
-import type { useRankingSeries } from '../hooks/use-ranking-series'
+import type {
+  RankingPoint,
+  useRankingSeries,
+} from '../hooks/use-ranking-series'
 import { formatShare, formatTokens } from '../lib/format'
-import type { ModelHistoryPoint, VendorSharePoint } from '../types'
 
 type RankingChartProps = {
   title: string
   description: string
   chart: ReturnType<typeof useRankingSeries>
-} & (
-  | { kind: 'model'; points: ModelHistoryPoint[] }
-  | { kind: 'vendor'; points: VendorSharePoint[] }
-)
+  kind: 'model' | 'vendor'
+}
 
 type TooltipRow = {
   key: string
   value: string | number
-  datum?: Record<string, unknown>
+  datum?: Partial<RankingPoint>
   hasShape?: boolean
 }
 
@@ -61,6 +61,7 @@ export function RankingChart(props: RankingChartProps) {
     chartTheme,
     colors,
     series,
+    points,
   } = props.chart
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const chartGridColor = useThemeColor('--border')
@@ -71,12 +72,11 @@ export function RankingChart(props: RankingChartProps) {
   // summed to recover the token total of the long tail.
   const total = series.reduce((sum, entry) => sum + entry.total, 0)
   const labels = useMemo(
-    () => new Map(props.points.map((point) => [point.ts, point.label])),
-    [props.points]
+    () => new Map(points.map((point) => [point.ts, point.label])),
+    [points]
   )
   const spec = useMemo(() => {
-    if (!props.points.length) return null
-    const order = new Map(series.map(({ name }, index) => [name, index]))
+    if (!points.length) return null
     const counts = new Map<string, number>()
     for (const label of labels.values()) {
       counts.set(label, (counts.get(label) ?? 0) + 1)
@@ -96,22 +96,14 @@ export function RankingChart(props: RankingChartProps) {
         return `${label} · ${stamp} UTC`
       },
     }
-    const points = props.points
-      .map((point) => ({
-        ...point,
-        name: 'model' in point ? point.model : point.vendor,
-      }))
-      .sort(
-        (a, b) =>
-          a.ts.localeCompare(b.ts) ||
-          (order.get(a.name) ?? series.length) -
-            (order.get(b.name) ?? series.length)
-      )
     const axis = { domainLine: { visible: false }, tick: { visible: false } }
     const label = { fill: textColor, fontSize: 12 }
-    const valueFormat = byModel ? formatTokens : formatShare
     const key = (datum: Record<string, unknown>) =>
       datum.name === 'Others' ? t('Other') : String(datum.name ?? '')
+    const formatValue = (value: number, tokens = 0) =>
+      byModel
+        ? formatTokens(value)
+        : `${formatShare(value)} · ${formatTokens(tokens)}`
     return {
       type: 'bar' as const,
       data: [{ id: props.kind, values: points }],
@@ -123,9 +115,7 @@ export function RankingChart(props: RankingChartProps) {
         domain: [...colors.keys()],
         range: [...colors.values()],
       },
-      stack: true,
-      bar: roundedBarStyle(chartRadius),
-      paddingInner: 0.18,
+      ...stackedBarStyle(chartRadius, reducedMotion),
       legends: { visible: false },
       axes: [
         {
@@ -158,21 +148,9 @@ export function RankingChart(props: RankingChartProps) {
         },
       ],
       tooltip: {
-        style: chartTooltipStyle(chartRadius),
-        mark: {
-          title,
-          content: [
-            {
-              key,
-              value: (datum: Record<string, unknown>) => {
-                const tokens = formatTokens(Number(datum.tokens) || 0)
-                return byModel
-                  ? tokens
-                  : `${formatShare(Number(datum.share))} · ${tokens}`
-              },
-            },
-          ],
-        },
+        activeType: 'dimension' as const,
+        enterable: true,
+        style: { ...chartTooltipStyle(chartRadius), maxContentHeight: '85%' },
         dimension: {
           title,
           content: [
@@ -189,12 +167,35 @@ export function RankingChart(props: RankingChartProps) {
                 value: Number(item.datum?.[metric] ?? item.value) || 0,
               }))
               .filter((item) => byModel || item.value > 0)
-              .sort((a, b) => b.value - a.value)
-            // Keep VChart's original shape and color when sorting the rows.
-            const rows: TooltipRow[] = entries.map((item) => ({
-              ...item,
-              value: valueFormat(item.value),
-            }))
+              .sort(
+                (a, b) =>
+                  Number(a.datum?.name === 'Others') -
+                    Number(b.datum?.name === 'Others') || b.value - a.value
+              )
+            const rows: TooltipRow[] = []
+            for (const item of entries) {
+              rows.push({
+                ...item,
+                value: formatValue(item.value, item.datum?.tokens),
+              })
+              const members = item.datum?.members
+              if (
+                !members ||
+                (members.length === 1 && members[0].name === 'Others')
+              ) {
+                continue
+              }
+              for (const member of members) {
+                if (!byModel && member.share <= 0) continue
+                const name =
+                  member.name === 'Others' ? t('Remaining') : member.name
+                rows.push({
+                  key: `↳ ${name}`,
+                  value: formatValue(member[metric], member.tokens),
+                  hasShape: false,
+                })
+              }
+            }
             if (byModel) {
               const sum = entries.reduce((acc, item) => acc + item.value, 0)
               rows.unshift({
@@ -207,7 +208,6 @@ export function RankingChart(props: RankingChartProps) {
           },
         },
       },
-      animationAppear: reducedMotion ? false : { duration: 400 },
     }
   }, [
     byModel,
@@ -217,9 +217,8 @@ export function RankingChart(props: RankingChartProps) {
     labels,
     metric,
     props.kind,
-    props.points,
+    points,
     reducedMotion,
-    series,
     t,
     textColor,
   ])
@@ -265,7 +264,7 @@ export function RankingChart(props: RankingChartProps) {
       )}
       {spec && themeReady && (
         <div className='min-w-0 overflow-x-auto overscroll-x-contain'>
-          {/* Reserve the y-axis gutter plus a 12px bar and spacing per bucket. */}
+          {/* Reserve space for the y-axis and keep dense columns scrollable. */}
           <div
             className='h-60 sm:h-72'
             style={{ minWidth: 80 + labels.size * 15 }}

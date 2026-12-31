@@ -28,22 +28,31 @@ import { formatQuotaWithCurrency, getCurrencyDisplay } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { formatNumber } from '@/lib/format'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
-import { chartTooltipStyle, roundedBarStyle } from '@/lib/vchart'
+import {
+  chartTooltipStyle,
+  MAX_STACK_SEGMENTS,
+  stackedBarStyle,
+} from '@/lib/vchart'
+
+type QuotaBar = {
+  Time: string
+  Model: string
+  rawQuota: number
+  members?: { key: string; value: number }[]
+}
 
 type TooltipLineItem = {
   key: string
   value: string | number
-  datum?: Record<string, unknown>
+  datum?: Record<string, unknown> & Pick<QuotaBar, 'members'>
   hasShape?: boolean
-  shapeType?: string
-  shapeFill?: string
-  shapeStroke?: string
-  shapeSize?: number
 }
 
 interface ChartOptions {
   palette?: readonly string[]
   chartRadius?: number
+  reducedMotion?: boolean
+  barModel?: string
   startTimestamp?: number
   locale?: Intl.LocalesArgument
   textColor?: string
@@ -236,7 +245,7 @@ function seriesTooltip(
   format: (value: number) => string,
   totalLabel: string,
   options: ChartOptions,
-  aggregate?: { label: string; color: string; limit?: number }
+  aggregateLabel?: string
 ) {
   const key = (datum: Record<string, unknown>) => datum[seriesField]
   const value = (datum: Record<string, unknown>) => Number(datum[metric]) || 0
@@ -266,29 +275,21 @@ function seriesTooltip(
         const total = entries.reduce((sum, item) => sum + item.value, 0)
         entries.sort(
           (a, b) =>
-            Number(a.key === aggregate?.label) -
-              Number(b.key === aggregate?.label) || b.value - a.value
+            Number(a.key === aggregateLabel) -
+              Number(b.key === aggregateLabel) || b.value - a.value
         )
-        const visible = aggregate?.limit
-          ? entries.slice(0, aggregate.limit)
-          : entries
-        const rows: TooltipLineItem[] = visible.map((item) => ({
-          ...item,
-          value: format(item.value),
-        }))
-        if (aggregate?.limit && entries.length > aggregate.limit) {
-          const others = entries
-            .slice(aggregate.limit)
-            .reduce((sum, item) => sum + item.value, 0)
-          rows.push({
-            key: aggregate.label,
-            value: format(others),
-            hasShape: true,
-            shapeType: 'circle',
-            shapeFill: aggregate.color,
-            shapeStroke: aggregate.color,
-            shapeSize: 8,
-          })
+        // The colored row matches the plotted segment. Its breakdown is
+        // informational and must not be added to the column total again.
+        const rows: TooltipLineItem[] = []
+        for (const item of entries) {
+          rows.push({ ...item, value: format(item.value) })
+          for (const member of item.datum?.members ?? []) {
+            rows.push({
+              key: `↳ ${member.key}`,
+              value: format(member.value),
+              hasShape: false,
+            })
+          }
         }
         return [{ key: totalLabel, value: format(total) }, ...rows]
       },
@@ -312,18 +313,23 @@ export function processChartData(
   const other = t('Other')
   let otherLabel = other
   while (totals.has(otherLabel)) otherLabel += ' (\u2026)'
-  const domain = [...models, otherLabel]
+  const quotas = rankedSeries(totals, 'quota', 15, otherLabel)
+  const grouped = models.length > MAX_STACK_SEGMENTS
+  const leaders = grouped
+    ? quotas.slice(0, MAX_STACK_SEGMENTS - 1).map((row) => row.label)
+    : models
+  const rest = grouped ? models.filter((name) => !leaders.includes(name)) : []
+  const selected =
+    grouped && options.barModel ? totals.get(options.barModel) : undefined
+  const focused = selected ? options.barModel : undefined
+  const barModels = focused ? [focused] : leaders
+  const domain = [...leaders, otherLabel, ...rest]
   const palette = options.palette?.length ? options.palette : CHART_COLORS
   const modelColor = { type: 'ordinal', domain, range: palette }
   const colors = new Map(
     domain.map((name, i) => [name, palette[i % palette.length]])
   )
-  const otherStyle = {
-    label: otherLabel,
-    color: colors.get(otherLabel) ?? palette[0],
-  }
   const counts = rankedSeries(totals, 'count', 20, otherLabel)
-  const quotas = rankedSeries(totals, 'quota', 15, otherLabel)
   const ranking: ChartRank[] = counts.map((row) => ({
     ...row,
     color: colors.get(row.label) ?? palette[0],
@@ -335,19 +341,33 @@ export function processChartData(
   const totalQuota = quotas.reduce((sum, item) => sum + item.value, 0)
   const formatCount = (value: number) => formatNumber(value, options.locale)
   const formatQuota = (value: number) => formatChartQuota(value, options.locale)
-  const barValues: Array<{ Time: string; Model: string; rawQuota: number }> = []
-  const areaValues: typeof barValues = []
+  const barValues: QuotaBar[] = []
+  const areaValues: QuotaBar[] = []
   const trendValues: Array<{ Time: string; Model: string; Count: number }> = []
   const topQuota = new Set(quotas.map((row) => row.label))
   const topCount = new Set(counts.map((row) => row.label))
   for (const { Time, values } of timeline) {
+    for (const Model of barModels) {
+      barValues.push({ Time, Model, rawQuota: values.get(Model)?.quota ?? 0 })
+    }
+    if (grouped && !focused) {
+      const members = rest
+        .filter((key) => values.has(key))
+        .map((key) => ({ key, value: values.get(key)?.quota ?? 0 }))
+        .sort((a, b) => b.value - a.value)
+      barValues.push({
+        Time,
+        Model: otherLabel,
+        rawQuota: members.reduce((sum, member) => sum + member.value, 0),
+        members,
+      })
+    }
     let remainingQuota = 0
     let remainingCount = 0
     for (const Model of models) {
       const entry = values.get(Model)
       const rawQuota = entry?.quota ?? 0
       const Count = entry?.count ?? 0
-      barValues.push({ Time, Model, rawQuota })
       if (topQuota.has(Model)) areaValues.push({ Time, Model, rawQuota })
       else remainingQuota += rawQuota
       if (topCount.has(Model)) trendValues.push({ Time, Model, Count })
@@ -372,8 +392,14 @@ export function processChartData(
   const seriesTotal = t('Total:')
   return {
     ranking,
+    models,
+    focusedModel: focused,
     totalCountDisplay: formatCount(totalCount),
-    totalQuotaDisplay: formatChartQuota(totalQuota, options.locale, 2),
+    totalQuotaDisplay: formatChartQuota(
+      selected?.quota ?? totalQuota,
+      options.locale,
+      2
+    ),
     spec_pie: {
       type: 'pie',
       data: [{ id: 'id0', values: pieValues }],
@@ -414,17 +440,21 @@ export function processChartData(
       type: 'bar',
       data: [{ id: 'barData', values: barValues }],
       yField: 'rawQuota',
-      stack: true,
-      bar: roundedBarStyle(options.chartRadius),
+      ...stackedBarStyle(options.chartRadius, options.reducedMotion),
+      // With a picker the legend must not maintain a second, invisible filter.
+      legends: { ...base.legends, select: !grouped, selectMode: 'focus' },
       axes: quotaAxes,
-      tooltip: seriesTooltip(
-        'Model',
-        'rawQuota',
-        formatQuota,
-        seriesTotal,
-        options,
-        { ...otherStyle, limit: 15 }
-      ),
+      tooltip: {
+        ...seriesTooltip(
+          'Model',
+          'rawQuota',
+          formatQuota,
+          seriesTotal,
+          options,
+          otherLabel
+        ),
+        activeType: 'dimension',
+      },
     },
     spec_area: {
       ...base,
@@ -439,7 +469,7 @@ export function processChartData(
         formatQuota,
         seriesTotal,
         options,
-        otherStyle
+        otherLabel
       ),
     },
     spec_model_line: {
@@ -455,7 +485,7 @@ export function processChartData(
         formatCount,
         seriesTotal,
         options,
-        otherStyle
+        otherLabel
       ),
     },
   }

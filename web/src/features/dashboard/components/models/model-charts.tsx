@@ -54,7 +54,7 @@ export function ModelCharts(props: ModelChartsProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { themeKey, chartTheme, themeReady, palette, chartRadius, textColor } =
-    useDashboardChartTheme()
+    useDashboardChartTheme('models')
   const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(
     props.defaultChartTab ?? 'trend'
   )

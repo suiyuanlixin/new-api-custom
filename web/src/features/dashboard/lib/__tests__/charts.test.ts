@@ -113,6 +113,25 @@ function unorderedUsage(start: string, interval: number): QuotaDataItem[] {
   ]
 }
 
+test('uses a uniform segment radius even with empty and tiny outer series', () => {
+  const created_at = 1700000000
+  const rows = [0, 150000, 1, 0].map((quota, index) => ({
+    created_at,
+    model_name: `series-${index}`,
+    quota,
+  }))
+  const { spec_line: spec } = processChartData(rows, 'day', undefined, {
+    startTimestamp: created_at,
+    chartRadius: 10,
+  })
+  expect(spec.bar.style.cornerRadius).toBe(8)
+  expect(spec.legends.selectMode).toBe('focus')
+  expect(spec).not.toHaveProperty('stackCornerRadius')
+  expect(
+    spec.data[0].values.map((row: { rawQuota: number }) => row.rawQuota)
+  ).toEqual([0, 150000, 1, 0])
+})
+
 test('uses the shared chart palette when theme colors are unavailable', () => {
   const data = unorderedUsage('2025-12-27T12:00:00', 86400)
   const model = processChartData(data, 'day', undefined, { palette: [] })
@@ -324,6 +343,85 @@ test('currency totals use two digits, tooltip reports four and tiny nonzero obse
   } finally {
     useSystemConfigStore.setState(saved, true)
   }
+})
+
+test('keeps the same three leading models across buckets and exposes the long tail in the tooltip', () => {
+  const created_at = 1700000000
+  const samples = {
+    a: [90, 0],
+    b: [80, 0],
+    c: [70, 0],
+    d: [2, 50],
+    Other: [1, 4],
+  }
+  const rows = Object.entries(samples).flatMap(([model_name, values]) =>
+    values.map((quota, hour) => ({
+      model_name,
+      quota,
+      created_at: created_at + hour * 3600,
+    }))
+  )
+  const { spec_line: spec } = processChartData(rows, 'hour', undefined, {
+    startTimestamp: created_at,
+  })
+  const bars = spec.data[0].values
+  expect(spec.legends.select).toBe(false)
+  expect(bars.map((row: { Model: string }) => row.Model)).toEqual([
+    'a',
+    'b',
+    'c',
+    'Other (…)',
+    'a',
+    'b',
+    'c',
+    'Other (…)',
+  ])
+  expect(bars.map((row: { rawQuota: number }) => row.rawQuota)).toEqual([
+    90, 80, 70, 3, 0, 0, 0, 54,
+  ])
+  const rowsForOther = spec.tooltip.dimension.updateContent([
+    { key: bars[7].Model, datum: bars[7], value: 54 },
+  ])
+  expect(rowsForOther).toMatchObject([
+    { key: 'Total:' },
+    { key: 'Other (…)' },
+    { key: '↳ d', hasShape: false },
+    { key: '↳ Other', hasShape: false },
+  ])
+  expect(rowsForOther[0].value).toBe(rowsForOther[1].value)
+  const focused = processChartData(rows, 'hour', undefined, {
+    startTimestamp: created_at,
+    barModel: 'd',
+  })
+  expect(focused.spec_line.legends.select).toBe(false)
+  expect(
+    focused.spec_line.data[0].values.map(
+      (row: { rawQuota: number }) => row.rawQuota
+    )
+  ).toEqual([2, 50])
+})
+
+test('the column tooltip keeps even the smallest series reachable in a large group', () => {
+  const rows = Array.from({ length: 17 }, (_, i) => ({
+    created_at: 1700000000,
+    model_name: `model-${i}`,
+    quota: i + 1,
+  }))
+  const { tooltip, data } = processChartData(rows, 'hour', undefined, {
+    startTimestamp: rows[0].created_at,
+  }).spec_line
+  expect(tooltip.activeType).toBe('dimension')
+  expect(tooltip.enterable).toBe(true)
+  const content = tooltip.dimension.updateContent(
+    data[0].values.map((datum: { Model: string; rawQuota: number }) => ({
+      key: datum.Model,
+      value: datum.rawQuota,
+      datum,
+    }))
+  )
+  expect(content).toHaveLength(19)
+  expect(content[4].key).toBe('Other')
+  expect(content.at(-1).key).toBe('↳ model-0')
 })
 
 test('quota tooltip totals reflect only the visible series and avoid a second conversion', () => {

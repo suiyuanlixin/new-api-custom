@@ -26,11 +26,13 @@ import {
 } from '@tanstack/react-router'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ChartColumn } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Dashboard } from '@/features/dashboard'
 import { api } from '@/lib/api'
 
+import { StatCard } from '../../ui/stat-card'
 import { UserCharts } from '../../users/user-charts'
 import { ConsumptionDistributionChart } from '../consumption-distribution-chart'
 import { LogStatCards } from '../log-stat-cards'
@@ -49,6 +51,22 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+})
+
+it('keeps small positive samples visible without drawing a bar for zero', () => {
+  const { container } = render(
+    <StatCard
+      title='Requests'
+      value={1001}
+      icon={ChartColumn}
+      sparkline={[0, 1, 1000]}
+    />
+  )
+  const [empty, small, peak] = container.querySelectorAll('.stat-trend-bar')
+  expect(empty).toHaveStyle({ height: '0%' })
+  expect(empty).not.toHaveClass('min-h-1')
+  expect(small).toHaveClass('min-h-1', 'rounded-control')
+  expect(peak).toHaveStyle({ height: '100%' })
 })
 
 it('keeps model tabs and filters together in a responsive toolbar above the charts', async () => {
@@ -185,6 +203,28 @@ describe.each([
     await user.keyboard(' ')
     expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1)
   })
+})
+
+it('keeps individual models searchable even when the bar legend groups them', async () => {
+  const user = userEvent.setup()
+  const data = ['a', 'b', 'c', 'd', 'e'].map((model_name, i) => ({
+    created_at: 1700000000,
+    model_name,
+    quota: 5 - i,
+  }))
+  render(<ConsumptionDistributionChart data={data} />)
+  const picker = await screen.findByRole('combobox', { name: 'Model' })
+  await user.click(picker)
+  await user.click(await screen.findByRole('option', { name: 'e' }))
+  expect(picker).toHaveValue('e')
+  await user.click(screen.getByRole('button', { name: 'Area Chart' }))
+  expect(screen.queryByRole('combobox')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Bar Chart' }))
+  await user.click(screen.getByRole('combobox', { name: 'Model' }))
+  await user.click(await screen.findByRole('option', { name: 'All models' }))
+  expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue(
+    'All models'
+  )
 })
 
 it('shows a failed business response as unavailable instead of successful zero activity', async () => {

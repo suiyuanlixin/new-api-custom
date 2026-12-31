@@ -21,6 +21,7 @@ import { AreaChart, BarChart3, WalletCards } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Combobox } from '@/components/ui/combobox'
 import { IconBadge } from '@/components/ui/icon-badge'
 import {
   CONSUMPTION_DISTRIBUTION_CHART_OPTIONS,
@@ -32,9 +33,10 @@ import type {
   ConsumptionDistributionChartType,
   QuotaDataItem,
 } from '@/features/dashboard/types'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { toIntlLocale } from '@/i18n/languages'
 import type { TimeGranularity } from '@/lib/time'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { MAX_STACK_SEGMENTS, VCHART_OPTION } from '@/lib/vchart'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
 import { ChartTypeSelector } from './chart-type-selector'
@@ -63,16 +65,21 @@ export function ConsumptionDistributionChart(
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { themeKey, chartTheme, themeReady, palette, chartRadius, textColor } =
-    useDashboardChartTheme()
+    useDashboardChartTheme('models')
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [chartType, setChartType] = useState<ConsumptionDistributionChartType>(
     props.defaultChartType ?? 'bar'
   )
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
+  const [selectedModel, setSelectedModel] = useState<string | null>(null)
+  const barModel = chartType === 'bar' ? selectedModel || undefined : undefined
 
   const chartData = useMemo(
     () =>
       processChartData(props.loading ? [] : props.data, timeGranularity, t, {
         chartRadius,
+        reducedMotion,
+        barModel,
         palette,
         textColor,
         locale,
@@ -84,6 +91,8 @@ export function ConsumptionDistributionChart(
       timeGranularity,
       t,
       chartRadius,
+      reducedMotion,
+      barModel,
       palette,
       textColor,
       locale,
@@ -99,6 +108,7 @@ export function ConsumptionDistributionChart(
     props.data.length,
     themeKey,
     chartRadius,
+    chartData.focusedModel,
   ].join('-')
 
   const title = t('Quota Distribution')
@@ -125,13 +135,31 @@ export function ConsumptionDistributionChart(
       height='h-[300px] sm:h-96'
       contentClassName='p-2 sm:p-3'
       headerActions={
-        <ChartTypeSelector
-          label={title}
-          value={chartType}
-          options={CONSUMPTION_DISTRIBUTION_CHART_OPTIONS}
-          icons={CHART_TYPE_ICONS}
-          onChange={setChartType}
-        />
+        <div className='flex max-w-full flex-wrap items-center gap-2 max-sm:grow max-sm:justify-between'>
+          {chartType === 'bar' &&
+            chartData.models.length > MAX_STACK_SEGMENTS && (
+              <Combobox
+                aria-label={t('Model')}
+                options={[
+                  { value: '', label: t('All models') },
+                  ...chartData.models.map((name) => ({
+                    value: name,
+                    label: name,
+                  })),
+                ]}
+                value={chartData.focusedModel ?? ''}
+                onValueChange={setSelectedModel}
+                className='h-9 w-28 max-w-full text-sm sm:w-44'
+              />
+            )}
+          <ChartTypeSelector
+            label={title}
+            value={chartType}
+            options={CONSUMPTION_DISTRIBUTION_CHART_OPTIONS}
+            icons={CHART_TYPE_ICONS}
+            onChange={setChartType}
+          />
+        </div>
       }
     >
       <VChart

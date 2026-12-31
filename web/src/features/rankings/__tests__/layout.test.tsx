@@ -32,6 +32,7 @@ import { ThemeProvider } from '@/context/theme-provider'
 
 import { Rankings } from '..'
 import { GrowthText } from '../components/growth-text'
+import { groupRankingHistory } from '../hooks/use-ranking-series'
 import type { RankingsSnapshot } from '../types'
 
 // Inspect the category contract sent to the canvas rather than drawing in jsdom.
@@ -39,10 +40,23 @@ type ChartProps = {
   spec: {
     data: Array<{ values: Array<Record<string, string>> }>
     xField: string
-    tooltip: Record<
-      'mark' | 'dimension',
-      { title?: { value: (datum: Record<string, string>) => string } }
-    >
+    tooltip: {
+      activeType: string
+      dimension: {
+        title: { value: (datum: Record<string, string>) => string }
+        content: Array<{
+          key: (datum: Record<string, string>) => string
+          value: (datum: Record<string, string>) => number
+        }>
+        updateContent: (
+          rows: Array<{
+            key: string
+            value: number
+            datum: Record<string, string>
+          }>
+        ) => Array<{ key: string; value: string }>
+      }
+    }
     axes: Array<{ label: { formatMethod: (value: string) => string } }>
   }
 }
@@ -51,12 +65,27 @@ vi.mock('@visactor/react-vchart', () => ({
     const keys = [
       ...new Set(spec.data[0].values.map((row) => row[spec.xField])),
     ]
-    const titles = spec.data[0].values.map(
-      (item) => spec.tooltip.mark.title?.value(item) ?? item[spec.xField]
+    const titles = spec.data[0].values.map((item) =>
+      spec.tooltip.dimension.title.value(item)
+    )
+    const { content, updateContent } = spec.tooltip.dimension
+    const firstBucket = spec.data[0].values.filter(
+      (row) => row[spec.xField] === keys[0]
+    )
+    const rows = updateContent(
+      firstBucket.map((datum) => ({
+        key: content[0].key(datum),
+        value: content[0].value(datum),
+        datum,
+      }))
     )
     return (
       <div
         role='img'
+        data-tooltip={spec.tooltip.activeType}
+        aria-description={rows
+          .map((row) => `${row.key} ${row.value}`)
+          .join(' / ')}
         aria-label={keys.map(spec.axes[0].label.formatMethod).join(', ')}
         title={titles.join(' / ')}
       />
@@ -208,6 +237,86 @@ const ranked: RankingsSnapshot = {
 }
 
 describe('rankings layout', () => {
+  it('uses three named models plus Other and retains each tooltip contribution and bucket total', async () => {
+    const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Others']
+    const history = {
+      buckets: 2,
+      models: names.map((name, i) => ({
+        name,
+        vendor: 'Acme',
+        total: [100, 80, 60, 40, 120][i],
+      })),
+      points: ['one', 'two'].flatMap((ts, n) =>
+        names.map((model, i) => ({
+          ts,
+          label: '08:00',
+          model,
+          vendor: 'Acme',
+          tokens: n ? [50, 40, 30, 35, 50][i] : [50, 40, 30, 5, 70][i],
+        }))
+      ),
+    }
+    const { series, points } = groupRankingHistory(history)
+    expect(series.map((row) => row.name)).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma',
+      'Others',
+    ])
+    expect(series.at(-1)?.total).toBe(160)
+    expect(
+      points.filter((row) => row.name === 'Others').map((row) => row.tokens)
+    ).toEqual([75, 85])
+    expect(points[3].members?.map((row) => row.name)).toEqual([
+      'Delta',
+      'Others',
+    ])
+    expect(points[3].members?.map((row) => row.tokens)).toEqual([5, 70])
+    const finish = await renderRankings()
+    await finish({ ...ranked, models_history: history })
+    const chart = await screen.findByRole('img', { name: '08:00, 08:00' })
+    expect(chart).toHaveAccessibleDescription(
+      /195 \/ Alpha 50 \/ Beta 40 \/ Gamma 30 \/ Other 75 \/ ↳ Delta 5 \/ ↳ Remaining 70$/
+    )
+  })
+
+  it('keeps vendor percentages and token counts together when folding the remaining vendors', async () => {
+    const vendors = ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({
+      name,
+      total: [40, 30, 20, 6, 4][i],
+      share: [0.4, 0.3, 0.2, 0.06, 0.04][i],
+    }))
+    const history = {
+      buckets: 1,
+      vendors,
+      points: vendors.map((row) => ({
+        ts: 'one',
+        label: 'Monday',
+        vendor: row.name,
+        tokens: row.total,
+        share: row.share,
+      })),
+    }
+    const { series, points } = groupRankingHistory(history)
+    expect(series.at(-1)).toMatchObject({
+      name: 'Others',
+      total: 10,
+      share: 0.1,
+    })
+    expect(points.at(-1)).toMatchObject({
+      name: 'Others',
+      tokens: 10,
+      share: 0.1,
+    })
+    expect(points).toHaveLength(4)
+    const finish = await renderRankings()
+    await finish({ ...ranked, vendor_share_history: history })
+    const chart = await screen.findByRole('img', { name: 'Monday' })
+    expect(chart).toHaveAccessibleDescription(
+      /Other 10.0% · 10 \/ ↳ D 6.0% · 6 \/ ↳ E 4.0% · 4/
+    )
+  })
+
   it('keeps two dates with the same displayed hour on separate chart ticks', async () => {
     const finish = await renderRankings()
     const point = ranked.models_history.points[0]
@@ -223,6 +332,7 @@ describe('rankings layout', () => {
       },
     })
     const chart = await screen.findByRole('img', { name: '08:00, 08:00' })
+    expect(chart).toHaveAttribute('data-tooltip', 'dimension')
     expect(chart).toHaveAttribute(
       'title',
       '08:00 · 2026-12-27 08:00 UTC / 08:00 · 2026-12-28 08:00 UTC'
@@ -271,6 +381,9 @@ describe('rankings layout', () => {
     const finish = await renderRankings()
     await finish(ranked)
     const chart = await screen.findByRole('region', { name: 'Top Models' })
+    expect(
+      within(chart).getByRole('img', { name: 'Dec 28' })
+    ).toHaveAccessibleDescription(/410 \/ Alpha 100 \/ Other 310$/)
     expect(within(chart).getByText('410')).toBeVisible()
     expect(
       within(chart).getByText('Daily token usage by model over the last 7 days')

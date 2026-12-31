@@ -221,7 +221,7 @@ function BarSparkline(props: { values?: number[]; tone: StatCardTone }) {
           key={bucket.position}
           className={cn(
             'stat-trend-bar flex-1 rounded-control bg-linear-to-t',
-            bucket.height <= 0 && 'opacity-20',
+            bucket.height > 0 && 'min-h-1',
             TONE_CLASSES[props.tone]
           )}
           style={{ height: `${bucket.height}%` }}
