@@ -31,6 +31,9 @@ export const VCHART_OPTION = {
 export const MAX_STACK_SEGMENTS = 4
 const BAR_WIDTH_PERCENT = 80
 const SEGMENT_GAP_PX = 2
+// Subtracting scaled fractional shares can put an exact boundary a few
+// floating-point steps below the cutoff. Only relax the visibility test.
+const PIXEL_TOLERANCE = 1e-9
 
 type BarDatum = Record<string, unknown>
 type BarContext = {
@@ -50,7 +53,8 @@ function segmentLayout(datum: BarDatum, context: BarContext, diameter: number) {
   const { start, base, delta } = segmentGeometry(datum, context)
   const width = (context.xBandwidth() * BAR_WIDTH_PERCENT) / 100
   // Preserve the thin-mark cutoff for small or square theme corners.
-  const minimum = Math.max(diameter, 6, Math.min(8, width / 3))
+  const minimum =
+    Math.max(diameter, 6, Math.min(8, width / 3)) - PIXEL_TOLERANCE
   if (start === 0 || Math.abs(delta) < minimum) {
     return {
       y: Math.round(base + delta),

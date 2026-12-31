@@ -36,6 +36,27 @@ function segment(start: number, end: number, radius = 10, bandwidth = 100) {
   return { corner: style.cornerRadius, edge: style.y1(datum, context) }
 }
 
+function stackColumn(
+  ranges: [number, number][],
+  valueToY: (value: number) => number
+) {
+  const values = ranges.map(([start, end]) => ({
+    [STACK_FIELD_KEY]: 'day',
+    [STACK_FIELD_START]: start,
+    [STACK_FIELD_END]: end,
+  }))
+  const context = {
+    valueToY,
+    xBandwidth: () => 40,
+    getRegion: () => ({
+      getSeries: () => [
+        { getStackData: () => ({ nodes: { day: { values } } }) },
+      ],
+    }),
+  }
+  return { values, context }
+}
+
 test('applies one radius at every position without clipping the outer segments again', () => {
   const spec = stackedBarStyle()
   expect(spec.stack).toBe(true)
@@ -72,6 +93,26 @@ test('reserves the full corner diameter after the gap at the current scale', () 
   expect(visible(0, 0, 1, 0)).toBe(false)
 })
 
+test('keeps an exact 9% slice and the gap above it at either position on a 200px scale', () => {
+  const { style } = stackedBarStyle().bar
+  for (const start of [0.4, 0.7]) {
+    const middle = start + 0.09
+    const { values, context } = stackColumn(
+      [
+        [0, start],
+        [start, middle],
+        [middle, 1],
+      ],
+      (value) => 200 - value * 200
+    )
+    const edge = style.y(values[1], context)
+    expect(style.visible(values[1], context)).toBe(true)
+    expect(style.y1(values[1], context) - edge).toBe(16)
+    expect(edge - style.y1(values[2], context)).toBe(2)
+    expect(style.y(values[2], context)).toBe(0)
+  }
+})
+
 test.each([
   { bandwidth: 40, direction: 1 },
   { bandwidth: 10, direction: 1 },
@@ -104,27 +145,17 @@ test.each([
 
 test('closes holes from hidden segments without stretching adjacent values', () => {
   const { style } = stackedBarStyle().bar
-  const values = [
-    [0, 4],
-    [4, 20],
-    [20, 37],
-    [37, 55],
-    [0, -2],
-    [-2, -18],
-  ].map(([start, end]) => ({
-    [STACK_FIELD_KEY]: 'day',
-    [STACK_FIELD_START]: start,
-    [STACK_FIELD_END]: end,
-  }))
-  const context = {
-    valueToY: (n: number) => 100 - n,
-    xBandwidth: () => 100,
-    getRegion: () => ({
-      getSeries: () => [
-        { getStackData: () => ({ nodes: { day: { values } } }) },
-      ],
-    }),
-  }
+  const { values, context } = stackColumn(
+    [
+      [0, 4],
+      [4, 20],
+      [20, 37],
+      [37, 55],
+      [0, -2],
+      [-2, -18],
+    ],
+    (value) => 100 - value
+  )
   const bounds = (i: number) => [
     style.y1(values[i], context),
     style.y(values[i], context),
