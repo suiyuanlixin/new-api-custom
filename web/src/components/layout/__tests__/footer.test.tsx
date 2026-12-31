@@ -88,11 +88,11 @@ it('combines the configured year and system name with one original project attri
   )
   expect(footer.getByRole('link', { name: '用户协议' })).toHaveAttribute(
     'href',
-    '/user-agreement'
+    '/legal?document=agreement'
   )
   expect(footer.getByRole('link', { name: '隐私政策' })).toHaveAttribute(
     'href',
-    '/privacy-policy'
+    '/legal?document=privacy'
   )
 })
 

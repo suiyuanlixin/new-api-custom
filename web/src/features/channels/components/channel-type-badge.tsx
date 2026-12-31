@@ -47,7 +47,7 @@ export function ChannelTypeLogo(props: {
     const Icon = props.type === CHANNEL_TYPE_TASK_PLUGIN ? Puzzle : Server
     return (
       <Icon
-        className={cn('text-muted-foreground shrink-0', props.className)}
+        className={cn('text-primary shrink-0', props.className)}
         size={size}
         aria-hidden='true'
       />

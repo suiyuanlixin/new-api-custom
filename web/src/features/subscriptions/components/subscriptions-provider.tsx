@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import React, { useState } from 'react'
 
 import {
@@ -23,17 +24,22 @@ import {
   useSystemOptions,
 } from '@/features/system-settings/hooks/use-system-options'
 import useDialogState from '@/hooks/use-dialog'
+import { useEditorPage } from '@/hooks/use-editor-page'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { type PlanRecord, type SubscriptionsDialogType } from '../types'
+import { getAdminPlans } from '../api'
+import type { PlanRecord, SubscriptionsDialogType } from '../types'
 
 const CURRENT_COMPLIANCE_TERMS_VERSION = 'v1'
 
 type SubscriptionsContextType = {
+  navigation: ReturnType<typeof useEditorPage>
   open: SubscriptionsDialogType | null
   setOpen: (str: SubscriptionsDialogType | null) => void
   currentRow: PlanRecord | null
   setCurrentRow: React.Dispatch<React.SetStateAction<PlanRecord | null>>
-  refreshTrigger: number
+  plans: UseQueryResult<PlanRecord[]>
+  checkingCompliance: boolean
   triggerRefresh: () => void
   complianceConfirmed: boolean
 }
@@ -47,9 +53,15 @@ export function SubscriptionsProvider({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useDialogState<SubscriptionsDialogType>(null)
+  const navigation = useEditorPage()
   const [currentRow, setCurrentRow] = useState<PlanRecord | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
-  const { data } = useSystemOptions()
+  const { data, isPending: checkingCompliance } = useSystemOptions()
+  const plans = useQuery({
+    queryKey: ['admin-subscription-plans', refreshTrigger],
+    queryFn: async () => requireServerSuccess(await getAdminPlans()).data || [],
+    placeholderData: (prev) => prev,
+  })
   const complianceOptions = getOptionValue(data?.data, {
     'payment_setting.compliance_confirmed': false,
     'payment_setting.compliance_terms_version': '',
@@ -64,11 +76,13 @@ export function SubscriptionsProvider({
   return (
     <SubscriptionsContext
       value={{
+        navigation,
         open,
         setOpen,
         currentRow,
         setCurrentRow,
-        refreshTrigger,
+        plans,
+        checkingCompliance,
         triggerRefresh,
         complianceConfirmed,
       }}

@@ -35,9 +35,11 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 
 import {
   examples,
+  insightSamples,
   SharedStage,
   routes,
   trendPath,
+  verticalRoutes,
   type Sample,
   type Journey,
 } from './demo'
@@ -106,9 +108,9 @@ function Emblem({
       </motion.svg>
       <motion.span
         className='home-brand'
-        style={RouteIcon ? { opacity: brand } : undefined}
+        style={{ opacity: RouteIcon ? brand : 1 }}
       >
-        {Icon ? <Icon /> : getLobeIcon(sample.name, 64)}
+        {Icon ? <Icon /> : getLobeIcon(sample.name, 64, 'inherit')}
       </motion.span>
       {RouteIcon && (
         <motion.span className='home-brand' style={{ opacity: routing }}>
@@ -185,8 +187,11 @@ export function Confetti() {
 }
 
 type StageProps = Journey & {
+  position: MotionValue<number>
   track: RefObject<HTMLDivElement | null>
   progress: MotionValue<number>
+  readingOffset: MotionValue<number>
+  vertical: boolean
 }
 type Frame = { x: number; y: number; width: number; height: number }
 type Scene = {
@@ -211,28 +216,53 @@ function frameOf(slot: Element): Frame {
 }
 
 function Traveler({
+  firstStandby,
   sample,
   progress,
   model,
   scene,
-}: Pick<StageProps, 'progress' | 'model'> & {
+  readingOffset,
+  vertical,
+}: Pick<StageProps, 'progress' | 'model' | 'readingOffset' | 'vertical'> & {
   sample: Sample
+  firstStandby: boolean
   scene: MotionValue<Scene | null>
 }) {
   const index = examples.indexOf(sample)
-  const first = examples.find((item) => item !== model) === sample
-  const routeIcon = first ? CodeXml : CircleCheck
-  const statIcon = first ? Timer : ChartNoAxesColumn
+  const routeIcon = firstStandby ? CodeXml : CircleCheck
+  const statIcon = firstStandby ? Timer : ChartNoAxesColumn
   const transform = useTransform(() => {
     const layout = scene.get()
     const t = Math.max(0, Math.min(4, progress.get()))
+    const offset = readingOffset.get()
     if (!layout) return 'scale(0)'
     const poses = layout.marks[sample.motif]
-    const from = Math.min(Math.floor(t), 3)
+    const from = Math.floor(t)
     const a = poses[from]
-    const b = poses[from + 1]
-    if (!a || !b) return 'scale(0)'
-    const fraction = Math.min(1, Math.max(0, (t - from - 0.23) / 0.54))
+    if (!a) return 'scale(0)'
+    const b = poses[from + 1] ?? a
+    const phase = t - from
+    if (vertical) {
+      // Separate the three marks horizontally before changing their vertical
+      // order. Reverse the same path when docking into the next chapter.
+      const departing = phase < 0.5
+      const anchor = departing ? a : b
+      const travel = Math.max(0, (Math.min(phase, 1 - phase) - 0.31) / 0.19)
+      const across = Math.sin((Math.min(1, travel * 1.5) * Math.PI) / 2) ** 2
+      const along = Math.sin((Math.max(0, travel - 0.2) * Math.PI) / 1.6) ** 2
+      const drift = layout.height * 0.04 * (departing ? -phase : 1 - phase)
+      const startX = anchor.x + anchor.width / 2
+      const startY =
+        anchor.y + anchor.height / 2 + drift - (departing ? offset : 0)
+      const x =
+        startX + (layout.width * (0.21 + index * 0.29) - startX) * across
+      const y =
+        startY + (layout.height * (0.36 + index * 0.16) - startY) * along
+      const expanded = Math.min(layout.width * 0.21, layout.height * 0.19)
+      const size = anchor.width + (expanded - anchor.width) * along
+      return `translate(${x - size / 2}px,${y - size / 2}px) scale(${size / 200})`
+    }
+    const fraction = Math.min(1, Math.max(0, (phase - 0.23) / 0.54))
     const spread = Math.sin(Math.PI * fraction) ** 2
     // Give the marks their own lanes when two chapters trade positions.
     const lane =
@@ -243,15 +273,15 @@ function Traveler({
     const lift = Math.sin(2 * Math.PI * fraction) * spread * layout.height * arc
     const betweenX =
       a.x + a.width / 2 + (b.x + b.width / 2 - a.x - a.width / 2) * fraction
+    const startY = a.y + a.height / 2 - offset
     const betweenY =
-      a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * fraction
+      startY +
+      (b.y + b.height / 2 - startY) * fraction +
+      layout.height * 0.04 * (fraction - phase)
+    const laneSize = from === 3 ? 0.095 : 0.14
     const size =
       (a.width + (b.width - a.width) * fraction) * (1 - spread) +
-      Math.min(
-        layout.height * 0.23,
-        layout.width * (from === 3 ? 0.095 : 0.14)
-      ) *
-        spread
+      Math.min(layout.height * 0.23, layout.width * laneSize) * spread
     const x = betweenX * (1 - spread) + lane * spread
     const y =
       betweenY * (1 - spread) + layout.height * elevation * spread + lift
@@ -270,25 +300,40 @@ function Traveler({
 }
 
 function ConnectingLine({
+  tone,
   progress,
   scene,
   failover,
+  readingOffset,
+  vertical,
 }: {
+  tone: Sample['motif']
   progress: MotionValue<number>
   scene: MotionValue<Scene | null>
   failover: boolean
+  readingOffset: MotionValue<number>
+  vertical: boolean
 }) {
-  const opacity = useTransform(progress, [2.12, 2.42, 2.58, 2.88], [0, 1, 1, 0])
+  // Finish the travelling stroke before the fixed plot starts fading in.
+  // Both follow scroll position so the spring cannot leave a second curve.
+  const start = 2.12
+  const end = 3 - 0.35
+  const opacity = useTransform(progress, [start, 2.32, 2.52, end], [0, 1, 1, 0])
   const d = useTransform(
     progress,
-    [2.12, 2.88],
-    [routes[failover ? 1 : 0], trendPath(failover)]
+    [start, end],
+    [
+      (vertical ? verticalRoutes : routes)[failover ? 1 : 0],
+      trendPath(failover),
+    ]
   )
   const transform = useTransform(() => {
     const layout = scene.get()
-    const t = Math.max(0, Math.min(1, (progress.get() - 2.12) / 0.76))
+    const t = Math.max(0, Math.min(1, (progress.get() - start) / (end - start)))
+    const offset = readingOffset.get()
     if (!layout) return 'scale(0)'
-    const { route, chart } = layout
+    const { chart } = layout
+    const route = { ...layout.route, y: layout.route.y - offset }
     const stretch = Math.sin(Math.PI * t) ** 2
     const blend = (k: keyof Frame, mid: number) =>
       (route[k] * (1 - t) + chart[k] * t) * (1 - stretch) + mid * stretch
@@ -297,6 +342,7 @@ function ConnectingLine({
   return (
     <motion.svg
       className='home-ribbon'
+      data-tone={tone}
       width='1000'
       height='240'
       style={{ opacity, transform }}
@@ -316,13 +362,17 @@ function ConnectingLine({
 // The dashboard surfaces converge on the measured code block, even when
 // long translated text or a custom endpoint changes its height.
 function MergingTile({
+  tone,
   scene,
   progress,
   index,
+  readingOffset,
 }: {
   scene: MotionValue<Scene | null>
   progress: MotionValue<number>
   index: number
+  tone?: Sample['motif']
+  readingOffset: MotionValue<number>
 }) {
   const opacity = useTransform(
     progress,
@@ -332,19 +382,36 @@ function MergingTile({
   const transform = useTransform(() => {
     const layout = scene.get()
     const t = Math.min(1, Math.max(0, (progress.get() - 3.25) / 0.43))
+    const offset = readingOffset.get()
     const start = layout?.tiles[index]
     if (!layout || !start) return 'scale(0)'
     const end = layout.terminal
-    const mix = (key: keyof Frame) => start[key] + (end[key] - start[key]) * t
+    const mix = (key: keyof Frame) => {
+      const source = key === 'y' ? start.y - offset : start[key]
+      return source + (end[key] - source) * t
+    }
     return `translate(${mix('x')}px,${mix('y')}px) scale(${mix('width') / 480},${mix('height') / 240})`
   })
   return (
-    <motion.div className='home-merging-tile' style={{ opacity, transform }} />
+    <motion.div
+      className='home-merging-tile'
+      data-tone={tone}
+      style={{ opacity, transform }}
+    />
   )
 }
 
-export function GatewayScene({ model, progress, track, failover }: StageProps) {
+export function GatewayScene({
+  model,
+  position,
+  progress,
+  track,
+  failover,
+  readingOffset,
+  vertical,
+}: StageProps) {
   const scene = useMotionValue<Scene | null>(null)
+  const cards = insightSamples(model)
   useEffect(() => {
     const root = track.current
     const canvas = root?.querySelector('.home-stage')
@@ -375,33 +442,45 @@ export function GatewayScene({ model, progress, track, failover }: StageProps) {
     measure()
     const observer = new ResizeObserver(measure)
     for (const element of root.querySelectorAll(
-      '.home-inner,.home-spot,.home-gallery>button,.home-inner>div,.home-plot,.home-terminal'
+      '.home-stage,.home-inner,.home-spot,.home-gallery>button,.home-inner>div,.home-branches,.home-plot,.home-terminal'
     )) {
       observer.observe(element)
     }
     return () => observer.disconnect()
-  }, [scene, track, model])
+  }, [scene, track, model, vertical])
 
   return (
     <div className='home-stage' aria-hidden>
       <div className='home-merge'>
-        {[0, 1, 2, 3].map((index) => (
+        {['trend', 'latency', 'usage', 'health'].map((key, index) => (
           <MergingTile
+            tone={cards[index]?.motif}
             scene={scene}
             progress={progress}
+            readingOffset={readingOffset}
             index={index}
-            key={index}
+            key={key}
           />
         ))}
       </div>
-      <ConnectingLine scene={scene} failover={failover} progress={progress} />
+      <ConnectingLine
+        tone={model.motif}
+        scene={scene}
+        failover={failover}
+        progress={position}
+        readingOffset={readingOffset}
+        vertical={vertical}
+      />
       {examples.map((sample) => (
         <Traveler
           key={sample.id}
           scene={scene}
           sample={sample}
+          firstStandby={sample === cards[1]}
           model={model}
           progress={progress}
+          readingOffset={readingOffset}
+          vertical={vertical}
         />
       ))}
     </div>

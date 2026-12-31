@@ -799,10 +799,10 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           return (
             <button
               className={cn(
-                'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
+                'flex min-w-0 items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
                 isSelected
-                  ? 'bg-primary/10 text-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
               key={group.value}
               onClick={() => handleGroupChange(group.value)}

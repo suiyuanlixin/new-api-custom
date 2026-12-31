@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Crown, CalendarClock, Package } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -62,18 +62,19 @@ interface Props {
 }
 
 export function SubscriptionPurchaseDialog(props: Props) {
+  if (!props.open || !props.plan) return null
+  return <SubscriptionPurchasePage key={props.plan.plan.id} {...props} />
+}
+
+function SubscriptionPurchasePage(props: Props) {
   const { t } = useTranslation()
   const { currency } = useSystemConfig()
   const [paying, setPaying] = useState(false)
-  const [selectedEpayMethod, setSelectedEpayMethod] = useState('')
-
-  useEffect(() => {
-    if (props.open && props.epayMethods && props.epayMethods.length > 0) {
-      setSelectedEpayMethod(props.epayMethods[0].type)
-    } else if (!props.open) {
-      setSelectedEpayMethod('')
-    }
-  }, [props.open, props.epayMethods])
+  const [epayMethod, setSelectedEpayMethod] = useState('')
+  const selectedEpayMethod =
+    props.epayMethods?.find((method) => method.type === epayMethod)?.type ??
+    props.epayMethods?.[0]?.type ??
+    ''
 
   const plan = props.plan?.plan
   if (!plan) return null
@@ -224,6 +225,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={
@@ -232,7 +234,6 @@ export function SubscriptionPurchaseDialog(props: Props) {
           {t('Purchase Subscription')}
         </>
       }
-      contentClassName='max-sm:w-[calc(100vw-1.5rem)] sm:max-w-md'
       titleClassName='flex items-center gap-2'
       contentHeight='auto'
       bodyClassName='space-y-4'

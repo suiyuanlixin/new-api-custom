@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table'
 import { Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -70,6 +70,18 @@ function isOfficialChannel(channel: UpstreamChannel): boolean {
   )
 }
 
+function selectedChannelRows(
+  channels: UpstreamChannel[],
+  selectedChannelIds: number[]
+): RowSelectionState {
+  const selected = new Set(selectedChannelIds)
+  const rows: RowSelectionState = {}
+  for (const channel of channels) {
+    if (selected.has(channel.id)) rows[channel.id] = true
+  }
+  return rows
+}
+
 export function ChannelSelectorDialog({
   open,
   onOpenChange,
@@ -83,25 +95,19 @@ export function ChannelSelectorDialog({
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 200)
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
+  const [source, setSource] = useState({ channels, selectedChannelIds })
+  const [rowSelection, setRowSelection] = useState(() =>
+    selectedChannelRows(channels, selectedChannelIds)
+  )
 
-  useEffect(() => {
-    if (!selectedChannelIds.length) {
-      setRowSelection({})
-      return
-    }
-
-    const availableChannelIds = new Set(channels.map((channel) => channel.id))
-    const newSelection: RowSelectionState = {}
-
-    selectedChannelIds.forEach((id) => {
-      if (availableChannelIds.has(id)) {
-        newSelection[id.toString()] = true
-      }
-    })
-
-    setRowSelection(newSelection)
-  }, [selectedChannelIds, channels])
+  // Refresh only the draft checks, preserving the search and table page.
+  if (
+    source.channels !== channels ||
+    source.selectedChannelIds !== selectedChannelIds
+  ) {
+    setSource({ channels, selectedChannelIds })
+    setRowSelection(selectedChannelRows(channels, selectedChannelIds))
+  }
 
   const updateEndpoint = useCallback(
     (channelId: number, endpoint: string) => {
@@ -322,6 +328,7 @@ export function ChannelSelectorDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('Select price sources')}
@@ -356,7 +363,6 @@ export function ChannelSelectorDialog({
           tableContainerClassName='h-full min-h-0'
           tableHeaderClassName='[background-color:var(--table-header)]'
           splitHeaderScrollClassName='h-full'
-          bodyContainerClassName='[scrollbar-gutter:stable]'
           splitHeader
           getColumnClassName={(columnId, part) => {
             if (columnId === 'select') return 'w-11 text-center align-middle'

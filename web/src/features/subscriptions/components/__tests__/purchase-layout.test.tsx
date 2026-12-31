@@ -53,6 +53,11 @@ it('shows long plan names and the amount due separately from disabled balance pa
     </QueryClientProvider>
   )
   const plan = await screen.findByText(title)
+  expect(screen.getByRole('dialog')).toHaveAttribute(
+    'data-workspace-page',
+    'true'
+  )
+  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible()
   expect(plan).toHaveClass('min-w-0', 'wrap-anywhere')
   const total = screen.getByText('Amount Due').parentElement
   expect(total).toHaveClass('bg-secondary', 'rounded-control')

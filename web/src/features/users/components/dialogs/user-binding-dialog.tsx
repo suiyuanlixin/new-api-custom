@@ -28,16 +28,16 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { IconGithub, IconDiscord } from '@/assets/brand-icons'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Tooltip,
   TooltipContent,
@@ -45,10 +45,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { handleServerError } from '@/lib/handle-server-error'
-import { indexCustomOAuthBindings, type CustomOAuthBinding } from '@/lib/oauth'
+import { indexCustomOAuthBindings } from '@/lib/oauth'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { statusQueryOptions } from '@/lib/status-query'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   getUser,
@@ -56,7 +57,7 @@ import {
   adminClearUserBinding,
   adminUnbindCustomOAuth,
 } from '../../api'
-import type { User } from '../../types'
+import { isUserDeleted } from '../../constants'
 import { useUsers } from '../users-provider'
 
 interface Props {
@@ -164,53 +165,46 @@ function CustomProviderIcon(props: { iconUrl?: string }) {
 }
 
 export function UserBindingDialog(props: Props) {
+  if (!props.open || !props.userId) return null
+  return <AccountBindings key={props.userId} {...props} userId={props.userId} />
+}
+
+function AccountBindings(props: Props & { userId: number }) {
   const { t } = useTranslation()
-  const { requestVerification, verificationActive } = useUsers()
-  const [user, setUser] = useState<User | null>(null)
-  const [oauthBindings, setOauthBindings] = useState<CustomOAuthBinding[]>([])
-  const [loading, setLoading] = useState(false)
+  const { requestVerification, verificationActive, cancelVerification } =
+    useUsers()
+  const viewerId = useAuthStore((s) => s.auth.user?.id)
+  useEffect(() => cancelVerification, [cancelVerification])
   const [showBoundOnly, setShowBoundOnly] = useState(true)
   const [unbindTarget, setUnbindTarget] = useState<BindingItem | null>(null)
   const [unbinding, setUnbinding] = useState(false)
-  const { data: statusInfo, isLoading: statusLoading } = useQuery({
-    ...statusQueryOptions,
-    enabled: props.open && !!props.userId,
-  })
-
-  const fetchData = useCallback(async () => {
-    if (!props.userId) return
-    setLoading(true)
-    try {
-      const [userRes, oauthRes] = await Promise.all([
+  const { data: statusInfo, isLoading: statusLoading } =
+    useQuery(statusQueryOptions)
+  const {
+    data,
+    isLoading: loading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['user-bindings', viewerId, props.userId],
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const [account, bindings] = await Promise.all([
         getUser(props.userId),
-        getUserOAuthBindings(props.userId).catch(() => ({
-          success: false,
-          data: [],
-        })),
+        getUserOAuthBindings(props.userId),
       ])
-      requireServerSuccess(userRes)
-      if (userRes.success && userRes.data) {
-        setUser(userRes.data)
+      const user = requireServerSuccess(account).data
+      if (!user || user.id !== props.userId || isUserDeleted(user)) {
+        throw new Error('Failed to load')
       }
-      if (oauthRes.success && oauthRes.data) {
-        setOauthBindings(oauthRes.data)
-      }
-    } catch (error) {
-      handleServerError(error, t('Failed to load'))
-    } finally {
-      setLoading(false)
-    }
-  }, [props.userId, t])
-
-  useEffect(() => {
-    if (props.open && props.userId) {
-      setShowBoundOnly(true)
-      fetchData()
-    } else {
-      setUser(null)
-      setOauthBindings([])
-    }
-  }, [props.open, props.userId, fetchData])
+      return { user, oauthBindings: requireServerSuccess(bindings).data ?? [] }
+    },
+    meta: { errorToast: false },
+  })
+  const user = data?.user
+  const oauthBindings = data?.oauthBindings
 
   const allBindings = useMemo<BindingItem[]>(() => {
     const items: BindingItem[] = []
@@ -235,7 +229,7 @@ export function UserBindingDialog(props: Props) {
       })
     }
 
-    const oauthBindingMap = indexCustomOAuthBindings(oauthBindings)
+    const oauthBindingMap = indexCustomOAuthBindings(oauthBindings ?? [])
 
     const customProviders = status?.custom_oauth_providers || []
     const seenProviderIds = new Set<number>()
@@ -255,7 +249,7 @@ export function UserBindingDialog(props: Props) {
       })
     }
 
-    for (const binding of oauthBindings) {
+    for (const binding of oauthBindings ?? []) {
       if (!seenProviderIds.has(binding.provider_id)) {
         items.push({
           key: `oauth_${binding.provider_id}`,
@@ -320,7 +314,7 @@ export function UserBindingDialog(props: Props) {
         toast.success(
           t('Unbound {{provider}}', { provider: unbindTarget.label })
         )
-        await fetchData()
+        await refetch()
         props.onUnbindSuccess?.()
       } else {
         handleServerError(res, t('Unbind failed'))
@@ -336,6 +330,7 @@ export function UserBindingDialog(props: Props) {
   return (
     <>
       <Dialog
+        page
         open={props.open}
         onOpenChange={props.onOpenChange}
         title={
@@ -345,21 +340,27 @@ export function UserBindingDialog(props: Props) {
           </>
         }
         description={t('Manage account bindings for this user')}
-        contentClassName='sm:max-w-lg'
         titleClassName='flex items-center gap-2'
         descriptionClassName='sr-only'
         contentHeight='auto'
         bodyClassName='space-y-4'
       >
-        {loading || statusLoading ? (
+        {isError && (
+          <ErrorState
+            title={t('Failed to load')}
+            onRetry={() => void refetch()}
+          />
+        )}
+        {!isError && (loading || statusLoading) && (
           <div className='flex items-center justify-center py-8'>
             <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
           </div>
-        ) : (
+        )}
+        {!isError && !loading && !statusLoading && (
           <div className='space-y-3'>
-            <div className='flex items-center justify-between'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
               {user && (
-                <p className='text-muted-foreground text-sm'>
+                <p className='text-muted-foreground text-sm break-all'>
                   {user.username} (ID: {user.id})
                 </p>
               )}
@@ -371,7 +372,7 @@ export function UserBindingDialog(props: Props) {
                         variant='ghost'
                         size='sm'
                         className='h-7 gap-1.5 px-2 text-xs'
-                        onClick={() => setShowBoundOnly((v) => !v)}
+                        onClick={() => setShowBoundOnly((value) => !value)}
                       />
                     }
                   >
@@ -391,60 +392,60 @@ export function UserBindingDialog(props: Props) {
               </TooltipProvider>
             </div>
 
-            <ScrollArea className='max-h-[50vh]'>
-              {displayedBindings.length === 0 ? (
-                <p className='text-muted-foreground py-4 text-center text-sm'>
-                  {showBoundOnly
-                    ? t('This user has no bindings')
-                    : t('No providers available')}
-                </p>
-              ) : (
-                <div className='grid grid-cols-1 gap-2 pr-3 lg:grid-cols-2'>
-                  {displayedBindings.map((binding) => (
-                    <div
-                      key={binding.key}
-                      className={`flex items-center justify-between rounded-md border px-3 py-2.5 ${
-                        !binding.isBound ? 'opacity-50' : ''
-                      }`}
-                    >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        <div className='text-muted-foreground shrink-0'>
-                          {binding.icon}
-                        </div>
-                        <div className='min-w-0'>
-                          <div className='flex items-center gap-1.5'>
-                            <span className='text-sm font-medium'>
-                              {binding.label}
-                            </span>
-                            {!binding.isEnabled && (
-                              <StatusBadge
-                                variant='neutral'
-                                label={t('Disabled')}
-                                copyable={false}
-                                size='sm'
-                              />
-                            )}
-                          </div>
-                          <p className='text-muted-foreground max-w-[140px] truncate text-xs'>
-                            {binding.isBound ? binding.value : t('Not bound')}
-                          </p>
-                        </div>
+            {displayedBindings.length === 0 ? (
+              <p className='text-muted-foreground py-4 text-center text-sm'>
+                {showBoundOnly
+                  ? t('This user has no bindings')
+                  : t('No providers available')}
+              </p>
+            ) : (
+              <div className='scroll-cards grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+                {displayedBindings.map((binding) => (
+                  <div
+                    key={binding.key}
+                    data-card-title={binding.label}
+                    className={`bg-muted rounded-tile flex min-w-0 items-center justify-between gap-2 px-4 py-3 ${
+                      !binding.isBound ? 'opacity-50' : ''
+                    }`}
+                  >
+                    <div className='flex min-w-0 items-center gap-2.5'>
+                      <div className='text-muted-foreground shrink-0'>
+                        {binding.icon}
                       </div>
-                      {binding.isBound && (
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='text-destructive hover:text-destructive h-7 w-7 shrink-0 p-0'
-                          onClick={() => setUnbindTarget(binding)}
-                        >
-                          <Unlink className='h-3.5 w-3.5' />
-                        </Button>
-                      )}
+                      <div className='min-w-0'>
+                        <div className='flex flex-wrap items-center gap-1.5'>
+                          <span className='text-sm font-medium break-all'>
+                            {binding.label}
+                          </span>
+                          {!binding.isEnabled && (
+                            <StatusBadge
+                              variant='neutral'
+                              label={t('Disabled')}
+                              copyable={false}
+                              size='sm'
+                            />
+                          )}
+                        </div>
+                        <p className='text-muted-foreground text-xs break-all'>
+                          {binding.isBound ? binding.value : t('Not bound')}
+                        </p>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </ScrollArea>
+                    {binding.isBound && (
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        aria-label={`${t('Unbind')} ${binding.label}`}
+                        className='text-destructive hover:text-destructive size-9 shrink-0 p-0'
+                        onClick={() => setUnbindTarget(binding)}
+                      >
+                        <Unlink className='h-3.5 w-3.5' />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
 
             <p className='text-muted-foreground text-xs'>
               {t('Bound')}: {boundCount} / {allBindings.length}

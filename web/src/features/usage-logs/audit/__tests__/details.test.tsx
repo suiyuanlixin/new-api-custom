@@ -100,6 +100,8 @@ it.each([
   )
   await userEvent.click(screen.getByRole('button', { name: '详情' }))
   const dialog = await screen.findByRole('dialog', { name: '日志详情' })
+  expect(dialog).toHaveAttribute('data-workspace-page', 'true')
+  expect(within(dialog).getByRole('button', { name: '返回' })).toBeVisible()
   expect(within(dialog).getByText(label)).toBeVisible()
   expect(within(dialog).getByText('literal-name (ID: 1)')).toBeVisible()
 })
@@ -376,11 +378,7 @@ it('aligns every request field in the same label and value columns', async () =>
     'Token identifier',
   ]) {
     const row = within(dialog).getByText(label, { exact: true }).parentElement
-    expect(row).toHaveClass(
-      'grid',
-      'grid-cols-[5.25rem_minmax(0,1fr)]',
-      'sm:grid-cols-[7rem_minmax(0,1fr)]'
-    )
+    expect(row).toHaveClass('grid', 'grid-cols-[min(32%,8.5rem)_minmax(0,1fr)]')
   }
 })
 

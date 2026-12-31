@@ -57,7 +57,7 @@ export function useModelsColumns(
 ): ColumnDef<Model>[] {
   const { t } = useTranslation()
   const canPrice = useCanEditModelPricing()
-  const { setCurrentRow, setOpen } = useModels()
+  const { setOpen } = useModels()
   const vendorMap = useMemo(
     () => new Map(vendors.map((vendor) => [vendor.id, vendor])),
     [vendors]
@@ -116,8 +116,7 @@ export function useModelsColumns(
                     className='text-foreground h-auto min-w-0 shrink justify-start p-0 font-mono text-sm'
                     title={model.model_name}
                     onClick={() => {
-                      setCurrentRow(model)
-                      setOpen('update-model')
+                      setOpen('update-model', model)
                     }}
                   >
                     <span className='truncate'>{model.model_name}</span>
@@ -184,8 +183,7 @@ export function useModelsColumns(
                 model: row.original.model_name,
               })}
               onClick={() => {
-                setCurrentRow(row.original)
-                setOpen('price-model')
+                setOpen('price-model', row.original)
               }}
             >
               <ModelPriceCell
@@ -334,12 +332,7 @@ export function useModelsColumns(
         header: t('Description'),
         size: 180,
         enableSorting: false,
-        cell: ({ row }) => (
-          <DescriptionCell
-            modelName={row.original.model_name}
-            description={row.original.description ?? ''}
-          />
-        ),
+        cell: ({ row }) => <DescriptionCell model={row.original} />,
         meta: { mobileHidden: true },
       },
       {
@@ -386,5 +379,5 @@ export function useModelsColumns(
         meta: { mobileHidden: true },
       },
     ]
-  }, [t, canPrice, vendorMap, priceMap, pricingState, setCurrentRow, setOpen])
+  }, [t, canPrice, vendorMap, priceMap, pricingState, setOpen])
 }

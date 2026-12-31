@@ -35,6 +35,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { observeCardEdges } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -99,6 +100,7 @@ export function BillingHistoryDialog({
   return (
     <>
       <Dialog
+        page
         open={open}
         onOpenChange={onOpenChange}
         title={t('Billing History')}
@@ -148,7 +150,10 @@ export function BillingHistoryDialog({
           </div>
 
           {/* Records List */}
-          <div className='max-h-[min(54vh,520px)] overflow-y-auto pr-1'>
+          <div
+            ref={observeCardEdges}
+            className='no-scrollbar rounded-tile max-h-[max(13rem,calc(100dvh-24rem))] overflow-y-auto'
+          >
             {loading && (
               <div className='space-y-3'>
                 {['first', 'second', 'third', 'fourth', 'fifth'].map(
@@ -187,7 +192,7 @@ export function BillingHistoryDialog({
               </div>
             )}
             {!loading && records.length > 0 && (
-              <div className='space-y-3'>
+              <div className='scroll-cards space-y-3'>
                 {records.map((record) => {
                   const statusConfig = getStatusConfig(record.status)
                   // Subscription purchases have amount 0 and credit no wallet points.
@@ -208,6 +213,7 @@ export function BillingHistoryDialog({
                   return (
                     <div
                       key={record.id}
+                      data-card-title={record.trade_no}
                       className='bg-muted rounded-lg p-3 sm:p-4'
                     >
                       {/* Header Row */}

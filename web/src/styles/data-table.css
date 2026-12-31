@@ -18,9 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 /* List pages use one native table. Cells paint the row so the rounded
  * edges and vertical gaps stay transparent even with sticky columns. */
-[data-page-table] {
+[data-slot='table']:not([data-scroll-table]) {
   border-collapse: separate;
   border-spacing: 0 0.375rem;
+}
+
+[data-page-table] {
   scroll-margin-top: var(--page-sticky-top);
 }
 
@@ -43,55 +46,41 @@ For commercial licensing, please contact support@quantumnous.com
   background: var(--card);
 }
 
-:is([data-page-table], [data-scroll-table]) > tbody,
-:is([data-page-table], [data-scroll-table]) > :is(thead, tbody) > tr {
+[data-slot='table'] > tbody,
+[data-slot='table'] > :is(thead, tbody) > tr {
   background: transparent;
 }
 
-:is([data-page-table], [data-scroll-table]) > :is(thead, tbody) > tr {
+[data-slot='table'] > :is(thead, tbody) > tr {
   clip-path: inset(
-    0 var(--table-crop-right, 0px) 0 var(--table-crop-left, 0px) round
+    calc(100% * var(--scroll-cut-top, 0)) var(--table-crop-right, 0px)
+      calc(100% * var(--scroll-cut-bottom, 0)) var(--table-crop-left, 0px) round
       calc(var(--radius) * var(--row-scale))
   );
 }
 
-:is([data-page-table], [data-scroll-table]) > thead > tr > th {
+[data-slot='table'] > thead > tr > th {
   background: var(--table-header);
 }
 
-:is([data-page-table], [data-scroll-table]) > tbody > tr > td {
+[data-slot='table'] > tbody > tr > td {
   background: var(--data-table-card-bg, var(--table-row));
 }
 
-:is([data-page-table], [data-scroll-table])
-  > tbody
-  > tr:is(:hover, :focus-within)
-  > td {
+[data-slot='table'] > tbody > tr:is(:hover, :focus-within) > td {
   background: var(--data-table-card-hover, var(--secondary));
 }
 
-:is([data-page-table], [data-scroll-table])
-  > tbody
-  > tr[data-priority-drop='same']
-  > td,
-:is([data-page-table], [data-scroll-table])
-  > tbody
-  > tr[data-state='selected']
-  > td {
+[data-slot='table'] > tbody > tr[data-priority-drop='same'] > td,
+[data-slot='table'] > tbody > tr[data-state='selected'] > td {
   background: var(--accent);
 }
 
-:is([data-page-table], [data-scroll-table])
-  > :is(thead, tbody)
-  > tr
-  > :first-child {
+[data-slot='table'] > :is(thead, tbody) > tr > :first-child {
   padding-inline-start: 0.75rem;
 }
 
-:is([data-page-table], [data-scroll-table])
-  > :is(thead, tbody)
-  > tr
-  > :last-child {
+[data-slot='table'] > :is(thead, tbody) > tr > :last-child {
   padding-inline-end: 0.75rem;
 }
 

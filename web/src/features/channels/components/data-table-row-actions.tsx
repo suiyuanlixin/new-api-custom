@@ -86,7 +86,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const channel = row.original
   const modelFetchable = useChannelModelFetchable(channel)
   const balanceQueryable = useChannelBalanceQueryable(channel)
-  const { setOpen, setCurrentRow, upstream } = useChannels()
+  const { setOpen, setCurrentRow, upstream, openEditor } = useChannels()
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -102,8 +102,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   )
 
   const handleEdit = () => {
-    setCurrentRow(channel)
-    setOpen('update-channel')
+    openEditor(channel.id)
   }
 
   const handleTest = () => {
@@ -181,6 +180,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
                   handleEdit()
                 }}
                 aria-label={t('Edit')}
+                data-channel-edit=''
               />
             }
           >
@@ -262,6 +262,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <Button
               variant='ghost'
               className='data-popup-open:bg-muted flex h-8 w-8 p-0'
+              data-channel-edit={layout === 'card' ? '' : undefined}
             />
           }
         >

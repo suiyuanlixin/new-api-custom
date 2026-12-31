@@ -61,10 +61,35 @@ export async function searchApiKeys(
   return res.data
 }
 
-// Get single API key by ID
-export async function getApiKey(id: number): Promise<ApiResponse<ApiKey>> {
-  const res = await api.get(`/api/token/${id}`)
-  return res.data
+// The team console only returns masked metadata in descending ID order.
+// Resolve deep links there without ever requesting a bearer or personal key.
+export async function getApiKey(
+  id: number,
+  teamId?: number
+): Promise<ApiResponse<ApiKey>> {
+  if (teamId === undefined) {
+    return (await api.get(`/api/token/${id}`)).data
+  }
+
+  const size = 100
+  let page = 1
+  let first = 1
+  let last = Infinity
+  while (first <= last) {
+    const { success, data, message } = await teamKeyList(teamId, {
+      p: page,
+      size,
+    })
+    if (!success || !data?.items.length) return { success: false, message }
+    const key = data.items.find((entry) => entry.id === id)
+    if (key?.can_manage) return { success: true, data: key }
+    last = Math.min(last, Math.ceil(data.total / (data.page_size || size)))
+    if (id > data.items[0].id) last = page - 1
+    else if (id < (data.items.at(-1)?.id ?? 0)) first = page + 1
+    else break
+    page = Math.floor((first + last) / 2)
+  }
+  return { success: false }
 }
 
 // Get the current user's global Auto order and the per-token selection limit.

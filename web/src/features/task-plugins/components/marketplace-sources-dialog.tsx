@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -71,15 +71,21 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
     enabled: props.open,
   })
 
-  // The dialog edits a local copy so a half-typed row is never pushed to the
-  // server; it is re-seeded whenever the dialog opens with fresh server data.
-  useEffect(() => {
-    if (props.open && sourcesQuery.data) {
-      setDraft(
-        sourcesQuery.data.map((source) => ({ ...source, rowId: makeRowId() }))
-      )
-    }
-  }, [props.open, sourcesQuery.data])
+  // Start a new draft once the list arrives. Background refetches must
+  // not overwrite an in-progress edit.
+  const [editing, setEditing] = useState(false)
+  if (!props.open && editing) {
+    setEditing(false)
+    setDraft([])
+  } else if (props.open && !editing && sourcesQuery.data) {
+    setEditing(true)
+    setDraft(
+      sourcesQuery.data.map((source, index) => ({
+        ...source,
+        rowId: `saved-${index}`,
+      }))
+    )
+  }
 
   const saveMutation = useMutation({
     mutationFn: updateMarketplaceSources,
@@ -108,14 +114,14 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className='max-w-2xl'>
+      <DialogContent page className='max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{t('Marketplace sources')}</DialogTitle>
           <DialogDescription>
             {t('The marketplace lists the plugins these sources offer.')}
           </DialogDescription>
         </DialogHeader>
-        <div className='space-y-3'>
+        <div className='min-h-0 flex-1 space-y-3 overflow-y-auto'>
           {sourcesQuery.isLoading && !sourcesQuery.data && (
             <LoadingState message={t('Loading...')} />
           )}

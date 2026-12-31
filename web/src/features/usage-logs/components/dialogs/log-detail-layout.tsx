@@ -29,13 +29,13 @@ export function DetailRow(props: {
   muted?: boolean
 }) {
   return (
-    <div className='grid min-w-0 grid-cols-[5.25rem_minmax(0,1fr)] gap-2 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3'>
-      <span className='text-muted-foreground min-w-0 text-xs'>
+    <div className='grid min-w-0 grid-cols-[min(32%,8.5rem)_minmax(0,1fr)] gap-2 text-sm sm:gap-3'>
+      <span className='text-muted-foreground min-w-0 text-xs leading-5 wrap-anywhere sm:text-sm'>
         {props.label}
       </span>
       <span
         className={cn(
-          'max-w-full min-w-0 text-xs break-all sm:wrap-break-word',
+          'max-w-full min-w-0 text-xs leading-5 wrap-anywhere sm:text-sm',
           props.mono && 'font-mono',
           props.muted && 'text-muted-foreground'
         )}
@@ -56,11 +56,11 @@ export function DetailSection(props: {
   const isDanger = props.variant === 'danger'
   const iconTone = isDanger ? 'destructive' : props.iconTone
   return (
-    <div className='min-w-0 space-y-1.5'>
+    <div className='min-w-0 space-y-2'>
       <Label
         className={cn(
-          'flex items-center gap-1.5 text-xs font-semibold',
-          isDanger && 'text-red-500'
+          'flex items-center gap-2 px-1 text-sm font-semibold',
+          isDanger && 'text-destructive'
         )}
       >
         {props.icon && (
@@ -72,7 +72,7 @@ export function DetailSection(props: {
       </Label>
       <div
         className={cn(
-          'min-w-0 space-y-1 overflow-hidden rounded-tile p-2.5 max-sm:p-2',
+          'min-w-0 space-y-2 overflow-hidden rounded-tile p-3 sm:p-4',
           isDanger ? 'bg-tone-red' : 'bg-muted'
         )}
       >

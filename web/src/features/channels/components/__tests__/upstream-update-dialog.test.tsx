@@ -204,7 +204,7 @@ describe('upstream update preview', () => {
     ).not.toBeInTheDocument()
     await waitFor(() => {
       expect(
-        within(results).getAllByRole('button', { name: 'Close' })
+        within(results).getAllByRole('button', { name: /^(Back|Close)$/ })
       ).toContain(document.activeElement)
     })
   })

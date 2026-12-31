@@ -66,6 +66,7 @@ export function ViolationDetailsDialog(props: ViolationDetailsDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Violation details')}

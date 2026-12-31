@@ -370,6 +370,7 @@ export function OllamaModelsDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={close}
       title={t('Ollama Models')}
@@ -507,13 +508,13 @@ export function OllamaModelsDialog({
             </div>
 
             <div className='rounded-tile overflow-hidden'>
-              <div className='max-h-[420px] overflow-y-auto'>
+              <div className='no-scrollbar rounded-row max-h-[420px] overflow-y-auto'>
                 {filteredModels.length === 0 ? (
                   <div className='text-muted-foreground p-6 text-center text-sm'>
                     {t('No models found.')}
                   </div>
                 ) : (
-                  <div className='*:bg-muted *:rounded-row grid gap-2'>
+                  <div className='scroll-cards *:bg-muted *:rounded-row grid gap-2'>
                     {filteredModels.map((m) => {
                       const checked = selected.includes(m.id)
                       return (

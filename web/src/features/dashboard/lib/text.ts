@@ -25,10 +25,14 @@ export function getPreviewText(
 ): string {
   if (!content) return ''
   const plainText = content
-    .replace(/<[^>]*>/g, '') // Remove HTML tags
-    .replace(/[#*_]/g, '') // Remove Markdown formatting symbols
+    .replaceAll(/<[^<>]*>/g, ' ')
+    .replaceAll(/!?\[([^[\]\n]*)\]\([^()\n]*\)/g, '$1')
+    .replaceAll(/^(?:#{1,6}|>|[-*+])\s+/gm, '')
+    .replaceAll(/(?:\*+|`+|~~)/g, '')
+    .replaceAll(/(^|\s)_{1,2}([^_\n]+)_{1,2}(?!\w)/g, '$1$2')
+    .replaceAll(/\s+/g, ' ')
     .trim()
   return plainText.length > maxLength
-    ? plainText.substring(0, maxLength) + '...'
+    ? `${plainText.slice(0, maxLength)}…`
     : plainText
 }

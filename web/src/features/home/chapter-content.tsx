@@ -36,7 +36,15 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
-import { examples, routes, trendPath, type Journey, type Sample } from './demo'
+import {
+  examples,
+  insightSamples,
+  routes,
+  trendPath,
+  verticalRoutes,
+  type Journey,
+  type Sample,
+} from './demo'
 import type { Destinations } from './gateway-entry'
 import { Spot } from './gateway-scene'
 
@@ -115,10 +123,16 @@ export function RequestFlow({
   failover,
   onSwitch,
   active,
-}: Journey & { active: boolean; onSwitch: (value: boolean) => void }) {
+  vertical,
+}: Journey & {
+  active: boolean
+  vertical: boolean
+  onSwitch: (value: boolean) => void
+}) {
   const { t } = useTranslation()
   const standby = examples.filter((item) => item !== model)
   const current = failover ? 1 : 0
+  const paths = vertical ? verticalRoutes : routes
   return (
     <div className='home-flow'>
       <h2 id='flow-heading'>{t('One request, multiple routes')}</h2>
@@ -139,7 +153,7 @@ export function RequestFlow({
             fill='none'
             aria-hidden
           >
-            {routes.map((d, index) => (
+            {paths.map((d, index) => (
               <path
                 key={d}
                 d={d}
@@ -152,7 +166,8 @@ export function RequestFlow({
                 key={current}
                 className='home-packet'
                 pathLength='100'
-                d={routes[current]}
+                vectorEffect='non-scaling-stroke'
+                d={paths[current]}
               />
             )}
           </svg>
@@ -215,14 +230,14 @@ export function Insights({
 }: Journey & { destinations: Destinations }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const others = examples.filter((item) => item !== model)
+  const [, latency, usage] = insightSamples(model)
   const times = model.trend.map((n, i) => ({
     sequence: i + 1,
     value: n + (failover && i === 11 ? 3 : 0),
   }))
   return (
     <div className='home-insights'>
-      <div className='home-trend'>
+      <div className='home-trend' data-tone={model.motif}>
         <div className='home-trend-header'>
           <div>
             <h3>{t('Request trend')}</h3>
@@ -249,20 +264,20 @@ export function Insights({
         </div>
       </div>
       <dl className='home-metrics'>
-        <div>
+        <div data-tone={latency.motif}>
           <dt>
             {t('Response time')}
-            <Spot sample={others[0]} icon={Timer} />
+            <Spot sample={latency} icon={Timer} />
           </dt>
           <dd>
             {formatNumber(model.time + (failover ? 189 : 0), locale)}{' '}
             <small>ms</small>
           </dd>
         </div>
-        <div>
+        <div data-tone={usage.motif}>
           <dt>
             {t('Token usage')}
-            <Spot sample={others[1]} icon={ChartNoAxesColumn} />
+            <Spot sample={usage} icon={ChartNoAxesColumn} />
           </dt>
           <dd>{formatNumber(model.tokens, locale)}</dd>
         </div>

@@ -24,7 +24,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
+import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -35,6 +38,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
+import { useSearchPage } from '@/hooks/use-editor-page'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
@@ -48,7 +52,6 @@ import { PluginsTable } from './components/plugins-table'
 import { UploadDialog } from './components/upload-dialog'
 import type { PluginKind } from './lib/plugin-kinds'
 import { localizedPluginName } from './lib/plugin-name'
-import type { TaskPluginListItem } from './types'
 
 const route = getRouteApi('/_authenticated/task-plugins/')
 
@@ -57,10 +60,10 @@ export function TaskPlugins() {
   const queryClient = useQueryClient()
   const search = route.useSearch()
   const navigate = route.useNavigate()
-  const [detail, setDetail] = useState<TaskPluginListItem | null>(null)
-  const [tab, setTab] = useState('installed')
-  const [uploadKey, setUploadKey] = useState<string | null>(null)
-  const [uploadOpen, setUploadOpen] = useState(false)
+  const { openPage, closePage } = useSearchPage('panel', 'plugin')
+  const [tab, setTab] = useState(
+    search.panel === 'sources' ? 'marketplace' : 'installed'
+  )
   const [confirmDisable, setConfirmDisable] = useState(false)
   const enabledQuery = useQuery({
     queryKey: ['task-plugin-enabled'],
@@ -80,9 +83,17 @@ export function TaskPlugins() {
   })
   const setKind = (kind: PluginKind) =>
     void navigate({ search: (prev) => ({ ...prev, kind }) })
-  const openUpload = (key?: string) => {
-    setUploadKey(key ?? null)
-    setUploadOpen(true)
+  const openUpload = (key?: string) =>
+    openPage({ panel: 'upload', plugin: key })
+  const selected = pluginsQuery.data?.find(
+    (item) => item.meta.key === search.plugin
+  )
+  const detail = search.panel === 'details' ? (selected ?? null) : null
+  const missing =
+    (search.panel === 'details' && !detail) ||
+    (search.panel === 'upload' && !!search.plugin && !selected)
+  const onOpenChange = (open: boolean) => {
+    if (!open) closePage()
   }
   return (
     <>
@@ -155,7 +166,7 @@ export function TaskPlugins() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <Tabs
-            value={tab}
+            value={search.panel === 'sources' ? 'marketplace' : tab}
             onValueChange={setTab}
             className='flex min-w-0 flex-col gap-3 md:gap-4'
           >
@@ -167,12 +178,22 @@ export function TaskPlugins() {
               <PluginsTable
                 kind={search.kind}
                 onKindChange={setKind}
-                onDetails={setDetail}
+                onDetails={(plugin) =>
+                  openPage({ panel: 'details', plugin: plugin.meta.key })
+                }
                 onUpload={(key) => openUpload(key)}
               />
             </TabsContent>
             <TabsContent value='marketplace' className='min-h-0 flex-1'>
-              <MarketplacePanel kind={search.kind} onKindChange={setKind} />
+              <MarketplacePanel
+                kind={search.kind}
+                onKindChange={setKind}
+                sourcesOpen={search.panel === 'sources'}
+                onSourcesChange={(open) => {
+                  if (open) openPage({ panel: 'sources' })
+                  else closePage()
+                }}
+              />
             </TabsContent>
           </Tabs>
         </SectionPageLayout.Content>
@@ -180,14 +201,25 @@ export function TaskPlugins() {
       <PluginDetailSheet
         key={detail?.meta.key ?? ''}
         plugin={detail}
-        onOpenChange={(open) => {
-          if (!open) setDetail(null)
-        }}
+        onOpenChange={onOpenChange}
       />
+      {missing && (
+        <Dialog page open title={t('Plugins')} onOpenChange={onOpenChange}>
+          {pluginsQuery.isPending ? (
+            <LoadingState />
+          ) : (
+            <ErrorState
+              title={t('Failed to load')}
+              onRetry={() => void pluginsQuery.refetch()}
+            />
+          )}
+        </Dialog>
+      )}
       <UploadDialog
-        open={uploadOpen}
-        onOpenChange={setUploadOpen}
-        initialKey={uploadKey ?? undefined}
+        key={search.panel === 'upload' ? (search.plugin ?? 'upload') : 'closed'}
+        open={search.panel === 'upload' && !missing}
+        onOpenChange={onOpenChange}
+        initialKey={selected?.meta.key}
       />
       <ConfirmDialog
         open={confirmDisable}

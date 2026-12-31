@@ -17,9 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute } from '@tanstack/react-router'
+import z from 'zod'
 
 import { Workspaces } from '@/features/teams/workspaces'
 
 export const Route = createFileRoute('/_authenticated/workspaces')({
+  validateSearch: z.object({
+    team: z.literal('new').optional().catch(undefined),
+  }),
   component: Workspaces,
 })

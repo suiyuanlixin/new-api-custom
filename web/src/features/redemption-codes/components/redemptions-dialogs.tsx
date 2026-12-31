@@ -21,15 +21,15 @@ import { RedemptionsMutateDrawer } from './redemptions-mutate-drawer'
 import { useRedemptions } from './redemptions-provider'
 
 export function RedemptionsDialogs() {
-  const { open, setOpen, currentRow } = useRedemptions()
-  const isUpdate = open === 'update'
+  const { navigation } = useRedemptions()
+  const editor = navigation?.editor
 
   return (
     <>
       <RedemptionsMutateDrawer
-        open={open === 'create' || isUpdate}
-        onOpenChange={(isOpen) => !isOpen && setOpen(null)}
-        currentRow={isUpdate ? currentRow || undefined : undefined}
+        open={editor !== undefined}
+        onOpenChange={(isOpen) => !isOpen && navigation?.closeEditor()}
+        currentRow={typeof editor === 'number' ? { id: editor } : undefined}
       />
       <RedemptionsDeleteDialog />
     </>

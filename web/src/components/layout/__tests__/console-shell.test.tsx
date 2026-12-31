@@ -212,6 +212,11 @@ async function renderConsole(
       </SectionPageLayout>
     ),
   })
+  const editor = createRoute({
+    getParentRoute: () => root,
+    path: '/channels/new',
+    component: () => <div>Key management content</div>,
+  })
   const profile = createRoute({
     getParentRoute: () => root,
     path: '/profile',
@@ -245,7 +250,13 @@ async function renderConsole(
     ),
   })
   const router = createRouter({
-    routeTree: root.addChildren([keys, profile, settings, channelStatus]),
+    routeTree: root.addChildren([
+      keys,
+      profile,
+      settings,
+      channelStatus,
+      editor,
+    ]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   await router.load()
@@ -458,7 +469,40 @@ it.each([true, false])(
   }
 )
 
-it.each([390, 800, 1280])(
+it('opens the full notification center from the compact header', async () => {
+  mockMobileViewport(390)
+  await renderConsole(false, false, '/keys', true)
+  const link = within(screen.getByRole('banner')).getByRole('link', {
+    name: 'Notifications',
+  })
+  expect(link).toHaveAttribute('href', '/notifications?tab=notice')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('dismisses the desktop notification panel when switching to the compact reader', async () => {
+  const resize = mockMobileViewport(1280)
+  await renderConsole()
+  const user = userEvent.setup()
+  const bell = { name: 'Notifications' }
+  const panel = { name: 'Notification center' }
+  await user.click(screen.getByRole('button', bell))
+  await user.click(screen.getByRole('tab', { name: 'Timeline' }))
+  expect(screen.getByRole('dialog', panel)).toBeVisible()
+
+  resize(390)
+  expect(screen.getByRole('link', bell)).toHaveAttribute(
+    'href',
+    '/notifications?tab=announcements'
+  )
+  resize(1280)
+  expect(screen.queryByRole('dialog', panel)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', bell)).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  )
+})
+
+it.each([800, 1280])(
   'keeps one notification panel open and interactive at %ipx',
   async (width) => {
     mockMobileViewport(width)
@@ -471,13 +515,15 @@ it.each([390, 800, 1280])(
     await user.click(notificationButtons[0])
 
     const panel = await screen.findByRole('dialog', {
-      name: 'System Announcements',
+      name: 'Notification center',
     })
     expect(
-      screen.getAllByRole('dialog', { name: 'System Announcements' })
+      screen.getAllByRole('dialog', { name: 'Notification center' })
     ).toHaveLength(1)
-    expect(panel).toHaveClass('overflow-y-auto')
-    fireEvent.scroll(panel, { target: { scrollTop: 180 } })
+    expect(panel).toHaveClass('overflow-hidden')
+    fireEvent.scroll(within(panel).getByRole('tabpanel'), {
+      target: { scrollTop: 180 },
+    })
     expect(panel).toBeVisible()
 
     await user.click(within(panel).getByRole('tab', { name: 'Timeline' }))
@@ -488,7 +534,7 @@ it.each([390, 800, 1280])(
       within(panel).getByText('Timeline entry remains available.')
     ).toBeVisible()
     expect(
-      screen.getAllByRole('dialog', { name: 'System Announcements' })
+      screen.getAllByRole('dialog', { name: 'Notification center' })
     ).toHaveLength(1)
 
     const viewport = panel.querySelector('[data-slot=scroll-area-viewport]')
@@ -736,7 +782,9 @@ it.each([390, 1280])(
       .closest('[data-slot=header-actions]')
     expect(actions).toHaveClass('flex', 'gap-1')
     expect(actions).toContainElement(
-      header.getByRole('button', { name: 'Notifications' })
+      header.getByRole(width < 768 ? 'link' : 'button', {
+        name: 'Notifications',
+      })
     )
     expect(actions).toContainElement(
       header.getByRole('button', { name: 'Alice' })
@@ -744,7 +792,10 @@ it.each([390, 1280])(
     const names = ['Change language', 'Toggle theme', 'Notifications', 'Alice']
     if (width < 1024) names.push('Toggle navigation menu')
     for (const name of names) {
-      const control = header.getByRole('button', { name })
+      const control = header.getByRole(
+        name === 'Notifications' && width < 768 ? 'link' : 'button',
+        { name }
+      )
       expect(control).toHaveClass('size-9')
       expect(control.querySelector('svg')).toHaveClass('size-4.5')
     }
@@ -880,6 +931,13 @@ it('keeps keyboard focus in the sidebar when a shortcut replaces the focused sea
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
 })
 
+it('keeps the navigation header while editing a channel without the rail', async () => {
+  await renderConsole(false, false, '/channels/new')
+  expect(screen.getByRole('banner')).toBeVisible()
+  expect(screen.queryByRole('navigation', { name: 'Console' })).toBeNull()
+  expect(screen.getByText('Key management content')).toBeVisible()
+})
+
 it('collapses and expands the console sidebar from its title', async () => {
   await renderConsole()
   const user = userEvent.setup()
@@ -906,7 +964,8 @@ it('collapses and expands the console sidebar from its title', async () => {
   expect(current()).toHaveAttribute('href', previous)
   expect(toggle).toHaveFocus()
   const viewport = document.querySelector('[data-sidebar=content]')
-  expect(viewport).toHaveClass('overflow-y-auto')
+  expect(viewport).toHaveClass('overflow-y-auto', 'no-scrollbar')
+  expect(viewport).not.toHaveClass('hover-scrollbar')
   expect(viewport).not.toHaveClass(
     'group-data-[collapsible=icon]:overflow-hidden'
   )
@@ -1177,6 +1236,9 @@ it.each([390, 1280])(
     expect(
       await screen.findByRole('menuitem', { name: 'Profile' })
     ).toBeVisible()
+    const name = within(screen.getByRole('menu')).getByText('Alice')
+    expect(name.closest('[role="menuitem"], button, a')).toBeNull()
+    expect(name.closest('.bg-muted, .bg-accent, .hover\\:bg-accent')).toBeNull()
   }
 )
 

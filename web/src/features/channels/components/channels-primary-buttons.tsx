@@ -75,8 +75,7 @@ export function ChannelsPrimaryButtons() {
   const { t } = useTranslation()
   const navigate = route.useNavigate()
   const {
-    setOpen,
-    setCurrentRow,
+    openEditor,
     enableTagMode,
     setEnableTagMode,
     sorting,
@@ -173,9 +172,9 @@ export function ChannelsPrimaryButtons() {
               <Button
                 onClick={() => {
                   if (!canEditSensitive) return
-                  setCurrentRow(null)
-                  setOpen('create-channel')
+                  openEditor()
                 }}
+                data-channel-create=''
                 disabled={!canEditSensitive}
               >
                 <Plus className='h-4 w-4' />

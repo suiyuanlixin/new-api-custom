@@ -357,6 +357,7 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
 
   return (
     <Dialog
+      page
       open
       onOpenChange={(open) => {
         if (!open) props.onClose()

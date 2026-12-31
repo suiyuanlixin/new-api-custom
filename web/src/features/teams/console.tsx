@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +38,7 @@ import { AuditLogs } from '@/features/usage-logs/audit'
 import { BillingHistoryDialog } from '@/features/wallet/components/dialogs/billing-history-dialog'
 import { WalletStatsCard } from '@/features/wallet/components/wallet-stats-card'
 import { RechargePanel } from '@/features/wallet/recharge-panel'
+import { useSearchPage } from '@/hooks/use-editor-page'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { useStatus } from '@/hooks/use-status'
 import { getCurrencyLabel } from '@/lib/currency'
@@ -58,7 +59,11 @@ function TeamWallet({ info }: { info: TeamOverview }) {
   const { t } = useTranslation()
   const { team, role } = info
   const query = useTeamData<Entry[]>(`/${team.id}/view/wallet`)
-  const [showHistory, setShowHistory] = useState(false)
+  const showHistory = useSearch({
+    strict: false,
+    select: (search) => search.show_history === true,
+  })
+  const { openPage, closePage } = useSearchPage('show_history')
   const [amount, setAmount] = useState('')
   const [reference, setReference] = useState(() => crypto.randomUUID())
   const amountId = useId()
@@ -143,13 +148,15 @@ function TeamWallet({ info }: { info: TeamOverview }) {
           <RechargePanel
             teamId={team.id}
             onRefresh={() => query.refetch()}
-            onOpenBilling={() => setShowHistory(true)}
+            onOpenBilling={() => openPage({ show_history: true })}
           />
           {showHistory && (
             <BillingHistoryDialog
               teamId={team.id}
               open
-              onOpenChange={setShowHistory}
+              onOpenChange={(next) => {
+                if (!next) closePage()
+              }}
             />
           )}
         </>

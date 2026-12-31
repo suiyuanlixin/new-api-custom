@@ -46,6 +46,7 @@ export function ConflictConfirmDialog(props: ConflictConfirmDialogProps) {
   const conflicts = props.conflicts
   return (
     <ConfirmDialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Preview price changes')}

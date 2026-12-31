@@ -45,7 +45,7 @@ import { useApiKeys } from './api-keys-provider'
 export function ApiKeysPrimaryButtons() {
   const { t } = useTranslation()
   const team = useTeamWorkspace()
-  const { setOpen } = useApiKeys()
+  const { openEditor } = useApiKeys()
   const { status, loading } = useStatus()
   const { items } = useApiInfo()
   const serverAddress =
@@ -72,13 +72,13 @@ export function ApiKeysPrimaryButtons() {
         </PopoverTrigger>
         <PopoverContent
           align='end'
-          className='max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
+          className='no-scrollbar max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
         >
           <PopoverTitle>{t('API Addresses')}</PopoverTitle>
           {loading ? (
             <LoadingState inline size='sm' message={t('Loading...')} />
           ) : (
-            <ItemGroup>
+            <ItemGroup className='scroll-cards'>
               {addresses.map((address) => (
                 <Item
                   key={address.url}
@@ -115,7 +115,7 @@ export function ApiKeysPrimaryButtons() {
         </PopoverContent>
       </Popover>
       {(!team || team.role === 'owner') && (
-        <Button size='sm' onClick={() => setOpen('create')}>
+        <Button size='sm' onClick={() => openEditor?.('new')}>
           <Plus className='h-4 w-4' />
           {t('Create API Key')}
         </Button>

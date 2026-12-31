@@ -856,7 +856,6 @@ const ModelRatioVisualEditorComponent = forwardRef<
               tableClassName='min-w-[852px] table-fixed'
               tableHeaderClassName='[&_tr]:border-b-0'
               splitHeaderScrollClassName='h-full'
-              bodyContainerClassName='[scrollbar-gutter:stable]'
               splitHeader
               pinnedColumns={[
                 {

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -91,23 +91,22 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
     allModelsData?.data?.map((m) => m.id).filter(Boolean) || []
   const availableGroups = groupsData?.data || []
 
-  // Initialize form when tag changes
-  useEffect(() => {
-    if (open && currentTag) {
-      setNewTag(currentTag)
+  // Reset the draft when opening a tag or receiving its model list.
+  const activeTag = open ? currentTag : null
+  const [source, setSource] = useState<{
+    tag: string | null
+    models: typeof tagModelsData
+  }>({ tag: null, models: undefined })
+  if (source.tag !== activeTag || source.models !== tagModelsData) {
+    setSource({ tag: activeTag, models: tagModelsData })
+    if (activeTag) {
+      setNewTag(activeTag)
       setModelMapping('')
       setSelectedGroups([])
       setCustomModel('')
-
-      // Load tag models
-      if (tagModelsData?.data) {
-        const models = tagModelsData.data.split(',').filter(Boolean)
-        setSelectedModels(models)
-      } else {
-        setSelectedModels([])
-      }
+      setSelectedModels(tagModelsData?.data?.split(',').filter(Boolean) ?? [])
     }
-  }, [open, currentTag, tagModelsData])
+  }
 
   const handleAddCustomModel = () => {
     if (!customModel.trim()) return
@@ -214,6 +213,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={handleClose}
       title={
@@ -240,7 +240,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
         </>
       }
     >
-      <ScrollArea className='max-h-[60vh] pr-4'>
+      <ScrollArea className='max-h-[60vh]'>
         <div className='space-y-6'>
           {/* Tag Name */}
           <div className='space-y-2'>

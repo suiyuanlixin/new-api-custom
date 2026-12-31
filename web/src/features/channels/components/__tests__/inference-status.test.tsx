@@ -48,7 +48,7 @@ import { BalanceCell } from '../channels-columns'
 import { ChannelsDialogs } from '../channels-dialogs'
 import { ChannelsProvider } from '../channels-provider'
 import { InferenceStatusDialog } from '../dialogs/inference-status-dialog'
-import { ChannelMutateDrawer } from '../drawers/channel-mutate-drawer'
+import { ChannelEditor } from '../drawers/channel-mutate-drawer'
 
 const originalAuth = useAuthStore.getState().auth
 let client: QueryClient
@@ -499,11 +499,7 @@ it.each([
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
           <ChannelsProvider>
-            <ChannelMutateDrawer
-              open
-              onOpenChange={vi.fn()}
-              currentRow={channel}
-            />
+            <ChannelEditor open onOpenChange={vi.fn()} currentRow={channel} />
           </ChannelsProvider>
         </RouterContextProvider>
       </QueryClientProvider>

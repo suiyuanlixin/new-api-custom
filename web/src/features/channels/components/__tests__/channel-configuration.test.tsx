@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  createRoute,
   createRouter,
+  createBrowserHistory,
+  RouterProvider,
+  useParams,
   createRootRoute,
   createMemoryHistory,
   RouterContextProvider,
@@ -34,7 +38,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import type { RequestPluginInstance } from '@/features/task-plugins/types'
 import { api } from '@/lib/api'
@@ -48,10 +52,12 @@ import {
   CHANNEL_TYPE_SGLANG,
   CHANNEL_TYPE_VLLM,
 } from '../../constants'
+import { useRestoreChannelList } from '../../hooks/use-channel-editor-navigation'
 import { channelSchema, type Channel } from '../../types'
+import { ChannelEditorPage } from '../channel-editor-page'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
-import { ChannelsProvider } from '../channels-provider'
-import { ChannelMutateDrawer } from '../drawers/channel-mutate-drawer'
+import { ChannelsProvider, useChannels } from '../channels-provider'
+import { ChannelEditor } from '../drawers/channel-mutate-drawer'
 
 const originalAuth = useAuthStore.getState().auth
 let client: QueryClient
@@ -119,9 +125,9 @@ function ConfigurationHarness(props: {
           <button type='button' onClick={() => setOpen(true)}>
             Open channel
           </button>
-          <ChannelMutateDrawer
+          <ChannelEditor
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={(next) => setOpen(next)}
             currentRow={
               open || !props.clearRowOnClose ? props.currentRow : null
             }
@@ -212,8 +218,7 @@ afterEach(() => {
   })
 })
 
-// Editing opens the sheet on the left, so the sheet spans x = 0..900 and the
-// free space for the floating panel is on its right.
+// The floating redirect panel opens beside the available editor width.
 function useWideScreen() {
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -382,7 +387,7 @@ test('model mapping help opens on click, stays open after pointer exit, and clos
   await waitFor(() => expect(help).not.toBeInTheDocument())
   expect(trigger).toHaveFocus()
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByRole('dialog', { name: 'Edit Channel' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Edit Channel' })).toBeVisible()
 })
 
 test('model mapping help supports keyboard activation and wraps long model names within the viewport', async () => {
@@ -471,7 +476,9 @@ test('selecting a plugin opens a prefilled channel and creates its explicit bind
       .task_plugin_key
   ).toBe('video-a')
   await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Create Channel' })
+    ).not.toBeInTheDocument()
   )
   await user.click(screen.getByRole('button', { name: 'Open channel' }))
   await user.click(await screen.findByRole('option', { name: /Video A/ }))
@@ -516,7 +523,9 @@ test('canceling provider selection or selecting the same provider preserves adju
   await user.click(await screen.findByRole('option', { name: /Video A/ }))
   await user.click(screen.getByRole('button', { name: 'Clear All' }))
   await user.click(screen.getByRole('button', { name: 'Change provider' }))
-  expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/Video A/)
+  expect(
+    screen.getByRole('region', { name: 'Create Channel' })
+  ).toHaveAccessibleDescription(/Video A/)
   expect(screen.getByRole('option', { name: /Video A/ })).toHaveAttribute(
     'aria-current',
     'true'
@@ -556,7 +565,7 @@ test.each(['Cancel', 'Escape'])(
     } else {
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
     }
-    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Edit Channel' })).toBeVisible()
     expect(
       screen.getByRole('tab', { name: /Routing & Mapping/ })
     ).toHaveAttribute('aria-selected', 'true')
@@ -597,7 +606,7 @@ test('submitting a missing plugin address focuses its field without leaving crea
   )
 })
 
-test('a hidden creation drawer does not request plugin options', async () => {
+test('a hidden creation form does not request plugin options', async () => {
   render(<ConfigurationHarness initialOpen={false} />)
   expect(api.get).not.toHaveBeenCalledWith('/api/task_plugin_options')
   await userEvent.click(screen.getByRole('button', { name: 'Open channel' }))
@@ -611,7 +620,12 @@ test('configuration navigation retains its height when the form content overflow
     name: 'Channel configuration',
   })
   expect(navigation.parentElement).toHaveClass('shrink-0')
-  expect(screen.getByRole('dialog')).toHaveClass('sm:max-w-7xl')
+  expect(screen.getByRole('region', { name: 'Create Channel' })).toHaveClass(
+    'w-full'
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible()
+  expect(navigation).toHaveAttribute('data-variant', 'panel')
 })
 
 test('without plugin binding permission only built-in providers are offered', () => {
@@ -1982,7 +1996,7 @@ test('ordinary edits discover models with saved settings and keep removed draft 
   await user.click(screen.getByRole('checkbox', { name: 'manual-draft' }))
   expect(screen.getByRole('button', { name: 'manual-draft' })).toBeVisible()
   expect(screen.getByRole('checkbox', { name: 'manual-draft' })).toBeChecked()
-  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(post).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
 })
@@ -1999,10 +2013,11 @@ test('model configuration replaces the selected-count badge at the right of the 
     name: 'Configure Models',
   })
   expect(configure.parentElement).toHaveClass(
-    'flex',
-    'items-start',
-    'justify-between'
+    'grid',
+    'items-center',
+    'grid-cols-[minmax(0,1fr)_auto]'
   )
+  expect(configure.nextElementSibling).toHaveClass('col-span-2')
   expect(configure).toHaveClass('shrink-0')
   expect(
     configure.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -2081,7 +2096,7 @@ test('model configuration uses only the current form models and persists changes
   })
 })
 
-test.each(['Cancel', 'Close', 'Escape'])(
+test.each(['Cancel', 'Back', 'Escape'])(
   'model configuration discards changes on %s and restores focus to its trigger',
   async (action) => {
     editingChannel.models = 'gpt-one,gpt-two'
@@ -2464,54 +2479,136 @@ test('a background refresh updates untouched values without moving the selected 
   await waitFor(() => expect(screen.getByLabelText('Priority')).toHaveValue(5))
 })
 
-test('closing an edited channel retains its left exit direction after the parent clears the row', async () => {
-  const animation = deferredResponse<void>()
-  const originalGetAnimations = Object.getOwnPropertyDescriptor(
-    HTMLElement.prototype,
-    'getAnimations'
+function ChannelListEntry() {
+  const { openEditor } = useChannels()
+  useRestoreChannelList(true)
+  return (
+    <div data-sortable-id='channel:42'>
+      <button type='button' data-channel-edit='' onClick={() => openEditor(42)}>
+        Edit channel 42
+      </button>
+    </div>
   )
-  Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
-    configurable: true,
-    value(this: HTMLElement) {
-      return this.hasAttribute('data-ending-style')
-        ? [{ finished: animation.promise }]
-        : []
+}
+
+function renderChannelRoutes(initialEntry: string) {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  // TanStack runs back/forward blockers on popstate in browser history.
+  const previous = { state: window.history.state, url: window.location.href }
+  window.history.replaceState(null, '', initialEntry)
+  const history = createBrowserHistory()
+  onTestFinished(() => {
+    history.destroy()
+    window.history.replaceState(previous.state, '', previous.url)
+  })
+  const root = createRootRoute()
+  const list = createRoute({
+    getParentRoute: () => root,
+    path: '/channels',
+    component: () => (
+      <ChannelsProvider>
+        <ChannelListEntry />
+      </ChannelsProvider>
+    ),
+  })
+  const edit = createRoute({
+    getParentRoute: () => root,
+    path: '/channels/$channelId/edit',
+    component: function EditChannel() {
+      const { channelId } = useParams({ strict: false })
+      return <ChannelEditorPage channelId={Number(channelId)} />
     },
   })
-  try {
-    const user = userEvent.setup()
-    const view = render(
-      <ConfigurationHarness currentRow={editingChannel} clearRowOnClose />
-    )
-    await screen.findByDisplayValue('Existing channel')
-    const drawer = screen.getByRole('dialog')
-    expect(drawer).toHaveAttribute('data-side', 'left')
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(drawer).toHaveAttribute('data-ending-style'))
-    expect(drawer).toBeInTheDocument()
-    expect(drawer).toHaveAttribute('data-side', 'left')
-    expect(drawer).toHaveClass('left-0')
-    expect(drawer).not.toHaveClass('right-0')
-    await act(async () => {
-      animation.resolve()
-    })
-    await waitFor(() => expect(drawer).not.toBeInTheDocument())
+  const router = createRouter({
+    routeTree: root.addChildren([list, edit]),
+    history,
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+  return router
+}
 
-    view.rerender(<ConfigurationHarness clearRowOnClose />)
-    await user.click(screen.getByRole('button', { name: 'Open channel' }))
-    expect(screen.getByRole('dialog')).toHaveAttribute('data-side', 'right')
-  } finally {
-    animation.resolve()
-    if (originalGetAnimations) {
-      Object.defineProperty(
-        HTMLElement.prototype,
-        'getAnimations',
-        originalGetAnimations
-      )
-    } else {
-      Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
-    }
-  }
+test('a direct channel URL loads its own record and returns to the list without a draft prompt', async () => {
+  const user = userEvent.setup()
+  const router = renderChannelRoutes('/channels/42/edit')
+  expect(await screen.findByDisplayValue('Existing channel')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(
+    await screen.findByRole('button', { name: 'Edit channel 42' })
+  ).toBeVisible()
+  expect(router.state.location.pathname).toBe('/channels')
+  expect(router.history.canGoBack()).toBe(false)
+})
+
+test('channel editing preserves drafts when staying, then returns to the filtered list after saving', async () => {
+  const user = userEvent.setup()
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const router = renderChannelRoutes('/channels?filter=example&page=3')
+  await user.click(
+    await screen.findByRole('button', { name: 'Edit channel 42' })
+  )
+  const name = await screen.findByDisplayValue('Existing channel')
+  expect(router.state.location.pathname).toBe('/channels/42/edit')
+  await user.type(name, ' draft')
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  const prompt = await screen.findByRole('alertdialog', {
+    name: 'Unsaved changes',
+  })
+  await user.click(within(prompt).getByRole('button', { name: 'Stay' }))
+  expect(name).toHaveValue('Existing channel draft')
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  expect(
+    await screen.findByRole('button', { name: 'Edit channel 42' })
+  ).toBeVisible()
+  expect(router.state.location.search).toEqual({ filter: 'example', page: 3 })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Edit channel 42' })
+    ).toHaveFocus()
+  )
+  expect(put.mock.calls[0]?.[1]).toMatchObject({
+    id: 42,
+    name: 'Existing channel draft',
+  })
+})
+
+test('leaving after a browser Back discards the draft and restores the same list entry', async () => {
+  const user = userEvent.setup()
+  const router = renderChannelRoutes('/channels?filter=demo')
+  await user.click(
+    await screen.findByRole('button', { name: 'Edit channel 42' })
+  )
+  await user.type(await screen.findByDisplayValue('Existing channel'), ' draft')
+  await act(async () => router.history.back())
+  const prompt = await screen.findByRole('alertdialog', {
+    name: 'Unsaved changes',
+  })
+  await user.click(within(prompt).getByRole('button', { name: 'Leave' }))
+  expect(
+    await screen.findByRole('button', { name: 'Edit channel 42' })
+  ).toBeVisible()
+  expect(router.state.location.search).toEqual({ filter: 'demo' })
+})
+
+test('leaving an edit restores the list without rendering the creation form', async () => {
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} clearRowOnClose />)
+  await screen.findByDisplayValue('Existing channel')
+  expect(screen.getByRole('region', { name: 'Edit Channel' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(
+    screen.queryByRole('region', { name: 'Edit Channel' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('heading', { name: 'Create Channel' })
+  ).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Name *')).not.toBeInTheDocument()
 })
 
 test('the model list summarizes redirects, counts them on the routing tab, and jumps to the mapping editor', async () => {
@@ -2749,7 +2846,7 @@ test('a fetched upstream model can be given a request name from its own row', as
   ).toHaveValue('upstream-model')
 })
 
-test('on wide screens redirecting a fetched model opens the floating panel beside the drawer and syncs the model list as the alias is typed', async () => {
+test('on wide screens redirecting a fetched model opens the floating panel beside the editor and syncs the model list as the alias is typed', async () => {
   useWideScreen()
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
@@ -2770,9 +2867,9 @@ test('on wide screens redirecting a fetched model opens the floating panel besid
     top: '16px',
     width: '420px',
   })
-  // The window floats; the sheet keeps its full width.
-  expect(document.querySelector('[data-slot="sheet-content"]')).toHaveClass(
-    'sm:max-w-7xl'
+  // The floating mapping panel leaves the full-width editor in place.
+  expect(screen.getByRole('region', { name: 'Edit Channel' })).toHaveClass(
+    'w-full'
   )
   expect(
     screen.getByRole('tab', { name: /Connection & Models/ })
@@ -3001,7 +3098,7 @@ test('on wide screens the quick options move into the header as a compact toggle
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')
   const quick = screen.getByRole('group', { name: 'Quick options' })
-  expect(quick.closest('[data-slot="sheet-header"]')).not.toBeNull()
+  expect(quick.closest('[data-slot="page-header"]')).not.toBeNull()
   expect(within(quick).getAllByRole('switch')).toHaveLength(6)
   // Second header row: status badge and description on the left, toggles right.
   const statusRow = quick.parentElement

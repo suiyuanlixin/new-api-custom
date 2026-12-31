@@ -17,30 +17,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Megaphone } from 'lucide-react'
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AnnouncementBody } from '@/components/announcement-body'
-import { Button } from '@/components/ui/button'
+import {
+  AnnouncementLink,
+  AnnouncementTime,
+} from '@/components/announcement-link'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
 import { getPreviewText } from '@/features/dashboard/lib/text'
-import type { AnnouncementItem } from '@/features/dashboard/types'
 import { getAnnouncementColorClass } from '@/lib/colors'
-import { formatDateTimeObject } from '@/lib/time'
+import { announcementTone } from '@/lib/notification'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
-import { AnnouncementDetailModal } from './announcement-detail-dialog'
-
-const announcementTones = {
-  default: 'bg-muted',
-  ongoing: 'bg-tone-blue',
-  success: 'bg-tone-green',
-  warning: 'bg-tone-orange',
-  error: 'bg-tone-red',
-} as const
 
 const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
   type?: string
@@ -59,14 +52,6 @@ const AnnouncementStatusDot = memo(function AnnouncementStatusDot(props: {
 export function AnnouncementsPanel() {
   const { t } = useTranslation()
   const { items: list, loading } = useAnnouncements()
-  const [selectedAnnouncement, setSelectedAnnouncement] =
-    useState<AnnouncementItem | null>(null)
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-
-  const handleAnnouncementClick = (item: AnnouncementItem) => {
-    setSelectedAnnouncement(item)
-    setIsDialogOpen(true)
-  }
 
   return (
     <PanelWrapper
@@ -86,54 +71,32 @@ export function AnnouncementsPanel() {
       height={loading || !list.length ? 'h-32' : 'h-auto'}
       contentClassName='px-1.5 pb-1.5 md:px-2 md:pb-2'
     >
-      <ScrollArea className='max-h-96 [&>[data-slot=scroll-area-viewport]]:max-h-[inherit]'>
+      <ScrollArea cardList className='max-h-96'>
         <ol
           aria-label={t('Announcements')}
-          className='flex min-w-0 flex-col gap-2 p-1'
+          className='scroll-cards announcement-list flex min-w-0 flex-col gap-2 p-1'
         >
-          {list.map((item, idx) => (
+          {list.map((item, index) => (
             <li
-              key={item.id ?? `announcement-${idx}`}
+              data-card-title={getPreviewText(item.content ?? '', 180)}
+              key={item.id ?? `announcement-${index}`}
               className={cn(
-                'flex items-start gap-2.5 p-3 sm:px-4 rounded-tile',
-                announcementTones[item.type ?? 'default']
+                'rounded-tile flex items-start gap-2.5 p-3 sm:px-4',
+                announcementTone(item.type)
               )}
             >
               <AnnouncementStatusDot type={item.type} />
               <div className='min-w-0 flex-1'>
                 <AnnouncementBody content={item.content} extra={item.extra} />
-                <div className='mt-1 flex flex-wrap items-center gap-2'>
-                  {item.publishDate && (
-                    <time
-                      dateTime={item.publishDate}
-                      className='text-muted-foreground/60 text-xs'
-                    >
-                      {formatDateTimeObject(new Date(item.publishDate))}
-                    </time>
-                  )}
-                  <Button
-                    type='button'
-                    size='xs'
-                    variant='link'
-                    className='ms-auto'
-                    aria-haspopup='dialog'
-                    aria-description={getPreviewText(item.content)}
-                    onClick={() => handleAnnouncementClick(item)}
-                  >
-                    {t('Click for details')}
-                  </Button>
+                <div className='announcement-actions mt-1 flex flex-wrap items-center gap-2'>
+                  <AnnouncementTime date={item.publishDate} />
+                  <AnnouncementLink item={item} source='overview' />
                 </div>
               </div>
             </li>
           ))}
         </ol>
       </ScrollArea>
-
-      <AnnouncementDetailModal
-        open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
-        announcement={selectedAnnouncement}
-      />
     </PanelWrapper>
   )
 }

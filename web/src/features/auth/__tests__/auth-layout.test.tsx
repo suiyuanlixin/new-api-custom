@@ -24,8 +24,9 @@ import {
   RouterContextProvider,
 } from '@tanstack/react-router'
 import { act, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, assert, expect, it } from 'vitest'
 
+import { ThemeProvider } from '@/context/theme-provider'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { AuthLayout } from '../auth-layout'
@@ -40,24 +41,40 @@ function renderAuthHeader(): HTMLElement {
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/sign-in'] }),
   })
+  const client = new QueryClient()
+  client.setQueryData(['status'], { system_name: 'New API' })
+  client.setQueryData(['notice'], { success: true, data: '' })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterContextProvider router={router}>
-        <AuthLayout>{null}</AuthLayout>
+        <ThemeProvider defaultTheme='light'>
+          <AuthLayout>{null}</AuthLayout>
+        </ThemeProvider>
       </RouterContextProvider>
     </QueryClientProvider>
   )
-  return within(screen.getByRole('banner')).getByRole('link')
+  const banner = screen.getByRole('banner')
+  expect(within(banner).getByRole('navigation')).toHaveClass(
+    'h-14',
+    'md:h-16',
+    'rounded-shell'
+  )
+  expect(within(banner).queryByRole('link', { name: 'Sign in' })).toBeNull()
+  const brand = banner.querySelector<HTMLElement>('.site-brand')
+  assert.isNotNull(brand)
+  return brand
 }
 
 it('keeps the default auth header logo at 28px from loading to ready', () => {
   useSystemConfigStore.getState().setLoading(true)
   const home = renderAuthHeader()
   expect(home).toHaveAccessibleName('Home')
-  expect.soft(home.querySelector('[data-slot=skeleton]')).toHaveClass('size-7')
+  expect(home.querySelector('[data-slot=skeleton]')).toHaveClass('size-7')
 
   act(() => useSystemConfigStore.getState().setLoading(false))
-  expect(within(home).getByAltText('')).toHaveClass('size-7', 'object-contain')
+  expect(home).toHaveClass('site-brand')
+  expect(home).not.toHaveClass('hover:underline')
+  expect(home.querySelector('[data-site-mark]')).toHaveClass('size-7')
 })
 
 it('sizes wide custom logos independently of the auth header font size', () => {

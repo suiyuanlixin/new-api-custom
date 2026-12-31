@@ -41,6 +41,7 @@ import {
   getServerErrorMessage,
   requireServerSuccess,
 } from '@/lib/server-error-message'
+import { useControllableState } from '@/lib/use-controllable-state'
 
 import {
   getContentModerationSettings,
@@ -58,7 +59,10 @@ const VIOLATIONS_QUERY_KEY = ['content-moderation-violations']
 const PAGE_SIZE = 20
 const EMPTY_VIOLATIONS: ContentModerationViolation[] = []
 
-export function ContentModerationSection() {
+export function ContentModerationSection(props: {
+  detailId?: number | null
+  onDetailChange?: (id: number | null) => void
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [filters, setFilters] = useState({
@@ -73,8 +77,11 @@ export function ContentModerationSection() {
     group: '',
     banned: '',
   })
-  const [detailId, setDetailId] = useState<number | null>(null)
-  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailId, setDetailId] = useControllableState<number | null>({
+    prop: props.detailId,
+    defaultProp: null,
+    onChange: props.onDetailChange,
+  })
   const [settingsDraft, setSettingsDraft] =
     useState<ContentModerationSettings | null>(null)
 
@@ -165,7 +172,6 @@ export function ContentModerationSection() {
             size='sm'
             onClick={() => {
               setDetailId(row.original.id)
-              setDetailOpen(true)
             }}
           >
             {t('Details')}
@@ -173,7 +179,7 @@ export function ContentModerationSection() {
         ),
       },
     ],
-    [t]
+    [t, setDetailId]
   )
 
   const onPaginationChange: OnChangeFn<PaginationState> = (
@@ -349,9 +355,8 @@ export function ContentModerationSection() {
 
       <ViolationDetailsDialog
         id={detailId}
-        open={detailOpen}
+        open={detailId !== null}
         onOpenChange={(open) => {
-          setDetailOpen(open)
           if (!open) setDetailId(null)
         }}
       />

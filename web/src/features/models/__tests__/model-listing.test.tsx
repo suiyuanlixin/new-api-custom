@@ -54,9 +54,12 @@ import {
   useSystemConfigStore,
 } from '@/stores/system-config-store'
 
+import { Models } from '..'
 import { ModelsDialogs } from '../components/models-dialogs'
 import { ModelsProvider } from '../components/models-provider'
 import { ModelsTable } from '../components/models-table'
+import { clearConnectionCache } from '../hooks/use-model-deployment-settings'
+import { modelWorkspaceAllowed, modelWorkspaceSearch } from '../lib/workspace'
 import type { Model } from '../types'
 
 const metadata: Model = {
@@ -118,6 +121,7 @@ async function renderList(
     pricing?: ModelPricingEntry[] | Promise<ModelPricingConfig>
     waitForPricing?: boolean
     initialUrl?: string
+    routed?: boolean
     total?: number
   } = {}
 ) {
@@ -133,6 +137,37 @@ async function renderList(
     }
     if (url === '/api/models/7') {
       return { data: { success: true, data: metadata } }
+    }
+    if (url === '/api/vendors/14') {
+      return {
+        data: {
+          success: true,
+          data: { id: 14, name: 'Example vendor', version: 'v1' },
+        },
+      }
+    }
+    if (url === '/api/prefill_group') {
+      return {
+        data: {
+          success: true,
+          data: [
+            { id: 32, name: 'Group Alpha', type: 'model', items: ['alpha'] },
+          ],
+        },
+      }
+    }
+    if (url === '/api/deployments/settings') {
+      return { data: { success: true, data: { enabled: true } } }
+    }
+    if (url === '/api/deployments/demo-a') {
+      return {
+        data: {
+          success: true,
+          data: {
+            container_config: { image_url: 'example:test', traffic_port: 9000 },
+          },
+        },
+      }
     }
     if (url === '/api/option/model_pricing') {
       return {
@@ -163,7 +198,11 @@ async function renderList(
   const models = createRoute({
     getParentRoute: () => authenticated,
     path: 'models/$section',
-    component: Page,
+    component: options.routed ? Models : Page,
+    validateSearch: (search) => ({
+      ...search,
+      ...modelWorkspaceSearch.parse(search),
+    }),
   })
   const router = createRouter({
     routeTree: root.addChildren([authenticated.addChildren([models])]),
@@ -177,13 +216,14 @@ async function renderList(
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+  if (options.routed) return { ...result, get, router, client }
   if (items.length) {
     await screen.findByRole('button', { name: items[0].model_name })
   } else await screen.findByText('No Models Found')
   if (options.waitForPricing !== false) {
     await waitFor(() => expect(client.isFetching()).toBe(0))
   }
-  return { ...result, get, router }
+  return { ...result, get, router, client }
 }
 
 beforeEach(() => {
@@ -197,12 +237,134 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup()
+  clearConnectionCache()
   clients.splice(0).forEach((client) => client.clear())
   useAuthStore.getState().auth.reset()
   useSystemConfigStore
     .getState()
     .setConfig({ currency: { ...DEFAULT_CURRENCY_CONFIG } })
   await i18n.changeLanguage('en')
+})
+
+it('opens model metadata on its own URL and restores filters on return', async () => {
+  const user = userEvent.setup()
+  const { router, client } = await renderList([metadata], {
+    routed: true,
+    initialUrl: '/models/metadata?filter=catalog',
+  })
+  await screen.findByRole('button', { name: 'catalog-only' })
+  await waitFor(() => expect(client.isFetching()).toBe(0))
+  await user.click(screen.getByRole('button', { name: 'catalog-only' }))
+  expect(router.state.location.href).toContain('panel=update-model')
+  const dialog = await screen.findByRole('dialog', { name: 'catalog-only' })
+  expect(dialog).toHaveAttribute('data-workspace-page', 'true')
+  expect(router.state.location.search).toMatchObject({
+    filter: 'catalog',
+    panel: 'update-model',
+    record: 7,
+  })
+  await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+  await waitFor(() =>
+    expect(router.state.location.search).toEqual({ filter: 'catalog' })
+  )
+})
+
+it('resolves a direct vendor URL even when the record is absent from the list', async () => {
+  const user = userEvent.setup()
+  const { router, get } = await renderList([], {
+    routed: true,
+    initialUrl: '/models/vendors?panel=update-vendor&record=14',
+  })
+  expect(await screen.findByDisplayValue('Example vendor')).toBeVisible()
+  expect(get).toHaveBeenCalledWith('/api/vendors/14')
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(router.state.location.search).toEqual({}))
+  expect(router.history.canGoBack()).toBe(false)
+})
+
+it('resolves named channel models independently of the current metadata page', async () => {
+  const { get } = await renderList([channel], {
+    routed: true,
+    initialUrl:
+      '/models/metadata?panel=update-model&record=name%3Achannel-only',
+  })
+  expect(await screen.findByDisplayValue('channel-only')).toBeVisible()
+  expect(get).toHaveBeenCalledWith('/api/models/search', {
+    params: expect.objectContaining({
+      keyword: 'channel-only',
+      include_channel_models: true,
+    }),
+  })
+})
+
+it('returns from a directly opened prefill group to group management and then to the model list', async () => {
+  const user = userEvent.setup()
+  const { router } = await renderList([], {
+    routed: true,
+    initialUrl: '/models/metadata?panel=prefill-groups&record=32',
+  })
+  expect(await screen.findByDisplayValue('Group Alpha')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  const management = await screen.findByRole('dialog', {
+    name: 'Prefill Group Management',
+  })
+  expect(router.state.location.search).toEqual({ panel: 'prefill-groups' })
+  await user.click(within(management).getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(router.state.location.search).toEqual({}))
+})
+
+it('loads the specified deployment after checking access and keeps its draft on Stay', async () => {
+  vi.spyOn(api, 'post').mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  const { router, get } = await renderList([], {
+    routed: true,
+    initialUrl: '/models/deployments?panel=deployment-config&record=demo-a',
+  })
+  const image = await screen.findByDisplayValue('example:test')
+  expect(get).toHaveBeenCalledWith('/api/deployments/demo-a')
+  await user.type(image, '-draft')
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  const prompt = await screen.findByRole('alertdialog', {
+    name: 'Unsaved changes',
+  })
+  await user.click(within(prompt).getByRole('button', { name: 'Stay' }))
+  expect(image).toHaveValue('example:test-draft')
+  expect(router.state.location.search).toEqual({
+    panel: 'deployment-config',
+    record: 'demo-a',
+  })
+})
+
+it('keeps root tools, deployment IDs and model editors scoped to their own sections', () => {
+  expect(
+    modelWorkspaceAllowed('metadata', { panel: 'price-model', record: 7 }, 10)
+  ).toBe(false)
+  expect(
+    modelWorkspaceAllowed('metadata', { panel: 'price-model', record: 7 }, 100)
+  ).toBe(true)
+  expect(
+    modelWorkspaceAllowed('vendors', { panel: 'update-model', record: 7 }, 100)
+  ).toBe(false)
+  expect(
+    modelWorkspaceAllowed('metadata', { panel: 'update-model' }, 100)
+  ).toBe(false)
+  expect(
+    modelWorkspaceAllowed(
+      'deployments',
+      { panel: 'deployment-details', record: 'demo-a' },
+      10
+    )
+  ).toBe(true)
+  expect(
+    modelWorkspaceAllowed(
+      'deployments',
+      { panel: 'deployment-details', record: 'invalid/id' },
+      100
+    )
+  ).toBe(false)
+  expect(
+    modelWorkspaceAllowed('vendors', { panel: 'update-vendor', record: 7 }, 1)
+  ).toBe(false)
 })
 
 it('requests channel models and distinguishes catalog policy from availability using compact labels', async () => {

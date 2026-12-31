@@ -459,6 +459,7 @@ export function TaskArtifactsCell(props: { log: TaskLog }) {
         </Button>
       )}
       <Dialog
+        page
         open={open}
         onOpenChange={setOpen}
         title={
@@ -476,11 +477,6 @@ export function TaskArtifactsCell(props: { log: TaskLog }) {
             </span>
           )
         }
-        contentClassName={
-          previewMode === 'legacy-video' ? 'sm:max-w-xl' : 'sm:max-w-4xl'
-        }
-        contentHeight='auto'
-        bodyClassName='pr-2 sm:pr-4'
       >
         <TaskArtifacts
           taskId={props.log.task_id}

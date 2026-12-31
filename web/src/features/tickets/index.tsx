@@ -17,14 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Navigate, useNavigate } from '@tanstack/react-router'
+import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
+import { useSearchPage } from '@/hooks/use-editor-page'
 import { canManageTickets } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -39,7 +40,15 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
   const client = useTicketClient(props.scope)
   const cache = useQueryClient()
   const navigate = useNavigate()
-  const [creating, setCreating] = useState(false)
+  const creating = useSearch({
+    strict: false,
+    select: (search) => search.compose === true,
+  })
+  const { openPage, closePage } = useSearchPage('compose')
+  const setCreating = (open: boolean) => {
+    if (open) openPage({ compose: true })
+    else closePage()
+  }
   const allowed = props.scope !== 'admin' || canManageTickets(user)
   useEffect(() => {
     if (!allowed) {
@@ -80,6 +89,7 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
         />
         {creating && props.scope !== 'admin' && (
           <Dialog
+            page
             open
             onOpenChange={setCreating}
             title={t('Create ticket')}
@@ -94,11 +104,11 @@ export function Tickets(props: { scope: TicketScope; id?: number }) {
                   method: 'post',
                   data,
                 })
-                setCreating(false)
                 void client.refresh()
                 await navigate({
                   ...client.route,
                   search: { ticket: result.id },
+                  replace: true,
                 })
               }}
             />

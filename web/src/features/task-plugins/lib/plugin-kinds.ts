@@ -34,6 +34,8 @@ export const PLUGIN_KIND_LABELS: Record<PluginKind, string> = {
 }
 
 export const taskPluginsSearchSchema = z.object({
+  panel: z.enum(['details', 'upload', 'sources']).optional().catch(undefined),
+  plugin: z.string().min(1).max(256).optional().catch(undefined),
   kind: z.enum(PLUGIN_KINDS).optional().catch(undefined),
 })
 

@@ -25,16 +25,11 @@ import { useUsers } from './users-provider'
 
 export function UsersPrimaryButtons() {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow } = useUsers()
-
-  const handleCreate = () => {
-    setCurrentRow(null)
-    setOpen('create')
-  }
+  const { openEditor } = useUsers()
 
   return (
     <div className='flex gap-2'>
-      <Button size='sm' onClick={handleCreate}>
+      <Button size='sm' onClick={() => openEditor?.('new')}>
         <Plus className='h-4 w-4' />
         {t('Add User')}
       </Button>

@@ -17,7 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 
@@ -53,10 +65,40 @@ function renderAnnouncements() {
   })
   return render(
     <QueryClientProvider client={client}>
-      <AnnouncementsPanel />
+      <RouterContextProvider
+        router={createRouter({
+          routeTree: createRootRoute(),
+          history: createMemoryHistory(),
+        })}
+      >
+        <AnnouncementsPanel />
+      </RouterContextProvider>
     </QueryClientProvider>
   )
 }
+
+it('keeps overflowing announcements keyboard-scrollable without a track over the cards', () => {
+  renderAnnouncements()
+  const list = screen.getByRole('list', { name: 'Announcements' })
+  const viewport = list.closest<HTMLElement>('[data-slot=scroll-area-viewport]')
+  expect(viewport).not.toBeNull()
+  if (!viewport) return
+  Object.defineProperties(viewport, {
+    clientHeight: { value: 180 },
+    scrollHeight: { value: 360 },
+    clientWidth: { value: 320 },
+    scrollWidth: { value: 320 },
+  })
+  fireEvent.scroll(viewport, { target: { scrollTop: 60 } })
+
+  expect(viewport).toHaveAttribute('tabindex', '0')
+  expect(document.querySelector('[data-slot=scroll-area-scrollbar]')).toBeNull()
+  expect(viewport).toHaveClass('rounded-tile', 'max-h-[inherit]')
+  expect(list).toHaveClass('scroll-cards')
+  expect(
+    screen.getByText('Requests remain available.').closest('ul')
+  ).not.toHaveClass('scroll-cards')
+})
 
 it('renders Markdown blocks, line breaks and the full note in the overview itself', () => {
   renderAnnouncements()
@@ -86,15 +128,15 @@ it('keeps announcement links separate from the keyboard-accessible details actio
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
   await user.tab()
-  expect(
-    screen.getByRole('button', { name: 'Click for details' })
-  ).toHaveFocus()
-  await user.keyboard('{Enter}')
   const details = within(
-    await screen.findByRole('dialog', { name: 'Announcement Details' })
+    screen.getByRole('list', { name: 'Announcements' })
+  ).getByRole('link', { name: 'Click for details' })
+  expect(details).toHaveFocus()
+  const destination = new URL(
+    details.getAttribute('href') ?? '',
+    location.origin
   )
-  expect(
-    details.getByRole('heading', { name: 'Maintenance window' })
-  ).toBeVisible()
-  expect(details.getByText('service_status').tagName).toBe('CODE')
+  expect(destination.pathname).toBe('/notifications')
+  expect(destination.searchParams.get('item')).toBe('id:4')
+  expect(details).not.toHaveAttribute('aria-haspopup')
 })

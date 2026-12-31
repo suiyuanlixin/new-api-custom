@@ -389,6 +389,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
       </div>
 
       <Dialog
+        page
         open={showDialog}
         onOpenChange={setShowDialog}
         title={editingApiInfo ? t('Edit API Shortcut') : t('Add API Shortcut')}

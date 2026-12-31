@@ -21,13 +21,16 @@ import z from 'zod'
 
 import { Models } from '@/features/models'
 import {
+  modelWorkspaceSearch,
+  modelWorkspaceAllowed,
+} from '@/features/models/lib/workspace'
+import {
   MODELS_SECTION_IDS,
   MODELS_DEFAULT_SECTION,
 } from '@/features/models/section-registry'
-import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-const modelsSearchSchema = z.object({
+const modelsSearchSchema = modelWorkspaceSearch.extend({
   vPage: z.number().optional().catch(1),
   vPageSize: z.number().optional().catch(20),
   vFilter: z.string().optional().catch(''),
@@ -49,10 +52,13 @@ const modelsSearchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_authenticated/models/$section')({
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, search }) => {
     const { auth } = useAuthStore.getState()
 
-    if (!auth.user || auth.user.role < ROLE.ADMIN) {
+    if (
+      !auth.user ||
+      !modelWorkspaceAllowed(params.section, search, auth.user.role)
+    ) {
       throw redirect({
         to: '/403',
       })

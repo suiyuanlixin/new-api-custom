@@ -17,8 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import z from 'zod'
 
 import { RequestProcessing } from '@/features/request-processing'
+import { useSearchPage } from '@/hooks/use-editor-page'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -27,5 +29,29 @@ export const Route = createFileRoute('/_authenticated/request-processing/')({
     const { auth } = useAuthStore.getState()
     if (auth.user?.role !== ROLE.SUPER_ADMIN) throw redirect({ to: '/403' })
   },
-  component: RequestProcessing,
+  validateSearch: z.object({
+    instance: z.string().min(1).max(256).optional().catch(undefined),
+    violation: z.number().int().positive().optional().catch(undefined),
+  }),
+  component: RequestProcessingRoute,
 })
+
+function RequestProcessingRoute() {
+  const { instance, violation } = Route.useSearch()
+  const { openPage, closePage } = useSearchPage('instance')
+  const details = useSearchPage('violation')
+  return (
+    <RequestProcessing
+      editor={violation ? null : (instance ?? null)}
+      violation={violation ?? null}
+      onEditorChange={(id) => {
+        if (id) openPage({ instance: id })
+        else closePage()
+      }}
+      onViolationChange={(id) => {
+        if (id) details.openPage({ violation: id })
+        else details.closePage()
+      }}
+    />
+  )
+}

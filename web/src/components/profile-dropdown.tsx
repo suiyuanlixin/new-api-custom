@@ -60,24 +60,20 @@ export function ProfileDropdown() {
           <UserRound className='size-4.5' aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
-          <div className='bg-muted rounded-control mb-1 flex items-center gap-2 p-3'>
-            <div className='flex flex-1 flex-col gap-0.5 overflow-hidden'>
-              <p className='text-foreground truncate text-sm font-medium'>
-                {displayName}
-              </p>
-              <div className='flex items-center gap-1.5'>
-                <span className='text-muted-foreground text-xs'>
-                  {roleLabel}
-                </span>
-                {user?.group && (
-                  <>
-                    <span className='text-muted-foreground text-xs'>·</span>
-                    <span className='text-muted-foreground truncate text-xs'>
-                      {String(user.group)}
-                    </span>
-                  </>
-                )}
-              </div>
+          <div className='flex min-w-0 flex-col gap-0.5 px-2 pt-2.5 pb-1.5'>
+            <p className='text-foreground truncate text-sm font-medium'>
+              {displayName}
+            </p>
+            <div className='flex items-center gap-1.5'>
+              <span className='text-muted-foreground text-xs'>{roleLabel}</span>
+              {user?.group && (
+                <>
+                  <span className='text-muted-foreground text-xs'>·</span>
+                  <span className='text-muted-foreground truncate text-xs'>
+                    {String(user.group)}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 

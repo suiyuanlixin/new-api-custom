@@ -277,33 +277,85 @@ function mockChapterLayout() {
   }
 }
 
-it('restores visible, operable chapters when reduced motion is enabled mid-session', async () => {
-  mockChapterLayout()
+it.each([false, true])(
+  'restores visible, operable chapters on reduced motion (mobile: %s)',
+  async (mobile) => {
+    mockChapterLayout()
+    const match = window.matchMedia
+    const query = '(prefers-reduced-motion: reduce)'
+    const listeners = new EventTarget()
+    let reduce = false
+    vi.spyOn(window, 'matchMedia').mockImplementation((value) => {
+      if (value !== query) {
+        if (mobile && value.includes('width <')) {
+          return { ...match(value), matches: true }
+        }
+        return match(value)
+      }
+      return {
+        ...match(value),
+        matches: reduce,
+        addEventListener: listeners.addEventListener.bind(listeners),
+        removeEventListener: listeners.removeEventListener.bind(listeners),
+      }
+    })
+    const { models, connect } = await renderHome()
+    const picker = models.getByRole('button', { name: 'claude-fable-5.2' })
+    expect(document.querySelectorAll('.home-traveler')).toHaveLength(3)
+    expect(document.querySelector('.home-stage')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+    await waitFor(() => expect(picker).not.toBeVisible())
+    reduce = true
+    act(() => {
+      listeners.dispatchEvent(new Event('change'))
+    })
+    await waitFor(() => expect(picker).toBeVisible())
+    expect(document.querySelector('.home-stage')).toBeNull()
+    await userEvent.setup().click(picker)
+    const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
+    expect(command).toBeVisible()
+    expect(command).toHaveTextContent('claude-fable-5.2')
+  }
+)
+
+it('keeps a tall chapter readable until its final viewport and then continues into the next chapter', async () => {
   const match = window.matchMedia
-  const query = '(prefers-reduced-motion: reduce)'
-  const listeners = new EventTarget()
-  let reduce = false
-  vi.spyOn(window, 'matchMedia').mockImplementation((value) => {
-    if (value !== query) return match(value)
-    return {
-      ...match(value),
-      matches: reduce,
-      addEventListener: listeners.addEventListener.bind(listeners),
-      removeEventListener: listeners.removeEventListener.bind(listeners),
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: value.includes('width <'),
+  }))
+  vi.stubGlobal('innerHeight', 640)
+  const rect = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      const tops = [0, 640, 2240, 2880, 3520]
+      const i = ids.indexOf(this.id)
+      if (i < 0) return rect.call(this)
+      return new DOMRect(0, tops[i], 375, i === 1 ? 1600 : 640)
     }
-  })
-  const { models, connect } = await renderHome()
-  const picker = models.getByRole('button', { name: 'deepseek-chat' })
-  await waitFor(() => expect(picker).not.toBeVisible())
-  reduce = true
-  act(() => {
-    listeners.dispatchEvent(new Event('change'))
-  })
-  await waitFor(() => expect(picker).toBeVisible())
-  await userEvent.setup().click(picker)
-  const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
-  expect(command).toBeVisible()
-  expect(command).toHaveTextContent('deepseek-chat')
+  )
+  const { main, models, flow } = await renderHome()
+  const option = models.getByRole('button', { name: 'claude-fable-5.2' })
+  const nav = within(main.getByRole('navigation', { name: 'Home sections' }))
+  vi.stubGlobal('scrollY', 1580)
+  fireEvent.resize(window)
+  await waitFor(() =>
+    expect(nav.getByRole('link', { name: 'Model selection' })).toHaveAttribute(
+      'aria-current',
+      'location'
+    )
+  )
+  expect(option).toBeVisible()
+  vi.stubGlobal('scrollY', 2240)
+  fireEvent.resize(window)
+  await waitFor(() =>
+    expect(
+      flow.getByRole('button', { name: 'Simulate failover' })
+    ).toBeVisible()
+  )
+  expect(option).not.toBeVisible()
 })
 
 it('preserves the aligned section across a resize and leaves a partial scroll alone', async () => {
@@ -341,11 +393,11 @@ it('keeps only keyboard shortcuts for chapters and returns to the introduction f
   )
   expect(footer.getByRole('link', { name: 'User Agreement' })).toHaveAttribute(
     'href',
-    '/user-agreement'
+    '/legal?document=agreement'
   )
   expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
     'href',
-    '/privacy-policy'
+    '/legal?document=privacy'
   )
   await user.click(
     footer.getByRole('button', { name: 'Back to the beginning' })
@@ -396,15 +448,44 @@ function responseTime(insights: ReturnType<typeof within>) {
   return time.textContent
 }
 
+it('keeps the trend, latency and token cards paired with their icons when switching models', async () => {
+  const user = userEvent.setup()
+  const { models, insights } = await renderHome()
+  const buttons = models.getAllByRole('button', {
+    name: /^(gpt|claude|gemini)-/,
+  })
+  expect(buttons).toHaveLength(3)
+  for (const button of buttons) {
+    await user.click(button)
+    const trend = insights
+      .getByRole('heading', { name: 'Request trend' })
+      .closest('[data-tone]')
+    expect(trend).toHaveAttribute('data-tone', button.dataset.tone)
+    const tones = new Set<string>()
+    for (const label of ['Request trend', 'Response time', 'Token usage']) {
+      const card = insights.getByText(label).closest<HTMLElement>('[data-tone]')
+      const icon = card?.querySelector<HTMLElement>('[data-spot]')
+      expect(icon).toHaveAttribute('data-spot', card?.dataset.tone)
+      if (icon?.dataset.spot) tones.add(icon.dataset.spot)
+    }
+    expect(tones.size).toBe(3)
+  }
+})
+
 it('uses the selected model in the timing preview and copied cURL command', async () => {
   const user = userEvent.setup()
   const { models, insights, connect } = await renderHome()
   const picker = within(models.getByRole('group', { name: 'Model selection' }))
   const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
   const times = new Set<string>()
-  for (const name of ['gpt-4o-mini', 'deepseek-chat', 'gemini-2.5-flash']) {
+  for (const [brand, name] of [
+    ['OpenAI', 'gpt-6.3-astra'],
+    ['Claude', 'claude-fable-5.2'],
+    ['Gemini', 'gemini-4-carbon'],
+  ]) {
     const option = picker.getByRole('button', { name })
-    if (name !== 'gpt-4o-mini') await user.click(option)
+    expect(option).toHaveTextContent(brand)
+    if (name !== 'gpt-6.3-astra') await user.click(option)
     expect(option).toHaveAttribute('aria-pressed', 'true')
     expect(picker.getAllByRole('button', { pressed: true })).toHaveLength(1)
     expect(insights.getByText(name)).toBeVisible()
@@ -415,8 +496,8 @@ it('uses the selected model in the timing preview and copied cURL command', asyn
   await user.click(connect.getByRole('button', { name: 'Copy cURL' }))
   const copied = await navigator.clipboard.readText()
   expect(copied).toBe(command.textContent)
-  expect(copied).toContain('gemini-2.5-flash')
-  expect(copied).not.toContain('gpt-4o-mini')
+  expect(copied).toContain('gemini-4-carbon')
+  expect(copied).not.toContain('gpt-6.3-astra')
 })
 
 it('shows a retry and changes response time on failover, then restores the normal route', async () => {

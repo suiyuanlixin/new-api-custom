@@ -82,19 +82,17 @@ function FooterLinkItem(props: { link: FooterLink }) {
 function LegalLinks(props: { leadingSeparator?: boolean }) {
   const { t } = useTranslation()
   const { status } = useStatus()
-  const items: { key: string; label: string; href: string }[] = []
+  const items: { key: 'agreement' | 'privacy'; label: string }[] = []
   if (status?.user_agreement_enabled) {
     items.push({
-      key: 'user-agreement',
+      key: 'agreement',
       label: t('User Agreement'),
-      href: '/user-agreement',
     })
   }
   if (status?.privacy_policy_enabled) {
     items.push({
-      key: 'privacy-policy',
+      key: 'privacy',
       label: t('Privacy Policy'),
-      href: '/privacy-policy',
     })
   }
   if (items.length === 0) {
@@ -110,7 +108,8 @@ function LegalLinks(props: { leadingSeparator?: boolean }) {
             </span>
           )}
           <Link
-            to={item.href}
+            to='/legal'
+            search={{ document: item.key }}
             className='hover:text-foreground transition-colors duration-200'
           >
             {item.label}

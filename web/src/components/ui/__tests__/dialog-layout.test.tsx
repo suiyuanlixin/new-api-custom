@@ -28,6 +28,40 @@ import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../dialog'
 import { Sheet, SheetContent, SheetTitle } from '../sheet'
 
 describe('dialog viewport layout', () => {
+  test('opens a large task as a full page with a return action and no scrim', async () => {
+    const close = vi.fn()
+    render(
+      <Dialog page open onOpenChange={close} title='Edit plan'>
+        <p>Plan settings</p>
+      </Dialog>
+    )
+    const page = screen.getByRole('dialog', { name: 'Edit plan' })
+    expect(page).toHaveAttribute('data-workspace-page')
+    expect(page.querySelector('[data-slot=workspace-art]')).toBeNull()
+    expect(document.querySelector('[data-slot=dialog-overlay]')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(close).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  test('a pending full-page confirmation disables both ways out', async () => {
+    const close = vi.fn()
+    render(
+      <ConfirmDialog
+        open
+        page
+        isLoading
+        title='Review updates'
+        desc='Saving'
+        onOpenChange={close}
+        handleConfirm={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(close).not.toHaveBeenCalled()
+  })
+
   test('long content shrinks independently of a stacked action footer', async () => {
     const onConfirm = vi.fn()
     render(

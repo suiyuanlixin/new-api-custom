@@ -178,6 +178,7 @@ export function MarketplaceUpdatesDialog(
 
   return (
     <Dialog
+      page
       open
       onOpenChange={(open) => {
         if (!open && !busy) props.onClose()

@@ -1004,6 +1004,7 @@ function ChannelTestDialogContent({
   return (
     <>
       <Dialog
+        page
         open={open}
         onOpenChange={handleDialogOpenChange}
         title={
@@ -1342,6 +1343,7 @@ function FailureDetailsSheet({
   return (
     <Sheet open={Boolean(details)} onOpenChange={onOpenChange}>
       <SheetContent
+        page
         side={isMobile ? 'bottom' : 'right'}
         className={
           isMobile

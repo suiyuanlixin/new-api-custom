@@ -36,6 +36,7 @@ import { LoadingState } from '@/components/loading-state'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { useEditorPage } from '@/hooks/use-editor-page'
 import { useStatus } from '@/hooks/use-status'
 import { cn } from '@/lib/utils'
 
@@ -158,13 +159,17 @@ export function Workspaces() {
   const query = useTeamData<TeamIndex>('')
   const action = useTeamAction()
   const nav = useNavigate()
-  const [creating, setCreating] = useState(false)
+  const { editor, openEditor, closeEditor } = useEditorPage('team')
+  const creating = editor === 'new'
   const [join, setJoin] = useState('')
   const hash = useLocation({ select: (location) => location.hash })
   useEffect(() => {
     const pending = takeTeamInvitation()
     const fragment = invitationInFragment(hash)
     const token = fragment ?? pending
+    // The external invitation is consumed exactly once, then removed from
+    // browser storage and the URL. A render-time read would consume it twice.
+    // eslint-disable-next-line react/set-state-in-effect
     if (token) setJoin(token)
     if (fragment) {
       void nav({ replace: true, search: true, hash: '' })
@@ -174,7 +179,7 @@ export function Workspaces() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Workspaces')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
-        <Button size='sm' onClick={() => setCreating(true)}>
+        <Button size='sm' onClick={() => openEditor('new')}>
           <Plus />
           {t('Create team')}
         </Button>
@@ -246,13 +251,15 @@ export function Workspaces() {
             </>
           )}
           <Dialog
+            page
             title={t('Create team')}
-            contentClassName='sm:max-w-md'
             open={creating}
-            onOpenChange={setCreating}
+            onOpenChange={(open) => !open && closeEditor()}
           >
             {creating && (
-              <TeamSettingsForm onSaved={() => setCreating(false)} />
+              <TeamSettingsForm
+                onSaved={() => closeEditor({ ignoreBlocker: true })}
+              />
             )}
           </Dialog>
         </div>

@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
-import { ScrollArea } from '@/components/ui/scroll-area'
 
 type DescriptionDialogProps = {
   open: boolean
@@ -37,6 +36,7 @@ export function DescriptionDialog({
   const { t } = useTranslation()
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={modelName}
@@ -45,13 +45,11 @@ export function DescriptionDialog({
       contentHeight='auto'
       bodyClassName='space-y-4'
     >
-      <ScrollArea className='max-h-96'>
-        <div className='space-y-2 pr-4'>
-          <p className='text-foreground text-sm leading-relaxed break-words whitespace-pre-wrap'>
-            {description}
-          </p>
-        </div>
-      </ScrollArea>
+      <div className='mx-auto max-w-4xl'>
+        <p className='text-foreground text-sm leading-relaxed break-words whitespace-pre-wrap'>
+          {description}
+        </p>
+      </div>
     </Dialog>
   )
 }

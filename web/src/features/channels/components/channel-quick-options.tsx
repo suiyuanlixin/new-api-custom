@@ -288,12 +288,12 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       <section
         role='group'
         aria-labelledby={`${id}-title`}
-        className={cn('@container px-4 pt-4 pb-2', props.className)}
+        className={cn('@container p-4', props.className)}
       >
-        <h3 id={`${id}-title`} className='mb-1 text-sm font-semibold'>
+        <h3 id={`${id}-title`} className='mb-3 text-sm font-semibold'>
           {t('Quick options')}
         </h3>
-        <FieldGroup className='grid gap-x-6 gap-y-0 @sm:grid-cols-2'>
+        <FieldGroup className='grid gap-2 @sm:grid-cols-2'>
           {options.map((option) => (
             <SettingsSwitchField
               key={option.key}

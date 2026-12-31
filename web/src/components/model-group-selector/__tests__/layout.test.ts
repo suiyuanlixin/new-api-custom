@@ -24,6 +24,17 @@ import {
 } from '../layout'
 
 describe('model group selector layout', () => {
+  test('leaves both desktop columns scrollable without reserving a track', () => {
+    const { groupScroll, modelList } = modelGroupSelectorLayoutClasses
+    expect(groupScroll.split(' ')).toContain('overflow-y-auto')
+    for (const classes of [groupScroll, modelList]) {
+      expect(classes.split(' ')).toContain('no-scrollbar')
+      expect(classes).not.toMatch(
+        /scrollbar-(width|gutter)|::-webkit-scrollbar|\bpr-\d/
+      )
+    }
+  })
+
   test('keeps group options at a fixed height and aligned to the top', () => {
     const groupScrollClasses =
       modelGroupSelectorLayoutClasses.groupScroll.split(' ')

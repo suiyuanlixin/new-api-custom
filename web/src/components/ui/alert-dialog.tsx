@@ -24,6 +24,8 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { WorkspacePageBar, PageBackButton } from './workspace-page'
+
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />
 }
@@ -48,7 +50,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Backdrop
       data-slot='alert-dialog-overlay'
       className={cn(
-        'overlay-backdrop fixed inset-0 isolate z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs',
+        'overlay-backdrop fixed inset-0 isolate z-50 bg-foreground/15',
         className
       )}
       {...props}
@@ -59,22 +61,43 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = 'default',
+  page = false,
+  backDisabled = false,
+  initialFocus,
+  children,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   size?: 'default' | 'sm'
+  page?: boolean
+  backDisabled?: boolean
 }) {
+  const back = React.useRef<HTMLButtonElement>(null)
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      {!page && <AlertDialogOverlay />}
       <AlertDialogPrimitive.Popup
         data-slot='alert-dialog-content'
         data-size={size}
+        data-workspace-page={page || undefined}
+        initialFocus={initialFocus ?? (page ? back : undefined)}
         className={cn(
-          'group/alert-dialog-content bg-popover text-popover-foreground shadow-lg overlay-dialog fixed top-[var(--dialog-viewport-center,50dvh)] left-1/2 z-50 grid max-h-[var(--dialog-available-height,calc(100dvh-2rem))] w-full overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 gap-4 rounded-overlay p-4 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm',
+          page
+            ? 'fixed z-50 text-sm outline-none'
+            : 'overlay-dialog group/alert-dialog-content bg-popover text-popover-foreground shadow-lg fixed top-[var(--dialog-viewport-center,50dvh)] left-1/2 z-50 grid max-h-[var(--dialog-available-height,calc(100dvh-2rem))] w-full overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 gap-4 rounded-overlay p-4 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm',
           className
         )}
         {...props}
-      />
+      >
+        {page && (
+          <WorkspacePageBar>
+            <AlertDialogPrimitive.Close
+              disabled={backDisabled}
+              render={<PageBackButton ref={back} />}
+            />
+          </WorkspacePageBar>
+        )}
+        {children}
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }

@@ -104,6 +104,7 @@ export function AccessTokenEditDialog(props: AccessTokenEditDialogProps) {
 
   return (
     <Dialog
+      page
       open={!props.hidden}
       onOpenChange={(open) => {
         if (!open) close()

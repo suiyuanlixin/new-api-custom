@@ -85,6 +85,7 @@ export function StatusCodeRiskDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={

@@ -16,30 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { getAdminPlans } from '../api'
 import { useSubscriptionsColumns } from './subscriptions-columns'
 import { useSubscriptions } from './subscriptions-provider'
 
 export function SubscriptionsTable() {
   const { t } = useTranslation()
   const columns = useSubscriptionsColumns()
-  const { refreshTrigger } = useSubscriptions()
-
-  const { data, isError, isFetching, isLoading, refetch } = useQuery({
-    queryKey: ['admin-subscription-plans', refreshTrigger],
-    queryFn: async () => {
-      const result = requireServerSuccess(await getAdminPlans())
-      return result.data || []
-    },
-    placeholderData: (prev) => prev,
-  })
+  const { data, isError, isFetching, isLoading, refetch } =
+    useSubscriptions().plans
 
   const plans = useMemo(() => data || [], [data])
 

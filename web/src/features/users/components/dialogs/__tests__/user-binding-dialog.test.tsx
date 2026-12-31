@@ -162,6 +162,86 @@ afterEach(() => {
 })
 
 describe('UserBindingDialog built-in bindings', () => {
+  test('discards the filter on reopen and hides previous account data on switch or failure', async () => {
+    const client = createQueryClient()
+    client.setQueryData(STATUS_QUERY_KEY, { github_oauth: true })
+    apiClient.get = async (url) => {
+      if (url.endsWith('/oauth/bindings')) {
+        return { data: { success: true, data: [] } }
+      }
+      if (url === '/api/user/7') return { data: { success: true, data: user } }
+      throw new Error('Unavailable')
+    }
+    const dialog = (id: number, open = true) => (
+      <QueryClientProvider client={client}>
+        <UsersProvider>
+          <UserBindingDialog
+            open={open}
+            userId={id}
+            onOpenChange={() => undefined}
+          />
+        </UsersProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(7))
+    await screen.findByText('github-user')
+    fireEvent.click(screen.getByRole('button', { name: 'Show All' }))
+    rerender(dialog(7, false))
+    rerender(dialog(7))
+    await screen.findByText('github-user')
+    expect(screen.getByRole('button', { name: 'Show All' })).toBeVisible()
+    rerender(dialog(8))
+    expect(screen.queryByText('github-user')).toBeNull()
+    expect(await screen.findByText('Failed to load')).toBeVisible()
+    expect(screen.queryByText('bound-user (ID: 7)')).toBeNull()
+  })
+  test('a late response from the previous account cannot replace the current bindings', async () => {
+    const client = createQueryClient()
+    client.setQueryData(STATUS_QUERY_KEY, { github_oauth: true })
+    let finish!: (result: { data: unknown }) => void
+    const pending = new Promise<{ data: unknown }>((resolve) => {
+      finish = resolve
+    })
+    const get = vi.fn(async (url: string) => {
+      if (url.endsWith('/oauth/bindings')) {
+        return { data: { success: true, data: [] } }
+      }
+      if (url === '/api/user/7') return pending
+      if (url === '/api/user/8') {
+        return {
+          data: {
+            success: true,
+            data: {
+              ...user,
+              id: 8,
+              username: 'next-user',
+              github_id: 'second-github',
+            },
+          },
+        }
+      }
+      throw new Error('Unexpected request')
+    })
+    apiClient.get = get
+    const dialog = (id: number) => (
+      <QueryClientProvider client={client}>
+        <UsersProvider>
+          <UserBindingDialog open userId={id} onOpenChange={() => undefined} />
+        </UsersProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(7))
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/api/user/7'))
+    rerender(dialog(8))
+    await screen.findByText('second-github')
+    await act(async () => {
+      finish({ data: { success: true, data: user } })
+      await pending
+    })
+    expect(screen.getByText('next-user (ID: 8)')).toBeVisible()
+    expect(screen.queryByText('github-user')).toBeNull()
+  })
+
   test('submits every built-in provider type accepted by the backend', async () => {
     const deletedUrls: string[] = []
     apiClient.get = async (url) => {

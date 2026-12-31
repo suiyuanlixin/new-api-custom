@@ -55,6 +55,14 @@ const isolatedContentBaseStyles = `
     box-sizing: border-box;
   }
 
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
   img,
   video,
   iframe {

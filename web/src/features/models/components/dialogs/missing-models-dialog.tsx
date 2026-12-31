@@ -40,7 +40,6 @@ import { createServerError } from '@/lib/server-error-message'
 import { getMissingModels } from '../../api'
 import { DEFAULT_PAGE_SIZE } from '../../constants'
 import { modelsQueryKeys } from '../../lib'
-import type { Model } from '../../types'
 import { useModels } from '../models-provider'
 
 type MissingModelsDialogProps = {
@@ -53,7 +52,7 @@ export function MissingModelsDialog({
   onOpenChange,
 }: MissingModelsDialogProps) {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow } = useModels()
+  const { setOpen } = useModels()
   const isMobile = useIsMobile()
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -74,8 +73,7 @@ export function MissingModelsDialog({
   const pageSize = DEFAULT_PAGE_SIZE
 
   const handleConfigureModel = (modelName: string) => {
-    setCurrentRow({ model_name: modelName } as unknown as Model)
-    setOpen('create-model')
+    setOpen('create-model', `name:${modelName}`)
   }
 
   useEffect(() => {
@@ -121,6 +119,7 @@ export function MissingModelsDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('Missing Models')}
@@ -154,7 +153,7 @@ export function MissingModelsDialog({
         </div>
       )}
       {!isLoading && !isError && missingModels.length > 0 && (
-        <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
+        <div className='no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
           <div className='flex flex-shrink-0 items-center justify-between gap-3'>
             <div className='text-muted-foreground text-sm whitespace-nowrap'>
               {t('Showing')} {displayStart}-{displayEnd} {t('of')} {totalItems}
@@ -188,7 +187,7 @@ export function MissingModelsDialog({
             </Empty>
           ) : (
             <div className='flex shrink-0 flex-col gap-3'>
-              <div className='flex flex-col gap-2'>
+              <div className='scroll-cards flex flex-col gap-2'>
                 {paginatedModels.map((modelName) => (
                   <div
                     key={modelName}

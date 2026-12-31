@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
 import {
   Popover,
   PopoverContent,
@@ -814,7 +815,8 @@ export function useCommonLogsColumns(
         header: t('Details'),
         cell: function DetailsCell({ row }) {
           const { t, i18n } = useTranslation()
-          const [dialogOpen, setDialogOpen] = useState(false)
+          // User log ids are positional. Keep the selected record while the list refreshes.
+          const [selected, setSelected] = useState<UsageLog | null>(null)
           const log = row.original
           const other = parseLogOther(log.other)
 
@@ -850,12 +852,7 @@ export function useCommonLogsColumns(
           )
           if (primary) {
             detailPreview = (
-              <span
-                className={cn(
-                  'truncate leading-snug group-hover:underline',
-                  primaryTextClass
-                )}
-              >
+              <span className={cn('truncate leading-snug', primaryTextClass)}>
                 {primary.text}
                 {hasMore && (
                   <span className='text-muted-foreground/40 ml-0.5'>
@@ -871,13 +868,13 @@ export function useCommonLogsColumns(
               reserved: t('Pending'),
             }
             detailPreview = (
-              <span className='text-muted-foreground truncate group-hover:underline'>
+              <span className='text-muted-foreground truncate'>
                 {states[log.content] ?? log.content}
               </span>
             )
           } else if (log.content) {
             detailPreview = (
-              <span className='text-muted-foreground truncate group-hover:underline'>
+              <span className='text-muted-foreground truncate'>
                 {renderLogContent(other, t) ?? log.content}
               </span>
             )
@@ -885,21 +882,25 @@ export function useCommonLogsColumns(
 
           return (
             <>
-              <button
+              <Button
                 type='button'
-                className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
-                onClick={() => setDialogOpen(true)}
+                variant='ghost'
+                size='sm'
+                className='rounded-control h-auto min-h-8 max-w-[200px] justify-start px-2 py-1.5 text-left text-xs'
+                onClick={() => setSelected(log)}
                 title={t('Click to view full details')}
               >
                 {detailPreview}
-              </button>
-              <DetailsDialog
-                log={log}
-                isAdmin={isAdmin}
-                isRoot={isRoot}
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-              />
+              </Button>
+              {selected && (
+                <DetailsDialog
+                  log={selected}
+                  isAdmin={isAdmin}
+                  isRoot={isRoot}
+                  open
+                  onOpenChange={(next) => !next && setSelected(null)}
+                />
+              )}
             </>
           )
         },

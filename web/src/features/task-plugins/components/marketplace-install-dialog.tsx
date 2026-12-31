@@ -191,6 +191,7 @@ function MarketplaceInstallContent(
 
   return (
     <Dialog
+      page
       open
       initialFocus={props.reviewOnly ? undefined : false}
       onOpenChange={props.onOpenChange}

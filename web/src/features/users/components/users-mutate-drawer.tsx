@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -71,10 +71,13 @@ import {
   EMPTY_PERMISSION_CATALOG,
   hasPermission,
   normalizeAdminPermissions,
-  type AdminPermissionMatrix,
 } from '@/lib/admin-permissions'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import {
+  formatQuota,
+  parseQuotaFromDollars,
+  quotaUnitsToDollars,
+} from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
@@ -98,29 +101,44 @@ import {
   transformUserToFormDefaults,
 } from '../lib'
 import type { User } from '../types'
+import { ManagedUserPage } from './managed-user-page'
 import { UserQuotaDialog } from './user-quota-dialog'
 import { useUsers } from './users-provider'
 
 type UsersMutateDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  currentRow?: User
+  userId?: number
 }
 
-export function UsersMutateDrawer({
+export function UsersMutateDrawer(props: UsersMutateDrawerProps) {
+  const { t } = useTranslation()
+  if (!props.open) return null
+  if (props.userId === undefined) return <UserEditorForm {...props} />
+  return (
+    <ManagedUserPage
+      userId={props.userId}
+      onOpenChange={props.onOpenChange}
+      title={`${t('Update')} ${t('User')}`}
+    >
+      {(user) => <UserEditorForm {...props} currentRow={user} />}
+    </ManagedUserPage>
+  )
+}
+
+function UserEditorForm({
   open,
   onOpenChange,
   currentRow,
-}: UsersMutateDrawerProps) {
+}: UsersMutateDrawerProps & { currentRow?: User }) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
-  const { triggerRefresh, requestVerification } = useUsers()
+  const { triggerRefresh, requestVerification, cancelVerification } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [quotaDialogOpen, setQuotaDialogOpen] = useState(false)
-  // Matrix as loaded from the server; an unchanged matrix is not resubmitted so
-  // routine edits of an administrator do not require step-up verification.
-  const loadedPermissions = useRef<AdminPermissionMatrix | undefined>(undefined)
+  // Browser Back can unmount the editor while step-up is still pending.
+  useEffect(() => cancelVerification, [cancelVerification])
 
   // Fetch groups
   const { data: groupsData } = useQuery({
@@ -140,35 +158,19 @@ export function UsersMutateDrawer({
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
-    defaultValues: USER_FORM_DEFAULT_VALUES,
+    defaultValues: currentRow
+      ? transformUserToFormDefaults(currentRow)
+      : USER_FORM_DEFAULT_VALUES,
   })
-
-  // Load existing data when updating
-  useEffect(() => {
-    if (open && isUpdate && currentRow) {
-      // For update, fetch fresh data
-      getUser(currentRow.id)
-        .then((result) => {
-          if (result.success && result.data) {
-            loadedPermissions.current = result.data.admin_permissions
-            form.reset(transformUserToFormDefaults(result.data))
-          } else {
-            handleServerError(result, t('Failed to load'))
-          }
-        })
-        .catch((error) => handleServerError(error, t('Failed to load')))
-    } else if (open && !isUpdate) {
-      // For create, reset to defaults
-      form.reset(USER_FORM_DEFAULT_VALUES)
-    }
-  }, [open, isUpdate, currentRow, form, t])
 
   const { meta: currencyMeta } = getCurrencyDisplay()
   const currencyLabel = getCurrencyLabel(t)
   const tokensOnly = currencyMeta.kind === 'tokens'
 
-  const currentQuotaRaw = form.watch('quota_dollars') || 0
-  const selectedRole = form.watch('role')
+  const [currentQuotaRaw, selectedRole] = useWatch({
+    control: form.control,
+    name: ['quota_dollars', 'role'],
+  })
   const canEditAdminPermissions = currentUser?.role === ROLE.SUPER_ADMIN
   const targetIsAdmin = (selectedRole ?? currentRow?.role ?? 0) >= ROLE.ADMIN
 
@@ -196,7 +198,7 @@ export function UsersMutateDrawer({
         JSON.stringify(payload.admin_permissions) ===
           JSON.stringify(
             normalizeAdminPermissions(
-              loadedPermissions.current,
+              currentRow?.admin_permissions,
               permissionCatalog
             )
           )
@@ -264,9 +266,10 @@ export function UsersMutateDrawer({
     if (!currentRow) return
     try {
       const result = requireServerSuccess(await getUser(currentRow.id))
-      if (result.success && result.data) {
-        loadedPermissions.current = result.data.admin_permissions
-        form.reset(transformUserToFormDefaults(result.data))
+      if (result.data?.id === currentRow.id) {
+        form.resetField('quota_dollars', {
+          defaultValue: quotaUnitsToDollars(result.data.quota),
+        })
       }
       triggerRefresh()
     } catch (error) {
@@ -285,9 +288,7 @@ export function UsersMutateDrawer({
           }
         }}
       >
-        <SheetContent
-          className={sideDrawerContentClassName('sm:max-w-[600px]')}
-        >
+        <SheetContent page className={sideDrawerContentClassName()}>
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>
               {isUpdate ? t('Update') : t('Create')} {t('User')}
@@ -302,10 +303,12 @@ export function UsersMutateDrawer({
             <form
               id='user-form'
               onSubmit={form.handleSubmit(onSubmit)}
-              className={sideDrawerFormClassName()}
+              className={sideDrawerFormClassName(
+                'relative grid auto-rows-min content-start gap-4 bg-transparent! p-0! lg:grid-cols-2 [&>section]:rounded-panel [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6'
+              )}
             >
               {/* Basic Information */}
-              <SideDrawerSection>
+              <SideDrawerSection className='only:col-span-full only:mx-auto only:w-full only:max-w-3xl'>
                 <h3 className='text-sm font-medium'>
                   {t('Basic Information')}
                 </h3>
@@ -516,7 +519,7 @@ export function UsersMutateDrawer({
               {canEditAdminPermissions &&
                 targetIsAdmin &&
                 permissionCatalog.resources.length > 0 && (
-                  <SideDrawerSection>
+                  <SideDrawerSection className='col-span-full'>
                     <h3 className='text-sm font-medium'>
                       {t('Admin Permissions')}
                     </h3>
@@ -565,7 +568,7 @@ export function UsersMutateDrawer({
 
               {/* Binding Information (Read-only) */}
               {isUpdate && (
-                <SideDrawerSection>
+                <SideDrawerSection className='col-span-full'>
                   <h3 className='text-sm font-medium'>
                     {t('Binding Information')}
                   </h3>
@@ -575,9 +578,9 @@ export function UsersMutateDrawer({
                     )}
                   </p>
 
-                  <div className='flex flex-col gap-3'>
+                  <div className='grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
                     {BINDING_FIELDS.map(({ key, label }) => (
-                      <div key={key}>
+                      <div key={key} className='min-w-0'>
                         <Label className='text-muted-foreground text-xs'>
                           {t(label)}
                         </Label>

@@ -33,11 +33,25 @@ export function SiteLogo({
   size = 'wordmark',
   className,
 }: SiteLogoProps) {
+  const builtIn =
+    src === DEFAULT_LOGO || src === '/logo.png' || src === '/or-logo.svg'
   let dimensions = 'h-wordmark w-auto max-w-[4em]'
   if (size === 'masthead') {
     // Keep the public header's width cap even beside smaller auth page text.
-    dimensions =
-      src === DEFAULT_LOGO ? 'size-7' : 'h-masthead-icon w-auto max-w-[5rem]'
+    dimensions = builtIn ? 'size-7' : 'h-masthead-icon w-auto max-w-[5rem]'
+  }
+
+  if (builtIn) {
+    return (
+      <span
+        data-site-mark=''
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={!alt || undefined}
+        className={cn('block aspect-square shrink-0', dimensions, className)}
+        style={{ maskImage: `url("${DEFAULT_LOGO}")` }}
+      />
+    )
   }
 
   return (

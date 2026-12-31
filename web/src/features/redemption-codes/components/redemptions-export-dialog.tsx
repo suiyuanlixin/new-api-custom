@@ -98,6 +98,7 @@ export function RedemptionsExportDialog(props: RedemptionsExportDialogProps) {
 
   return (
     <Dialog
+      page
       open
       onOpenChange={(open) => {
         if (!open) props.onClose()
@@ -106,7 +107,6 @@ export function RedemptionsExportDialog(props: RedemptionsExportDialogProps) {
       description={t('Successfully created {{count}} redemption codes', {
         count: props.data.keys.length,
       })}
-      contentClassName='sm:max-w-md'
       bodyClassName='space-y-5'
       footer={<Button onClick={handleComplete}>{t('Done')}</Button>}
     >

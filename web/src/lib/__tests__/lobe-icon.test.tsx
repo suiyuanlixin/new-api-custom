@@ -76,6 +76,82 @@ describe('Lobe icons', () => {
     expect(icon).toHaveAttribute('height', '32')
   })
 
+  it.each([
+    ['Claude', '#D97757'],
+    ['DeepSeek', '#4D6BFE'],
+    ['Qwen', '#615ced'],
+  ])('uses the catalog hue for %s', async (name, hue) => {
+    render(getLobeIcon(`${name}.role="img".aria-label="vendor"`, 24))
+    const icon = await screen.findByRole('img', { name: 'vendor' })
+    expect(icon.style.getPropertyValue('--provider-color')).toBe(hue)
+    expect(icon).not.toHaveClass('text-primary')
+    expect(icon).not.toHaveAttribute('data-color-icon')
+  })
+
+  it.each([
+    'OpenAI',
+    'OpenAI.Color',
+    'ChatGPT',
+    'Grok.Color',
+    'XAI',
+    'Ollama',
+    'Anthropic',
+    'Moonshot',
+  ])(
+    'uses the theme for the neutral %s mark, even when a nonexistent color variant is requested',
+    async (name) => {
+      render(getLobeIcon(`${name}.role="img".aria-label="neutral mark"`, 24))
+      const icon = await screen.findByRole('img', { name: 'neutral mark' })
+      expect(icon).toHaveClass('text-primary')
+      expect(icon.style.getPropertyValue('--provider-color')).toBe('')
+      expect(icon).not.toHaveAttribute('data-color-icon')
+    }
+  )
+
+  it('lets the homepage supply its own palette without changing the vendor icon', async () => {
+    render(
+      <>
+        {getLobeIcon('OpenAI.role="img".aria-label="hero"', 64, 'inherit')}
+        {getLobeIcon('OpenAI.role="img".aria-label="vendor"', 18)}
+      </>
+    )
+    const hero = await screen.findByRole('img', { name: 'hero' })
+    expect(hero).toHaveClass('text-inherit')
+    expect(hero).not.toHaveAttribute('data-mono-icon')
+    expect(await screen.findByRole('img', { name: 'vendor' })).toHaveClass(
+      'text-primary'
+    )
+  })
+
+  it('keeps explicitly colored vendor icons independent from the theme color', async () => {
+    render(
+      getLobeIcon('Claude.Color.role="img".aria-label="Claude color icon"', 24)
+    )
+
+    const icon = await screen.findByRole('img', { name: 'Claude color icon' })
+    expect(icon.style.getPropertyValue('--provider-color')).toBe('')
+    expect(icon).not.toHaveAttribute('data-mono-icon')
+    expect(icon).toHaveAttribute('data-color-icon', 'Claude')
+  })
+
+  it.each(['Claude', 'LobeHub', 'CogVideo', 'CogView', 'OpenAI.Color'])(
+    'protects the resolved monochrome %s icon from conflicting paint options',
+    async (name) => {
+      render(
+        getLobeIcon(
+          `${name}.fill="black".className="text-black shrink-0".role="img".aria-label="vendor"`,
+          24
+        )
+      )
+      const icon = await screen.findByRole('img', { name: 'vendor' })
+      expect(icon).toHaveClass('shrink-0')
+      expect(icon).not.toHaveAttribute('color', 'black')
+      expect(icon).not.toHaveClass('text-black')
+      expect(icon).not.toHaveAttribute('fill', 'black')
+      expect(icon).toHaveAttribute('data-mono-icon', name.split('.')[0])
+    }
+  )
+
   it('updates the displayed icon when the name changes', async () => {
     const { rerender } = render(
       getLobeIcon('OpenAI.role="img".aria-label="OpenAI icon"', 24)
@@ -121,12 +197,29 @@ describe('Lobe icons', () => {
     expect(screen.getByText('M')).toHaveStyle({ width: '36px', height: '36px' })
   })
 
+  it.each(['SGLang', 'Sub2API', 'Wan'])(
+    'keeps the custom %s brand hue separate from its original artwork',
+    (name) => {
+      const { container, rerender } = render(getLobeIcon(name, 24))
+      expect(container.firstChild).toHaveAttribute('data-mono-icon', name)
+      expect(container.firstChild).toHaveAttribute(
+        'style',
+        expect.stringContaining('--provider-color')
+      )
+      rerender(getLobeIcon(`${name}.Color`, 24))
+      expect(container.firstChild).not.toHaveAttribute('data-mono-icon')
+      expect(container.firstChild).not.toHaveAttribute('data-color-icon')
+      expect(container.firstChild).toHaveAttribute('width', '24')
+      expect(getLobeIconNames()).toContain(`${name}.Color`)
+    }
+  )
+
   it('keeps placeholders for missing names and preserves custom icons', () => {
     const { rerender } = render(getLobeIcon('NotAnInstalledIcon', 30))
     expect(screen.getByText('N')).toHaveStyle({ width: '30px', height: '30px' })
     rerender(getLobeIcon('  '))
     expect(screen.getByText('?')).toBeVisible()
-    rerender(getLobeIcon('SGLang', 24))
+    rerender(getLobeIcon('SGLang.Color', 24))
     expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
       'width',
       '24'

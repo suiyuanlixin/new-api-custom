@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute } from '@tanstack/react-router'
+import z from 'zod'
 
 import { apiKeySearchSchema } from '@/features/keys/search'
 import { TeamConsole } from '@/features/teams/console'
@@ -25,6 +26,9 @@ import { usageLogsSearchSchema } from '@/features/usage-logs/search'
 
 export const Route = createFileRoute('/_authenticated/teams/$teamId/$section')({
   validateSearch: ticketSearch.extend({
+    show_history: z.literal(true).optional().catch(undefined),
+    team: z.literal('new').optional().catch(undefined),
+    member: z.number().int().positive().optional().catch(undefined),
     ...usageLogsSearchSchema.shape,
     ...apiKeySearchSchema.shape,
   }),

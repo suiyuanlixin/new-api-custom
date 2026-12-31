@@ -268,6 +268,7 @@ export function ViewLogsDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={

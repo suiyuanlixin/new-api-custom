@@ -115,11 +115,13 @@ test('does not request plugin metadata without bind permission', () => {
   expect(getTaskPluginOptions).not.toHaveBeenCalled()
 })
 
-test('unbound task channels use a neutral icon while regular providers keep their logo', () => {
+test('uses the catalog color variants for provider channels and a separate plugin fallback', () => {
   const { rerender } = render(
     <ChannelTypeLogo type={CHANNEL_TYPE_TASK_PLUGIN} />
   )
   expect(screen.queryByTestId('OpenAI.Color')).not.toBeInTheDocument()
   rerender(<ChannelTypeLogo type={1} />)
   expect(screen.getByTestId('OpenAI.Color')).toBeInTheDocument()
+  rerender(<ChannelTypeLogo type={24} />)
+  expect(screen.getByTestId('Gemini.Color')).toBeInTheDocument()
 })

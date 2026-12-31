@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -64,6 +64,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ModelPricingPanel } from '@/features/model-pricing/model-pricing-panel'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import {
   requireServerSuccess,
   createServerError,
@@ -84,22 +85,26 @@ import type { Model } from '../../types'
 import { invalidateVendorData } from '../../vendor-api'
 import { ModelConnections } from '../model-connections'
 
-export function ModelMutateDrawer(props: {
+type ModelEditorProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow?: Model | null
+  initialName?: string
+  routed?: boolean
   initialSection?: 'metadata' | 'pricing'
-}) {
+}
+
+export function ModelMutateDrawer(props: ModelEditorProps) {
+  if (!props.open) return null
+  const key = `${props.currentRow?.id || props.currentRow?.model_name || props.initialName || 'new'}:${props.initialSection}`
+  return <ModelEditor key={key} {...props} />
+}
+
+function ModelEditor(props: ModelEditorProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [createdModel, setCreatedModel] = useState<{
-    source: Model | null | undefined
-    model: Model
-  } | null>(null)
-  const currentRow =
-    createdModel && createdModel.source === props.currentRow
-      ? createdModel.model
-      : props.currentRow
+  const [createdModel, setCreatedModel] = useState<Model | null>(null)
+  const currentRow = createdModel ?? props.currentRow
   const isEditing = Boolean(currentRow?.id)
   const hasModelName = Boolean(currentRow?.model_name)
   const [section, setSection] = useState<string>(
@@ -126,45 +131,24 @@ export function ModelMutateDrawer(props: {
     enabled: props.open,
   })
   const vendors = vendorsQuery.data?.data?.items ?? []
-  const selectedVendor = vendors.find(
-    (vendor) => vendor.id === form.watch('vendor_id')
-  )
+  const vendorId = useWatch({ control: form.control, name: 'vendor_id' })
+  const selectedVendor = vendors.find((vendor) => vendor.id === vendorId)
   const modelQuery = useQuery({
     queryKey: modelsQueryKeys.detail(currentRow?.id ?? 0),
     queryFn: async () => {
       if (!currentRow?.id) throw new Error(t('Model ID is required'))
       const response = await getModel(currentRow.id)
-      if (!response.success || !response.data) {
+      if (!response.success || response.data?.id !== currentRow.id) {
         throw createServerError(response, t('Failed to load model'))
       }
       return response.data
     },
     enabled: props.open && isEditing,
+    staleTime: 5000,
   })
   const savedModel = modelQuery.data ?? currentRow
 
   useEffect(() => {
-    if (!props.open) return
-    setSection(props.initialSection ?? 'metadata')
-    setPricingVisited(props.initialSection === 'pricing')
-    setPricingName('')
-    setPricingDirty(false)
-    setPendingPricingName(null)
-    setCloseConfirm(false)
-  }, [
-    props.open,
-    props.initialSection,
-    props.currentRow?.id,
-    props.currentRow?.model_name,
-  ])
-
-  useEffect(() => {
-    if (!props.open) {
-      form.reset(MODEL_FORM_DEFAULT_VALUES)
-      setCreatedModel(null)
-      loadedKey.current = ''
-      return
-    }
     const key = currentRow?.id
       ? `metadata:${currentRow.id}`
       : `channel:${currentRow?.model_name ?? ''}`
@@ -174,11 +158,18 @@ export function ModelMutateDrawer(props: {
         ? transformModelToFormDefaults(modelQuery.data)
         : {
             ...MODEL_FORM_DEFAULT_VALUES,
-            model_name: currentRow?.model_name ?? '',
+            model_name: currentRow?.model_name ?? props.initialName ?? '',
           }
     )
     loadedKey.current = key
-  }, [props.open, currentRow, isEditing, modelQuery.data, form])
+  }, [
+    props.open,
+    props.initialName,
+    currentRow,
+    isEditing,
+    modelQuery.data,
+    form,
+  ])
 
   const save = useMutation({
     meta: { errorToast: false },
@@ -202,7 +193,7 @@ export function ModelMutateDrawer(props: {
       form.reset(form.getValues())
       if (response.data?.id) {
         if (!currentRow?.id) {
-          setCreatedModel({ source: props.currentRow, model: response.data })
+          setCreatedModel(response.data)
         }
         queryClient.setQueryData(
           modelsQueryKeys.detail(response.data.id),
@@ -242,8 +233,12 @@ export function ModelMutateDrawer(props: {
     <>
       <Sheet open={props.open} onOpenChange={close}>
         <SheetContent
+          page
           className={sideDrawerContentClassName('sm:max-w-[1280px]')}
         >
+          {props.routed && props.open && (
+            <FormNavigationGuard when={metadataDirty || pricingDirty} />
+          )}
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle className='pr-6 break-all'>
               {hasModelName ? currentRow?.model_name : t('Create Model')}
@@ -260,26 +255,29 @@ export function ModelMutateDrawer(props: {
               setSection(value)
               if (value === 'pricing') setPricingVisited(true)
             }}
-            className='shrink-0 px-4'
+            className='shrink-0'
           >
-            <TabsList className='grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto'>
+            <TabsList
+              variant='panel'
+              className='grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto'
+            >
               <TabsTrigger
                 value='metadata'
-                className='h-auto min-w-0 whitespace-normal'
+                className='h-auto min-w-0 whitespace-normal max-sm:group-data-[variant=panel]/tabs-list:px-1'
               >
                 {t('Model metadata')}
               </TabsTrigger>
               <TabsTrigger
                 value='pricing'
                 disabled={!hasModelName}
-                className='h-auto min-w-0 whitespace-normal'
+                className='h-auto min-w-0 whitespace-normal max-sm:group-data-[variant=panel]/tabs-list:px-1'
               >
                 {t('Pricing')}
               </TabsTrigger>
               <TabsTrigger
                 value='connections'
                 disabled={!hasModelName}
-                className='h-auto min-w-0 whitespace-normal'
+                className='h-auto min-w-0 whitespace-normal max-sm:group-data-[variant=panel]/tabs-list:px-1'
               >
                 {t('Channels and groups')}
               </TabsTrigger>
@@ -324,8 +322,7 @@ export function ModelMutateDrawer(props: {
                             <FormDescription>
                               {t('The unique identifier for this model')}
                               {isEditing &&
-                                form.watch('model_name') !==
-                                  currentRow?.model_name && (
+                                field.value !== currentRow?.model_name && (
                                   <span className='text-warning mt-1 block'>
                                     {t(
                                       'Renaming metadata does not rename channel models or move pricing. Existing prices stay with the original model name.'
@@ -621,7 +618,7 @@ export function ModelMutateDrawer(props: {
             <div
               className={
                 section === 'pricing'
-                  ? 'flex min-h-0 flex-1 flex-col'
+                  ? 'bg-card rounded-panel flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-5'
                   : 'hidden'
               }
             >

@@ -17,10 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, test, vi } from 'vitest'
 
 import type { TaskLog } from '../../types'
+import { TaskDetailsDialog } from '../dialogs/task-details-dialog'
 import { TaskArtifactsCell } from '../task-artifacts'
 
 function taskLog(overrides: Partial<TaskLog> = {}): TaskLog {
@@ -58,6 +60,25 @@ function renderCell(log: TaskLog) {
 }
 
 describe('task artifacts cell', () => {
+  test('task details provide a full-page return action and keep administrator fields hidden from personal users', async () => {
+    const close = vi.fn()
+    render(
+      <TaskDetailsDialog
+        log={taskLog()}
+        open
+        isAdmin={false}
+        isRoot={false}
+        onOpenChange={close}
+      />
+    )
+    const page = await screen.findByRole('dialog')
+    expect(page).toHaveAttribute('data-workspace-page', 'true')
+    expect(within(page).getByText('task-public')).toBeVisible()
+    expect(page).not.toHaveTextContent('Alibaba Bailian')
+    expect(page).not.toHaveTextContent('#357')
+    await userEvent.click(within(page).getByRole('button', { name: 'Back' }))
+    expect(close).toHaveBeenCalledWith(false, expect.anything())
+  })
   test('given a synchronous result the gateway did not retain, a hint replaces the artifacts button', () => {
     renderCell(taskLog({ result_discarded: true }))
 

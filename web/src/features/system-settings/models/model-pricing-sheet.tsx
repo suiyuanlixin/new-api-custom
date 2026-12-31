@@ -167,6 +167,7 @@ export const ModelPricingSheet = forwardRef<
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        page
         side='right'
         className={sideDrawerContentClassName('sm:max-w-2xl')}
       >
@@ -183,7 +184,7 @@ export const ModelPricingSheet = forwardRef<
           scrollHeader={scrollHeader}
           onSave={onSave}
           isSaving={isSaving}
-          className='h-full rounded-none border-0'
+          className='rounded-panel bg-card min-h-0 flex-1'
         />
       </SheetContent>
     </Sheet>

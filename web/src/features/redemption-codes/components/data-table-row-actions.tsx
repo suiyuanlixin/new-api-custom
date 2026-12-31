@@ -50,7 +50,8 @@ export function DataTableRowActions<TData>({
 }: DataTableRowActionsProps<TData>) {
   const { t } = useTranslation()
   const redemption = redemptionSchema.parse(row.original)
-  const { setOpen, setCurrentRow, triggerRefresh } = useRedemptions()
+  const { setOpen, setCurrentRow, triggerRefresh, navigation } =
+    useRedemptions()
   const isEnabled = redemption.status === REDEMPTION_STATUS.ENABLED
   const isUsed = redemption.status === REDEMPTION_STATUS.USED
   const isExpired = isRedemptionExpired(
@@ -90,10 +91,7 @@ export function DataTableRowActions<TData>({
             <Button
               variant='ghost'
               size='icon-sm'
-              onClick={() => {
-                setCurrentRow(redemption)
-                setOpen('update')
-              }}
+              onClick={() => navigation?.openEditor(redemption.id)}
               disabled={!canEdit}
               aria-label={t('Edit')}
             />

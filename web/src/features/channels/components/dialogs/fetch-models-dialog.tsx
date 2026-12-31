@@ -236,6 +236,7 @@ export function FetchModelsDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={handleClose}
       title={t('Fetch Models')}

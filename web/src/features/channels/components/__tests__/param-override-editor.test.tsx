@@ -64,7 +64,7 @@ async function renderPruneRules(
   )
   // Wait for the dialog's opening autofocus before testing user-driven focus.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Visual' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
   )
   return onSave
 }

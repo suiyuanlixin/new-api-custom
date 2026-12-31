@@ -77,6 +77,7 @@ export function SystemUpdateDialog(props: SystemUpdateDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       trigger={props.trigger}

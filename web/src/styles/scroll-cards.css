@@ -1,0 +1,166 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/* Animate the two cuts independently. A long item can cross both edges
+   at once. The row keeps its full scroll footprint as its face contracts. */
+@property --scroll-cut-top {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --scroll-cut-bottom {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes scroll-card-enter {
+  from {
+    --scroll-cut-bottom: 1;
+  }
+  to {
+    --scroll-cut-bottom: 0;
+  }
+}
+@keyframes scroll-card-exit {
+  from {
+    --scroll-cut-top: 0;
+  }
+  to {
+    --scroll-cut-top: 1;
+  }
+}
+
+.scroll-cards,
+.scroll-results {
+  scroll-padding-block: 0.75rem;
+}
+
+/* Rich cards have an explicit plain-text title. The full accessible
+   content stays in the document, including its native tab order. */
+[data-card-title][data-edge]:not(:focus-visible, :has(:focus-visible)) {
+  position: relative;
+  clip-path: inset(
+    var(--edge-start) 0 var(--edge-end) round var(--radius-tile)
+  );
+  &[data-edge='trim'] > * {
+    translate: 0
+      calc(min(0.5rem, var(--edge-start)) - min(0.5rem, var(--edge-end)));
+  }
+  &:is([data-edge='preview'], [data-edge='sliver']) > *,
+  &[data-edge='compact']
+    > :not(.announcement-actions, :has(.announcement-actions)),
+  &[data-edge='compact']
+    > *:has(.announcement-actions)
+    > :not(.announcement-actions) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  &[data-edge='compact'] {
+    --reserve-actions: 2.25rem;
+    & .announcement-actions {
+      translate: 0 calc(-1 * var(--edge-end) + 0.25rem);
+    }
+  }
+  &:is([data-edge='preview'], [data-edge='compact'])::before {
+    content: attr(data-card-title) / '';
+    position: absolute;
+    inset-inline: 1rem;
+    top: calc(var(--edge-start) + 0.25rem);
+    bottom: calc(var(--edge-end) + 0.25rem + var(--reserve-actions, 0rem));
+    margin-block: auto;
+    height: fit-content;
+    max-height: round(
+      down,
+      calc(
+        100% - var(--edge-start) - var(--edge-end) - 0.5rem -
+          var(--reserve-actions, 0rem)
+      ),
+      1.25rem
+    );
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+}
+
+/* Preserve control sizes and hit targets for tables, selectors and navigation.
+   Limit the effect to individual rows inside dedicated scroll containers. */
+@supports (animation-timeline: view()) and (animation-range: entry-crossing) {
+  :is(
+    .scroll-cards > :is(li, div, [data-slot='item']):not([data-card-title]),
+    .scroll-results
+      > *
+      > :is(.rounded-tile, .rounded-row, [data-slot='data-table-card']):not(
+        [data-card-title]
+      ),
+    [data-scroll-table] > tbody > tr,
+    [data-slot='sidebar-content']
+      :is([data-sidebar='menu-button'], [data-sidebar='menu-sub-button']),
+    .scroll-options > [role='option'],
+    [data-slot='card-content'].overflow-y-auto nav a,
+    .scroll-options > button,
+    [data-slot='select-item'],
+    [data-slot='combobox-item'],
+    [data-slot='command-item'],
+    [data-slot='dropdown-menu-item']
+  ):not(:focus-visible, :has(:focus-visible)) {
+    animation:
+      scroll-card-enter linear,
+      scroll-card-exit linear;
+    animation-timeline: view(block var(--scroll-inset, 0px));
+    animation-range: entry-crossing, exit-crossing;
+    &:not([aria-disabled='true'], [data-disabled], :disabled):is(
+        [data-sidebar='menu-button'],
+        [data-sidebar='menu-sub-button'],
+        [data-slot='select-item'],
+        [data-slot='command-item'],
+        [data-slot='combobox-item'],
+        [data-slot='dropdown-menu-item'],
+        .scroll-options > button
+      ) {
+      /* Opacity alone leaves hidden options clickable. Close the remaining
+         half of the hit area as the option fades, keeping its layout for Tab. */
+      --edge-opacity: clamp(
+        0,
+        calc(2 - 4 * (var(--scroll-cut-top) + var(--scroll-cut-bottom))),
+        1
+      );
+      opacity: var(--edge-opacity);
+    }
+    &:not(tr) {
+      --edge-radius: calc(var(--radius) * var(--tile-scale));
+      --edge-trim: calc(25% * (1 - var(--edge-opacity, 1)));
+      &:is(.rounded-panel, .rounded-business) {
+        --edge-radius: calc(var(--radius) * var(--panel-scale));
+      }
+      &.rounded-control {
+        --edge-radius: calc(var(--radius) * 0.75);
+      }
+      &.rounded-row {
+        --edge-radius: calc(var(--radius) * var(--row-scale));
+      }
+      clip-path: inset(
+        calc(100% * var(--scroll-cut-top) + var(--edge-trim)) 0
+          calc(100% * var(--scroll-cut-bottom) + var(--edge-trim)) round
+          var(--edge-radius)
+      );
+    }
+  }
+}

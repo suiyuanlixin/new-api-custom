@@ -60,7 +60,7 @@ function renderDrawer(currentRow?: User) {
         <UsersMutateDrawer
           open
           onOpenChange={() => undefined}
-          currentRow={currentRow}
+          userId={currentRow?.id}
         />
       </UsersProvider>
     </QueryClientProvider>

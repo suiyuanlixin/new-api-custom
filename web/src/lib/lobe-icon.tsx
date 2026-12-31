@@ -37,6 +37,8 @@ import {
 import sglangLogo from '@/assets/brand-icons/sglang.svg'
 import { IconSub2api } from '@/assets/custom/icon-sub2api'
 import { IconWan } from '@/assets/custom/icon-wan'
+import wanLogo from '@/assets/custom/wan.png'
+import { cn } from '@/lib/utils'
 
 const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   SGLang: (props) => (
@@ -53,7 +55,26 @@ const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   Wan: IconWan,
 }
 
-const ICON_METADATA = new Map(toc.map((icon) => [icon.id, icon]))
+// Local artwork has no catalog entry.
+const CUSTOM_COLORS: Readonly<Record<string, string>> = {
+  SGLang: '#d65816',
+  Sub2API: '#1aabbd',
+  Wan: '#6549e8',
+}
+
+// The catalog uses both short and long hex colors. Treat black, white and
+// near-neutral artwork as theme ink instead of inventing a brand hue.
+const ICON_METADATA = new Map(
+  toc.map((icon) => {
+    const hex = icon.color.slice(1)
+    const rgb = hex.length === 3 ? hex.replaceAll(/./g, '$&$&') : hex
+    const channels = [0, 2, 4].map((i) =>
+      Number.parseInt(rgb.slice(i, i + 2), 16)
+    )
+    const neutral = Math.max(...channels) - Math.min(...channels) < 16
+    return [icon.id, { ...icon, neutral }] as const
+  })
+)
 const ICON_VARIANTS = {
   Avatar: 'hasAvatar',
   Brand: 'hasBrand',
@@ -75,7 +96,7 @@ function renderLobeIconFallback(
 ): ReactNode {
   return (
     <div
-      className='bg-muted text-muted-foreground flex items-center justify-center rounded-full text-xs font-medium'
+      className='bg-muted text-primary flex items-center justify-center rounded-full text-xs font-medium'
       style={{ width: size, height: size }}
     >
       {name.charAt(0).toUpperCase() || '?'}
@@ -121,6 +142,7 @@ function parseValue(raw: string | undefined | null): string | number | boolean {
  * Get LobeHub icon component by name
  * @param iconName - Icon name/description (e.g., "OpenAI", "OpenAI.Color", "Claude.Avatar")
  * @param size - Icon size (default: 20)
+ * @param palette - Use catalog colors or let an illustration supply its own ink.
  * @returns Icon component or fallback
  *
  * @example
@@ -130,16 +152,54 @@ function parseValue(raw: string | undefined | null): string | number | boolean {
  */
 export function getLobeIcon(
   iconName: string | undefined | null,
-  size: number = 20
+  size: number = 20,
+  palette: 'provider' | 'inherit' = 'provider'
 ): ReactNode {
   const trimmedName = typeof iconName === 'string' ? iconName.trim() : ''
   const fallback = renderLobeIconFallback(trimmedName, size)
   if (!trimmedName) return fallback
 
   const segments = trimmedName.split('.')
-  const baseKey = segments[0]
-  const CustomIcon = CUSTOM_ICONS[baseKey]
-  if (CustomIcon) return <CustomIcon size={size} />
+  const baseKey = segments[0] === 'ChatGPT' ? 'OpenAI' : segments[0]
+  const CustomIcon = Object.hasOwn(CUSTOM_ICONS, baseKey)
+    ? CUSTOM_ICONS[baseKey]
+    : undefined
+  if (CustomIcon) {
+    if (palette === 'provider' && segments[1] === 'Color') {
+      return <CustomIcon size={size} />
+    }
+    const style = {
+      '--provider-color':
+        palette === 'provider' ? CUSTOM_COLORS[baseKey] : undefined,
+      width: size,
+      height: size,
+    }
+    const useHue = palette === 'provider'
+    if (baseKey === 'Sub2API') {
+      return (
+        <IconSub2api
+          size={size}
+          style={style}
+          data-mono-icon={baseKey}
+          data-provider-hue={useHue || undefined}
+          aria-hidden
+        />
+      )
+    }
+    const src = baseKey === 'Wan' ? wanLogo : sglangLogo
+    return (
+      <span
+        data-mono-icon={baseKey}
+        data-provider-hue={useHue || undefined}
+        aria-hidden
+        className='inline-block shrink-0 bg-current'
+        style={{
+          ...style,
+          mask: `url("${src}") center / contain no-repeat`,
+        }}
+      />
+    )
+  }
 
   const metadata = ICON_METADATA.get(baseKey)
   if (!metadata) return fallback
@@ -157,6 +217,7 @@ export function getLobeIcon(
   }
   const propStartIndex =
     segments.length > 1 && /^[A-Z]/.test(segments[1]) ? 2 : 1
+  if (palette === 'inherit') variant = 'Mono'
   const cacheKey = `${baseKey}.${variant}`
   let IconComponent = LAZY_ICONS.get(cacheKey)
   if (!IconComponent) {
@@ -180,7 +241,7 @@ export function getLobeIcon(
   }
 
   // Parse chained properties (e.g., "type={'platform'}", "shape='square'")
-  const props: Record<string, string | number | boolean> = {}
+  const props: Record<string, unknown> = {}
 
   for (let i = propStartIndex; i < segments.length; i++) {
     const seg = segments[i]
@@ -202,6 +263,30 @@ export function getLobeIcon(
     props.size = size
   }
 
+  // Resolve variants before applying color. Some providers have no Color export.
+  if (variant === 'Mono') {
+    delete props.fill
+    delete props.color
+    delete props.stroke
+    delete props.style
+    let colorClass = 'text-inherit'
+    if (palette === 'provider') {
+      props['data-mono-icon'] = baseKey
+      colorClass = 'text-primary'
+      if (!metadata.neutral) {
+        props['data-provider-hue'] = true
+        props.style = { '--provider-color': metadata.color }
+        colorClass = 'text-[color:var(--provider-color)]'
+      }
+    }
+    props.className = cn(
+      typeof props.className === 'string' && props.className,
+      colorClass
+    )
+  } else if (variant.endsWith('Color')) {
+    props['data-color-icon'] = baseKey
+  }
+
   return (
     <Suspense
       fallback={renderLobeIconFallback(
@@ -221,5 +306,10 @@ export function getLobeIconNames(): string[] {
   const names = toc.flatMap((icon) =>
     icon.param.hasColor ? [icon.id, `${icon.id}.Color`] : [icon.id]
   )
-  return [...new Set([...names, ...Object.keys(CUSTOM_ICONS)])].sort()
+  return [
+    ...new Set([
+      ...names,
+      ...Object.keys(CUSTOM_ICONS).flatMap((key) => [key, `${key}.Color`]),
+    ]),
+  ].sort()
 }

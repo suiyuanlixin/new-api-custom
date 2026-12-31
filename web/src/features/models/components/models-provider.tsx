@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState } from 'react'
 
+import type { ModelWorkspace, ModelPanel } from '../lib/workspace'
 import type {
   Model,
   ModelTabCategory,
@@ -31,34 +32,23 @@ import type {
 // Types
 // ============================================================================
 
-type DialogType =
-  | 'create-model'
-  | 'update-model'
-  | 'price-model'
-  | 'create-vendor'
-  | 'vendors'
-  | 'price-sync'
-  | 'update-vendor'
-  | 'missing-models'
-  | 'sync-wizard'
-  | 'prefill-groups'
-  | 'model-square-order'
-  | 'description'
-  | null
+type Target = Model | Vendor | string | number
+type WorkspaceNavigation = {
+  search: ModelWorkspace
+  openPage: (page: ModelWorkspace) => void
+  closePage: (options?: { ignoreBlocker?: boolean }) => void
+}
 
 type ModelsContextType = {
-  open: DialogType
-  setOpen: (open: DialogType) => void
+  open: ModelPanel | null
+  setOpen: (open: ModelPanel | null, target?: Target) => void
+  closeApproved: () => void
+  routed: boolean
+  record?: ModelWorkspace['record']
   currentRow: Model | null
-  setCurrentRow: (model: Model | null) => void
   currentVendor: Vendor | null
-  setCurrentVendor: (vendor: Vendor | null) => void
   selectedVendor: string | null
   setSelectedVendor: (vendor: string | null) => void
-  descriptionData: { modelName: string; description: string } | null
-  setDescriptionData: (
-    data: { modelName: string; description: string } | null
-  ) => void
   syncWizardOptions: { locale: SyncLocale; source: SyncSource }
   setSyncWizardOptions: React.Dispatch<
     React.SetStateAction<{ locale: SyncLocale; source: SyncSource }>
@@ -77,15 +67,42 @@ const ModelsContext = createContext<ModelsContextType | undefined>(undefined)
 // Provider
 // ============================================================================
 
-export function ModelsProvider({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState<DialogType>(null)
-  const [currentRow, setCurrentRow] = useState<Model | null>(null)
-  const [currentVendor, setCurrentVendor] = useState<Vendor | null>(null)
+export function ModelsProvider({
+  children,
+  navigation,
+}: {
+  children: React.ReactNode
+  navigation?: WorkspaceNavigation
+}) {
+  const [local, setLocal] = useState<ModelWorkspace>({})
+  const [target, setTarget] = useState<Model | Vendor | null>(null)
   const [selectedVendor, setSelectedVendor] = useState<string | null>(null)
-  const [descriptionData, setDescriptionData] = useState<{
-    modelName: string
-    description: string
-  } | null>(null)
+  const { panel: open = null, record } = navigation?.search ?? local
+  const currentRow =
+    target &&
+    'model_name' in target &&
+    (target.id || `name:${target.model_name}`) === record
+      ? target
+      : null
+  const currentVendor =
+    target && 'name' in target && target.id === record ? target : null
+  const setOpen = (panel: ModelPanel | null, next?: Target) => {
+    if (!panel) {
+      if (navigation) navigation.closePage()
+      else setLocal({})
+      return
+    }
+    const item = typeof next === 'object' ? next : null
+    setTarget(item)
+    const record =
+      typeof next === 'object'
+        ? next.id ||
+          ('model_name' in next ? `name:${next.model_name}` : undefined)
+        : next
+    const page = { panel, record }
+    if (navigation) navigation.openPage(page)
+    else setLocal(page)
+  }
   const [syncWizardOptions, setSyncWizardOptions] = useState<{
     locale: SyncLocale
     source: SyncSource
@@ -101,13 +118,15 @@ export function ModelsProvider({ children }: { children: React.ReactNode }) {
         open,
         setOpen,
         currentRow,
-        setCurrentRow,
+        closeApproved: () =>
+          navigation
+            ? navigation.closePage({ ignoreBlocker: true })
+            : setLocal({}),
+        record,
+        routed: Boolean(navigation),
         currentVendor,
-        setCurrentVendor,
         selectedVendor,
         setSelectedVendor,
-        descriptionData,
-        setDescriptionData,
         syncWizardOptions,
         setSyncWizardOptions,
         tabCategory,

@@ -91,6 +91,7 @@ export function ConfigureModelsDialog(props: ConfigureModelsDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Configure Models')}

@@ -65,6 +65,7 @@ export function ImagePreviewDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={handleOpenChange}
       title={t('Image Preview')}

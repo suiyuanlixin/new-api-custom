@@ -101,11 +101,7 @@ function ChannelCardComponent({
         </div>
 
         <div className='flex min-w-0 items-center gap-2'>
-          {!isTagRow && (
-            <span className='text-muted-foreground shrink-0 font-mono text-xs tabular-nums'>
-              #{sensitiveVisible ? row.original.id : SENSITIVE_MASK}
-            </span>
-          )}
+          {!isTagRow && renderCell('id')}
           <div className='min-w-0 flex-1 overflow-hidden text-sm'>
             {nameCell}
           </div>

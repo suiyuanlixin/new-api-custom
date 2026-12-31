@@ -255,6 +255,7 @@ export function RuleEditorDialog(props: Props) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={isEdit ? t('Edit Rule') : t('Add Rule')}

@@ -25,19 +25,26 @@ import { expect, test } from 'vitest'
 
 import { roundedBarStyle, chartTooltipStyle } from '../vchart'
 
-test('only insets interior stack edges, leaving thin values and the baseline intact', () => {
-  const { style } = roundedBarStyle(10)
-  const y1 = (start: number, end: number) =>
-    style.y1(
-      { [STACK_FIELD_START]: start, [STACK_FIELD_END]: end },
-      { valueToY: (n: number) => 100 - n }
-    )
-  expect(y1(0, 20)).toBe(100)
-  expect(y1(20, 30)).toBe(79)
-  expect(y1(30, 30.5)).toBe(70)
-  expect(y1(30, 30)).toBe(70)
-  expect(style.cornerRadius).toBe(6)
-})
+test.each([
+  { start: 0, end: 20, edge: 100, radius: 6 },
+  { start: 10, end: 15, edge: 79, radius: 2.25 },
+  { start: 10, end: 11.75, edge: 79.5, radius: 0.75 },
+  { start: 10, end: 10.25, edge: 80, radius: 0.125 },
+  { start: 10, end: 10, edge: 80, radius: 0 },
+  { start: -10, end: -15, edge: 121, radius: 2.25 },
+])(
+  'sizes the gap and corners to the painted stack segment from $start to $end',
+  ({ start, end, edge, radius }) => {
+    const { style } = roundedBarStyle()
+    const datum = { [STACK_FIELD_START]: start, [STACK_FIELD_END]: end }
+    const context = { valueToY: (n: number) => 100 - 2 * n }
+    expect(style.y1(datum, context)).toBeCloseTo(edge)
+    const corner = style.cornerRadius
+    expect(
+      typeof corner === 'function' ? corner(datum, context) : corner
+    ).toBeCloseTo(radius)
+  }
+)
 
 test('zero-radius preferences persist on bars and tooltip surfaces', () => {
   expect(roundedBarStyle(0).style.cornerRadius).toBe(0)

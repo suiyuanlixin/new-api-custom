@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useId } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -45,6 +45,7 @@ import {
   SecureVerificationDialog,
   useSecureVerification,
 } from '@/features/auth/secure-verification'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import { SettingsSwitchField } from '@/features/system-settings/components/settings-form-layout'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
@@ -58,6 +59,7 @@ export function MemberEditor({
   stale,
   reload,
   onClose,
+  onSaved,
   refresh,
 }: {
   teamId: number
@@ -66,6 +68,7 @@ export function MemberEditor({
   stale: boolean
   reload: () => void
   onClose: () => void
+  onSaved: () => void
   refresh: () => void
 }) {
   const { t } = useTranslation()
@@ -75,7 +78,7 @@ export function MemberEditor({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { isDirty, dirtyFields, isSubmitting },
   } = useForm({
@@ -92,7 +95,7 @@ export function MemberEditor({
     [1, t('Manage members')],
     [2, t('View all usage logs')],
   ] as const
-  const restrictions = watch('restrictions')
+  const restrictions = useWatch({ control, name: 'restrictions' })
   const busy = isSubmitting || action.isPending || verification.isActive
   return (
     <>
@@ -102,9 +105,8 @@ export function MemberEditor({
           if (!open && !busy) onClose()
         }}
       >
-        <SheetContent
-          className={sideDrawerContentClassName('sm:max-w-[600px]')}
-        >
+        <SheetContent page className={sideDrawerContentClassName()}>
+          <FormNavigationGuard when={isDirty} />
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>{t('Edit member')}</SheetTitle>
             <SheetDescription>{member.username}</SheetDescription>
@@ -192,7 +194,7 @@ export function MemberEditor({
                 {
                   onSuccess: () => {
                     toast.success(t('Saved'))
-                    onClose()
+                    onSaved()
                   },
                   onError: refresh,
                 }

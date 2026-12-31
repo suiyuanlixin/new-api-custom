@@ -314,6 +314,7 @@ export function SyncWizardDialog(props: {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={(open) => !busy && props.onOpenChange(open)}
       title={t('Sync model metadata')}
@@ -322,7 +323,7 @@ export function SyncWizardDialog(props: {
       )}
       contentClassName='sm:max-w-5xl'
       contentHeight='min(68vh, 720px)'
-      showCloseButton={!busy}
+      showCloseButton={!busy && (step === 0 || step === 3)}
       footer={
         <>
           <div className='text-muted-foreground mr-auto min-w-0 text-sm'>

@@ -25,7 +25,6 @@ export function UserAgreement() {
   const { t } = useTranslation()
   return (
     <LegalDocument
-      title={t('User Agreement')}
       queryKey='user-agreement'
       fetchDocument={getUserAgreement}
       emptyMessage={t(

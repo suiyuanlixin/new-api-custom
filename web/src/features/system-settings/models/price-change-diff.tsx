@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { observeCardEdges } from '@/components/ui/scroll-area'
 import { combineBillingExpr } from '@/features/pricing/lib/billing-expr'
 
 import type { PricingSyncValues } from '../types'
@@ -304,6 +305,7 @@ export function PriceChangesDialog(props: {
   const { t } = useTranslation()
   return (
     <ConfirmDialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Confirm price changes')}
@@ -316,12 +318,16 @@ export function PriceChangesDialog(props: {
       isLoading={props.isLoading}
       handleConfirm={props.onConfirm}
     >
-      <ul className='flex max-h-[60dvh] flex-col gap-2 overflow-y-auto sm:hidden'>
+      <ul
+        ref={observeCardEdges}
+        className='scroll-cards no-scrollbar rounded-tile flex max-h-full flex-col gap-2 overflow-y-auto sm:hidden'
+      >
         {props.rows.map((row) => {
           const kind = getPriceChangeKind(row)
           return (
             <li
               key={row.name}
+              data-card-title={row.name}
               className='bg-muted rounded-tile shrink-0 space-y-3 p-3'
             >
               <div className='flex min-w-0 items-center gap-2'>
@@ -345,7 +351,7 @@ export function PriceChangesDialog(props: {
         })}
       </ul>
       <StaticDataTable
-        className='hidden max-h-[60dvh] overflow-y-auto sm:block'
+        className='hidden max-h-full overflow-y-auto sm:block'
         tableClassName='min-w-[640px]'
         data={props.rows}
         getRowKey={(row) => row.name}

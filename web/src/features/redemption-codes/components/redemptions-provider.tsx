@@ -19,10 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useState } from 'react'
 
 import useDialogState from '@/hooks/use-dialog'
+import type { useEditorPage } from '@/hooks/use-editor-page'
 
-import { type Redemption, type RedemptionsDialogType } from '../types'
+import type { Redemption, RedemptionsDialogType } from '../types'
 
 type RedemptionsContextType = {
+  navigation?: ReturnType<typeof useEditorPage>
   open: RedemptionsDialogType | null
   setOpen: (str: RedemptionsDialogType | null) => void
   currentRow: Redemption | null
@@ -37,8 +39,10 @@ const RedemptionsContext = React.createContext<RedemptionsContextType | null>(
 
 export function RedemptionsProvider({
   children,
+  navigation,
 }: {
   children: React.ReactNode
+  navigation?: RedemptionsContextType['navigation']
 }) {
   const [open, setOpen] = useDialogState<RedemptionsDialogType>(null)
   const [currentRow, setCurrentRow] = useState<Redemption | null>(null)
@@ -49,6 +53,7 @@ export function RedemptionsProvider({
   return (
     <RedemptionsContext
       value={{
+        navigation,
         open,
         setOpen,
         currentRow,

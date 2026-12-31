@@ -20,11 +20,10 @@ import { useQuery } from '@tanstack/react-query'
 import { FileWarning } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { PublicLayout } from '@/components/layout'
 import { RichContent } from '@/components/rich-content'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
 import { getServerErrorMessage } from '@/lib/server-error-message'
@@ -32,131 +31,86 @@ import { getServerErrorMessage } from '@/lib/server-error-message'
 import type { LegalDocumentResponse } from './types'
 
 type LegalDocumentProps = {
-  title: string
   queryKey: string
   fetchDocument: () => Promise<LegalDocumentResponse>
   emptyMessage: string
 }
 
-export function LegalDocument({
-  title,
-  queryKey,
-  fetchDocument,
-  emptyMessage,
-}: LegalDocumentProps) {
+export function LegalDocument(props: LegalDocumentProps) {
   const { t } = useTranslation()
   const { data, isLoading, error, isError, refetch, isFetching } = useQuery({
-    queryKey: [queryKey],
-    queryFn: fetchDocument,
+    queryKey: [props.queryKey],
+    queryFn: props.fetchDocument,
     staleTime: 10 * 60 * 1000,
   })
 
-  const rawContent = data?.data?.trim() ?? ''
-  const hasContent = rawContent.length > 0
-  const isUrl = hasContent && isHttpUrl(rawContent)
-  const contentIsHtml = hasContent && isLikelyHtml(rawContent)
-  const success = data?.success ?? false
-
   if (isLoading) {
     return (
-      <PublicLayout>
-        <div className='rounded-business bg-card shadow-panel mx-auto flex max-w-4xl flex-col gap-4 p-4 md:p-6'>
-          <Skeleton className='h-8 w-[45%]' />
-          <Skeleton className='h-4 w-full' />
-          <Skeleton className='h-4 w-[90%]' />
-          <Skeleton className='h-4 w-[80%]' />
-        </div>
-      </PublicLayout>
+      <div
+        role='status'
+        aria-label={t('Loading...')}
+        className='flex flex-col gap-4'
+      >
+        <Skeleton className='h-4 w-full' />
+        <Skeleton className='h-4 w-[90%]' />
+        <Skeleton className='h-4 w-[80%]' />
+      </div>
     )
   }
-
-  if (isError) {
+  if (isError || data?.success === false) {
     return (
-      <PublicLayout>
-        <ErrorState
-          className='rounded-panel bg-card'
-          retrying={isFetching}
-          title={t('Failed to load')}
-          description={getServerErrorMessage(error)}
-          onRetry={() => void refetch()}
-        />
-      </PublicLayout>
+      <ErrorState
+        retrying={isFetching}
+        title={t('Failed to load')}
+        description={isError ? getServerErrorMessage(error) : data?.message}
+        onRetry={() => void refetch()}
+      />
     )
   }
-
-  if (!success || !hasContent) {
+  const content = data?.data?.trim() ?? ''
+  if (!content) {
     return (
-      <PublicLayout>
-        <div className='mx-auto max-w-2xl'>
-          <Card className='rounded-business'>
-            <CardHeader className='flex flex-row items-center gap-4'>
-              <div className='bg-tone-orange rounded-control p-2'>
-                <FileWarning className='text-warning size-5' />
-              </div>
-              <div className='space-y-1'>
-                <CardTitle className='text-lg font-semibold'>{title}</CardTitle>
-                <p className='text-muted-foreground text-sm'>
-                  {data?.message || emptyMessage}
-                </p>
-              </div>
-            </CardHeader>
-          </Card>
-        </div>
-      </PublicLayout>
+      <EmptyState
+        icon={FileWarning}
+        title={props.emptyMessage}
+        className='bg-muted rounded-tile min-h-40'
+      />
     )
   }
-
-  if (isUrl) {
+  if (isHttpUrl(content)) {
     return (
-      <PublicLayout>
-        <div className='mx-auto max-w-2xl'>
-          <Card className='rounded-business'>
-            <CardHeader>
-              <CardTitle>{title}</CardTitle>
-            </CardHeader>
-            <CardContent className='space-y-4'>
-              <p className='text-muted-foreground text-sm'>
-                {t(
-                  'The administrator configured an external link for this document.'
-                )}
-              </p>
-              <Button
-                render={
-                  <a
-                    href={rawContent}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                  />
-                }
-              >
-                {t('View document')}
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </PublicLayout>
+      <div className='bg-muted rounded-tile flex flex-wrap items-center justify-between gap-4 p-4'>
+        <p className='text-muted-foreground text-sm'>
+          {t(
+            'The administrator configured an external link for this document.'
+          )}
+        </p>
+        <Button
+          role='link'
+          render={
+            <a href={content} target='_blank' rel='noopener noreferrer' />
+          }
+        >
+          {t('View document')}
+        </Button>
+      </div>
     )
   }
-
+  if (isLikelyHtml(content)) {
+    return (
+      <RichContent
+        mode='html'
+        htmlVariant='isolated'
+        className='min-w-0 overflow-x-auto'
+        content={content}
+      />
+    )
+  }
   return (
-    <PublicLayout showMainContainer={!contentIsHtml}>
-      {contentIsHtml ? (
-        <RichContent mode='html' htmlVariant='isolated' content={rawContent} />
-      ) : (
-        <div className='rounded-business bg-card shadow-panel mx-auto max-w-4xl space-y-5 p-4 wrap-anywhere md:p-6'>
-          <div className='space-y-2'>
-            <h1 className='text-2xl font-semibold tracking-tight sm:text-3xl'>
-              {title}
-            </h1>
-          </div>
-
-          <RichContent
-            mode='markdown'
-            content={rawContent}
-            className='prose-neutral dark:prose-invert max-w-none'
-          />
-        </div>
-      )}
-    </PublicLayout>
+    <RichContent
+      mode='markdown'
+      content={content}
+      className='prose-neutral dark:prose-invert max-w-none'
+    />
   )
 }

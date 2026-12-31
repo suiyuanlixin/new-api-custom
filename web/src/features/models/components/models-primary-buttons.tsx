@@ -36,7 +36,7 @@ import { useModels } from './models-provider'
 
 export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow } = useModels()
+  const { setOpen } = useModels()
   const canPrice = useCanEditModelPricing()
   // The order is a site setting, which only the root user can save.
   const isRoot = useAuthStore(
@@ -44,7 +44,6 @@ export function ModelsPrimaryButtons() {
   )
 
   const handleCreateModel = () => {
-    setCurrentRow(null)
     setOpen('create-model')
   }
 

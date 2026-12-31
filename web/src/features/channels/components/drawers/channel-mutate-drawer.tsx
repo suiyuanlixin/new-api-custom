@@ -28,7 +28,6 @@ import {
   ChevronDown,
   ClipboardPaste,
   Loader2,
-  Server,
   Sparkles,
   Trash2,
   Copy,
@@ -43,7 +42,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import {
-  type ComponentProps,
+  useId,
   type ReactNode,
   useEffect,
   useState,
@@ -55,17 +54,12 @@ import { type SubmitErrorHandler, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import {
-  sideDrawerContentClassName,
-  sideDrawerFooterClassName,
-  sideDrawerFormClassName,
-  sideDrawerHeaderClassName,
-  sideDrawerSwitchItemClassName,
-} from '@/components/drawer-layout'
+import { sideDrawerSwitchItemClassName } from '@/components/drawer-layout'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { JsonEditor } from '@/components/json-editor'
+import { SectionPageHeader } from '@/components/layout'
 import { LearnMore } from '@/components/learn-more'
 import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
@@ -92,19 +86,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
 import { fromRequestPluginConfigDraft } from '@/features/task-plugins/lib/request-plugins'
@@ -212,7 +198,6 @@ import type { Channel } from '../../types'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
 import { ChannelQuickOptions } from '../channel-quick-options'
 import { ChannelTypeLogo } from '../channel-type-badge'
-import { useChannels } from '../channels-provider'
 import { AdvancedCustomEditorDialog } from '../dialogs/advanced-custom-editor-dialog'
 import { ConfigureModelsDialog } from '../dialogs/configure-models-dialog'
 import {
@@ -255,10 +240,10 @@ import {
   ChannelModelsSection,
 } from './sections'
 
-type ChannelMutateDrawerProps = {
+type ChannelEditorProps = {
   open: boolean
-  onOpenChange: (open: boolean) => void
-  currentRow?: Channel | null
+  onOpenChange: (open: boolean, saved?: boolean) => void
+  currentRow?: Pick<Channel, 'id'> | null
 }
 
 type ModelMappingGuardrail = {
@@ -388,7 +373,7 @@ function channelConfigurationBlockClassName(
   className?: string
 ) {
   return cn(
-    'rounded-tile p-4 transition-colors bg-muted',
+    'rounded-panel bg-card p-4 md:p-5 shadow-panel transition-colors',
     status === 'configured' && 'bg-tone-blue',
     status === 'error' && 'bg-tone-red',
     className
@@ -444,14 +429,14 @@ function SubHeading(props: {
 /** Stable empty list so memoized consumers do not re-run on every render. */
 const NO_UPSTREAM_MODELS: string[] = []
 
-export function ChannelMutateDrawer({
+export function ChannelEditor({
   open,
   onOpenChange,
   currentRow,
-}: ChannelMutateDrawerProps) {
+}: ChannelEditorProps) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const { setOpen } = useChannels()
+  const descriptionId = useId()
   const currentUser = useAuthStore((s) => s.auth.user)
   const canEditSensitive = hasPermission(
     currentUser,
@@ -500,7 +485,7 @@ export function ChannelMutateDrawer({
     useState(false)
   const [clipboardConnectionInfo, setClipboardConnectionInfo] =
     useState<ChannelConnectionInfo | null>(null)
-  // Outlives the drawer: "Save and log in" closes it, then logs in.
+  // Keep the route mounted until the post-create login step has closed.
   const [loginRequest, setLoginRequest] = useState<{
     channelId: number
     keyIndex: number | null
@@ -509,13 +494,6 @@ export function ChannelMutateDrawer({
   } | null>(null)
 
   const isEditing = Boolean(currentRow)
-  const requestedSide = isEditing ? 'left' : 'right'
-  const [drawerSide, setDrawerSide] = useState<'left' | 'right'>(requestedSide)
-  // The parent clears currentRow as soon as closing starts. Keep the last
-  // open direction until the next opening, including the entire exit animation.
-  if (open && drawerSide !== requestedSide) {
-    setDrawerSide(requestedSide)
-  }
   const channelId = currentRow?.id ?? null
   const sensitiveLocked = isEditing && !canEditSensitive
   const [providerTarget, setProviderTarget] =
@@ -536,8 +514,7 @@ export function ChannelMutateDrawer({
   const [redirectSyncModels, setRedirectSyncModels] = useState(true)
   const syncedAliasesRef = useRef(new Set<string>())
   const syncedTargetsRef = useRef(new Set<string>())
-  // The drawer stays mounted between channels, so the sync baseline must be
-  // rebuilt whenever another channel is loaded.
+  // Rebuild the sync baseline whenever another channel is loaded.
   const resetModelMappingSync = useCallback(
     (mapping = '', modelsValue = '') => {
       const baseline = getModelMappingSyncBaseline(mapping, modelsValue)
@@ -559,7 +536,7 @@ export function ChannelMutateDrawer({
   const redirectPanelPlacement = useRedirectPanelPlacement(
     channelFormRef,
     redirectPanelOpen && viewportWide,
-    drawerSide
+    'left'
   )
   const redirectPanelActive =
     redirectPanelOpen && viewportWide && redirectPanelPlacement !== null
@@ -594,7 +571,13 @@ export function ChannelMutateDrawer({
     refetch: refetchChannel,
   } = useQuery({
     queryKey: channelsQueryKeys.detail(channelId || 0),
-    queryFn: async () => requireServerSuccess(await getChannel(channelId || 0)),
+    queryFn: async () => {
+      const response = requireServerSuccess(await getChannel(channelId || 0))
+      if (response.data?.id !== channelId) {
+        throw new Error(t('Failed to load channel'))
+      }
+      return response
+    },
     enabled: open && isEditing && Boolean(channelId),
     meta: { errorToast: false },
   })
@@ -737,7 +720,7 @@ export function ChannelMutateDrawer({
         setClipboardConnectionInfo(parseChannelConnectionInfo(text))
       })
       .catch(() => {
-        /* Clipboard detection is best-effort on drawer open. */
+        /* Clipboard detection is best-effort when entering the form. */
       })
 
     return () => {
@@ -1629,9 +1612,7 @@ export function ChannelMutateDrawer({
         queryKey: channelsQueryKeys.detail(channelId),
       })
     }
-    onOpenChange(false)
-    setOpen(null)
-  }, [channelId, queryClient, onOpenChange, setOpen])
+  }, [channelId, queryClient])
 
   // Show missing models confirmation dialog
   const confirmMissingModelMappings = useCallback(
@@ -1865,14 +1846,19 @@ export function ChannelMutateDrawer({
       if (loginPlugin) data.key = ''
 
       try {
-        const result = await channelMutation.mutateAsync(data)
-        if (!isEditing && loginPlugin && result.channelId) {
-          setLoginRequest({
-            channelId: result.channelId,
-            keyIndex: null,
-            plugin: loginPlugin,
-          })
-        }
+        await channelMutation.mutateAsync(data, {
+          onSuccess: (result) => {
+            if (!isEditing && loginPlugin && result.channelId) {
+              setLoginRequest({
+                channelId: result.channelId,
+                keyIndex: null,
+                plugin: loginPlugin,
+              })
+              return
+            }
+            onOpenChange(false, true)
+          },
+        })
       } catch {
         // The mutation reports the server error; keep the draft open for correction.
       }
@@ -1890,6 +1876,7 @@ export function ChannelMutateDrawer({
       confirmMissingModelMappings,
       confirmStatusCodeRisk,
       channelMutation,
+      onOpenChange,
       t,
     ]
   )
@@ -1926,30 +1913,14 @@ export function ChannelMutateDrawer({
     return () => window.cancelAnimationFrame(frame)
   }, [pendingErrorFocus, configurationSection, showProviderPicker])
 
-  // Handle drawer close
-  const handleOpenChange = useCallback<
-    NonNullable<ComponentProps<typeof Sheet>['onOpenChange']>
-  >(
-    (v, details) => {
-      if (!v && isSubmitting) return
-      if (
-        !v &&
-        showProviderPicker &&
-        providerTarget &&
-        details.reason === 'escape-key'
-      ) {
-        details.cancel()
-        setChoosingProvider(false)
-        return
-      }
-      onOpenChange(v)
-      if (!v) {
-        form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-        setClipboardConnectionInfo(null)
-      }
-    },
-    [onOpenChange, form, isSubmitting, showProviderPicker, providerTarget]
-  )
+  const leaveEditor = () => {
+    if (isSubmitting) return
+    if (showProviderPicker && providerTarget) {
+      setChoosingProvider(false)
+      return
+    }
+    onOpenChange(false)
+  }
 
   const proxyFields = (
     <FormField
@@ -2733,7 +2704,7 @@ export function ChannelMutateDrawer({
   )
 
   const basicSection = (
-    <div className='scroll-mt-4'>
+    <div className='bg-card rounded-panel shadow-panel min-w-0 scroll-mt-4 p-4 md:p-5'>
       <ChannelBasicSection>
         <div className='grid gap-4'>
           <FormField
@@ -3305,10 +3276,10 @@ export function ChannelMutateDrawer({
   )
 
   const modelsSection = (
-    <div className='scroll-mt-4'>
+    <div className='bg-card rounded-panel shadow-panel min-w-0 scroll-mt-4 p-4 md:p-5'>
       <ChannelModelsSection>
         <div className='space-y-5'>
-          <div className='bg-muted/10 rounded-lg p-4'>
+          <div className='min-w-0'>
             {currentType === CHANNEL_TYPE_NEW_API &&
               canBindTaskPlugin &&
               taskPluginOptionsQuery.isSuccess &&
@@ -3350,13 +3321,8 @@ export function ChannelMutateDrawer({
                   aria-label={t('Models')}
                   className='space-y-3'
                 >
-                  <div className='flex items-start justify-between gap-3'>
-                    <div className='min-w-0 space-y-1'>
-                      <FormLabel required>{t('Models')}</FormLabel>
-                      <FormDescription>
-                        {t(FIELD_DESCRIPTIONS.MODELS)}
-                      </FormDescription>
-                    </div>
+                  <div className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1'>
+                    <FormLabel required>{t('Models')}</FormLabel>
                     <Button
                       type='button'
                       variant='outline'
@@ -3372,6 +3338,9 @@ export function ChannelMutateDrawer({
                       <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
+                    <FormDescription className='col-span-2'>
+                      {t(FIELD_DESCRIPTIONS.MODELS)}
+                    </FormDescription>
                   </div>
                   <FormControl>
                     <MultiSelect
@@ -3615,8 +3584,8 @@ export function ChannelMutateDrawer({
               </div>
             )}
 
-            <div className='space-y-3'>
-              <div>
+            <div className='mt-4 space-y-3'>
+              <div className='space-y-1'>
                 <p className='text-sm font-medium'>{t('Quick actions')}</p>
                 <p className='text-muted-foreground text-xs'>
                   {t(
@@ -3698,7 +3667,7 @@ export function ChannelMutateDrawer({
             </div>
           </div>
 
-          <div className='bg-muted rounded-lg p-4'>
+          <div className='min-w-0'>
             <FormField
               control={form.control}
               name='group'
@@ -3733,7 +3702,7 @@ export function ChannelMutateDrawer({
   )
 
   const connectionSection = (
-    <div className='scroll-mt-4'>
+    <div className='bg-card rounded-panel shadow-panel min-w-0 scroll-mt-4 p-4 md:p-5'>
       <ChannelApiAccessSection>
         {CHANNEL_TYPE_WARNINGS[currentType] && (
           <Alert>
@@ -3751,7 +3720,7 @@ export function ChannelMutateDrawer({
           </Alert>
         )}
 
-        <div className='bg-muted/10 rounded-lg p-4'>
+        <div className='min-w-0'>
           <fieldset
             disabled={sensitiveLocked}
             className='space-y-4 disabled:opacity-60'
@@ -4493,7 +4462,7 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='advanced_custom'
                 render={({ field }) => (
-                  <FormItem className='bg-muted rounded-tile space-y-3 py-4'>
+                  <FormItem className='bg-muted rounded-tile space-y-3 p-4'>
                     <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                       <div className='space-y-2'>
                         <FormLabel>{t('Advanced Custom Routes')}</FormLabel>
@@ -4705,7 +4674,7 @@ export function ChannelMutateDrawer({
                           </span>
                         </FormDescription>
                         {isEditing && canRevealChannelKey && (
-                          <div className='bg-muted rounded-tile mt-4 flex flex-col gap-3 py-4'>
+                          <div className='bg-muted rounded-tile mt-4 flex flex-col gap-3 p-4'>
                             <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                               <div>
                                 <p className='text-sm font-medium'>
@@ -4767,7 +4736,7 @@ export function ChannelMutateDrawer({
               )}
 
               {currentType === 57 && (
-                <div className='bg-muted rounded-tile flex flex-col gap-3 py-4'>
+                <div className='bg-muted rounded-tile flex flex-col gap-3 p-4'>
                   <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                     <div className='text-muted-foreground text-xs'>
                       {t(
@@ -4996,6 +4965,7 @@ export function ChannelMutateDrawer({
         quickOptions={
           viewportWide ? null : (
             <ChannelQuickOptions
+              className='bg-card rounded-panel shadow-panel md:p-5'
               channelType={currentType}
               modelFetchable={modelFetchable}
               responsesWebsocket={responsesWebsocketSupported}
@@ -5099,25 +5069,75 @@ export function ChannelMutateDrawer({
     description = t('Choose a provider or plugin to configure your channel.')
   }
 
+  const title = isEditing ? t('Edit Channel') : t('Create Channel')
+  const completingLogin = !isEditing && Boolean(loginRequest)
+  const dirty =
+    form.formState.isDirty ||
+    Boolean(
+      providerTarget &&
+      (!isEditing ||
+        currentModels !== form.formState.defaultValues?.models ||
+        formValues.model_mapping !==
+          form.formState.defaultValues?.model_mapping)
+    )
+
   return (
     <>
-      <Sheet open={open} onOpenChange={handleOpenChange}>
-        <SheetContent
-          side={drawerSide}
-          className={sideDrawerContentClassName('sm:max-w-7xl')}
+      {open && !completingLogin && (
+        <section
+          aria-label={title}
+          aria-describedby={descriptionId}
+          className='flex h-[calc(100dvh-var(--page-sticky-top)-0.75rem)] min-h-[35rem] w-full min-w-0 flex-col gap-3 sm:h-[calc(100dvh-var(--page-sticky-top)-1.25rem)] md:gap-4'
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Escape' &&
+              !event.defaultPrevented &&
+              showProviderPicker &&
+              providerTarget &&
+              event.currentTarget.contains(event.target as Node)
+            ) {
+              event.preventDefault()
+              setChoosingProvider(false)
+            }
+          }}
         >
-          <SheetHeader className={sideDrawerHeaderClassName('pr-12 sm:pr-14')}>
-            <div className='flex flex-col gap-2'>
-              <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-                <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
-                  <SheetTitle className='flex shrink-0 items-center gap-2 sm:gap-3'>
-                    <IconBadge tone='info' size='title'>
-                      <Server className='size-5' />
-                    </IconBadge>
-                    <span>
-                      {isEditing ? t('Edit Channel') : t('Create Channel')}
-                    </span>
-                  </SheetTitle>
+          <FormNavigationGuard when={dirty} />
+          <SectionPageHeader
+            title={title}
+            actions={
+              <>
+                <Button
+                  type='button'
+                  variant='secondary'
+                  disabled={isSubmitting}
+                  onClick={leaveEditor}
+                >
+                  <ArrowLeft aria-hidden />
+                  {showProviderPicker && providerTarget
+                    ? t('Cancel')
+                    : t('Back')}
+                </Button>
+                {!showProviderPicker && (
+                  <Button
+                    form='channel-form'
+                    type='submit'
+                    disabled={
+                      isSubmitting ||
+                      (!isEditing && !canEditSensitive) ||
+                      (isEditing && !channelData?.data)
+                    }
+                  >
+                    {isSubmitting && (
+                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                    )}
+                    {submitLabel}
+                  </Button>
+                )}
+              </>
+            }
+            description={
+              <div className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
+                <div className='flex min-w-0 flex-wrap items-center gap-2 empty:hidden'>
                   {(!showProviderPicker || providerTarget) && (
                     <Button
                       ref={providerControlRef}
@@ -5167,77 +5187,81 @@ export function ChannelMutateDrawer({
                       )}
                     </Button>
                   )}
-                </div>
-                {!isEditing && !showProviderPicker && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='shrink-0'
-                    onClick={pasteConnectionInfoFromClipboard}
-                  >
-                    <ClipboardPaste className='size-4' />
-                    <span>{t('Paste Connection Info')}</span>
-                  </Button>
-                )}
-              </div>
-              <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                  {isEditing && channelData?.data && (
-                    <Badge variant='secondary' className='shrink-0'>
-                      {t(
-                        CHANNEL_STATUS_LABELS[
-                          currentStatus as keyof typeof CHANNEL_STATUS_LABELS
-                        ] || 'Unknown'
-                      )}
-                    </Badge>
+                  {!isEditing && !showProviderPicker && (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      className='shrink-0'
+                      onClick={pasteConnectionInfoFromClipboard}
+                    >
+                      <ClipboardPaste className='size-4' />
+                      <span>{t('Paste Connection Info')}</span>
+                    </Button>
                   )}
-                  <SheetDescription
-                    className={cn(
-                      showProviderPicker && providerTarget && 'truncate'
+                </div>
+                <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+                  <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                    {isEditing && channelData?.data && (
+                      <Badge variant='secondary' className='shrink-0'>
+                        {t(
+                          CHANNEL_STATUS_LABELS[
+                            currentStatus as keyof typeof CHANNEL_STATUS_LABELS
+                          ] || 'Unknown'
+                        )}
+                      </Badge>
                     )}
-                    title={
-                      showProviderPicker && providerTarget
-                        ? description
-                        : undefined
-                    }
-                  >
-                    {description}
-                  </SheetDescription>
+                    <p
+                      id={descriptionId}
+                      className={cn(
+                        'text-muted-foreground text-sm wrap-anywhere',
+                        !showProviderPicker && 'max-md:sr-only',
+                        showProviderPicker && providerTarget && 'truncate'
+                      )}
+                      title={
+                        showProviderPicker && providerTarget
+                          ? description
+                          : undefined
+                      }
+                    >
+                      {description}
+                    </p>
+                  </div>
+                  {viewportWide &&
+                    !showProviderPicker &&
+                    !channelError &&
+                    !isChannelDetailLoading && (
+                      <ChannelQuickOptions
+                        form={form}
+                        layout='inline'
+                        channelType={currentType}
+                        modelFetchable={modelFetchable}
+                        responsesWebsocket={responsesWebsocketSupported}
+                        sensitiveLocked={sensitiveLocked}
+                        disabled={isSubmitting}
+                        confirmEnablePassthrough={confirmEnablePassthrough}
+                      />
+                    )}
                 </div>
-                {viewportWide &&
-                  !showProviderPicker &&
-                  !channelError &&
-                  !isChannelDetailLoading && (
-                    <ChannelQuickOptions
-                      form={form}
-                      layout='inline'
-                      channelType={currentType}
-                      modelFetchable={modelFetchable}
-                      responsesWebsocket={responsesWebsocketSupported}
-                      sensitiveLocked={sensitiveLocked}
-                      disabled={isSubmitting}
-                      confirmEnablePassthrough={confirmEnablePassthrough}
-                    />
-                  )}
               </div>
-            </div>
-          </SheetHeader>
-
+            }
+          />
           {showProviderPicker && (
-            <ChannelProviderPicker
-              isCreating={!isEditing}
-              plugins={taskPluginOptionsQuery.data ?? []}
-              currentProvider={providerTarget}
-              canBindPlugin={canBindTaskPlugin}
-              loading={taskPluginOptionsQuery.isLoading}
-              failed={taskPluginOptionsQuery.isError}
-              disabled={isSubmitting || !canEditSensitive}
-              onRetry={() => {
-                void taskPluginOptionsQuery.refetch()
-              }}
-              onSelect={selectProvider}
-            />
+            <div className='bg-card rounded-panel shadow-panel flex min-h-72 min-w-0 flex-1 flex-col'>
+              <ChannelProviderPicker
+                isCreating={!isEditing}
+                plugins={taskPluginOptionsQuery.data ?? []}
+                currentProvider={providerTarget}
+                canBindPlugin={canBindTaskPlugin}
+                loading={taskPluginOptionsQuery.isLoading}
+                failed={taskPluginOptionsQuery.isError}
+                disabled={isSubmitting || !canEditSensitive}
+                onRetry={() => {
+                  void taskPluginOptionsQuery.refetch()
+                }}
+                onSelect={selectProvider}
+              />
+            </div>
           )}
 
           {sensitiveLocked && (
@@ -5283,14 +5307,9 @@ export function ChannelMutateDrawer({
               id='channel-form'
               ref={channelFormRef}
               onSubmit={form.handleSubmit(onSubmit, onInvalid)}
-              className={sideDrawerFormClassName(
-                cn(
-                  'gap-5',
-                  (!isEditing ||
-                    (!isChannelDetailLoading && channelData?.data)) &&
-                    'overflow-hidden',
-                  showProviderPicker && 'hidden'
-                )
+              className={cn(
+                'flex min-h-64 min-w-0 flex-1 flex-col gap-3 md:gap-4',
+                showProviderPicker && 'hidden'
               )}
               hidden={showProviderPicker}
             >
@@ -5298,40 +5317,6 @@ export function ChannelMutateDrawer({
             </form>
           </Form>
 
-          <SheetFooter className={sideDrawerFooterClassName()}>
-            {showProviderPicker && providerTarget ? (
-              <Button
-                type='button'
-                variant='outline'
-                disabled={isSubmitting}
-                onClick={() => setChoosingProvider(false)}
-              >
-                {t('Cancel')}
-              </Button>
-            ) : (
-              <SheetClose
-                render={<Button variant='outline' disabled={isSubmitting} />}
-              >
-                {t('Cancel')}
-              </SheetClose>
-            )}
-            {!showProviderPicker && (
-              <Button
-                form='channel-form'
-                type='submit'
-                disabled={
-                  isSubmitting ||
-                  (!isEditing && !canEditSensitive) ||
-                  (isEditing && !channelData?.data)
-                }
-              >
-                {isSubmitting && (
-                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                )}
-                {submitLabel}
-              </Button>
-            )}
-          </SheetFooter>
           {redirectPanelActive && redirectPanelPlacement && (
             <ModelRedirectPanel
               defaultPosition={{
@@ -5363,8 +5348,8 @@ export function ChannelMutateDrawer({
               disabled={isSubmitting}
             />
           )}
-        </SheetContent>
-      </Sheet>
+        </section>
+      )}
 
       {open && modelConfiguration && (
         <ConfigureModelsDialog
@@ -5453,7 +5438,10 @@ export function ChannelMutateDrawer({
         <PluginLoginDialog
           open
           onOpenChange={(nextOpen) => {
-            if (!nextOpen) setLoginRequest(null)
+            if (!nextOpen) {
+              setLoginRequest(null)
+              if (!isEditing) onOpenChange(false, true)
+            }
           }}
           channelId={loginRequest.channelId}
           keyIndex={loginRequest.keyIndex}

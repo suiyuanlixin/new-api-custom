@@ -28,6 +28,7 @@ import React, {
   useEffect,
 } from 'react'
 
+import { useChannelEditorNavigation } from '../hooks/use-channel-editor-navigation'
 import { useChannelUpstreamUpdates } from '../hooks/use-channel-upstream-updates'
 import { channelsQueryKeys } from '../lib'
 import type { Channel } from '../types'
@@ -37,8 +38,6 @@ import type { Channel } from '../types'
 // ============================================================================
 
 type DialogType =
-  | 'create-channel'
-  | 'update-channel'
   | 'test-channel'
   | 'balance-query'
   | 'fetch-models'
@@ -55,6 +54,7 @@ type UpstreamUpdateState = ReturnType<typeof useChannelUpstreamUpdates>
 type ChannelsContextType = {
   open: DialogType
   setOpen: (open: DialogType) => void
+  openEditor: (channelId?: number) => void
   currentRow: Channel | null
   setCurrentRow: (row: Channel | null) => void
   currentTag: string | null
@@ -85,26 +85,34 @@ const ChannelsContext = createContext<ChannelsContextType | undefined>(
 // ============================================================================
 
 export function ChannelsProvider({ children }: { children: React.ReactNode }) {
+  const { previous, openEditor } = useChannelEditorNavigation()
   const [open, setOpen] = useState<DialogType>(null)
   const [currentRow, setCurrentRow] = useState<Channel | null>(null)
   const [currentTag, setCurrentTag] = useState<string | null>(null)
   const [enableTagMode, setEnableTagMode] = useState(() => {
     return localStorage.getItem('enable-tag-mode') === 'true'
   })
-  const [sorting, setSorting] = useState<SortingState>(() => [
-    {
-      id:
-        localStorage.getItem('channels-id-sort') === 'true' ? 'id' : 'priority',
-      desc: true,
-    },
-  ])
+  const [sorting, setSorting] = useState<SortingState>(
+    () =>
+      previous?.sorting ?? [
+        {
+          id:
+            localStorage.getItem('channels-id-sort') === 'true'
+              ? 'id'
+              : 'priority',
+          desc: true,
+        },
+      ]
+  )
   const idSort = sorting[0]?.id === 'id'
   useEffect(() => {
     // Retain the existing ID-sort preference for returning users.
     localStorage.setItem('channels-id-sort', String(idSort))
   }, [idSort])
   const [batchMode, setBatchMode] = useState(false)
-  const [sensitiveVisible, setSensitiveVisible] = useState(true)
+  const [sensitiveVisible, setSensitiveVisible] = useState(
+    previous?.sensitiveVisible ?? true
+  )
   const [priorityActionContainer, setPriorityActionContainer] =
     useState<HTMLDivElement | null>(null)
 
@@ -121,6 +129,8 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       open,
       setOpen,
+      openEditor: (channelId) =>
+        openEditor({ channelId, sorting, sensitiveVisible }),
       currentRow,
       setCurrentRow,
       currentTag,
@@ -139,6 +149,7 @@ export function ChannelsProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       open,
+      openEditor,
       currentRow,
       currentTag,
       enableTagMode,

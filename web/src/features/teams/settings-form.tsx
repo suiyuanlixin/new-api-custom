@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import {
   SettingsFormGrid,
   SettingsFormGridItem,
@@ -103,6 +104,7 @@ export function TeamSettingsForm({
         )
       })}
     >
+      {!team && <FormNavigationGuard when={isDirty} />}
       {team && (
         <SettingsPageFormActions
           onSave={() => form.current?.requestSubmit()}

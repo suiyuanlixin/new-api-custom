@@ -16,6 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -61,7 +67,7 @@ describe('notification popover layout', () => {
       />
     )
 
-    const panel = screen.getByRole('tabpanel', { name: 'Notice' })
+    const panel = screen.getByRole('tabpanel', { name: 'Site notice' })
     await waitFor(() =>
       expect(
         within(panel).getByText('One short platform update.')
@@ -85,11 +91,12 @@ describe('notification popover layout', () => {
       />
     )
 
-    const popup = screen.getByRole('dialog', { name: 'System Announcements' })
-    expect(popup).toHaveClass(
-      'max-h-(--available-height)',
-      'overflow-y-auto',
-      'no-scrollbar'
+    const popup = screen.getByRole('dialog', { name: 'Notification center' })
+    expect(popup).toHaveClass('overflow-hidden', 'rounded-panel')
+    const body = within(popup).getByRole('tabpanel', { name: 'Site notice' })
+    expect(body).toHaveClass('overflow-y-auto', 'no-scrollbar')
+    expect(body).not.toContainElement(
+      within(popup).getByRole('button', { name: 'Close' })
     )
     await waitFor(() =>
       expect(within(popup).getByText('End of notice.')).toBeVisible()
@@ -107,24 +114,50 @@ describe('notification popover layout', () => {
       activeTab: 'notice' as const,
       onTabChange,
       notice: 'One short platform update.',
-      announcements: [{ id: 1, content: 'A timeline update.' }],
+      announcements: [
+        {
+          id: 1,
+          content:
+            '## A timeline update.\n\nSee [the guide](https://example.org/docs) for `service_status` and **issue #27**.',
+        },
+      ],
       loading: false,
     }
-    const { rerender } = render(<NotificationPopover {...props} />)
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory(),
+    })
+    const { rerender } = render(<NotificationPopover {...props} />, {
+      wrapper: ({ children }) => (
+        <RouterContextProvider router={router}>
+          {children}
+        </RouterContextProvider>
+      ),
+    })
 
     await userEvent.click(screen.getByRole('tab', { name: 'Timeline' }))
-    expect(onTabChange).toHaveBeenCalledWith('announcements', expect.anything())
+    expect(onTabChange).toHaveBeenCalledWith('announcements')
     rerender(<NotificationPopover {...props} activeTab='announcements' />)
 
     const panel = screen.getByRole('tabpanel', { name: 'Timeline' })
     await waitFor(() =>
       expect(within(panel).getByText('A timeline update.')).toBeVisible()
     )
-    expect(panel.querySelector('[data-slot=scroll-area]')).not.toBeNull()
-    expect(screen.getByRole('dialog')).toHaveClass(
-      'max-h-(--available-height)',
+    const timeline = within(panel).getByText('A timeline update.')
+    expect(
+      within(panel).getByText('See the guide for service_status and issue #27.')
+    ).toBeVisible()
+    expect(panel).not.toHaveTextContent('https://example.org/docs')
+    expect(timeline.closest('[data-slot=scroll-area-viewport]')).toHaveClass(
       'rounded-tile',
-      'overflow-y-auto'
+      'max-h-[inherit]'
+    )
+    expect(timeline.closest('.scroll-cards')).not.toBeNull()
+    expect(timeline.closest('[data-slot=scroll-area]')).not.toHaveClass('pr-3')
+    expect(panel.querySelector('[data-slot=scroll-area-scrollbar]')).toBeNull()
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'rounded-panel',
+      'overflow-hidden'
     )
   })
 })

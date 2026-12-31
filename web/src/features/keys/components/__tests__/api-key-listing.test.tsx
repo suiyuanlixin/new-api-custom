@@ -47,11 +47,12 @@ import {
   useSystemConfigStore,
 } from '@/stores/system-config-store'
 
+import { getApiKey } from '../../api'
+import { ApiKeys } from '../../index'
+import { apiKeySearchSchema } from '../../search'
 import { apiKeySchema, type ApiKey } from '../../types'
 import { ApiKeyQuotaCell } from '../api-key-quota-cell'
 import { useApiKeysColumns } from '../api-keys-columns'
-import { ApiKeysProvider } from '../api-keys-provider'
-import { ApiKeysTable } from '../api-keys-table'
 
 const now = 1_700_000_000_000
 const key = apiKeySchema.parse({
@@ -294,10 +295,10 @@ it('keeps a long amount within its column while showing the full amount in detai
 
 function KeysPage() {
   return (
-    <ApiKeysProvider>
-      <ApiKeysTable />
+    <>
+      <ApiKeys />
       <Toaster />
-    </ApiKeysProvider>
+    </>
   )
 }
 
@@ -305,11 +306,16 @@ async function renderKeysPage(
   status = 1,
   overrides: Partial<ApiKey> = {},
   systemStatus: Record<string, unknown> = {},
-  failInitialRequest = false
+  failInitialRequest = false,
+  initialEntry = '/keys/'
 ) {
   const expectInitialFailure = failInitialRequest
   let currentKey = { ...key, status, ...overrides }
   vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url === '/api/token/7') {
+      return { data: { success: true, data: currentKey } }
+    }
+    if (url === '/api/user/models') return { data: { success: true, data: [] } }
     if (url.startsWith('/api/token/')) {
       if (failInitialRequest) {
         failInitialRequest = false
@@ -342,11 +348,12 @@ async function renderKeysPage(
   const keysRoute = createRoute({
     getParentRoute: () => auth,
     path: 'keys/',
+    validateSearch: apiKeySearchSchema,
     component: KeysPage,
   })
   const router = createRouter({
     routeTree: root.addChildren([auth.addChildren([keysRoute])]),
-    history: createMemoryHistory({ initialEntries: ['/keys/'] }),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
   })
   await router.load()
   render(
@@ -359,8 +366,80 @@ async function renderKeysPage(
   await screen.findByText(
     expectInitialFailure ? 'Failed to load API keys' : currentKey.name
   )
-  return { post, put }
+  return { post, put, router }
 }
+
+it('reopens a key by ID without requesting a credential and returns to the list', async () => {
+  const { router, post } = await renderKeysPage(
+    1,
+    {},
+    {},
+    false,
+    '/keys/?editor=7'
+  )
+  expect(await screen.findByDisplayValue('production')).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(router.state.location.search).toEqual({}))
+})
+
+it('uses only the key ID for editing and opens a blank create page after history back', async () => {
+  const { router } = await renderKeysPage()
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  await screen.findByDisplayValue('production')
+  expect(router.state.location.search).toEqual({ editor: 7 })
+  await act(async () => router.history.back())
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Create API Key' })
+  )
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('')
+  expect(router.state.location.search).toEqual({ editor: 'new' })
+})
+
+it('keeps a key search out of the editor URL and restores it on return', async () => {
+  const { router } = await renderKeysPage()
+  const input = screen.getByRole('textbox', { name: 'Filter by API key...' })
+  await userEvent.type(input, 'demo-filter')
+  await screen.findByText('No matching results')
+  await userEvent.click(screen.getByRole('button', { name: 'Create API Key' }))
+  await screen.findByRole('dialog', { name: 'Create API Key' })
+  expect(router.state.location.search).toEqual({ editor: 'new' })
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(input).toBeVisible())
+  expect(input).toHaveValue('demo-filter')
+})
+
+it('finds a team key on another page and never falls back to a personal key', async () => {
+  const get = vi.mocked(api.get).mockImplementation(async (path, config) => {
+    expect(path).toBe('/api/teams/9/console/keys')
+    const page = (config?.params as { p: number } | undefined)?.p
+    const row = {
+      id: page === 1 ? 9 : 7,
+      masked: 'demo********1234',
+      name: 'Studio',
+      can_manage: true,
+      enabled: true,
+      routing_group: 'default',
+      quota_limit: null,
+      allowed_user_ids: [3],
+    }
+    return {
+      data: { success: true, data: { page_size: 1, total: 2, items: [row] } },
+    }
+  })
+  expect(await getApiKey(7, 9)).toMatchObject({
+    success: true,
+    data: { id: 7, name: 'Studio', allowed_user_ids: [3] },
+  })
+  expect(await getApiKey(8, 9)).toMatchObject({ success: false })
+  get.mockResolvedValueOnce({
+    data: {
+      success: true,
+      data: { page_size: 1, total: 1, items: [{ id: 7, can_manage: false }] },
+    },
+  })
+  expect(await getApiKey(7, 9)).toMatchObject({ success: false })
+})
 
 it('offers a retry instead of telling the user to create a key when loading fails', async () => {
   await renderKeysPage(1, {}, {}, true)

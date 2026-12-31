@@ -82,6 +82,7 @@ export function RequestPluginDryRunDialog(
   const { t } = useTranslation()
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Dry run')}

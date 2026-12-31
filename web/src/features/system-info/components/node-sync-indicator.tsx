@@ -27,6 +27,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { observeCardEdges } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
@@ -121,7 +122,10 @@ export function NodeSyncIndicator(props: NodeSyncIndicatorProps) {
         <PopoverHeader>
           <PopoverTitle>{t('Nodes')}</PopoverTitle>
         </PopoverHeader>
-        <ul className='flex max-h-80 flex-col gap-2 overflow-y-auto'>
+        <ul
+          ref={observeCardEdges}
+          className='scroll-cards no-scrollbar rounded-control flex max-h-80 flex-col gap-2 overflow-y-auto'
+        >
           {nodes.map((node, index) => {
             const state = states[index]
             let stateText = t('In effect')
@@ -152,6 +156,7 @@ export function NodeSyncIndicator(props: NodeSyncIndicatorProps) {
             return (
               <li
                 key={node.node_name}
+                data-card-title={node.node_name}
                 className='bg-field rounded-control space-y-1.5 p-3'
               >
                 <div className='flex items-center justify-between gap-3'>

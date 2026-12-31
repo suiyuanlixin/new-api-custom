@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ArrowUp } from 'lucide-react'
-import { motion, useTransform, type MotionValue } from 'motion/react'
+import { motion, useTransform } from 'motion/react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -42,28 +42,28 @@ import '@/styles/home.css'
 
 function ChapterPanel({
   index,
-  position,
+  timeline,
   continuous,
   children,
 }: {
   index: number
-  position: MotionValue<number>
+  timeline: ReturnType<typeof useChapters>
   continuous: boolean
   children: ReactNode
 }) {
   const { id } = chapters[index]
-  const y = useTransform(
-    position,
-    [index - 1, index, index + 1],
-    ['-96%', '0%', '96%']
-  )
+  const { position, stageHeight } = timeline
+  const y = useTransform(() => {
+    const phase = Math.max(-1, Math.min(1, position.get() - index))
+    return phase * stageHeight.get() * 0.96
+  })
   const opacity = useTransform(
     position,
-    [index - 0.41, index - 0.16, index + 0.16, index + 0.41],
+    [index - 0.35, index - 0.16, index + 0.16, index + 0.35],
     [0, 1, 1, 0]
   )
   const pointerEvents = useTransform(position, (value) =>
-    Math.abs(value - index) < 0.4 ? 'auto' : 'none'
+    Math.abs(value - index) < 0.35 ? 'auto' : 'none'
   )
   return (
     <section
@@ -111,11 +111,9 @@ export function Home() {
   const track = useRef<HTMLDivElement>(null)
   const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
   const compact = useMediaQuery('(width < 60rem), (height < 37.5rem)')
-  const { active, progress, jump, position, oversized } = useChapters(
-    track,
-    reduce
-  )
-  const continuous = !compact && !reduce && !oversized
+  const timeline = useChapters(track, reduce)
+  const { active, jump } = timeline
+  const continuous = !reduce
 
   const address = status?.configured_server_address ?? status?.server_address
   const endpoint =
@@ -173,7 +171,10 @@ export function Home() {
         {continuous && (
           <GatewayScene
             track={track}
-            progress={progress}
+            progress={compact ? timeline.position : timeline.progress}
+            position={timeline.position}
+            readingOffset={timeline.readingOffset}
+            vertical={vertical}
             model={model}
             failover={failover}
           />
@@ -181,7 +182,7 @@ export function Home() {
         <ChapterNavigation current={active} jump={jump} />
         <SharedStage value={continuous}>
           <div className='home-pages'>
-            <ChapterPanel index={0} position={position} continuous={continuous}>
+            <ChapterPanel index={0} timeline={timeline} continuous={continuous}>
               <Confetti />
               <div className='home-poster'>
                 {examples.map((sample) => (
@@ -192,7 +193,7 @@ export function Home() {
                 <GatewayEntry endpoint={endpoint} destinations={destinations} />
               </div>
             </ChapterPanel>
-            <ChapterPanel index={1} position={position} continuous={continuous}>
+            <ChapterPanel index={1} timeline={timeline} continuous={continuous}>
               <ModelGallery
                 model={model}
                 onSelect={setModel}
@@ -200,27 +201,30 @@ export function Home() {
                 vertical={vertical}
               />
             </ChapterPanel>
-            <ChapterPanel index={2} position={position} continuous={continuous}>
+            <ChapterPanel index={2} timeline={timeline} continuous={continuous}>
               <RequestFlow
                 active={active === 2}
+                vertical={vertical}
                 model={model}
                 failover={failover}
                 onSwitch={setFailover}
               />
             </ChapterPanel>
-            <ChapterPanel index={3} position={position} continuous={continuous}>
+            <ChapterPanel index={3} timeline={timeline} continuous={continuous}>
               <Insights
                 model={model}
                 failover={failover}
                 destinations={destinations}
               />
             </ChapterPanel>
-            <ChapterPanel index={4} position={position} continuous={continuous}>
+            <ChapterPanel index={4} timeline={timeline} continuous={continuous}>
               <Confetti />
               <div className='home-connect'>
-                {examples.map((sample) => (
-                  <Spot key={sample.id} sample={sample} />
-                ))}
+                <div className='home-docked-spots'>
+                  {examples.map((sample) => (
+                    <Spot key={sample.id} sample={sample} />
+                  ))}
+                </div>
                 <h2 id='connect-heading'>{t('One call away')}</h2>
                 <GatewayEntry
                   endpoint={endpoint}

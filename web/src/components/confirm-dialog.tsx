@@ -39,6 +39,7 @@ type ConfirmDialogProps = {
   cancelBtnText?: string
   confirmText?: React.ReactNode
   destructive?: boolean
+  page?: boolean
   handleConfirm: () => void
   isLoading?: boolean
   className?: string
@@ -56,6 +57,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     confirmText,
     cancelBtnText,
     destructive,
+    page,
     isLoading,
     disabled = false,
     handleConfirm,
@@ -64,14 +66,28 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   } = props
   return (
     <AlertDialog {...actions}>
-      <AlertDialogContent className={cn(className)} finalFocus={finalFocus}>
+      <AlertDialogContent
+        page={page}
+        backDisabled={isLoading}
+        className={cn(className)}
+        finalFocus={finalFocus}
+      >
         <AlertDialogHeader className='text-start'>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             {desc}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {children}
+        {page && children ? (
+          <div
+            data-slot='dialog-scroll'
+            className='min-w-0 space-y-4 overflow-y-auto'
+          >
+            {children}
+          </div>
+        ) : (
+          children
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>
             {cancelBtnText ?? t('Cancel')}

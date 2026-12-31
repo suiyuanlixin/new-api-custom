@@ -16,17 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
 import { Label } from '@/components/ui/label'
 import { formatQuota, formatCompactNumber } from '@/lib/format'
-import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUserInfo } from '../../api'
-import type { UserInfo } from '../../types'
 
 interface UserInfoDialogProps {
   userId: number | null
@@ -49,44 +49,31 @@ export function UserInfoDialog({
   onOpenChange,
 }: UserInfoDialogProps) {
   const { t } = useTranslation()
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-
-  const fetchUserInfo = useCallback(
-    async (id: number) => {
-      setIsLoading(true)
-      try {
-        const result = await getUserInfo(id)
-        if (result.success) {
-          setUserInfo(result.data || null)
-        } else {
-          handleServerError(result, t('Failed to fetch user information'))
-        }
-      } catch (error) {
-        handleServerError(error, t('Failed to fetch user information'))
-      } finally {
-        setIsLoading(false)
-      }
-    },
-    [t]
-  )
-
-  useEffect(() => {
-    if (open && userId) {
-      fetchUserInfo(userId)
-    }
-  }, [open, userId, fetchUserInfo])
+  const {
+    data: userInfo,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['log-user-info', open ? userId : null],
+    enabled: open && !!userId,
+    queryFn: async () =>
+      userId
+        ? (requireServerSuccess(await getUserInfo(userId)).data ?? null)
+        : null,
+    gcTime: 0,
+    meta: { errorToast: false },
+  })
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('User Information')}
       description={t(
         'View detailed information about this user including balance, usage statistics, and invitation details.'
       )}
-      contentClassName='sm:max-w-lg'
-      contentHeight='auto'
       bodyClassName='space-y-4'
     >
       {isLoading && (
@@ -94,8 +81,14 @@ export function UserInfoDialog({
           <Loader2 className='text-muted-foreground size-6 animate-spin' />
         </div>
       )}
-      {!isLoading && userInfo && (
-        <div className='space-y-4 py-4'>
+      {isError && (
+        <ErrorState
+          title={t('Failed to fetch user information')}
+          onRetry={() => void refetch()}
+        />
+      )}
+      {!isError && !isLoading && userInfo && (
+        <div className='[&>div]:bg-muted [&>div]:rounded-tile space-y-3 [&>div]:p-4 [&>div]:wrap-anywhere'>
           {/* Basic Info */}
           <div className='grid grid-cols-2 gap-4'>
             <InfoItem label={t('Username')} value={userInfo.username} />
@@ -172,7 +165,7 @@ export function UserInfoDialog({
           )}
         </div>
       )}
-      {!isLoading && !userInfo && (
+      {!isError && !isLoading && !userInfo && (
         <div className='text-muted-foreground py-8 text-center text-sm'>
           {t('No user information available')}
         </div>

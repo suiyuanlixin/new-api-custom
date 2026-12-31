@@ -42,7 +42,10 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
   const status = props.status
 
   return (
-    <div className='bg-tone-blue rounded-tile flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-3 sm:px-4'>
+    <div
+      data-card-title={item.route}
+      className='bg-tone-blue rounded-tile flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-3 sm:px-4'
+    >
       <div className='flex min-w-0 flex-1 items-center gap-2 sm:gap-3'>
         <span
           className={cn(

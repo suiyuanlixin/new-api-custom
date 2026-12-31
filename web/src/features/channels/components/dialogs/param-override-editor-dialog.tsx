@@ -1750,6 +1750,7 @@ export function ParamOverrideEditorDialog(
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Parameter Override')}

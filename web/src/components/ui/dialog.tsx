@@ -24,6 +24,8 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { WorkspacePageBar, PageBackButton } from './workspace-page'
+
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot='dialog' {...props} />
 }
@@ -48,7 +50,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot='dialog-overlay'
       className={cn(
-        'overlay-backdrop fixed inset-0 isolate z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs',
+        'overlay-backdrop fixed inset-0 isolate z-50 bg-foreground/15',
         className
       )}
       {...props}
@@ -60,23 +62,38 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  page = false,
+  initialFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  page?: boolean
 }) {
+  const back = React.useRef<HTMLButtonElement>(null)
   return (
     <DialogPortal>
-      <DialogOverlay />
+      {!page && <DialogOverlay />}
       <DialogPrimitive.Popup
         data-slot='dialog-content'
+        data-workspace-page={page || undefined}
+        initialFocus={initialFocus ?? (page ? back : undefined)}
         className={cn(
-          'bg-popover text-popover-foreground shadow-lg overlay-dialog fixed top-[var(--dialog-viewport-center,50dvh)] left-1/2 z-50 grid max-h-[var(--dialog-available-height,calc(100dvh-2rem))] w-full overflow-y-auto overscroll-contain max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-overlay p-4 text-sm outline-none sm:max-w-sm',
+          page
+            ? 'fixed z-50 text-sm outline-none'
+            : 'overlay-dialog bg-popover text-popover-foreground shadow-lg fixed top-[var(--dialog-viewport-center,50dvh)] left-1/2 z-50 grid max-h-[var(--dialog-available-height,calc(100dvh-2rem))] w-full overflow-y-auto overscroll-contain max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-overlay p-4 text-sm outline-none sm:max-w-sm',
           className
         )}
         {...props}
       >
+        {page && (
+          <WorkspacePageBar>
+            {showCloseButton && (
+              <DialogPrimitive.Close render={<PageBackButton ref={back} />} />
+            )}
+          </WorkspacePageBar>
+        )}
         {children}
-        {showCloseButton && (
+        {!page && showCloseButton && (
           <DialogPrimitive.Close
             data-slot='dialog-close'
             render={

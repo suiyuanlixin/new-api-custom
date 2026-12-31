@@ -176,6 +176,7 @@ export function UploadDialog(props: UploadDialogProps) {
 
     return (
       <Dialog
+        page
         open={props.open}
         onOpenChange={close}
         showCloseButton={!activateMutation.isPending}
@@ -251,6 +252,7 @@ export function UploadDialog(props: UploadDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={close}
       showCloseButton={!mutation.isPending}

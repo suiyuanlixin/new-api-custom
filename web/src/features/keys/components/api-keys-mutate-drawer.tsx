@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, KeyRound, Settings2, WalletCards } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useForm, type SubmitErrorHandler } from 'react-hook-form'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useForm, useWatch, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -34,6 +34,7 @@ import {
   sideDrawerHeaderClassName,
   sideDrawerSwitchItemClassName,
 } from '@/components/drawer-layout'
+import { ErrorState } from '@/components/error-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -94,7 +95,6 @@ import {
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from '../lib'
-import type { ApiKey } from '../types'
 import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
@@ -105,27 +105,28 @@ import { AutoGroupOrderEditor } from './auto-group-order-editor'
 type ApiKeyMutateDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  currentRow?: ApiKey
+  keyId?: number
 }
 
 export function ApiKeysMutateDrawer(props: ApiKeyMutateDrawerProps) {
   const { triggerRefresh } = useApiKeys()
   const info = useTeamWorkspace()
-  if (info && info.role !== 'owner') return null
+  if (!props.open || (info && info.role !== 'owner')) return null
   const team = info
     ? {
         id: info.team.id,
         save: (fields: TeamKeyFormData) =>
           teamKeyAction(
             info.team.id,
-            props.currentRow ? 'update' : 'create',
-            props.currentRow ? [props.currentRow.id] : [],
+            props.keyId !== undefined ? 'update' : 'create',
+            props.keyId !== undefined ? [props.keyId] : [],
             fields
           ),
       }
     : undefined
   return (
     <WorkspaceKeyDrawer
+      key={props.keyId ?? 'new'}
       {...props}
       team={team}
       triggerRefresh={triggerRefresh}
@@ -135,7 +136,7 @@ export function ApiKeysMutateDrawer(props: ApiKeyMutateDrawerProps) {
 export function WorkspaceKeyDrawer({
   open,
   onOpenChange,
-  currentRow,
+  keyId,
   triggerRefresh,
   team,
 }: ApiKeyMutateDrawerProps & {
@@ -147,14 +148,11 @@ export function WorkspaceKeyDrawer({
 }) {
   const teamId = team?.id
   const { t } = useTranslation()
-  const isUpdate = !!currentRow
-  const currentRowId = currentRow?.id
+  const isUpdate = keyId !== undefined
   const { status, loading: statusLoading } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [initializedTarget, setInitializedTarget] = useState<string | null>(
-    null
-  )
+  const initialized = useRef(false)
   const defaultUseAutoGroup = status?.default_use_auto_group === true
   const teamMembers = useTeamData<{ members: Member[] }>(
     `/${teamId}/view/members`,
@@ -195,11 +193,7 @@ export function WorkspaceKeyDrawer({
   })
 
   // Fetch groups
-  const {
-    data: groupsData,
-    isFetched: groupsFetched,
-    isFetching: groupsFetching,
-  } = useQuery({
+  const { data: groupsData, isFetchedAfterMount: groupsFetched } = useQuery({
     queryKey: ['user-groups', userId, teamId ?? 'personal'],
     queryFn: async () => requireServerSuccess(await getUserGroups(teamId)),
     enabled: open,
@@ -207,27 +201,35 @@ export function WorkspaceKeyDrawer({
   })
 
   const {
-    data: apiKeyData,
-    isFetched: apiKeyFetched,
-    isFetching: apiKeyFetching,
+    data: currentRow,
+    isError: apiKeyError,
+    refetch: reloadKey,
   } = useQuery({
-    queryKey: ['api-key', userId, teamId ?? 'personal', currentRowId],
-    queryFn: async () =>
-      requireServerSuccess(await getApiKey(currentRowId ?? 0)),
-    enabled: !teamId && open && isUpdate && currentRowId !== undefined,
-    staleTime: 0,
+    queryKey: ['api-key', userId, teamId ?? 'personal', keyId],
+    queryFn: async () => {
+      if (keyId === undefined) throw new Error(ERROR_MESSAGES.LOAD_FAILED)
+      const record = requireServerSuccess(await getApiKey(keyId, teamId)).data
+      if (!record || record.id !== keyId) {
+        throw new Error(ERROR_MESSAGES.LOAD_FAILED)
+      }
+      return record
+    },
+    enabled: open && isUpdate,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    meta: { errorToast: false },
   })
 
-  const {
-    data: autoGroupsData,
-    isFetched: autoGroupsFetched,
-    isFetching: autoGroupsFetching,
-  } = useQuery({
-    queryKey: ['token-auto-groups', userId, teamId ?? 'personal'],
-    queryFn: async () => requireServerSuccess(await getTokenAutoGroups(teamId)),
-    enabled: open,
-    staleTime: 0,
-  })
+  const { data: autoGroupsData, isFetchedAfterMount: autoGroupsFetched } =
+    useQuery({
+      queryKey: ['token-auto-groups', userId, teamId ?? 'personal'],
+      queryFn: async () =>
+        requireServerSuccess(await getTokenAutoGroups(teamId)),
+      enabled: open,
+      staleTime: 0,
+    })
 
   const models = modelsData?.data || []
   const groups = useMemo<ApiKeyGroupOption[]>(
@@ -280,76 +282,51 @@ export function WorkspaceKeyDrawer({
     defaultValues: getApiKeyFormDefaultValues(defaultUseAutoGroup),
   })
 
-  // Load existing data when updating
-  useEffect(() => {
-    if (!open) {
-      form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
-      )
-      setInitializedTarget(null)
-      return
-    }
-    if (
-      !groupsFetched ||
-      groupsFetching ||
-      !autoGroupsFetched ||
-      autoGroupsFetching
-    ) {
-      return
-    }
-    if (!teamId && isUpdate && (!apiKeyFetched || apiKeyFetching)) return
-    if (!isUpdate && statusLoading) return
+  const isFormInitialized =
+    open &&
+    groupsFetched &&
+    autoGroupsFetched &&
+    (isUpdate ? currentRow?.id === keyId : !statusLoading)
 
-    const target = isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
-    if (initializedTarget === target) return
-    if (isUpdate && currentRow) {
-      const details = teamId ? currentRow : apiKeyData?.data
-      if (details) {
-        form.reset(
-          transformApiKeyToFormDefaults(
-            details,
-            availableAutoGroupNames,
-            maxAutoGroups
-          )
+  // The route keys this form by its record. Background updates must never
+  // reset the draft while the user is editing it.
+  useEffect(() => {
+    if (!isFormInitialized || initialized.current) return
+    initialized.current = true
+    if (currentRow) {
+      form.reset(
+        transformApiKeyToFormDefaults(
+          currentRow,
+          availableAutoGroupNames,
+          maxAutoGroups
         )
-        setInitializedTarget(target)
-      }
+      )
     } else {
       form.reset(
         getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
       )
-      setInitializedTarget(target)
     }
   }, [
-    open,
-    isUpdate,
+    isFormInitialized,
     currentRow,
     form,
     defaultUseAutoGroup,
-    statusLoading,
     backendHasAuto,
-    teamId,
-    groupsFetched,
-    groupsFetching,
-    autoGroupsFetched,
-    autoGroupsFetching,
-    apiKeyData,
-    apiKeyFetched,
-    apiKeyFetching,
     availableAutoGroupNames,
     maxAutoGroups,
-    initializedTarget,
   ])
-
-  const formTarget =
-    isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
-  const isFormInitialized = initializedTarget === formTarget
   const needsReissue = team && currentRow?.needs_reissue
   let accessPlaceholder = t('Owner only')
   if (teamMembers.isError) accessPlaceholder = t('Unavailable')
   else if (teamMembers.isPending) accessPlaceholder = t('Loading...')
-  const canSubmit = isFormInitialized && (!teamId || teamMembers.isSuccess)
-  const selectedGroup = form.watch('group')
+  const canSubmit =
+    isFormInitialized &&
+    (!isUpdate || (!apiKeyError && currentRow?.id === keyId)) &&
+    (!teamId || teamMembers.isSuccess)
+  const [selectedGroup, autoGroupsMode, unlimitedQuota] = useWatch({
+    control: form.control,
+    name: ['group', 'auto_groups_mode', 'unlimited_quota'],
+  })
 
   // Correct group after groups load: if the form value is not in available groups, fall back
   useEffect(() => {
@@ -370,7 +347,7 @@ export function WorkspaceKeyDrawer({
   }, [groups, form, selectedGroup])
 
   const onSubmit = async (data: ApiKeyFormValues) => {
-    if (team && !teamMembers.isSuccess) return
+    if (!canSubmit || isSubmitting) return
     setIsSubmitting(true)
     try {
       const basePayload = transformFormDataToPayload(data)
@@ -382,12 +359,12 @@ export function WorkspaceKeyDrawer({
       const allowed_user_ids =
         team && saveAccess ? data.allowed_user_ids : undefined
 
-      if (isUpdate && currentRow) {
+      if (isUpdate) {
         const result = team
           ? await team.save({ ...basePayload, allowed_user_ids })
           : await updateApiKey({
               ...basePayload,
-              id: currentRow.id,
+              id: keyId,
             })
         if (result.success) {
           toast.success(t(SUCCESS_MESSAGES.API_KEY_UPDATED))
@@ -407,7 +384,7 @@ export function WorkspaceKeyDrawer({
             name:
               i === 0 && data.name
                 ? data.name
-                : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`,
+                : `${data.name || 'default'}-${crypto.randomUUID().slice(0, 6)}`,
           }
           const result = team
             ? await team.save({ ...payload, allowed_user_ids })
@@ -462,8 +439,6 @@ export function WorkspaceKeyDrawer({
   const quotaPlaceholder = tokensOnly
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
-  const autoGroupsMode = form.watch('auto_groups_mode')
-  const unlimitedQuota = form.watch('unlimited_quota')
   let drawerTitle = isUpdate ? t('Update API Key') : t('Create API Key')
   let submitLabel = t('Save changes')
   if (needsReissue) {
@@ -474,9 +449,7 @@ export function WorkspaceKeyDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        className={sideDrawerContentClassName('max-w-none sm:!max-w-[620px]')}
-      >
+      <SheetContent page className={sideDrawerContentClassName()}>
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>{drawerTitle}</SheetTitle>
           <SheetDescription>
@@ -485,15 +458,24 @@ export function WorkspaceKeyDrawer({
               : t('Add a new API key by providing necessary info.')}
           </SheetDescription>
         </SheetHeader>
+        {apiKeyError && (
+          <ErrorState
+            title={t(ERROR_MESSAGES.LOAD_FAILED)}
+            onRetry={() => void reloadKey()}
+          />
+        )}
         <Form {...form}>
           <form
             id='api-key-form'
+            hidden={apiKeyError}
             onSubmit={form.handleSubmit(onSubmit, onInvalid)}
             aria-busy={!isFormInitialized}
             inert={!isFormInitialized || isSubmitting ? true : undefined}
-            className={sideDrawerFormClassName('gap-5')}
+            className={sideDrawerFormClassName(
+              'grid auto-rows-min content-start items-start gap-4 bg-transparent! p-0! lg:grid-cols-2 lg:grid-rows-[auto_1fr]'
+            )}
           >
-            <SideDrawerSection>
+            <SideDrawerSection className='bg-card rounded-panel p-4 sm:p-6 lg:row-span-2'>
               <SideDrawerSectionHeader
                 title={t('Basic Information')}
                 description={t('Set API key basic information')}
@@ -761,7 +743,7 @@ export function WorkspaceKeyDrawer({
               )}
             </SideDrawerSection>
 
-            <SideDrawerSection>
+            <SideDrawerSection className='bg-card rounded-panel p-4 sm:p-6'>
               <SideDrawerSectionHeader
                 title={t('Quota Settings')}
                 description={t('Set quota amount and limits')}
@@ -825,7 +807,11 @@ export function WorkspaceKeyDrawer({
               />
             </SideDrawerSection>
 
-            <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+            <Collapsible
+              className='bg-card rounded-panel min-w-0 p-4 sm:p-6'
+              open={advancedOpen}
+              onOpenChange={setAdvancedOpen}
+            >
               <SideDrawerSection>
                 <CollapsibleTrigger
                   render={

@@ -32,8 +32,9 @@ import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ENUM } from '../constants'
 import type { UsageLog } from '../data/schema'
-import { parseLogOther } from '../lib/format'
+import { formatModelName, parseLogOther } from '../lib/format'
 import { TASK_MOBILE_SUMMARY_FIELDS } from '../lib/task-mobile-layout'
+import { getLogTypeConfig, isDisplayableLogType } from '../lib/utils'
 import type { LogCategory } from '../types'
 import { CommonLogMobileCard } from './common-log-mobile-card'
 
@@ -276,6 +277,14 @@ export function UsageLogsMobileList<TData>({
 
         const log = logCategory === 'common' ? (row.original as UsageLog) : null
         const other = log ? parseLogOther(log.other) : null
+        let summary =
+          logCategory === 'task' ? t('Task Logs') : t('Drawing Logs')
+        if (log) {
+          summary = t(getLogTypeConfig(log.type, other).label)
+          if (cells.has('model_name') && isDisplayableLogType(log.type)) {
+            summary = formatModelName(log, other, isRoot).name || summary
+          }
+        }
         const marker = other?.empty_failure
           ? 'bg-tone-orange'
           : log && logTypeMarker[log.type]
@@ -283,6 +292,7 @@ export function UsageLogsMobileList<TData>({
         return (
           <div
             key={row.id}
+            data-card-title={summary}
             className={cn(
               'bg-muted rounded-tile min-w-0 p-3 transition-colors',
               marker

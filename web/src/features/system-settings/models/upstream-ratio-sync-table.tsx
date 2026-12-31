@@ -202,7 +202,7 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
             <SyncSourceHeader key={source} source={source} />
           ))}
         </div>
-        <div className='min-h-0 flex-1 overflow-y-auto'>
+        <div className='scroll-results no-scrollbar rounded-row min-h-0 flex-1 overflow-y-auto'>
           <MobileCardList table={table} emptyTitle={t('No results found')} />
         </div>
       </>
@@ -216,7 +216,6 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
         tableHeaderClassName='[background-color:var(--table-header)]'
         tableBodyClassName='[&>tr]:h-14'
         splitHeaderScrollClassName='h-full'
-        bodyContainerClassName='[scrollbar-gutter:stable]'
         splitHeader
         getColumnClassName={(_, part) =>
           part === 'header'

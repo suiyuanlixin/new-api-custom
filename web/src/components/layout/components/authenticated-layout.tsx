@@ -16,12 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { WorkspaceHeader } from '@/components/ui/workspace-page'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -36,6 +38,10 @@ type AuthenticatedLayoutProps = {
 }
 
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
+  const editor = useLocation({
+    select: (location) =>
+      /^\/channels\/(?:new|[^/]+\/edit)\/?$/.test(location.pathname),
+  })
   const narrow = useMediaQuery('(max-width: 1023px)')
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     const saved = getCookie('sidebar_state')
@@ -60,13 +66,15 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
             data-slot='console-workspace'
             className='mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col justify-center gap-3 px-4 pt-20 pb-3 sm:pb-5 md:flex-row md:items-start md:gap-4 md:px-6 md:pt-24 xl:px-8'
           >
-            <AppSidebar />
+            {!editor && <AppSidebar />}
             <SidebarInset
               id='content'
               tabIndex={-1}
               className='@container/content mx-0 min-h-(--console-page-height) max-w-none min-w-0 bg-transparent outline-none'
             >
-              {props.children ?? <AnimatedOutlet />}
+              <WorkspaceHeader value={<AppHeader />}>
+                {props.children ?? <AnimatedOutlet />}
+              </WorkspaceHeader>
             </SidebarInset>
           </div>
         </SidebarProvider>

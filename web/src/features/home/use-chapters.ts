@@ -22,8 +22,15 @@ import {
   useMotionValueEvent,
   useScroll,
   useSpring,
+  useTransform,
 } from 'motion/react'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 
 export const chapters = [
   { id: 'intro', labelKey: 'Introduction' },
@@ -35,17 +42,7 @@ export const chapters = [
 
 export type Chapter = (typeof chapters)[number]['id']
 
-/** Interpolate between the real chapter tops, including wrapped translations. */
-function chapterAt(top: number, stops: number[]) {
-  for (let i = 1; i < stops.length; i++) {
-    if (top < stops[i]) {
-      return (
-        i - 1 + Math.max(0, (top - stops[i - 1]) / (stops[i] - stops[i - 1]))
-      )
-    }
-  }
-  return Math.max(0, stops.length - 1)
-}
+type ChapterBounds = { top: number; bottom: number }
 
 export function useChapters(
   track: RefObject<HTMLDivElement | null>,
@@ -53,27 +50,46 @@ export function useChapters(
 ) {
   const navigate = useNavigate()
   const hash = useLocation({ select: (location) => location.hash })
-  const [oversized, setOversized] = useState(false)
   const [active, setActive] = useState(0)
-  const stops = useRef<number[]>([])
+  const stops = useRef<ChapterBounds[]>([])
   const { scrollY } = useScroll()
   const position = useMotionValue(0)
+  const stageHeight = useMotionValue(0)
+  const readingOffset = useMotionValue(0)
   const progress = useSpring(position, {
     stiffness: 460,
     damping: 39,
     mass: 0.85,
   })
-  useMotionValueEvent(scrollY, 'change', (y) =>
-    position.set(chapterAt(y, stops.current))
+  // Extra height belongs to reading. Only the final viewport of each
+  // chapter drives the transition, in either direction.
+  const update = useCallback(
+    (y: number) => {
+      const height = stageHeight.get()
+      const sections = stops.current
+      if (!height || !sections.length) return
+      const last = sections.length - 1
+      let index = 0
+      while (index < last && y >= sections[index + 1].top) index++
+      const { top, bottom } = sections[index]
+      const extra = Math.max(0, bottom - top - height)
+      const distance = Math.max(0, y - top)
+      readingOffset.set(Math.min(distance, extra))
+      position.set(
+        index === last ? last : index + Math.max(0, distance - extra) / height
+      )
+    },
+    [position, stageHeight, readingOffset]
   )
-  useMotionValueEvent(position, 'change', (value) =>
-    setActive(Math.round(value))
-  )
+  useMotionValueEvent(scrollY, 'change', update)
+  const chapter = useTransform(position, Math.round)
+  useMotionValueEvent(chapter, 'change', setActive)
 
   useLayoutEffect(() => {
     const root = track.current
     if (!root) return
     const sections = [...root.querySelectorAll<HTMLElement>('section[id]')]
+    const stage = root.querySelector('.home-stage')
     const measure = () => {
       // Keep an aligned chapter on resize. When the document shrinks, the
       // browser may have clamped scrollY before delivering the resize event.
@@ -84,45 +100,39 @@ export function useChapters(
         ? Math.max(scrollY.get(), window.scrollY)
         : window.scrollY
       const anchored = stops.current.findIndex(
-        (y) => Math.abs(y - beforeResize) < 2
+        ({ top }) => Math.abs(top - beforeResize) < 2
       )
-      // Long site names, custom URLs and zoom can outgrow a viewport.
-      // Keep those sections in normal flow so their actions remain reachable.
-      const inner = root.querySelector('.home-inner')
-      if (inner) {
-        const minHeight = Number.parseFloat(getComputedStyle(inner).minHeight)
-        setOversized(
-          sections.some((section) => section.offsetHeight > minHeight + 1)
-        )
-      }
       const top = root.getBoundingClientRect().top
-      stops.current = sections.map(
-        (item) => item.getBoundingClientRect().top - top
+      stops.current = sections.map((item) => {
+        const rect = item.getBoundingClientRect()
+        return { top: rect.top - top, bottom: rect.bottom - top }
+      })
+      stageHeight.set(
+        stage?.getBoundingClientRect().height || window.innerHeight
       )
       if (
         anchored > 0 &&
-        Math.abs(window.scrollY - stops.current[anchored]) >= 2
+        Math.abs(window.scrollY - stops.current[anchored].top) >= 2
       ) {
         sections[anchored].scrollIntoView({
           block: 'start',
           behavior: 'instant',
         })
       }
-      const value = chapterAt(window.scrollY, stops.current)
-      position.set(value)
-      progress.jump(value)
-      setActive(Math.round(value))
+      update(window.scrollY)
+      progress.jump(position.get())
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
+    if (stage) observer.observe(stage)
     for (const section of sections) observer.observe(section)
     window.addEventListener('resize', measure)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [track, position, progress, scrollY])
+  }, [track, position, progress, scrollY, stageHeight, update, reduce])
 
   const jump = (id: Chapter) => {
     if (hash !== id) {
@@ -156,5 +166,5 @@ export function useChapters(
     return () => window.removeEventListener('hashchange', restore)
   }, [track])
 
-  return { active, progress, position, jump, oversized }
+  return { active, progress, position, jump, stageHeight, readingOffset }
 }

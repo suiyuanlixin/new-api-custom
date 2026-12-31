@@ -58,6 +58,7 @@ import {
   CHANNEL_STATUS,
   CHANNEL_STATUS_OPTIONS,
 } from '../constants'
+import { useRestoreChannelList } from '../hooks/use-channel-editor-navigation'
 import { useChannelPriorityDrag } from '../hooks/use-channel-priority-drag'
 import { useChannelPriorityOrder } from '../hooks/use-channel-priority-order'
 import {
@@ -320,6 +321,7 @@ export function ChannelsTable() {
   }, [data, enableTagMode])
 
   const totalCount = data?.data?.total || 0
+  useRestoreChannelList(!isLoading)
   const typeCounts = data?.data?.type_counts
 
   const [viewMode, setViewMode] = useDataTableViewMode({
@@ -519,6 +521,7 @@ export function ChannelsTable() {
       />
       <div
         ref={root}
+        data-channel-list=''
         role='region'
         aria-label={t('Channels')}
         {...rootEvents}

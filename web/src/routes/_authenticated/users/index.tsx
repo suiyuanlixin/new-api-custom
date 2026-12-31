@@ -20,10 +20,14 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
 import { Users } from '@/features/users'
+import { editorSearch } from '@/hooks/use-editor-page'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 const usersSearchSchema = z.object({
+  editor: editorSearch,
+  panel: z.enum(['bindings', 'subscriptions']).optional().catch(undefined),
+  userId: z.number().int().positive().optional().catch(undefined),
   page: z.number().optional().catch(1),
   pageSize: z.number().optional().catch(undefined),
   filter: z.string().optional().catch(''),

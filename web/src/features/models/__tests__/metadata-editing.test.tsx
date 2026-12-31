@@ -211,9 +211,9 @@ describe('model pricing entry', () => {
       await user.click(screen.getByRole('tab', { name: tab }))
       expect(
         screen.getByRole('dialog', { name: model.model_name })
-      ).toHaveClass('sm:max-w-[1280px]')
+      ).toHaveAttribute('data-workspace-page', 'true')
     }
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     expect(await screen.findByLabelText('Description')).toHaveValue('Original')
     expect(screen.getByRole('tab', { name: 'Model metadata' })).toHaveAttribute(
@@ -282,7 +282,7 @@ describe('model pricing entry', () => {
     await waitFor(() => expect(price).toHaveValue('1.5'))
     await user.clear(price)
     await user.type(price, '2')
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       'Discard unsaved changes?'
     )

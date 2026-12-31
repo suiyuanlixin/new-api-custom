@@ -64,9 +64,10 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { addTimeToDate } from '@/lib/time'
 
 import { createRedemption, updateRedemption, getRedemption } from '../api'
-import { SUCCESS_MESSAGES } from '../constants'
+import { REDEMPTION_STATUS, SUCCESS_MESSAGES } from '../constants'
 import {
   getRedemptionFormSchema,
+  isRedemptionExpired,
   type RedemptionFormValues,
   REDEMPTION_FORM_DEFAULT_VALUES,
   transformFormDataToPayload,
@@ -82,25 +83,49 @@ import { useRedemptions } from './redemptions-provider'
 type RedemptionsMutateDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  currentRow?: Redemption
+  currentRow?: Pick<Redemption, 'id'>
 }
 
-export function RedemptionsMutateDrawer({
+export function RedemptionsMutateDrawer(props: RedemptionsMutateDrawerProps) {
+  // The generated codes survive closing the editor only in this mounted list.
+  const [createdCodes, setCreatedCodes] = useState<RedemptionExportData | null>(
+    null
+  )
+  return (
+    <>
+      {props.open && (
+        <RedemptionEditor
+          key={props.currentRow?.id ?? 'new'}
+          {...props}
+          onCreated={setCreatedCodes}
+        />
+      )}
+      {createdCodes && (
+        <RedemptionsExportDialog
+          data={createdCodes}
+          onClose={() => setCreatedCodes(null)}
+        />
+      )}
+    </>
+  )
+}
+
+function RedemptionEditor({
   open,
   onOpenChange,
   currentRow,
-}: RedemptionsMutateDrawerProps) {
+  onCreated,
+}: RedemptionsMutateDrawerProps & {
+  onCreated: (result: RedemptionExportData) => void
+}) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
   const redemptionId = currentRow?.id
   const { triggerRefresh } = useRedemptions()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [createdCodes, setCreatedCodes] = useState<RedemptionExportData | null>(
-    null
-  )
   const [redemptionLoadState, setRedemptionLoadState] = useState<
-    'idle' | 'loading' | 'ready' | 'error'
-  >('idle')
+    'loading' | 'ready' | 'error'
+  >(isUpdate ? 'loading' : 'ready')
   const [loadedRedemption, setLoadedRedemption] = useState<Redemption | null>(
     null
   )
@@ -112,25 +137,9 @@ export function RedemptionsMutateDrawer({
 
   // Load existing data when updating
   useEffect(() => {
-    if (!open) {
-      form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-      setRedemptionLoadState('idle')
-      setLoadedRedemption(null)
-      return
-    }
-
-    if (!isUpdate || redemptionId === undefined) {
-      form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-      setRedemptionLoadState('ready')
-      setLoadedRedemption(null)
-      return
-    }
+    if (redemptionId === undefined) return
 
     let ignoreResult = false
-
-    form.reset(REDEMPTION_FORM_DEFAULT_VALUES)
-    setRedemptionLoadState('loading')
-    setLoadedRedemption(null)
 
     void getRedemption(redemptionId)
       .then((result) => {
@@ -139,7 +148,9 @@ export function RedemptionsMutateDrawer({
         if (
           !result.success ||
           !result.data ||
-          result.data.id !== redemptionId
+          result.data.id !== redemptionId ||
+          result.data.status !== REDEMPTION_STATUS.ENABLED ||
+          isRedemptionExpired(result.data.expired_time, result.data.status)
         ) {
           setRedemptionLoadState('error')
           handleServerError(result, t('Failed to load'))
@@ -160,7 +171,7 @@ export function RedemptionsMutateDrawer({
     return () => {
       ignoreResult = true
     }
-  }, [open, isUpdate, redemptionId, form, t])
+  }, [redemptionId, form, t])
 
   const isUpdateReady =
     !isUpdate ||
@@ -205,7 +216,7 @@ export function RedemptionsMutateDrawer({
               : t(SUCCESS_MESSAGES.REDEMPTION_CREATED)
           )
           if (result.data?.length) {
-            setCreatedCodes({
+            onCreated({
               keys: result.data,
               name: basePayload.name,
               quota: formatQuotaWithCurrency(basePayload.quota, {
@@ -259,198 +270,188 @@ export function RedemptionsMutateDrawer({
   }
 
   return (
-    <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          className={sideDrawerContentClassName('sm:max-w-[600px]')}
-        >
-          <SheetHeader className={sideDrawerHeaderClassName()}>
-            <SheetTitle>
-              {isUpdate
-                ? t('Update Redemption Code')
-                : t('Create Redemption Code')}
-            </SheetTitle>
-            <SheetDescription>
-              {isUpdate
-                ? t('Update the redemption code by providing necessary info.')
-                : t(
-                    'Add new redemption code(s) by providing necessary info.'
-                  )}{' '}
-              {t('Click save when you&apos;re done.')}
-            </SheetDescription>
-          </SheetHeader>
-          <Form {...form}>
-            <form
-              id='redemption-form'
-              onSubmit={handleSubmit}
-              className={sideDrawerFormClassName()}
-              aria-busy={isLoadingRedemption}
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent page className={sideDrawerContentClassName()}>
+        <SheetHeader className={sideDrawerHeaderClassName()}>
+          <SheetTitle>
+            {isUpdate
+              ? t('Update Redemption Code')
+              : t('Create Redemption Code')}
+          </SheetTitle>
+          <SheetDescription>
+            {isUpdate
+              ? t('Update the redemption code by providing necessary info.')
+              : t(
+                  'Add new redemption code(s) by providing necessary info.'
+                )}{' '}
+            {t('Click save when you&apos;re done.')}
+          </SheetDescription>
+        </SheetHeader>
+        <Form {...form}>
+          <form
+            id='redemption-form'
+            onSubmit={handleSubmit}
+            className={sideDrawerFormClassName()}
+            aria-busy={isLoadingRedemption}
+          >
+            <fieldset
+              disabled={!isUpdateReady || isSubmitting}
+              className='contents'
             >
-              <fieldset
-                disabled={!isUpdateReady || isSubmitting}
-                className='contents'
-              >
-                <SideDrawerSection>
-                  <FormField
-                    control={form.control}
-                    name='name'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Name')}</FormLabel>
-                        <FormControl>
-                          <Input {...field} placeholder={t('Enter a name')} />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Name for this redemption code (1-20 characters)')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+              <SideDrawerSection>
+                <FormField
+                  control={form.control}
+                  name='name'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Name')}</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder={t('Enter a name')} />
+                      </FormControl>
+                      <FormDescription>
+                        {t('Name for this redemption code (1-20 characters)')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
+                <FormField
+                  control={form.control}
+                  name='quota_dollars'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{quotaLabel}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type='number'
+                          step={quotaStep}
+                          placeholder={quotaPlaceholder}
+                          onChange={(e) =>
+                            field.onChange(
+                              Number.parseFloat(e.target.value) || 0
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {tokensOnly
+                          ? t('Enter the quota amount in tokens')
+                          : t('Enter the quota amount in {{currency}}', {
+                              currency: currencyLabel,
+                            })}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='expired_time'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Expiration Time')}</FormLabel>
+                      <div className='flex flex-col gap-2'>
+                        <FormControl>
+                          <DateTimePicker
+                            value={field.value ?? undefined}
+                            onChange={(date) => field.onChange(date ?? null)}
+                            placeholder={t('Never expires')}
+                          />
+                        </FormControl>
+                        <div className='grid grid-cols-4 gap-1.5 sm:flex sm:gap-2'>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSetExpiry(0, 0, 0)}
+                          >
+                            {t('Never')}
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSetExpiry(1, 0, 0)}
+                          >
+                            {t('1M')}
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSetExpiry(0, 7, 0)}
+                          >
+                            {t('1W')}
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => handleSetExpiry(0, 1, 0)}
+                          >
+                            {t('1 Day')}
+                          </Button>
+                        </div>
+                      </div>
+                      <FormDescription>
+                        {t('Leave empty for never expires')}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {!isUpdate && (
                   <FormField
                     control={form.control}
-                    name='quota_dollars'
+                    name='count'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{quotaLabel}</FormLabel>
+                        <FormLabel>{t('Quantity')}</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
                             type='number'
-                            step={quotaStep}
-                            placeholder={quotaPlaceholder}
+                            min='1'
+                            max='100'
+                            placeholder={t('Number of codes to create')}
                             onChange={(e) =>
                               field.onChange(
-                                Number.parseFloat(e.target.value) || 0
+                                Number.parseInt(e.target.value, 10) || 1
                               )
                             }
                           />
                         </FormControl>
                         <FormDescription>
-                          {tokensOnly
-                            ? t('Enter the quota amount in tokens')
-                            : t('Enter the quota amount in {{currency}}', {
-                                currency: currencyLabel,
-                              })}
+                          {t(
+                            'Create multiple redemption codes at once (1-100)'
+                          )}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-
-                  <FormField
-                    control={form.control}
-                    name='expired_time'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Expiration Time')}</FormLabel>
-                        <div className='flex flex-col gap-2'>
-                          <FormControl>
-                            <DateTimePicker
-                              value={field.value ?? undefined}
-                              onChange={(date) => field.onChange(date ?? null)}
-                              placeholder={t('Never expires')}
-                            />
-                          </FormControl>
-                          <div className='grid grid-cols-4 gap-1.5 sm:flex sm:gap-2'>
-                            <Button
-                              type='button'
-                              variant='outline'
-                              size='sm'
-                              onClick={() => handleSetExpiry(0, 0, 0)}
-                            >
-                              {t('Never')}
-                            </Button>
-                            <Button
-                              type='button'
-                              variant='outline'
-                              size='sm'
-                              onClick={() => handleSetExpiry(1, 0, 0)}
-                            >
-                              {t('1M')}
-                            </Button>
-                            <Button
-                              type='button'
-                              variant='outline'
-                              size='sm'
-                              onClick={() => handleSetExpiry(0, 7, 0)}
-                            >
-                              {t('1W')}
-                            </Button>
-                            <Button
-                              type='button'
-                              variant='outline'
-                              size='sm'
-                              onClick={() => handleSetExpiry(0, 1, 0)}
-                            >
-                              {t('1 Day')}
-                            </Button>
-                          </div>
-                        </div>
-                        <FormDescription>
-                          {t('Leave empty for never expires')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {!isUpdate && (
-                    <FormField
-                      control={form.control}
-                      name='count'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Quantity')}</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              type='number'
-                              min='1'
-                              max='100'
-                              placeholder={t('Number of codes to create')}
-                              onChange={(e) =>
-                                field.onChange(
-                                  Number.parseInt(e.target.value, 10) || 1
-                                )
-                              }
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            {t(
-                              'Create multiple redemption codes at once (1-100)'
-                            )}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-                </SideDrawerSection>
-              </fieldset>
-            </form>
-          </Form>
-          <SheetFooter className={sideDrawerFooterClassName()}>
-            <SheetClose render={<Button variant='outline' />}>
-              {t('Close')}
-            </SheetClose>
-            <Button
-              form='redemption-form'
-              type='submit'
-              disabled={isSubmitting || !isUpdateReady}
-            >
-              {submitButtonLabel}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-      {createdCodes && (
-        <RedemptionsExportDialog
-          data={createdCodes}
-          onClose={() => setCreatedCodes(null)}
-        />
-      )}
-    </>
+                )}
+              </SideDrawerSection>
+            </fieldset>
+          </form>
+        </Form>
+        <SheetFooter className={sideDrawerFooterClassName()}>
+          <SheetClose render={<Button variant='outline' />}>
+            {t('Close')}
+          </SheetClose>
+          <Button
+            form='redemption-form'
+            type='submit'
+            disabled={isSubmitting || !isUpdateReady}
+          >
+            {submitButtonLabel}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   )
 }

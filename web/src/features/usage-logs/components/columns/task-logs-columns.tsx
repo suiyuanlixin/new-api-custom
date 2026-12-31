@@ -24,6 +24,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
 import { useTeamWorkspace } from '@/features/teams/workspace'
 import { formatTimestampToDate } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
@@ -51,9 +52,11 @@ function TaskDetailsCell(props: {
   return (
     <>
       <div className='flex max-w-[220px] flex-col items-start gap-1'>
-        <button
+        <Button
           type='button'
-          className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
+          size='sm'
+          variant='secondary'
+          className='rounded-control h-8 text-xs'
           onClick={() => setDialogOpen(true)}
         >
           <HugeiconsIcon
@@ -63,20 +66,22 @@ function TaskDetailsCell(props: {
             aria-hidden='true'
           />
           {t('View details')}
-        </button>
+        </Button>
         {props.log.fail_reason ? (
           <span className='text-destructive max-w-full truncate text-xs'>
             {translateServerText(t, props.log.fail_reason)}
           </span>
         ) : null}
       </div>
-      <TaskDetailsDialog
-        log={props.log}
-        isAdmin={props.isAdmin}
-        isRoot={props.isRoot}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-      />
+      {dialogOpen && (
+        <TaskDetailsDialog
+          log={props.log}
+          isAdmin={props.isAdmin}
+          isRoot={props.isRoot}
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+        />
+      )}
     </>
   )
 }

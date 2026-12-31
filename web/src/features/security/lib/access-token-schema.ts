@@ -109,7 +109,7 @@ export const defaultAccessTokenFormValues: AccessTokenFormValues = {
 // expiry the API expects; 0 means the token never expires.
 export function resolveAccessTokenExpiry(
   values: Pick<AccessTokenFormValues, 'expiry' | 'customExpiresAt'>,
-  nowMs: number
+  nowMs = Date.now()
 ): number {
   if (values.expiry === 'never') return 0
   if (values.expiry === 'custom') {

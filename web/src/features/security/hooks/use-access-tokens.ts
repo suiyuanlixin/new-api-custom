@@ -40,7 +40,7 @@ import {
   type AccessTokenUpdate,
 } from '../api'
 
-export function useAccessTokens() {
+export function useAccessTokens(editor: 'new' | number | undefined) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const userId = useAuthStore((state) => state.auth.user?.id)
@@ -65,6 +65,8 @@ export function useAccessTokens() {
     queryFn: getAccessTokenCatalog,
     retry: false,
   })
+  // Leaving a routed form cancels its challenge just like leaving the page.
+  // A successful creation returns to the list and reveals its token once.
   useEffect(
     () => () => {
       const current = currentOperation.current
@@ -72,10 +74,10 @@ export function useAccessTokens() {
       current?.abort()
       cancelVerification()
       setPending(false)
-      setCreatedToken(null)
     },
-    [cancelVerification, userId, sessionId]
+    [cancelVerification, userId, sessionId, editor]
   )
+  useEffect(() => () => setCreatedToken(null), [userId, sessionId])
 
   const invalidateList = useCallback(
     () =>

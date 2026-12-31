@@ -27,6 +27,9 @@ import useDialogState from '@/hooks/use-dialog'
 import type { User, UsersDialogType } from '../types'
 
 type UsersContextType = {
+  openEditor?: (target: 'new' | number) => void
+  openManagement?: (panel: 'bindings' | 'subscriptions', userId: number) => void
+  cancelVerification: () => void
   open: UsersDialogType | null
   setOpen: (str: UsersDialogType | null) => void
   currentRow: User | null
@@ -43,7 +46,15 @@ type UsersContextType = {
 
 const UsersContext = React.createContext<UsersContextType | null>(null)
 
-export function UsersProvider({ children }: { children: React.ReactNode }) {
+export function UsersProvider({
+  children,
+  openEditor,
+  openManagement,
+}: {
+  children: React.ReactNode
+  openEditor?: UsersContextType['openEditor']
+  openManagement?: UsersContextType['openManagement']
+}) {
   const [open, setOpen] = useDialogState<UsersDialogType>(null)
   const [currentRow, setCurrentRow] = useState<User | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
@@ -51,6 +62,7 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   // the memoized value keeps dialog keystrokes from re-rendering the table.
   const verification = useSecureVerification()
   const requestVerification = verification.requestVerification
+  const cancelVerification = verification.cancel
   const verificationActive = verification.isActive
 
   const triggerRefresh = useCallback(
@@ -60,6 +72,9 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
+      openEditor,
+      openManagement,
+      cancelVerification,
       open,
       setOpen,
       currentRow,
@@ -70,6 +85,9 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
       verificationActive,
     }),
     [
+      openEditor,
+      openManagement,
+      cancelVerification,
       open,
       setOpen,
       currentRow,

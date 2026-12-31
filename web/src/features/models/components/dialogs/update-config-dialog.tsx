@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,6 +43,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -81,9 +83,11 @@ function normalizeJsonObject(input?: string) {
 export function UpdateConfigDialog({
   open,
   onOpenChange,
+  onSaved,
   deploymentId,
 }: {
   open: boolean
+  onSaved: () => void
   onOpenChange: (open: boolean) => void
   deploymentId: string | number | null
 }) {
@@ -105,7 +109,11 @@ export function UpdateConfigDialog({
     },
   })
 
-  const { data: detailsRes, isLoading } = useQuery({
+  const {
+    data: detailsRes,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['deployment-details-for-update', deploymentId],
     queryFn: async () =>
       requireServerSuccess(
@@ -117,7 +125,7 @@ export function UpdateConfigDialog({
   const details = detailsRes?.data
 
   useEffect(() => {
-    if (!open || !details) return
+    if (!open || !details || form.formState.isDirty) return
     const containerConfig =
       details.container_config && typeof details.container_config === 'object'
         ? (details.container_config as Record<string, unknown>)
@@ -204,7 +212,10 @@ export function UpdateConfigDialog({
           queryKey: deploymentsQueryKeys.lists(),
         })
         queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
-        onOpenChange(false)
+        queryClient.invalidateQueries({
+          queryKey: ['deployment-details-for-update', deploymentId],
+        })
+        onSaved()
         return
       }
       handleServerError(res, t('Update failed'))
@@ -216,6 +227,7 @@ export function UpdateConfigDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={title}
@@ -223,7 +235,7 @@ export function UpdateConfigDialog({
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
-        isLoading ? null : (
+        isLoading || !details ? null : (
           <>
             <Button
               type='button'
@@ -246,12 +258,20 @@ export function UpdateConfigDialog({
         )
       }
     >
-      {isLoading ? (
+      <FormNavigationGuard when={form.formState.isDirty} />
+      {isLoading && (
         <div className='flex items-center justify-center py-10'>
           <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
         </div>
-      ) : (
-        <div className='max-h-[calc(100dvh-8.5rem)] overflow-y-auto py-2 pr-1 sm:max-h-[72vh]'>
+      )}
+      {!isLoading && !details && (
+        <ErrorState
+          title={t('Failed to load')}
+          onRetry={() => void refetch()}
+        />
+      )}
+      {!isLoading && details && (
+        <div className='min-w-0'>
           <Form {...form}>
             <form
               id={UPDATE_CONFIG_FORM_ID}

@@ -73,6 +73,7 @@ function Screenshot(props: {
   if (!blob || !url) {
     return (
       <Dialog
+        page
         open
         onOpenChange={(v) => {
           if (!v) props.close()

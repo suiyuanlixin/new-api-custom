@@ -20,6 +20,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { Wallet } from '@/features/wallet'
+import { useSearchPage } from '@/hooks/use-editor-page'
 
 const walletSearchSchema = z.object({
   show_history: z.boolean().optional(),
@@ -32,5 +33,14 @@ export const Route = createFileRoute('/_authenticated/wallet/')({
 
 function RouteComponent() {
   const { show_history } = Route.useSearch()
-  return <Wallet initialShowHistory={show_history} />
+  const { openPage, closePage } = useSearchPage('show_history')
+  return (
+    <Wallet
+      showHistory={show_history ?? false}
+      onHistoryChange={(open) => {
+        if (open) openPage({ show_history: true })
+        else closePage()
+      }}
+    />
+  )
 }

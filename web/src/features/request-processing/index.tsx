@@ -22,6 +22,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
@@ -60,6 +61,7 @@ import {
   getServerErrorMessage,
   requireServerSuccess,
 } from '@/lib/server-error-message'
+import { useControllableState } from '@/lib/use-controllable-state'
 
 import { ContentModerationSection } from './components/content-moderation-section'
 
@@ -67,13 +69,22 @@ import { ContentModerationSection } from './components/content-moderation-sectio
  * The request processing page: the instances in the order they run. Every
  * change saves the whole list at once.
  */
-export function RequestProcessing() {
+export function RequestProcessing(props: {
+  editor?: string | null
+  violation?: number | null
+  onEditorChange?: (id: string | null) => void
+  onViolationChange?: (id: number | null) => void
+}) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const [activeSection, setActiveSection] = useState('instances')
-  const [editing, setEditing] = useState<RequestPluginInstance | 'new' | null>(
-    null
+  const [activeSection, setActiveSection] = useState(
+    props.violation ? 'moderation' : 'instances'
   )
+  const [editorId, setEditorId] = useControllableState<string | null>({
+    prop: props.editor,
+    defaultProp: null,
+    onChange: props.onEditorChange,
+  })
   const [deleteTarget, setDeleteTarget] =
     useState<RequestPluginInstance | null>(null)
   const [dryRunOpen, setDryRunOpen] = useState(false)
@@ -108,11 +119,16 @@ export function RequestProcessing() {
     meta: { errorToast: false },
     onSuccess: (instances) => {
       onSaved(instances)
-      setEditing(null)
+      setEditorId(null)
     },
   })
   const instances = instancesQuery.data ?? []
   const plugins = pluginsQuery.data ?? []
+  const ready = !!instancesQuery.data && !!pluginsQuery.data
+  const editing =
+    editorId === 'new'
+      ? 'new'
+      : (instances.find((item) => item.id === editorId) ?? null)
   const instanceCounts: Record<string, number> = {}
   for (const instance of instances) {
     instanceCounts[instance.plugin] = (instanceCounts[instance.plugin] ?? 0) + 1
@@ -128,7 +144,7 @@ export function RequestProcessing() {
   }
   const openEditor = (instance: RequestPluginInstance | 'new') => {
     editorMutation.reset()
-    setEditing(instance)
+    setEditorId(instance === 'new' ? 'new' : instance.id)
   }
 
   let content = null
@@ -349,7 +365,7 @@ export function RequestProcessing() {
         )}
         <SectionPageLayout.Content>
           <Tabs
-            value={activeSection}
+            value={props.violation ? 'moderation' : activeSection}
             onValueChange={(value) => setActiveSection(value)}
             className='min-h-0 gap-3 md:gap-4'
           >
@@ -373,13 +389,39 @@ export function RequestProcessing() {
               </div>
             </TabsContent>
             <TabsContent value='moderation' className='min-h-0'>
-              <ContentModerationSection />
+              <ContentModerationSection
+                detailId={props.violation}
+                onDetailChange={props.onViolationChange}
+              />
             </TabsContent>
           </Tabs>
         </SectionPageLayout.Content>
       </SectionPageLayout>
+      {editorId && (!ready || !editing) && (
+        <Dialog
+          page
+          open
+          title={t('Request processing')}
+          onOpenChange={(open) => {
+            if (!open) setEditorId(null)
+          }}
+        >
+          {instancesQuery.isPending || pluginsQuery.isPending ? (
+            <LoadingState />
+          ) : (
+            <ErrorState
+              title={t('Failed to load')}
+              onRetry={() => {
+                void instancesQuery.refetch()
+                void pluginsQuery.refetch()
+              }}
+            />
+          )}
+        </Dialog>
+      )}
       <RequestPluginInstanceEditor
-        open={editing !== null}
+        key={editorId}
+        open={ready && editing !== null}
         instance={editing === 'new' ? null : editing}
         plugins={plugins}
         instanceCounts={instanceCounts}
@@ -392,7 +434,7 @@ export function RequestProcessing() {
             : undefined
         }
         onOpenChange={(open) => {
-          if (!open) setEditing(null)
+          if (!open) setEditorId(null)
         }}
         onSave={(instance) => {
           const index =

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -55,15 +55,16 @@ export function VendorsManagementDialog(props: {
     },
     enabled: props.open,
   })
-  useEffect(() => {
-    if (props.open) {
-      setSearch('')
-      setPage(1)
-    }
-  }, [props.open])
+  if (!props.open && (search || page !== 1 || editing)) {
+    setSearch('')
+    setPage(1)
+    setEditing(false)
+    setVendor(null)
+  }
   return (
     <>
       <Dialog
+        page
         open={props.open}
         onOpenChange={props.onOpenChange}
         title={t('Manage Vendors')}

@@ -55,6 +55,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('offers one pair of legal links without preselecting consent', async () => {
+  await renderAuthPage(SignUp, {
+    register_enabled: true,
+    user_agreement_enabled: true,
+    privacy_policy_enabled: true,
+  })
+  const terms = screen.getByRole('link', { name: 'User Agreement' })
+  expect(terms).toHaveAttribute('href', '/legal?document=agreement')
+  expect(terms).toHaveAttribute('target', '_blank')
+  expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+    'href',
+    '/legal?document=privacy'
+  )
+  expect(
+    screen.getByRole('checkbox', { name: /I have read/ })
+  ).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+})
+
 it('hides registration and email delivery when registration is closed', async () => {
   await renderAuthPage(SignUp, {
     register_enabled: false,
@@ -125,9 +144,15 @@ it('lets existing users request a reset when registration and Turnstile are off'
   )
   expect(await screen.findByRole('button', { name: /Resend/ })).toBeDisabled()
   expect(await screen.findByText(/If this email is registered/)).toBeVisible()
-  expect(get).toHaveBeenCalledExactlyOnceWith('/api/reset_password', {
-    params: { email: 'user@example.org', turnstile: '' },
-  })
+  // The shared public header also loads the site notice.
+  expect(
+    get.mock.calls.filter(([url]) => url === '/api/reset_password')
+  ).toEqual([
+    [
+      '/api/reset_password',
+      { params: { email: 'user@example.org', turnstile: '' } },
+    ],
+  ])
 })
 
 it('blocks email and explains a missing site key when Turnstile is enabled', async () => {

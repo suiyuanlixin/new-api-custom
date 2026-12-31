@@ -38,6 +38,7 @@ export const ticketQueryOptions = {
 } as const
 
 export const ticketSearch = z.object({
+  compose: z.literal(true).optional().catch(undefined),
   ticket: z.coerce.number().int().positive().optional().catch(undefined),
 })
 export type TicketScope = 'self' | 'admin' | number

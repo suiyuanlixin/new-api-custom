@@ -52,7 +52,7 @@ export function clearConnectionCache() {
 
 type LoadingPhase = 'idle' | 'settings' | 'connection' | 'done'
 
-export function useModelDeploymentSettings() {
+export function useModelDeploymentSettings(workspaceOpen = false) {
   const [loading, setLoading] = useState(true)
   const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>('settings')
   const [settings, setSettings] = useState<Record<string, unknown>>({
@@ -169,15 +169,16 @@ export function useModelDeploymentSettings() {
     return fetchAll(false)
   }, [fetchAll])
 
-  // Refresh on window focus (useful after saving settings in another page)
+  // A focus refresh remounts the access guard. Keep open forms and log views intact.
   useEffect(() => {
+    if (workspaceOpen) return
     const handler = () => {
       // Use cache on focus to avoid unnecessary requests
       fetchAll(true)
     }
     window.addEventListener('focus', handler)
     return () => window.removeEventListener('focus', handler)
-  }, [fetchAll])
+  }, [fetchAll, workspaceOpen])
 
   return {
     loading,

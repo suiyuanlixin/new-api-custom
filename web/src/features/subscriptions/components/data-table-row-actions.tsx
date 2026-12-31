@@ -36,14 +36,10 @@ interface DataTableRowActionsProps {
 
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow, complianceConfirmed } = useSubscriptions()
+  const { setOpen, setCurrentRow, complianceConfirmed, navigation } =
+    useSubscriptions()
   const isEnabled = row.original.plan.enabled
   const toggleLabel = isEnabled ? t('Disable') : t('Enable')
-
-  const handleEdit = () => {
-    setCurrentRow(row.original)
-    setOpen('update')
-  }
 
   const handleToggleStatus = () => {
     setCurrentRow(row.original)
@@ -64,7 +60,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               variant='ghost'
               size='icon-sm'
               disabled={!complianceConfirmed}
-              onClick={handleEdit}
+              onClick={() => navigation.openEditor(row.original.plan.id)}
               aria-label={t('Edit')}
             />
           }

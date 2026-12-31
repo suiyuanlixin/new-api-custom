@@ -16,17 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api, type ApiRequestConfig } from '@/lib/api'
@@ -37,7 +29,7 @@ import type {
   AccessTokenItem,
   AccessTokenList,
 } from '../../api'
-import { AccessTokensCard } from '../access-tokens-card'
+import { renderCard } from './access-token-page'
 
 const NOW = Math.floor(Date.now() / 1000)
 
@@ -176,18 +168,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-function renderCard() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  render(
-    <QueryClientProvider client={client}>
-      <AccessTokensCard />
-      <Toaster />
-    </QueryClientProvider>
-  )
-  return client
-}
 
 async function openEdit(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Open menu' }))
@@ -215,6 +195,72 @@ async function openRevoke(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('access tokens card', () => {
+  it('restores a token editor by database ID and returns to the card without leaving security', async () => {
+    list = { items: [tokenItem({ id: 7 })], legacy: null }
+    const { router } = renderCard('?editor=7')
+    expect(await screen.findByDisplayValue('deploy script')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(
+      await screen.findByRole('button', { name: 'Open menu' })
+    ).toBeVisible()
+  })
+
+  it('only uses the signed-in account’s token list to open a scoped audit view', async () => {
+    list = {
+      items: [tokenItem({ id: 7, token_ref: 'b'.repeat(64) })],
+      legacy: null,
+    }
+    const { router } = renderCard('?records=7')
+    await screen.findByRole('dialog', { name: 'Access records' })
+    expect(router.state.location.search).toEqual({ records: 7 })
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/api/audit/self', {
+        params: expect.objectContaining({
+          category: 'access_token',
+          token_ref: 'b'.repeat(64),
+        }),
+      })
+    )
+    list = { items: [], legacy: null }
+    await act(async () =>
+      useAuthStore
+        .getState()
+        .auth.setUser({ id: 2, username: 'another', role: 1 })
+    )
+    expect(await screen.findByText('access token not found')).toBeVisible()
+    expect(screen.queryByRole('combobox', { name: 'Token scope' })).toBeNull()
+  })
+
+  it.each(['?editor=7', '?records=7', '?records=legacy'])(
+    'keeps missing targets unavailable for %s',
+    async (search) => {
+      renderCard(search)
+      expect(await screen.findByText('access token not found')).toBeVisible()
+      expect(screen.queryByLabelText('Token name')).toBeNull()
+      expect(api.get).not.toHaveBeenCalledWith(
+        '/api/audit/self',
+        expect.anything()
+      )
+    }
+  )
+
+  it('cancels a pending permission verification on browser Back', async () => {
+    list = { items: [tokenItem({ id: 7 })], legacy: null }
+    const patch = mockPatch(tokenItem({ id: 7 }))
+    const { router } = renderCard()
+    const user = userEvent.setup()
+    const dialog = await openEdit(user)
+    expect(router.state.location.search).toEqual({ editor: 7 })
+    await user.click(permission(dialog, 'Edit'))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await screen.findByLabelText('Password', { selector: 'input' })
+    await act(async () => router.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(patch).not.toHaveBeenCalled()
+    expect(verifyCalls()).toHaveLength(0)
+  })
+
   it('lists tokens with their permissions and expiry state', async () => {
     list = {
       items: [
@@ -248,7 +294,7 @@ describe('access tokens card', () => {
     catalogGate = new Promise((_, reject) => {
       failCatalog = reject
     })
-    const client = renderCard()
+    const { client } = renderCard()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Open menu' }))
     const edit = await screen.findByRole('menuitem', { name: 'Edit' })
@@ -323,6 +369,46 @@ describe('access tokens card', () => {
     expect(
       screen.getByText('You can create up to 20 access tokens')
     ).toBeVisible()
+    expect(
+      screen.queryByRole('dialog', { name: 'Create access token' })
+    ).toBeNull()
+  })
+
+  it('blocks direct creation at the token limit and offers Back', async () => {
+    list = {
+      items: Array.from({ length: catalog.max_tokens }, (_, index) =>
+        tokenItem({ id: index + 1 })
+      ),
+      legacy: null,
+    }
+    const { router } = renderCard('?editor=new')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('You can create up to 20 access tokens')
+    expect(screen.queryByLabelText('Token name')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('keeps a failed records link scoped when retrying its list', async () => {
+    listFailure = new Error('offline')
+    list = { items: [tokenItem({ id: 7 })], legacy: null }
+    renderCard('?records=7')
+    const page = await screen.findByRole('dialog')
+    expect(within(page).getByRole('alert')).toHaveTextContent(
+      'Failed to load access tokens'
+    )
+    expect(api.get).not.toHaveBeenCalledWith(
+      '/api/audit/self',
+      expect.anything()
+    )
+    listFailure = null
+    await userEvent.click(within(page).getByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/api/audit/self', {
+        params: expect.objectContaining({ token_ref: 'a'.repeat(64) }),
+      })
+    )
   })
 
   it('load failures offer retry without claiming there are no tokens', async () => {
@@ -612,7 +698,7 @@ describe('access tokens card', () => {
       items: [tokenItem({ id: 7, token_ref: 'c'.repeat(64) })],
       legacy: null,
     }
-    renderCard()
+    const { router } = renderCard()
     const user = userEvent.setup()
     const trigger = await screen.findByRole('button', {
       name: 'Access records',
@@ -620,7 +706,8 @@ describe('access tokens card', () => {
     trigger.focus()
     await user.keyboard('{Enter}')
     const sheet = await screen.findByRole('dialog', { name: 'Access records' })
-    expect(sheet).toHaveClass('w-full', 'sm:max-w-5xl')
+    expect(sheet).toHaveAttribute('data-workspace-page')
+    expect(router.state.location.search).toEqual({ records: 'all' })
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith('/api/audit/self', {
         params: expect.objectContaining({ category: 'access_token' }),
@@ -643,6 +730,7 @@ describe('access tokens card', () => {
     const tokenSheet = await screen.findByRole('dialog', {
       name: 'Access records',
     })
+    expect(router.state.location.search).toEqual({ records: 7 })
     expect(
       within(tokenSheet).getByRole('combobox', { name: 'Token scope' })
     ).toHaveValue('Current token')

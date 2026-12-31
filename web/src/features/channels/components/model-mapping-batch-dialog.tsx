@@ -119,6 +119,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Batch add mappings')}

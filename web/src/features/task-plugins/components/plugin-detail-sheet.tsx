@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw, X } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -13,7 +13,6 @@ import { Combobox } from '@/components/ui/combobox'
 import {
   Sheet,
   SheetContent,
-  SheetClose,
   SheetDescription,
   SheetHeader,
   SheetTitle,
@@ -172,22 +171,11 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
     (usageProfiles.length === 0 || defaultUsageModels.length > 0)
   return (
     <SheetContent
-      showCloseButton={false}
+      page
+
       className='w-full gap-0 overflow-hidden sm:max-w-4xl'
     >
-      <SheetClose
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            className='absolute top-3 right-3'
-            aria-label={t('Close')}
-          />
-        }
-      >
-        <X aria-hidden='true' />
-      </SheetClose>
-      <SheetHeader className='shrink-0 gap-2 p-4 pr-12 sm:p-6 sm:pr-14 sm:pb-4'>
+      <SheetHeader className='shrink-0 gap-2'>
         <SheetTitle className='flex min-w-0 items-start gap-3'>
           <span className='shrink-0'>
             <PluginIcon

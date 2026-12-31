@@ -43,7 +43,9 @@ import { ModelMutateDrawer } from './drawers/model-mutate-drawer'
 export function VendorLinkedModels({
   vendor,
   onNavigate,
+  routed,
 }: {
+  routed?: boolean
   vendor: Vendor
   onNavigate: (navigate: () => void) => void
 }) {
@@ -156,7 +158,7 @@ export function VendorLinkedModels({
     .getFilteredSelectedRowModel()
     .rows.map((row) => row.original.id)
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-3 p-4'>
+    <div className='bg-card rounded-panel flex min-h-0 flex-1 flex-col gap-3 p-4 md:p-5'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <p className='text-muted-foreground text-sm'>
           {t('{{count}} linked model records', {
@@ -238,6 +240,7 @@ export function VendorLinkedModels({
         />
       )}
       <ModelMutateDrawer
+        routed={routed}
         open={Boolean(model)}
         onOpenChange={(open) => {
           if (!open) setModel(null)

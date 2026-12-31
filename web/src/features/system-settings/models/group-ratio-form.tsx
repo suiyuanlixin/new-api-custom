@@ -620,6 +620,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        page
         side='right'
         className={sideDrawerContentClassName('sm:max-w-2xl')}
       >

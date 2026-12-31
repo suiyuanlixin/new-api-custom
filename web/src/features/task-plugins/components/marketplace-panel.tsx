@@ -34,6 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { useControllableState } from '@/lib/use-controllable-state'
 
 import { listMarketplaceSources, listTaskPlugins } from '../api'
 import {
@@ -74,6 +75,8 @@ import {
 } from './plugin-kind-switch'
 
 type MarketplacePanelProps = {
+  sourcesOpen?: boolean
+  onSourcesChange?: (open: boolean) => void
   /** The kind the page URL names; without one the default kind is shown. */
   kind?: PluginKind
   onKindChange: (kind: PluginKind) => void
@@ -88,7 +91,11 @@ type MarketplaceGroup = 'official' | 'community'
 export function MarketplacePanel(props: MarketplacePanelProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const [sourcesOpen, setSourcesOpen] = useState(false)
+  const [sourcesOpen, setSourcesOpen] = useControllableState({
+    prop: props.sourcesOpen,
+    defaultProp: false,
+    onChange: props.onSourcesChange,
+  })
   const [group, setGroup] = useState<MarketplaceGroup | null>(null)
   const [selectedSourceUrl, setSelectedSourceUrl] = useState('')
   const [installTarget, setInstallTarget] =
@@ -165,7 +172,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
 
   return (
     <>
-      <div className='h-full space-y-4 overflow-y-auto'>
+      <div className='no-scrollbar rounded-panel h-full space-y-4 overflow-y-auto'>
         {/* What to browse on the left, finding a plugin by its code on the right. */}
         <div className='bg-card rounded-panel shadow-panel flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-4 py-2.5'>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
@@ -506,7 +513,7 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
             {item.title && (
               <h4 className='text-sm font-medium'>{item.title}</h4>
             )}
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
+            <div className='scroll-cards grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
               {item.plugins.map(renderCard)}
             </div>
           </div>

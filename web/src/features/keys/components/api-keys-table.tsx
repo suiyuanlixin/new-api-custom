@@ -254,10 +254,7 @@ export function ApiKeysTable() {
     navigate: route.useNavigate(),
     pagination: { defaultPage: 1, defaultPageSize: 20 },
     globalFilter: { enabled: true, key: 'filter' },
-    columnFilters: [
-      { columnId: 'status', searchKey: 'status', type: 'array' },
-      { columnId: '_tokenSearch', searchKey: 'token', type: 'string' },
-    ],
+    columnFilters: [{ columnId: 'status', searchKey: 'status', type: 'array' }],
   })
 
   const {
@@ -265,20 +262,17 @@ export function ApiKeysTable() {
     inputValue: tokenFilterInput,
     setInputValue: setTokenFilterInput,
   } = useDebouncedColumnFilter({
-    columnFilters: teamId ? privateSearch.filters : columnFilters,
+    // Key searches stay in memory, including when a routed editor opens.
+    columnFilters: privateSearch.filters,
     columnId: '_tokenSearch',
-    onColumnFiltersChange: teamId
-      ? (updater) => {
-          const filters =
-            typeof updater === 'function'
-              ? updater(privateSearch.filters)
-              : updater
-          setPrivateSearch({ filters, key: crypto.randomUUID() })
-          if (pagination.pageIndex !== 0) {
-            onPaginationChange({ ...pagination, pageIndex: 0 })
-          }
-        }
-      : onColumnFiltersChange,
+    onColumnFiltersChange: (updater) => {
+      const filters =
+        typeof updater === 'function' ? updater(privateSearch.filters) : updater
+      setPrivateSearch({ filters, key: crypto.randomUUID() })
+      if (pagination.pageIndex !== 0) {
+        onPaginationChange({ ...pagination, pageIndex: 0 })
+      }
+    },
   })
   const shouldSearch = Boolean(globalFilter?.trim() || tokenFilter.trim())
 
@@ -292,11 +286,11 @@ export function ApiKeysTable() {
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
-      teamId ? privateSearch.key : tokenFilter,
+      privateSearch.key,
       workspace?.role,
       refreshTrigger,
     ],
-    gcTime: teamId ? 0 : undefined,
+    gcTime: teamId || tokenFilter ? 0 : undefined,
     refetchInterval: teamId ? 30000 : false,
     meta: { errorToast: false },
     queryFn: async () => {

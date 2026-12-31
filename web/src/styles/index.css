@@ -28,6 +28,8 @@ For commercial licensing, please contact support@quantumnous.com
 @import './navigation-motion.css';
 @import './selection-motion.css';
 @import './overlay-motion.css';
+@import './scroll-cards.css';
+@import './workspace.css';
 
 /* Use tabular digits consistently across regional fonts. */
 @font-face {
@@ -74,7 +76,6 @@ For commercial licensing, please contact support@quantumnous.com
 
   .json-code-editor-textarea {
     overflow: auto !important;
-    scrollbar-gutter: stable;
   }
 
   .json-code-editor-textarea::placeholder {
@@ -113,9 +114,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    @apply border-border outline-ring/50 no-scrollbar;
   }
   html {
     @apply overflow-x-hidden font-sans;
@@ -234,58 +233,15 @@ For commercial licensing, please contact support@quantumnous.com
   max-width: 1536px;
 }
 
+/* Hide the chrome on both axes without changing overflow or scroll input. */
 @utility no-scrollbar {
-  /* Hide scrollbar for Chrome, Safari and Opera */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
   &::-webkit-scrollbar {
     display: none;
-  }
-  /* Hide scrollbar for IE, Edge and Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
-}
-
-/* Tooltip content can still scroll, but should not show a distracting axis. */
-[data-slot='tooltip-content'],
-[data-slot='tooltip-content'] * {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-[data-slot='tooltip-content']::-webkit-scrollbar,
-[data-slot='tooltip-content'] *::-webkit-scrollbar {
-  display: none;
-}
-
-@utility hover-scrollbar {
-  /* Hide scrollbar by default */
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-
-  /* Show scrollbar on hover */
-  &:hover {
-    scrollbar-color: var(--border) transparent;
-  }
-
-  /* Webkit browsers (Chrome, Safari, Edge) */
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: transparent;
-    border-radius: 4px;
-  }
-
-  &:hover::-webkit-scrollbar-thumb {
-    background-color: var(--border);
-  }
-
-  &:hover::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in oklch, var(--border) 60%, transparent);
+    width: 0;
+    height: 0;
   }
 }
 

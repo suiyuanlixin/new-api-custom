@@ -91,6 +91,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
   return (
     <>
       <Dialog
+        page
         open
         onOpenChange={(open) => !open && props.upstream.closeModal()}
         showCloseButton={!props.upstream.applyLoading}

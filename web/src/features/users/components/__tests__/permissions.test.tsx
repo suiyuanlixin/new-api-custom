@@ -107,7 +107,7 @@ function renderPermissions(viewerRole: number, allowed?: boolean) {
         <UsersMutateDrawer
           open
           onOpenChange={() => undefined}
-          currentRow={target}
+          userId={target.id}
         />
       </UsersProvider>
     </QueryClientProvider>

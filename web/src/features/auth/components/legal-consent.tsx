@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
 import type { SystemStatus } from '../types'
+import { LegalLinks } from './terms-footer'
 
 interface LegalConsentProps {
   status: SystemStatus | null
@@ -52,7 +53,7 @@ export function LegalConsent({
   return (
     <div
       className={cn(
-        'bg-muted/40 flex items-start gap-3 rounded-md p-3',
+        'bg-muted flex items-start gap-3 rounded-tile p-3',
         className
       )}
     >
@@ -67,29 +68,7 @@ export function LegalConsent({
         className='text-muted-foreground items-start gap-1 text-left text-xs leading-5 font-normal'
       >
         <span>
-          {t('I have read and agree to the')}{' '}
-          {hasUserAgreement && (
-            <a
-              href='/user-agreement'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('User Agreement')}
-            </a>
-          )}
-          {hasUserAgreement && hasPrivacyPolicy && ` ${t('and')} `}
-          {hasPrivacyPolicy && (
-            <a
-              href='/privacy-policy'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('Privacy Policy')}
-            </a>
-          )}
-          .
+          {t('I have read and agree to the')} <LegalLinks status={status} />
         </span>
       </Label>
     </div>

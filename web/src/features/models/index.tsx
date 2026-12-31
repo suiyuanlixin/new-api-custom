@@ -19,12 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useSearchPage } from '@/hooks/use-editor-page'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { listDeployments } from './api'
@@ -64,13 +65,10 @@ const SECTION_META: Record<
 function ModelsContent() {
   const { t } = useTranslation()
   const navigate = useNavigate({ from: '/models/$section' })
-  const { tabCategory, setTabCategory, setOpen, setCurrentVendor } = useModels()
+  const { tabCategory, setTabCategory, open, setOpen } = useModels()
   const params = route.useParams()
   const activeSection = (params.section ??
     MODELS_DEFAULT_SECTION) as ModelsSectionId
-
-  // Deployment create dialog state
-  const [createDeploymentOpen, setCreateDeploymentOpen] = useState(false)
 
   // keep context state in sync (for components that rely on it)
   useEffect(() => {
@@ -84,7 +82,11 @@ function ModelsContent() {
       void navigate({
         to: '/models/$section',
         params: { section: section as ModelsSectionId },
-        search: (previous) => previous,
+        search: (previous) => ({
+          ...previous,
+          panel: undefined,
+          record: undefined,
+        }),
       })
     },
     [navigate]
@@ -99,7 +101,6 @@ function ModelsContent() {
       <Button
         size='sm'
         onClick={() => {
-          setCurrentVendor(null)
           setOpen('create-vendor')
         }}
       >
@@ -109,8 +110,12 @@ function ModelsContent() {
     )
     content = <VendorsTable />
   } else if (activeSection === 'deployments') {
-    actions = (
-      <Button onClick={() => setCreateDeploymentOpen(true)} size='sm'>
+    actions = open ? (
+      <Button variant='secondary' onClick={() => setOpen(null)} size='sm'>
+        {t('Back')}
+      </Button>
+    ) : (
+      <Button onClick={() => setOpen('create-deployment')} size='sm'>
         <Plus className='size-4' />
         {t('Create deployment')}
       </Button>
@@ -140,15 +145,12 @@ function ModelsContent() {
       </SectionPageLayout>
 
       <ModelsDialogs />
-      <CreateDeploymentDrawer
-        open={createDeploymentOpen}
-        onOpenChange={setCreateDeploymentOpen}
-      />
     </>
   )
 }
 
 function DeploymentsSection() {
+  const { open, setOpen, closeApproved } = useModels()
   const queryClient = useQueryClient()
   const {
     loading: deploymentLoading,
@@ -158,7 +160,7 @@ function DeploymentsSection() {
     connectionOk,
     connectionError,
     testConnection,
-  } = useModelDeploymentSettings()
+  } = useModelDeploymentSettings(open != null)
 
   // Prefetch deployments list while connection check is in progress.
   useEffect(() => {
@@ -184,13 +186,22 @@ function DeploymentsSection() {
       onRetry={testConnection}
     >
       <DeploymentsTable />
+      {open === 'create-deployment' && (
+        <CreateDeploymentDrawer
+          onSaved={closeApproved}
+          open
+          onOpenChange={(v) => !v && setOpen(null)}
+        />
+      )}
     </DeploymentAccessGuard>
   )
 }
 
 export function Models() {
+  const search = route.useSearch()
+  const navigation = useSearchPage('panel', 'record')
   return (
-    <ModelsProvider>
+    <ModelsProvider navigation={{ search, ...navigation }}>
       <ModelsContent />
     </ModelsProvider>
   )

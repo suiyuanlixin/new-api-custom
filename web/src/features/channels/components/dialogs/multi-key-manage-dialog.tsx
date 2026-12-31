@@ -274,6 +274,7 @@ export function MultiKeyManageDialog({
   return (
     <>
       <Dialog
+        page
         open={open}
         onOpenChange={onOpenChange}
         title={

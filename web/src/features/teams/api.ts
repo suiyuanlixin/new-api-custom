@@ -159,6 +159,9 @@ export function useTeamData<T>(path: string, enabled = true) {
         (
           await api.get<{ success: boolean; data: T }>(`/api/teams${path}`, {
             signal,
+            // TanStack Query shares live observers. Its new request after a
+            // remount must never reuse the previous, already-aborted signal.
+            disableDuplicate: true,
           })
         ).data
       ).data,

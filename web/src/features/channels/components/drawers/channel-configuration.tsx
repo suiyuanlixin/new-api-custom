@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, CircleAlert, CircleDashed } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 
 import type {
@@ -95,12 +96,11 @@ export function ChannelConfigurationStatusIndicator(props: {
 export function ChannelConfiguration(props: ChannelConfigurationProps) {
   const { t } = useTranslation()
   const [visited, setVisited] = useState(() => new Set([props.section]))
-  useEffect(() => {
-    setVisited((previous) => {
-      if (previous.has(props.section)) return previous
-      return new Set([...previous, props.section])
-    })
-  }, [props.section])
+  const wide = useMediaQuery('(min-width: 1024px)')
+  // A redirect or field error can also select a tab programmatically.
+  if (!visited.has(props.section)) {
+    setVisited(new Set([...visited, props.section]))
+  }
   const sections = [
     { id: 'connection', label: t('Connection & Models') },
     { id: 'routing', label: t('Routing & Mapping') },
@@ -114,13 +114,14 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       onValueChange={(value) =>
         props.onSectionChange(value as ChannelConfigurationSection)
       }
-      className='min-h-0 flex-1 gap-5'
+      orientation={wide ? 'vertical' : 'horizontal'}
+      className='min-h-0 min-w-0 flex-1 gap-3 md:gap-4'
     >
-      <div className='-mt-1 shrink-0 overflow-x-auto py-1'>
+      <div className='min-w-0 shrink-0 lg:w-56'>
         <TabsList
           aria-label={t('Channel configuration')}
-          variant='line'
-          className='min-w-full justify-start'
+          variant='panel'
+          className='grid grid-cols-2 gap-1.5 md:grid-cols-4 lg:grid-cols-1'
         >
           {sections.map((section) => {
             const status = props.statuses[section.id]
@@ -130,7 +131,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
               <TabsTrigger
                 key={section.id}
                 value={section.id}
-                className='gap-2 px-3'
+                className='gap-2 max-md:group-data-[variant=panel]/tabs-list:px-2 lg:group-data-[variant=panel]/tabs-list:min-h-12'
               >
                 {section.label}
                 {showBadge && badge && (
@@ -156,11 +157,13 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       <TabsContent
         value='connection'
         keepMounted
-        className='-m-1 min-h-0 overflow-y-auto overscroll-contain p-1'
+        className='rounded-panel min-h-0 min-w-0 overflow-y-auto'
       >
-        <div className='grid min-w-0 items-start gap-6 lg:grid-cols-2'>
-          <div className='flex min-w-0 flex-col gap-5'>{props.connection}</div>
-          <div className='flex min-w-0 flex-col gap-5'>
+        <div className='grid min-w-0 items-start gap-3 md:gap-4 xl:grid-cols-2'>
+          <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
+            {props.connection}
+          </div>
+          <div className='flex min-w-0 flex-col gap-3 md:gap-4'>
             {props.models}
             {props.quickOptions}
           </div>
@@ -169,25 +172,23 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
       <TabsContent
         value='routing'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='rounded-panel min-h-0 min-w-0 space-y-3 overflow-y-auto md:space-y-4'
       >
-        {(props.section === 'routing' || visited.has('routing')) &&
-          props.routing}
+        {visited.has('routing') && props.routing}
       </TabsContent>
       <TabsContent
         value='request'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='rounded-panel min-h-0 min-w-0 space-y-3 overflow-y-auto md:space-y-4'
       >
-        {(props.section === 'request' || visited.has('request')) &&
-          props.request}
+        {visited.has('request') && props.request}
       </TabsContent>
       <TabsContent
         value='other'
         keepMounted
-        className='-m-1 min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1'
+        className='rounded-panel min-h-0 min-w-0 space-y-3 overflow-y-auto md:space-y-4'
       >
-        {(props.section === 'other' || visited.has('other')) && props.other}
+        {visited.has('other') && props.other}
       </TabsContent>
     </Tabs>
   )

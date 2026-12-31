@@ -1,0 +1,277 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+@container system-brand (width < 5rem) {
+  .site-brand > span[title] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* One foreground for the site name and the alpha silhouette of the artwork. */
+.site-brand,
+[data-site-mark] {
+  color: var(--foreground);
+}
+[data-site-mark] {
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.auth-link,
+.auth-panel [data-motion-action='link'] {
+  border-radius: var(--radius-inset);
+  text-decoration: none;
+  transition:
+    color var(--motion-fast),
+    background-color var(--motion-fast);
+  &:is(:hover, :focus-visible) {
+    color: var(--primary-hover);
+    background-color: var(--tone-blue);
+  }
+  &:active {
+    background-color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a.site-brand {
+    transition:
+      scale var(--motion-standard) var(--ease-emphasized),
+      color var(--motion-fast);
+    transform-origin: left center;
+    &:active {
+      scale: 0.965;
+      transition-duration: 90ms;
+    }
+    & [data-site-mark] {
+      color: inherit;
+      transition: rotate var(--motion-standard) var(--ease-standard);
+    }
+    &:hover [data-site-mark] {
+      rotate: -7deg;
+    }
+  }
+}
+/* Retain each hue at the chroma of the surrounding blue-grey palette.
+   Explicit color variants keep their own gradient and lightness detail. */
+[data-color-icon] {
+  filter: saturate(0.55);
+}
+.dark [data-color-icon] {
+  filter: saturate(0.45);
+}
+[data-mono-icon] {
+  filter: none !important;
+}
+[data-provider-hue] {
+  color: color-mix(in oklab, var(--provider-color) 26%, var(--foreground));
+}
+@supports (color: oklch(from red l c h)) {
+  [data-provider-hue] {
+    color: oklch(
+      from var(--provider-color) clamp(0.43, l, 0.565)
+        min(calc(c * 0.52), 0.075) h
+    );
+  }
+  .dark [data-provider-hue] {
+    color: oklch(
+      from var(--provider-color) clamp(0.79, l, 0.87) min(calc(c * 0.42), 0.055)
+        h
+    );
+  }
+}
+[data-mono-icon='Sub2API'] g {
+  stroke: currentColor;
+}
+[data-mono-icon='LobeHub'] {
+  & [fill] {
+    fill: currentColor;
+  }
+  & [fill='#fff'] {
+    fill: var(--card);
+  }
+  & [fill='#BFBFBF'],
+  & [fill='#C8C8C8'],
+  & [fill='#E1E1E1'] {
+    fill: color-mix(in srgb, currentColor 32%, var(--card));
+  }
+  & [fill='#838383'] {
+    fill: color-mix(in srgb, currentColor 64%, var(--card));
+  }
+}
+:is([data-mono-icon='CogVideo'], [data-mono-icon='CogView']) {
+  & stop {
+    stop-color: currentColor;
+  }
+  & stop:nth-child(even) {
+    stop-color: color-mix(in srgb, currentColor 48%, var(--card));
+  }
+  & [fill='#fff'] {
+    fill: var(--card);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-site-mark] {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* The same task can open from a list or from an unsaved parent editor.
+   Keep its original scroll body, focus management and submit boundary. */
+[data-workspace-page] {
+  --workspace-gap: clamp(0.75rem, 1.2vw, 1rem);
+  --workspace-gutter: 1rem;
+  @media (width >= 48rem) {
+    --workspace-gutter: 1.5rem;
+  }
+  @media (width >= 80rem) {
+    --workspace-gutter: 2rem;
+  }
+  --workspace-inline: max(var(--workspace-gutter), calc((100% - 1736px) / 2));
+  --workspace-top: var(--page-sticky-top);
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  max-width: none !important;
+  max-height: none;
+  padding: var(--workspace-top) var(--workspace-inline)
+    max(var(--workspace-gap), env(safe-area-inset-bottom));
+  gap: var(--workspace-gap);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--background);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  transform: none;
+  translate: none;
+  scale: none;
+  transition: opacity var(--motion-standard) var(--ease-standard);
+  &:not(:has(> header)) {
+    --workspace-top: var(--workspace-gap);
+  }
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+  & > [data-slot='workspace-actions'] {
+    position: absolute;
+    inset-inline-start: calc(var(--workspace-inline) + 0.625rem);
+    top: calc(var(--workspace-top) + 0.75rem);
+    z-index: 2;
+    &:empty {
+      display: none;
+    }
+  }
+  &
+    > :is(
+      [data-slot='dialog-header'],
+      [data-slot='sheet-header'],
+      [data-slot='alert-dialog-header']
+    ):not(.sr-only) {
+    min-height: 4rem;
+    flex: none;
+    padding: 0.875rem 1.25rem;
+    justify-content: center;
+    text-align: start;
+    background: var(--card);
+    border-radius: var(--radius-panel);
+  }
+  &:has(> [data-slot='workspace-actions']:not(:empty))
+    > :is(
+      [data-slot='dialog-header'],
+      [data-slot='sheet-header'],
+      [data-slot='alert-dialog-header']
+    ):not(.sr-only) {
+    padding-inline-start: 6.25rem;
+    overflow-wrap: anywhere;
+  }
+  & > [data-slot='workspace-actions']:not(:empty):has(+ .sr-only),
+  &
+    > [data-slot='workspace-actions']:not(:empty):not(
+      :has(
+        + :is(
+          [data-slot='dialog-header'],
+          [data-slot='sheet-header'],
+          [data-slot='alert-dialog-header']
+        )
+      )
+    ) {
+    position: static;
+    flex: none;
+    align-self: start;
+    border-radius: var(--radius-panel);
+    background: var(--card);
+  }
+  &
+    :is(
+      [data-slot='dialog-title'],
+      [data-slot='sheet-title'],
+      [data-slot='alert-dialog-title']
+    ) {
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  & > [data-slot='tabs']:has([data-slot='tabs-content']) {
+    background: var(--card);
+    border-radius: var(--radius-panel);
+    padding-block: 1rem;
+    min-height: min(15rem, 50dvh);
+  }
+  & > [data-slot='dialog-scroll'],
+  & > form,
+  & > .overflow-y-auto,
+  & > .overflow-auto {
+    margin: 0;
+    border-radius: var(--radius-panel);
+    background: var(--card);
+    padding: clamp(0.75rem, 1.6vw, 1.5rem);
+  }
+  & > [data-slot='dialog-scroll'] {
+    flex: 1 0 min(12rem, 40dvh);
+    height: auto;
+    min-height: 0;
+  }
+  &
+    > :is(
+      [data-slot='dialog-footer'],
+      [data-slot='sheet-footer'],
+      [data-slot='alert-dialog-footer']
+    ) {
+    flex: none;
+    background: var(--card);
+    border-radius: var(--radius-panel);
+    padding: 0.75rem 1rem;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-workspace-page] {
+    transition: none;
+  }
+}

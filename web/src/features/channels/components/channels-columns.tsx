@@ -38,6 +38,7 @@ import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
 import { TruncatedText } from '@/components/truncated-text'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -71,7 +72,6 @@ import {
   formatRelativeTime,
   formatResponseTime,
   getBalanceVariant,
-  getChannelTypeIcon,
   getChannelTypeLabel,
   getResponseTimeConfig,
   isMultiKeyChannel,
@@ -93,7 +93,7 @@ import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelBalanceDetails } from './channel-balance-details'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
-import { TaskPluginChannelBadge } from './channel-type-badge'
+import { ChannelTypeLogo, TaskPluginChannelBadge } from './channel-type-badge'
 import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DataTableTagRowActions } from './data-table-tag-row-actions'
@@ -696,8 +696,15 @@ export function useChannelsColumns(
         header: t('ID'),
         meta: { mobileHidden: true },
         cell: ({ row }) => {
-          const id = row.getValue('id') as number
-          return <TableId value={sensitiveVisible ? id : SENSITIVE_MASK} />
+          if (isTagAggregateRow(row.original)) return null
+          return (
+            <Badge variant='secondary' className='rounded-inset h-6'>
+              <TableId
+                className='text-secondary-foreground text-xs font-semibold'
+                value={`#${sensitiveVisible ? row.original.id : SENSITIVE_MASK}`}
+              />
+            </Badge>
+          )
         },
         size: 80,
       },
@@ -835,7 +842,6 @@ export function useChannelsColumns(
           const type = row.getValue('type') as number
           const typeNameKey = getChannelTypeLabel(type)
           const typeName = t(typeNameKey)
-          const iconName = getChannelTypeIcon(type)
           const channel = row.original as Channel
           const isMultiKey = isMultiKeyChannel(channel)
           const multiKeyMode = channel.channel_info?.multi_key_mode ?? 'random'
@@ -886,8 +892,7 @@ export function useChannelsColumns(
                       }
                     >
                       <ProviderBadge
-                        iconKey={`${iconName}.Color`}
-                        iconSize={18}
+                        iconNode={<ChannelTypeLogo type={type} size={18} />}
                         label={typeName}
                         colorText={false}
                         copyable={false}

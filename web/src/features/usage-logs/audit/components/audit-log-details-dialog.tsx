@@ -70,6 +70,7 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
   )
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={setOpen}
       title={t('Log Details')}
@@ -80,12 +81,9 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
           {t('Details')}
         </Button>
       }
-      contentClassName='min-w-0 sm:max-w-lg max-sm:max-h-(--dialog-available-height) max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-[calc(100vw-1.5rem)]'
-      titleClassName='text-base'
-      contentHeight='auto'
-      bodyClassName='space-y-3'
+      bodyClassName='space-y-4'
     >
-      <div className='min-w-0 space-y-1.5'>
+      <div className='bg-muted rounded-tile min-w-0 space-y-2 p-3 sm:p-4'>
         <p className='text-sm leading-relaxed font-medium break-words'>
           {detail.summary}
         </p>

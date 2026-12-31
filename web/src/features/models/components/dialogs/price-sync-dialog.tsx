@@ -28,6 +28,7 @@ export function PriceSyncDialog(props: {
   const { t } = useTranslation()
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Sync model pricing')}

@@ -29,6 +29,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { observeCardEdges } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -407,7 +408,10 @@ export function SubscriptionPlansCard({
           )}
 
           {hasAny && (
-            <div className='max-h-64 space-y-3 overflow-y-auto pr-1'>
+            <div
+              ref={observeCardEdges}
+              className='scroll-cards no-scrollbar rounded-tile max-h-64 space-y-3 overflow-y-auto'
+            >
               {allSubscriptions.map((sub) => {
                 const subscription = sub.subscription
                 const totalAmount = Number(subscription?.amount_total || 0)
@@ -456,6 +460,7 @@ export function SubscriptionPlansCard({
                 return (
                   <div
                     key={subscription?.id}
+                    data-card-title={planTitle || t('Subscription')}
                     className='rounded-tile bg-muted px-3 py-3 text-xs'
                   >
                     <div className='flex items-center justify-between'>

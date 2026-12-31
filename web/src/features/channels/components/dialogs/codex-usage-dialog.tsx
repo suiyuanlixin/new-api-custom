@@ -1059,6 +1059,7 @@ export function CodexUsageDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={handleDialogOpenChange}
       title={t('Codex Account & Usage')}

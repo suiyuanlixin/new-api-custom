@@ -148,8 +148,4 @@ export interface SelfSubscriptionData {
 // Dialog Types
 // ============================================================================
 
-export type SubscriptionsDialogType =
-  | 'create'
-  | 'update'
-  | 'toggle-status'
-  | 'reset-subscriptions'
+export type SubscriptionsDialogType = 'toggle-status' | 'reset-subscriptions'

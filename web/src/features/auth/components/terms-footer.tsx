@@ -39,56 +39,43 @@ export function TermsFooter({
       ? 'By clicking sign in, you agree to our'
       : 'By creating an account, you agree to our'
 
-  const hasUserAgreement = Boolean(status?.user_agreement_enabled)
-  const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-
-  if (!hasUserAgreement && !hasPrivacyPolicy) {
+  if (!status?.user_agreement_enabled && !status?.privacy_policy_enabled) {
     return null
   }
-
-  const agreementLink = {
-    label: 'User Agreement',
-    href: '/user-agreement',
-  }
-  const privacyLink = {
-    label: 'Privacy Policy',
-    href: '/privacy-policy',
-  }
-
-  const activeLinks =
-    hasUserAgreement || hasPrivacyPolicy
-      ? ([
-          hasUserAgreement ? agreementLink : null,
-          hasPrivacyPolicy ? privacyLink : null,
-        ].filter(Boolean) as Array<{ label: string; href: string }>)
-      : [agreementLink, privacyLink]
-
-  const [firstLink, secondLink] = activeLinks
-
   return (
     <p className={cn('text-muted-foreground text-center text-xs', className)}>
-      {t(text)}{' '}
-      {firstLink && (
+      {t(text)} <LegalLinks status={status} />
+    </p>
+  )
+}
+
+export function LegalLinks(props: Pick<TermsFooterProps, 'status'>) {
+  const { t } = useTranslation()
+  const agreement = props.status?.user_agreement_enabled
+  const privacy = props.status?.privacy_policy_enabled
+  return (
+    <>
+      {agreement && (
         <a
-          href={firstLink.href}
-          className='hover:text-primary underline underline-offset-4'
+          href='/legal?document=agreement'
+          target='_blank'
+          rel='noopener noreferrer'
+          className='auth-link text-primary font-medium'
         >
-          {t(firstLink.label)}
+          {t('User Agreement')}
         </a>
       )}
-      {secondLink && (
-        <>
-          {' '}
-          {t('and')}{' '}
-          <a
-            href={secondLink.href}
-            className='hover:text-primary underline underline-offset-4'
-          >
-            {t(secondLink.label)}
-          </a>
-        </>
+      {agreement && privacy && ` ${t('and')} `}
+      {privacy && (
+        <a
+          href='/legal?document=privacy'
+          target='_blank'
+          rel='noopener noreferrer'
+          className='auth-link text-primary font-medium'
+        >
+          {t('Privacy Policy')}
+        </a>
       )}
-      .
-    </p>
+    </>
   )
 }

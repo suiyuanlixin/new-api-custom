@@ -48,6 +48,7 @@ import { RenameDeploymentDialog } from './dialogs/rename-deployment-dialog'
 import { UpdateConfigDialog } from './dialogs/update-config-dialog'
 import { ViewDetailsDialog } from './dialogs/view-details-dialog'
 import { ViewLogsDialog } from './dialogs/view-logs-dialog'
+import { useModels } from './models-provider'
 
 const route = getRouteApi('/_authenticated/models/$section')
 
@@ -89,18 +90,7 @@ export function DeploymentsTable() {
       : undefined
 
   // Dialog state
-  const [logsOpen, setLogsOpen] = useState(false)
-  const [logsDeploymentId, setLogsDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [detailsDeploymentId, setDetailsDeploymentId] = useState<
-    string | number | null
-  >(null)
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const [updateDeploymentId, setUpdateDeploymentId] = useState<
-    string | number | null
-  >(null)
+  const { open, setOpen, closeApproved, record } = useModels()
   const [extendOpen, setExtendOpen] = useState(false)
   const [extendDeploymentId, setExtendDeploymentId] = useState<
     string | number | null
@@ -171,18 +161,9 @@ export function DeploymentsTable() {
   }
 
   const columns = useDeploymentsColumns({
-    onViewLogs: (id) => {
-      setLogsDeploymentId(id)
-      setLogsOpen(true)
-    },
-    onViewDetails: (id) => {
-      setDetailsDeploymentId(id)
-      setDetailsOpen(true)
-    },
-    onUpdateConfig: (id) => {
-      setUpdateDeploymentId(id)
-      setUpdateOpen(true)
-    },
+    onViewLogs: (id) => setOpen('deployment-logs', id),
+    onViewDetails: (id) => setOpen('deployment-details', id),
+    onUpdateConfig: (id) => setOpen('deployment-config', id),
     onExtend: (id) => {
       setExtendDeploymentId(id)
       setExtendOpen(true)
@@ -257,33 +238,31 @@ export function DeploymentsTable() {
         }}
       />
 
-      <ViewLogsDialog
-        open={logsOpen}
-        onOpenChange={(open) => {
-          setLogsOpen(open)
-          if (!open) setLogsDeploymentId(null)
-        }}
-        deploymentId={logsDeploymentId}
-      />
-
-      <ViewDetailsDialog
-        open={detailsOpen}
-        onOpenChange={(open) => {
-          setDetailsOpen(open)
-          if (!open) setDetailsDeploymentId(null)
-        }}
-        deploymentId={detailsDeploymentId}
-      />
-
-      <UpdateConfigDialog
-        open={updateOpen}
-        onOpenChange={(open) => {
-          setUpdateOpen(open)
-          if (!open) setUpdateDeploymentId(null)
-        }}
-        deploymentId={updateDeploymentId}
-      />
-
+      {open === 'deployment-logs' && record != null && (
+        <ViewLogsDialog
+          key={record}
+          open
+          deploymentId={record}
+          onOpenChange={(v) => !v && setOpen(null)}
+        />
+      )}
+      {open === 'deployment-details' && record != null && (
+        <ViewDetailsDialog
+          key={record}
+          open
+          deploymentId={record}
+          onOpenChange={(v) => !v && setOpen(null)}
+        />
+      )}
+      {open === 'deployment-config' && record != null && (
+        <UpdateConfigDialog
+          onSaved={closeApproved}
+          key={record}
+          open
+          deploymentId={record}
+          onOpenChange={(v) => !v && setOpen(null)}
+        />
+      )}
       <ExtendDeploymentDialog
         open={extendOpen}
         onOpenChange={(open) => {

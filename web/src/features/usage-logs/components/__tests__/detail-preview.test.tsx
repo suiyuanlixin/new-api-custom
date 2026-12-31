@@ -75,9 +75,15 @@ function DetailPreview(props: {
   other: LogOtherData
   isAdmin: boolean
   type?: number
+  requestId?: string
 }) {
   const { table } = useDataTable({
-    data: [makeLog(props.other, props.type)],
+    data: [
+      {
+        ...makeLog(props.other, props.type),
+        request_id: props.requestId ?? 'req-1',
+      },
+    ],
     columns: useCommonLogsColumns(props.isAdmin, false),
   })
   const cell = table
@@ -128,7 +134,7 @@ function renderPreview(other: LogOtherData, isAdmin = true, type?: number) {
   return screen.getByRole('button', { name: /./ })
 }
 
-test('keeps log details open when the parent refreshes with unchanged data', async () => {
+test('keeps the selected log open when a parent refresh replaces a positional row', async () => {
   const other = { model_price: 0.25 }
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <I18nextProvider i18n={i18n}>
@@ -139,9 +145,16 @@ test('keeps log details open when the parent refreshes with unchanged data', asy
     wrapper,
   })
   fireEvent.click(screen.getByRole('button', { name: 'Per-call · $0.25' }))
-  expect(await screen.findByRole('dialog')).toBeVisible()
+  const page = await screen.findByRole('dialog')
+  expect(page).toHaveAttribute('data-workspace-page', 'true')
+  expect(within(page).getByRole('button', { name: 'Back' })).toBeVisible()
   rerender(<DetailPreview other={other} isAdmin />)
   expect(screen.getByRole('dialog')).toBeVisible()
+  rerender(<DetailPreview other={other} requestId='another-entry' isAdmin />)
+  expect(within(screen.getByRole('dialog')).getByText('req-1')).toBeVisible()
+  expect(
+    within(screen.getByRole('dialog')).queryByText('another-entry')
+  ).toBeNull()
 })
 
 test.each([

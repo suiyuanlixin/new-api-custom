@@ -185,7 +185,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
         </>
       }
     >
-      <ScrollArea className='h-full pr-3 sm:pr-4'>
+      <ScrollArea className='h-full'>
         <div className='grid gap-2.5 py-2'>
           {/* Quick time range selection */}
           <div className='grid gap-2'>

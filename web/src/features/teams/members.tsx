@@ -80,6 +80,7 @@ import {
   useSecureVerification,
 } from '@/features/auth/secure-verification'
 import { LanguagePreferencesCard } from '@/features/profile/components/language-preferences-card'
+import { useEditorPage } from '@/hooks/use-editor-page'
 import { formatTimestamp, formatQuota } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -214,6 +215,49 @@ function useBeforeDeadline(seconds: number) {
   return useSyncExternalStore(subscribe, () => deadline > Date.now())
 }
 
+function MemberEditorPage({
+  current,
+  teamId,
+  owner,
+  refresh,
+  close,
+}: {
+  current?: Member
+  teamId: number
+  owner: boolean
+  refresh: () => void
+  close: (options?: { ignoreBlocker?: boolean }) => void
+}) {
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState(current)
+  if (!editing) {
+    return (
+      <Dialog
+        page
+        open
+        onOpenChange={(open) => !open && close()}
+        title={t('Edit member')}
+      >
+        <ErrorState title={t('Not found')} />
+      </Dialog>
+    )
+  }
+  const sameMembership = current && current.generation === editing.generation
+  return (
+    <MemberEditor
+      key={editing.revision}
+      teamId={teamId}
+      owner={owner}
+      member={editing}
+      stale={!sameMembership || current.revision !== editing.revision}
+      reload={() => (sameMembership ? setEditing(current) : close())}
+      onClose={close}
+      onSaved={() => close({ ignoreBlocker: true })}
+      refresh={refresh}
+    />
+  )
+}
+
 export function TeamMembers({
   info,
   settings = false,
@@ -234,7 +278,7 @@ export function TeamMembers({
   const action = useTeamAction()
   const nav = useNavigate()
   const [inviting, setInviting] = useState(false)
-  const [editing, setEditing] = useState<Member | null>(null)
+  const { editor, openEditor, closeEditor } = useEditorPage('member')
   const [username, setUsername] = useState('')
   const inviteFormId = useId()
   const [revoking, setRevoking] = useState(false)
@@ -251,13 +295,11 @@ export function TeamMembers({
   if (manager && (!settings || owner) && !query.data) return <LoadingState />
   const { members, requests } = query.data ?? { members: [], requests: [] }
   const currentEditorRow =
-    editing &&
-    members.find(
-      (m) =>
-        m.user_id === editing.user_id &&
-        m.generation === editing.generation &&
-        canEditTeamMember(info, m, uid)
-    )
+    typeof editor === 'number'
+      ? members.find(
+          (m) => m.user_id === editor && canEditTeamMember(info, m, uid)
+        )
+      : undefined
   if (settings) {
     const eligible = members.filter((m) => m.user_id !== uid && !m.disabled)
     const target = eligible.find(
@@ -558,7 +600,7 @@ export function TeamMembers({
                           variant='ghost'
                           size='icon-sm'
                           aria-label={t('Edit {{name}}', { name: m.username })}
-                          onClick={() => setEditing(m)}
+                          onClick={() => openEditor(m.user_id)}
                           disabled={memberOperation.busy}
                         />
                       }
@@ -637,18 +679,13 @@ export function TeamMembers({
               )
             }}
           />
-          {editing && (
-            <MemberEditor
-              key={`${editing.user_id}:${editing.generation}:${editing.revision}`}
+          {typeof editor === 'number' && (
+            <MemberEditorPage
+              key={editor}
               teamId={team.id}
               owner={owner}
-              member={editing}
-              stale={
-                !currentEditorRow ||
-                currentEditorRow.revision !== editing.revision
-              }
-              reload={() => setEditing(currentEditorRow ?? null)}
-              onClose={() => setEditing(null)}
+              current={currentEditorRow}
+              close={closeEditor}
               refresh={() => void query.refetch()}
             />
           )}

@@ -17,9 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute } from '@tanstack/react-router'
+import z from 'zod'
 
 import { Security } from '@/features/security'
+import { editorSearch } from '@/hooks/use-editor-page'
 
 export const Route = createFileRoute('/_authenticated/security/')({
+  validateSearch: z.object({
+    editor: editorSearch,
+    records: z
+      .union([z.enum(['all', 'legacy']), z.number().int().positive()])
+      .optional()
+      .catch(undefined),
+  }),
   component: Security,
 })

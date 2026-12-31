@@ -43,15 +43,14 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
   const canPrice = useCanEditModelPricing()
   const model = row.original
-  const { setOpen, setCurrentRow } = useModels()
+  const { setOpen } = useModels()
   const queryClient = useQueryClient()
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 
   const isEnabled = isModelEnabled(model)
 
   const handleEdit = () => {
-    setCurrentRow(model)
-    setOpen('update-model')
+    setOpen('update-model', model)
   }
 
   const handleToggleStatus = () => {
@@ -80,8 +79,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           variant='ghost'
           size='sm'
           onClick={() => {
-            setCurrentRow(model)
-            setOpen('price-model')
+            setOpen('price-model', model)
           }}
         >
           <span className='truncate'>{t('Pricing')}</span>

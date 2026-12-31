@@ -26,14 +26,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Reorder } from 'motion/react'
-import {
-  useState,
-  useMemo,
-  useEffect,
-  useCallback,
-  memo,
-  type ReactNode,
-} from 'react'
+import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AutoGroupOrderItem } from '@/components/auto-group-order-item'
@@ -557,25 +550,27 @@ function GroupPricingTable({
     )
   )
 
-  useEffect(() => {
-    const incomingSignature = sourceGroupPricingSignature(
-      groupRatio,
-      userUsableGroups,
-      topupGroupRatio,
-      groupTags
-    )
-    setRows((currentRows) => {
-      if (groupPricingSignature(currentRows) === incomingSignature) {
-        return currentRows
-      }
-      return buildGroupPricingRows(
-        groupRatio,
-        userUsableGroups,
-        topupGroupRatio,
-        groupTags
+  const signature = sourceGroupPricingSignature(
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    groupTags
+  )
+  const [source, setSource] = useState(signature)
+  if (source !== signature) {
+    setSource(signature)
+    // Echoes of our own edits must keep row identity and incomplete fields.
+    if (groupPricingSignature(rows) !== signature) {
+      setRows(
+        buildGroupPricingRows(
+          groupRatio,
+          userUsableGroups,
+          topupGroupRatio,
+          groupTags
+        )
       )
-    })
-  }, [groupRatio, userUsableGroups, topupGroupRatio, groupTags])
+    }
+  }
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -1260,6 +1255,11 @@ function GroupOverrideRules({
       </Dialog>
 
       <GroupOverrideDialog
+        key={
+          overrideDialogOpen
+            ? (overrideEditData?.targetGroup ?? 'new')
+            : 'closed'
+        }
         open={overrideDialogOpen}
         onOpenChange={setOverrideDialogOpen}
         onSave={handleOverrideSave}
@@ -1295,19 +1295,10 @@ function GroupOverrideDialog({
   perUser = false,
 }: GroupOverrideDialogProps) {
   const { t } = useTranslation()
-  const [targetGroup, setTargetGroup] = useState<string | null>(null)
-  const [ratio, setRatio] = useState('')
-
-  useEffect(() => {
-    if (!open) {
-      setTargetGroup(null)
-      setRatio('')
-      return
-    }
-
-    setTargetGroup(editData?.targetGroup ?? null)
-    setRatio(editData ? String(editData.ratio) : '')
-  }, [editData, open])
+  const [targetGroup, setTargetGroup] = useState<string | null>(
+    editData?.targetGroup ?? null
+  )
+  const [ratio, setRatio] = useState(editData ? String(editData.ratio) : '')
 
   const baseRatio = targetGroup ? baseRatioByName.get(targetGroup) : undefined
   const validRatio =
@@ -1498,6 +1489,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
   return (
     <Sheet open={name !== null} onOpenChange={props.onOpenChange}>
       <SheetContent
+        page
         side='right'
         className={sideDrawerContentClassName('sm:max-w-lg')}
       >

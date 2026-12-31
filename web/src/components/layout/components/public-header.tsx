@@ -136,11 +136,11 @@ export function PublicHeader(props: PublicHeaderProps) {
       src={systemLogo}
       loading={loading}
       logoLoaded={logoLoaded}
-      className='size-full rounded-lg object-contain'
+      alt=''
     />
   )
   if (customLogo) logoContent = customLogo
-  if (loading) logoContent = <Skeleton className='size-full rounded-lg' />
+  if (loading) logoContent = <Skeleton className='size-7 shrink-0 rounded-lg' />
 
   let authContent = (
     <Button
@@ -259,6 +259,7 @@ export function PublicHeader(props: PublicHeaderProps) {
   return (
     <>
       <header
+        data-slot='site-header'
         className={cn(
           'pointer-events-none bg-background fixed inset-x-0 top-0 z-50 pb-3 md:pb-4',
           props.className
@@ -283,11 +284,10 @@ export function PublicHeader(props: PublicHeaderProps) {
               {props.leftContent}
               <Link
                 to={homeUrl}
-                className='group flex min-w-0 items-center gap-2.5'
+                aria-label={loading ? t('Home') : undefined}
+                className='site-brand group rounded-tile focus-visible:ring-ring flex min-h-11 min-w-0 items-center gap-2.5 font-semibold no-underline outline-none focus-visible:ring-2'
               >
-                <div className='flex size-7 shrink-0 items-center justify-center motion-safe:transition-transform motion-safe:duration-(--motion-standard) motion-safe:ease-(--ease-standard) motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95'>
-                  {logoContent}
-                </div>
+                {logoContent}
                 <span
                   className='max-w-48 truncate text-sm font-semibold tracking-tight'
                   title={displaySiteName}
@@ -369,6 +369,11 @@ export function PublicHeader(props: PublicHeaderProps) {
                     open={notifications.popoverOpen}
                     onOpenChange={notifications.setPopoverOpen}
                     unreadCount={notifications.unreadCount}
+                    error={notifications.error}
+                    unreadNoticeCount={notifications.unreadNoticeCount}
+                    unreadAnnouncementsCount={
+                      notifications.unreadAnnouncementsCount
+                    }
                     activeTab={notifications.activeTab}
                     onTabChange={notifications.setActiveTab}
                     notice={notifications.notice}

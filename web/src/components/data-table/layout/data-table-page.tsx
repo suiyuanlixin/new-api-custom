@@ -47,6 +47,7 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { PageFooterPortal } from '@/components/layout/components/page-footer'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { observeCardEdges } from '@/components/ui/scroll-area'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
@@ -566,7 +567,14 @@ function renderMobile<TData>(
   }
 
   if (!props.fixedHeight) return mobileContent
-  return <div className='min-h-0 flex-1 overflow-y-auto'>{mobileContent}</div>
+  return (
+    <div
+      ref={observeCardEdges}
+      className='scroll-results no-scrollbar rounded-tile min-h-0 flex-1 overflow-y-auto'
+    >
+      {mobileContent}
+    </div>
+  )
 }
 
 function renderDesktop<TData>(
@@ -585,8 +593,10 @@ function renderDesktop<TData>(
   if (cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.CARD) {
     return (
       <div
+        ref={fixedHeight ? observeCardEdges : undefined}
         className={cn(
-          fixedHeight && 'min-h-0 flex-1 overflow-y-auto',
+          fixedHeight &&
+            'scroll-results no-scrollbar rounded-business min-h-0 flex-1 overflow-y-auto',
           'transition-opacity duration-150',
           isFetchingOnly && 'pointer-events-none opacity-60'
         )}

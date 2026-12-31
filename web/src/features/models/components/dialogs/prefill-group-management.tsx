@@ -16,66 +16,72 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
-import type { PrefillGroup } from '../../types'
+import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
+import { useSearchPage } from '@/hooks/use-editor-page'
+import { requireServerSuccess } from '@/lib/server-error-message'
+
+import { getPrefillGroups } from '../../api'
+import { prefillGroupsQueryKeys } from '../../lib'
 import { PrefillGroupFormDrawer } from '../drawers/prefill-group-form-drawer'
+import { useModels } from '../models-provider'
 import { PrefillGroupManagementDialog } from './prefill-group-management-dialog'
 
-type PrefillGroupManagementProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
+export function PrefillGroupManagement() {
+  const { t } = useTranslation()
+  const { record, setOpen } = useModels()
+  const { openPage, closePage } = useSearchPage('record')
+  const editing = typeof record === 'number'
+  const query = useQuery({
+    queryKey: prefillGroupsQueryKeys.list(),
+    queryFn: async () => requireServerSuccess(await getPrefillGroups()),
+    enabled: editing,
+    staleTime: 5000,
+  })
+  const currentGroup = editing
+    ? query.data?.data?.find((item) => item.id === record)
+    : null
 
-type PrefillView = 'dialog' | 'drawer'
-
-export function PrefillGroupManagement({
-  open,
-  onOpenChange,
-}: PrefillGroupManagementProps) {
-  const [view, setView] = useState<PrefillView>('dialog')
-  const [currentGroup, setCurrentGroup] = useState<PrefillGroup | null>(null)
-
-  useEffect(() => {
-    if (!open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setView('dialog')
-
-      setCurrentGroup(null)
-    }
-  }, [open])
-
-  const handleDialogOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setView('dialog')
-      setCurrentGroup(null)
-      onOpenChange(false)
-    }
+  if (editing && !currentGroup) {
+    return (
+      <Dialog
+        page
+        open
+        title={t('Edit Prefill Group')}
+        onOpenChange={(v) => !v && closePage()}
+      >
+        {query.isPending ? (
+          <LoadingState />
+        ) : (
+          <ErrorState
+            title={t('Failed to load')}
+            onRetry={() => void query.refetch()}
+          />
+        )}
+      </Dialog>
+    )
   }
-
-  const handleDrawerClose = () => {
-    setView('dialog')
-    setCurrentGroup(null)
-  }
-
-  const handleShowDrawer = (group: PrefillGroup | null) => {
-    setCurrentGroup(group)
-    setView('drawer')
-  }
-
-  return (
-    <>
-      <PrefillGroupManagementDialog
-        open={open && view === 'dialog'}
-        onOpenChange={handleDialogOpenChange}
-        onCreateGroup={() => handleShowDrawer(null)}
-        onEditGroup={(group) => handleShowDrawer(group)}
-      />
+  if (record != null) {
+    return (
       <PrefillGroupFormDrawer
-        open={open && view === 'drawer'}
-        onClose={handleDrawerClose}
-        currentGroup={currentGroup}
+        key={record}
+        open
+        onClose={() => closePage()}
+        onSaved={() => closePage({ ignoreBlocker: true })}
+        currentGroup={currentGroup ?? null}
       />
-    </>
+    )
+  }
+  return (
+    <PrefillGroupManagementDialog
+      open
+      onOpenChange={(v) => !v && setOpen(null)}
+      onCreateGroup={() => openPage({ record: 'new' })}
+      onEditGroup={(group) => openPage({ record: group.id })}
+    />
   )
 }

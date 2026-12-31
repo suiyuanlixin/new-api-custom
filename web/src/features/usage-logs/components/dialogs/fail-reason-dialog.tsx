@@ -16,14 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+
+import { DetailSection } from './log-detail-layout'
 
 interface FailReasonDialogProps {
   failReason: string
@@ -37,45 +35,22 @@ export function FailReasonDialog({
   onOpenChange,
 }: FailReasonDialogProps) {
   const { t } = useTranslation()
-  const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
-
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('Fail Reason Details')}
       description={t('View the complete error message and details')}
-      contentClassName='sm:max-w-lg'
-      contentHeight='auto'
-      bodyClassName='space-y-4'
     >
-      <ScrollArea className='max-h-[500px] pr-4'>
-        <div className='space-y-4 py-4'>
-          <div className='space-y-2'>
-            <Label className='text-sm font-semibold'>
-              {t('Error Message')}
-            </Label>
-            <div className='bg-tone-red rounded-tile relative p-3'>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='absolute top-2 right-2 h-8 w-8 p-0'
-                onClick={() => copyToClipboard(failReason)}
-                title={t('Copy to clipboard')}
-              >
-                {copiedText === failReason ? (
-                  <Check className='size-4 text-green-600' />
-                ) : (
-                  <Copy className='size-4' />
-                )}
-              </Button>
-              <p className='overflow-wrap-anywhere pr-10 text-sm leading-relaxed break-all whitespace-pre-wrap text-red-600'>
-                {failReason || '-'}
-              </p>
-            </div>
-          </div>
+      <DetailSection label={t('Error Message')} variant='danger'>
+        <div className='flex items-start gap-2'>
+          <p className='min-w-0 flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>
+            {failReason || '-'}
+          </p>
+          <CopyButton value={failReason} />
         </div>
-      </ScrollArea>
+      </DetailSection>
     </Dialog>
   )
 }

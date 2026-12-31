@@ -682,6 +682,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={
@@ -696,20 +697,12 @@ export function DetailsDialog(props: DetailsDialogProps) {
         </>
       }
       description={t('View the complete details for this log entry')}
-      contentClassName={cn(
-        'min-w-0 overflow-hidden',
-        'max-sm:max-h-(--dialog-available-height) max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-[calc(100vw-1.5rem)] max-sm:p-4',
-        isTieredBilling ? 'sm:max-w-4xl lg:max-w-5xl' : 'sm:max-w-lg'
-      )}
-      headerClassName='max-sm:gap-1'
-      titleClassName='flex items-center gap-2 text-base'
+      titleClassName='flex flex-wrap items-center gap-2'
       descriptionClassName='sr-only'
-      contentHeight='min(72dvh, 720px)'
-      bodyClassName='pr-2 sm:pr-4'
     >
-      <div className='w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden py-1 sm:space-y-3'>
+      <div className='w-full max-w-full min-w-0 space-y-4 overflow-x-hidden'>
         {/* Overview section - key identifiers */}
-        <div className='min-w-0 space-y-1'>
+        <div className='bg-muted rounded-tile min-w-0 space-y-2 p-3 empty:hidden sm:p-4'>
           {model.name && !model.responseModel && !model.actualModel && (
             <DetailRow label={t('Request Model')} value={model.name} mono />
           )}
@@ -1413,7 +1406,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {details && (
           <div className='space-y-1.5'>
             <Label className='text-xs font-semibold'>{t('Content')}</Label>
-            <div className='bg-muted/30 relative min-w-0 overflow-hidden rounded-md p-2.5'>
+            <div className='bg-muted rounded-tile relative min-w-0 overflow-hidden p-3 sm:p-4'>
               <Button
                 variant='ghost'
                 size='sm'

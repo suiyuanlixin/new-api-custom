@@ -105,6 +105,7 @@ export function PricingConversionDialog(props: {
 
   return (
     <ConfirmDialog
+      page
       open
       onOpenChange={(open) => {
         if (!open) props.onCancel()

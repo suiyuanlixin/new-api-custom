@@ -65,6 +65,7 @@ function PageFixture(props: {
   compact?: boolean
 }) {
   const columns = [{ accessorKey: 'name' }, { accessorKey: 'actions' }]
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is the behavior under test.
   const table = useReactTable({
     columns,
     data: [
@@ -239,10 +240,24 @@ it('keeps fixed-height embeds on their own scroll surface', () => {
   render(<PageFixture fixed />)
   const table = screen.getByRole('table')
   expect(table).not.toHaveAttribute('data-page-table')
-  expect(table.closest('.overflow-auto')).not.toBeNull()
+  const viewport = table.closest('[data-slot=table-container]')
+  expect(viewport).toHaveClass('overflow-auto')
+  expect(viewport?.className).not.toMatch(/scrollbar-gutter/)
   expect(screen.getAllByRole('columnheader')[0].closest('thead')).toHaveClass(
     'sticky',
     'top-0'
+  )
+})
+
+it('keeps rounded scrolling inside fixed card results and outside the toolbar and pagination', () => {
+  render(<PageFixture fixed cards />)
+  const viewport = screen.getByText('First').closest('.overflow-y-auto')
+  expect(viewport).toHaveClass('rounded-business', 'no-scrollbar')
+  expect(viewport).not.toContainElement(
+    screen.getByPlaceholderText('Search rows')
+  )
+  expect(viewport).not.toContainElement(
+    screen.getByRole('button', { name: 'Go to next page' })
   )
 })
 
@@ -258,6 +273,7 @@ it('uses standalone cards on a transparent grid until table mode is selected', a
 })
 
 function Fixture() {
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is the behavior under test.
   const table = useReactTable({
     columns: [{ accessorKey: 'name' }, { accessorKey: 'actions' }],
     data: [

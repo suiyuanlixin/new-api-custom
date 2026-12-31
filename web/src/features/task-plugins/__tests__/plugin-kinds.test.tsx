@@ -135,6 +135,21 @@ async function renderPluginsPage(
   return { router, user: userEvent.setup() }
 }
 
+test('opens the marketplace source editor from its address and closes to the same category', async () => {
+  const { router, user } = await renderPluginsPage(
+    '/task-plugins?kind=provider&panel=sources'
+  )
+  const page = await screen.findByRole('dialog', {
+    name: 'Marketplace sources',
+  })
+  expect(page).toHaveAttribute('data-workspace-page')
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  await waitFor(() =>
+    expect(router.state.location.search).toEqual({ kind: 'provider' })
+  )
+  expect(await screen.findByText('Gateway')).toBeInTheDocument()
+})
+
 test('switching the kind shows only that kind and keeps it in the URL', async () => {
   const { router, user } = await renderPluginsPage('/task-plugins')
 

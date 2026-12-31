@@ -676,6 +676,7 @@ export function AdvancedCustomEditorDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('Advanced Custom Routes')}

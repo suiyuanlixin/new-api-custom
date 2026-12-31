@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="103 103 816 816">
   <style>
-    svg { fill: #202124; }
-    @media (prefers-color-scheme: dark) { svg { fill: #f4f3f0; } }
+    svg { fill: #46668f; }
+    @media (prefers-color-scheme: dark) { svg { fill: #a1bbda; } }
   </style>
   <path fill-rule="evenodd" d="M511 266 C351 266 220 374 220 512 C220 651 339 757 511 757 C672 757 803 648 803 512 C803 374 672 266 511 266 Z
     M511 285 C414 285 344.5 386 344.5 508 C344.5 630 414 730 511 730 S678 630 678 508 C678 386 609 285 511 285 Z" />

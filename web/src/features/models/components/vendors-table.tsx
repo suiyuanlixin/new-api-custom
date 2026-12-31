@@ -54,7 +54,7 @@ const route = getRouteApi('/_authenticated/models/$section')
 export function VendorsTable() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { setCurrentVendor, setOpen } = useModels()
+  const { setOpen } = useModels()
   const [operation, setOperation] = useState<VendorOperation | null>(null)
   const state = useTableUrlState({
     search: route.useSearch(),
@@ -130,8 +130,7 @@ export function VendorsTable() {
             className='text-foreground h-auto min-w-0 justify-start p-0 text-left'
             title={row.original.name}
             onClick={() => {
-              setCurrentVendor(row.original)
-              setOpen('update-vendor')
+              setOpen('update-vendor', row.original)
             }}
           >
             <span className='max-w-72 truncate'>{row.original.name}</span>
@@ -200,8 +199,7 @@ export function VendorsTable() {
           <DropdownMenuContent align='end'>
             <DropdownMenuItem
               onClick={() => {
-                setCurrentVendor(row.original)
-                setOpen('update-vendor')
+                setOpen('update-vendor', row.original)
               }}
             >
               {t('Edit')}

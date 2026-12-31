@@ -83,7 +83,8 @@ export function DocsNavigation(props: DocsNavigationProps) {
         <ul className='space-y-1'>
           <li>
             <Link
-              to='/user-agreement'
+              to='/legal'
+              search={{ document: 'agreement' }}
               className={linkClassName}
               onClick={props.onNavigate}
             >
@@ -98,7 +99,8 @@ export function DocsNavigation(props: DocsNavigationProps) {
           </li>
           <li>
             <Link
-              to='/privacy-policy'
+              to='/legal'
+              search={{ document: 'privacy' }}
               className={linkClassName}
               onClick={props.onNavigate}
             >

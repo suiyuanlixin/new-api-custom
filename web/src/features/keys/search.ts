@@ -18,9 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import z from 'zod'
 
+import { editorSearch } from '@/hooks/use-editor-page'
+
 import { API_KEY_STATUS_OPTIONS } from './constants'
 
 export const apiKeySearchSchema = z.object({
+  editor: editorSearch,
   page: z.number().optional().catch(1),
   pageSize: z.number().optional().catch(undefined),
   status: z
@@ -28,5 +31,4 @@ export const apiKeySearchSchema = z.object({
     .optional()
     .catch([]),
   filter: z.string().optional().catch(''),
-  token: z.string().optional().catch(''),
 })

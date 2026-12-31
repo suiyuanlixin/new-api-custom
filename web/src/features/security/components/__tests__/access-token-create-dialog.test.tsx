@@ -16,16 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api, type ApiRequestConfig } from '@/lib/api'
@@ -36,7 +29,7 @@ import type {
   AccessTokenInput,
   AccessTokenList,
 } from '../../api'
-import { AccessTokensCard } from '../access-tokens-card'
+import { renderCard } from './access-token-page'
 
 const personalGroup: AccessTokenCatalog['groups'][number] = {
   group: 'personal',
@@ -160,18 +153,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-function renderCard() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  render(
-    <QueryClientProvider client={client}>
-      <AccessTokensCard />
-      <Toaster />
-    </QueryClientProvider>
-  )
-  return client
-}
 
 async function openCreate(user: ReturnType<typeof userEvent.setup>) {
   const trigger = await screen.findByRole('button', {
@@ -183,6 +164,17 @@ async function openCreate(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('create access token dialog', () => {
+  it('opens direct creation, leaves the draft out of history and returns to the card', async () => {
+    const { router } = renderCard('?editor=new')
+    await userEvent.type(
+      await screen.findByLabelText('Token name'),
+      'a private draft'
+    )
+    expect(router.state.location.search).toEqual({ editor: 'new' })
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(api.post).not.toHaveBeenCalled()
+  })
   it('requires at least one permission before asking for verification', async () => {
     renderCard()
     const user = userEvent.setup()
@@ -299,7 +291,7 @@ describe('create access token dialog', () => {
         },
       }
     })
-    const client = renderCard()
+    const { client, router } = renderCard()
     const user = userEvent.setup()
     const dialog = await openCreate(user)
     const warning =
@@ -317,6 +309,7 @@ describe('create access token dialog', () => {
     await verifyPassword(user)
 
     const shown = await screen.findByRole('dialog', { name: 'Access tokens' })
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
     expect(within(shown).getByLabelText('Token')).toHaveValue(token)
     expect(
       screen.queryByRole('dialog', { name: 'Create access token' })

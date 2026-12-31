@@ -122,7 +122,8 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
       pins: normalizePinnedModels(options[MODELS_KEY]),
     }
   }, [optionsQuery.data])
-  const { days, metric, limit: limitInput, pins } = { ...saved, ...draft }
+  const { days, limit: limitInput, pins } = { ...saved, ...draft }
+  const metric = draft.metric ?? saved.metric
   const limit = Number(limitInput)
   const validLimit = /^\d+$/.test(limitInput) && isUsageLimit(limit)
 
@@ -148,21 +149,19 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
         .sort((a, b) => compareCatalogNames(a.label, b.label)),
     [usageQuery.data]
   )
+  const usage =
+    usageQuery.isSuccess && !usageQuery.isPlaceholderData
+      ? usageQuery.data.data
+      : undefined
   const ranked = useMemo(() => {
-    if (!usageQuery.isSuccess || usageQuery.isPlaceholderData) return []
-    return (usageQuery.data?.data ?? [])
+    return (usage ?? [])
       .map((model) => ({ name: model.model_name, usage: model[metric] }))
       .filter((model) => model.usage > 0)
       .sort(
         (a, b) =>
           b.usage - a.usage || Number(a.name > b.name) - Number(a.name < b.name)
       )
-  }, [
-    metric,
-    usageQuery.data,
-    usageQuery.isSuccess,
-    usageQuery.isPlaceholderData,
-  ])
+  }, [metric, usage])
 
   const handleOpenChange = (open: boolean) => {
     if (!open) setDraft({})
@@ -209,6 +208,7 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={(open) => {
         if (!saveOrder.isPending) handleOpenChange(open)

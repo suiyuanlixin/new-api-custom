@@ -192,6 +192,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={isEditing ? t('Edit OAuth Provider') : t('Add OAuth Provider')}

@@ -28,6 +28,7 @@ import { ERROR_MESSAGES } from '../constants'
 import type { ApiKey, ApiKeysDialogType } from '../types'
 
 type ApiKeysContextType = {
+  openEditor?: (target: 'new' | number) => void
   open: ApiKeysDialogType | null
   setOpen: (str: ApiKeysDialogType | null) => void
   currentRow: ApiKey | null
@@ -46,7 +47,13 @@ type ApiKeysContextType = {
 
 const ApiKeysContext = React.createContext<ApiKeysContextType | null>(null)
 
-export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
+export function ApiKeysProvider({
+  children,
+  openEditor,
+}: {
+  children: React.ReactNode
+  openEditor?: ApiKeysContextType['openEditor']
+}) {
   const teamId = useTeamWorkspace()?.team.id
   const { t } = useTranslation()
   const [open, setOpen] = useDialogState<ApiKeysDialogType>(null)
@@ -160,6 +167,7 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   return (
     <ApiKeysContext
       value={{
+        openEditor,
         open,
         setOpen,
         currentRow,

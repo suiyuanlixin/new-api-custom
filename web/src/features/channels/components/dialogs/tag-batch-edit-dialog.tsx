@@ -185,6 +185,7 @@ export function TagBatchEditDialog({
 
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={handleClose}
       title={t('Batch Edit by Tag')}

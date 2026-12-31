@@ -16,14 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+
+import { DetailSection } from './log-detail-layout'
 
 interface PromptDialogProps {
   prompt: string
@@ -39,71 +37,27 @@ export function PromptDialog({
   onOpenChange,
 }: PromptDialogProps) {
   const { t } = useTranslation()
-  const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
-
+  const versions = [{ label: t('Prompt'), value: prompt }]
+  if (promptEn) versions.push({ label: t('Prompt (EN)'), value: promptEn })
   return (
     <Dialog
+      page
       open={open}
       onOpenChange={onOpenChange}
       title={t('Prompt Details')}
       description={t('View the complete prompt and its English translation')}
-      contentClassName='sm:max-w-lg'
-      contentHeight='auto'
-      bodyClassName='space-y-4'
+      bodyClassName='grid min-w-0 gap-4 md:grid-cols-2 [&>:only-child]:col-span-full'
     >
-      <ScrollArea className='max-h-[500px] pr-4'>
-        <div className='space-y-4 py-4'>
-          {/* Original Prompt */}
-          <div className='space-y-2'>
-            <Label className='text-sm font-semibold'>{t('Prompt')}</Label>
-            <div className='bg-muted rounded-tile relative p-3'>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='absolute top-2 right-2 h-8 w-8 p-0'
-                onClick={() => copyToClipboard(prompt)}
-                title={t('Copy to clipboard')}
-              >
-                {copiedText === prompt ? (
-                  <Check className='size-4 text-green-600' />
-                ) : (
-                  <Copy className='size-4' />
-                )}
-              </Button>
-              <p className='pr-10 text-sm leading-relaxed break-words whitespace-pre-wrap'>
-                {prompt || '-'}
-              </p>
-            </div>
+      {versions.map(({ label, value }) => (
+        <DetailSection key={label} label={label}>
+          <div className='flex items-start gap-2'>
+            <p className='min-w-0 flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>
+              {value || '-'}
+            </p>
+            <CopyButton value={value} />
           </div>
-
-          {/* English Prompt */}
-          {promptEn && (
-            <div className='space-y-2'>
-              <Label className='text-sm font-semibold'>
-                {t('Prompt (EN)')}
-              </Label>
-              <div className='bg-muted rounded-tile relative p-3'>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  className='absolute top-2 right-2 h-8 w-8 p-0'
-                  onClick={() => copyToClipboard(promptEn)}
-                  title={t('Copy to clipboard')}
-                >
-                  {copiedText === promptEn ? (
-                    <Check className='size-4 text-green-600' />
-                  ) : (
-                    <Copy className='size-4' />
-                  )}
-                </Button>
-                <p className='pr-10 text-sm leading-relaxed break-words whitespace-pre-wrap'>
-                  {promptEn}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-      </ScrollArea>
+        </DetailSection>
+      ))}
     </Dialog>
   )
 }

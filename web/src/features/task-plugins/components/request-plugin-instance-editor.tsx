@@ -363,6 +363,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
   if (!pluginKey) {
     return (
       <Dialog
+        page
         open={props.open}
         onOpenChange={props.onOpenChange}
         title={t('Add request processing')}
@@ -431,6 +432,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
 
   return (
     <Dialog
+      page
       open={props.open}
       onOpenChange={(open) => {
         if (!props.saving) props.onOpenChange(open)

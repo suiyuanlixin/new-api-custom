@@ -339,7 +339,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           </TabsList>
           <TabsContent
             value='new'
-            className='max-h-96 space-y-2 overflow-y-auto'
+            className='scroll-cards no-scrollbar rounded-tile max-h-96 space-y-2 overflow-y-auto'
           >
             {sortedModelCategories(categorized.added).map(([name, models]) => (
               <ModelCategory
@@ -356,7 +356,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           </TabsContent>
           <TabsContent
             value='existing'
-            className='max-h-96 space-y-2 overflow-y-auto'
+            className='scroll-cards no-scrollbar rounded-tile max-h-96 space-y-2 overflow-y-auto'
           >
             {sortedModelCategories(categorized.existing).map(
               ([name, models]) => (
@@ -376,7 +376,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           {categorized.removed.length > 0 && (
             <TabsContent
               value='removed'
-              className='max-h-96 space-y-2 overflow-y-auto'
+              className='scroll-cards no-scrollbar rounded-tile max-h-96 space-y-2 overflow-y-auto'
             >
               <p className='text-muted-foreground text-xs'>
                 {t(
@@ -396,7 +396,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
           )}
         </Tabs>
       ) : (
-        <div className='max-h-96 space-y-2 overflow-y-auto'>
+        <div className='scroll-cards no-scrollbar rounded-tile max-h-96 space-y-2 overflow-y-auto'>
           {sortedModelCategories(categorized.filtered).map(([name, models]) => (
             <ModelCategory
               key={name}

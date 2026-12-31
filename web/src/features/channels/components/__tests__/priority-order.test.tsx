@@ -235,6 +235,19 @@ function orderInView() {
 }
 
 test.each(['table', 'card'] as const)(
+  '%s view puts each channel number in a tonal badge',
+  async (mode) => {
+    await mount(mode, false)
+    const number = await screen.findByText('#3')
+    expect(number.closest('[data-slot=badge]')).toHaveAttribute(
+      'data-variant',
+      'secondary'
+    )
+    expect(number).toHaveClass('font-mono', 'tabular-nums')
+  }
+)
+
+test.each(['table', 'card'] as const)(
   '%s view opens the matching tutorial without enabling drag mode',
   async (view) => {
     await mount(view, false)

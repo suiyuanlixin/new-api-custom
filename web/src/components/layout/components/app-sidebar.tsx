@@ -210,7 +210,7 @@ export function AppSidebar() {
           id={navigationId}
           role='navigation'
           aria-label={t('Console')}
-          className='hover-scrollbar gap-0 py-0'
+          className='gap-0 py-0'
         >
           <div
             key={key}

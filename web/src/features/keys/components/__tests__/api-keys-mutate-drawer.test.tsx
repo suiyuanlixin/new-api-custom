@@ -520,7 +520,7 @@ describe('API key expiry across editing sessions', () => {
             <ApiKeysProvider>
               <ApiKeysMutateDrawer
                 open={open}
-                currentRow={currentRow}
+                keyId={currentRow.id}
                 onOpenChange={close}
               />
             </ApiKeysProvider>

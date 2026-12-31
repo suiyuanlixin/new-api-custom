@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  createBrowserHistory,
   createRootRoute,
   createRoute,
   createRouter,
@@ -25,19 +26,56 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { it, expect, vi } from 'vitest'
+import { it, expect, onTestFinished, vi } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import type { Member, TeamOverview } from '../api'
+import { useTeamData, type Member, type TeamOverview } from '../api'
 import { TeamConsole } from '../console'
 import { TeamPricing } from '../pricing'
 import { Workspaces, WorkspaceSwitcher } from '../workspaces'
+
+it('loads the member directory after a quick remount cancels the first request', async () => {
+  const original = api.defaults.adapter
+  const client = new QueryClient()
+  useAuthStore.getState().auth.setUser({ id: 2, role: 1, username: 'owner' })
+  api.defaults.adapter = async (config) => ({
+    config,
+    data: { success: true, data: { members: [{ user_id: 7 }] } },
+    headers: {},
+    status: 200,
+    statusText: 'OK',
+  })
+  try {
+    const mount = () =>
+      renderHook(() => useTeamData('/9/view/members'), {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      })
+    mount().unmount()
+    const current = mount()
+    await waitFor(() => expect(current.result.current.isPending).toBe(false))
+    expect(current.result.current.data).toEqual({ members: [{ user_id: 7 }] })
+    current.unmount()
+  } finally {
+    api.defaults.adapter = original
+    client.clear()
+    useAuthStore.getState().auth.reset()
+  }
+})
 
 it('opens team and pricing group lists in the dialog and shows the selected team group', async () => {
   const user = userEvent.setup()
@@ -96,7 +134,8 @@ async function consoleFixture(
   section: string,
   role: TeamOverview['role'] = 'owner',
   balance = 0,
-  canManageMembers = role === 'owner'
+  canManageMembers = role === 'owner',
+  history = createMemoryHistory({ initialEntries: [`/teams/9/${section}`] })
 ) {
   const status = {
     team_workspaces_enabled: true,
@@ -261,7 +300,7 @@ async function consoleFixture(
     routeTree: root.addChildren([
       auth.addChildren([teamRoute, chooserRoute, personalRoute]),
     ]),
-    history: createMemoryHistory({ initialEntries: [`/teams/9/${section}`] }),
+    history,
   })
   await router.load()
   render(
@@ -652,6 +691,68 @@ it('renders the team directory with the original searchable table when permitted
       await screen.findByRole('dialog', { name: 'Invite members' })
     ).getByRole('textbox', { name: 'Username' })
   ).toBeVisible()
+})
+
+it.each([
+  ['workspaces', 'Create team', 'Create team', 'Team name'],
+  ['members', 'Edit staff-example', 'Edit member', 'Team nickname'],
+])(
+  'keeps the %s draft on Stay and returns to the list on Leave',
+  async (section, trigger, title, label) => {
+    // Back/forward navigation blockers run on the browser popstate event.
+    const previous = { state: window.history.state, url: window.location.href }
+    window.history.replaceState(null, '', `/teams/9/${section}`)
+    const history = createBrowserHistory()
+    onTestFinished(() => {
+      history.destroy()
+      window.history.replaceState(previous.state, '', previous.url)
+    })
+    const { router } = await consoleFixture(section, 'owner', 0, true, history)
+    const user = userEvent.setup()
+    await user.click(
+      (await screen.findAllByRole('button', { name: trigger }))[0]
+    )
+    const editor = await screen.findByRole('dialog', { name: title })
+    const field = within(editor).getByRole('textbox', { name: label })
+    await user.type(field, 'Draft')
+    await act(async () => router.history.back())
+    const prompt = await screen.findByRole('alertdialog', {
+      name: 'Unsaved changes',
+    })
+    await user.click(within(prompt).getByRole('button', { name: 'Stay' }))
+    expect(field).toBeVisible()
+    expect(field).toHaveValue('Draft')
+
+    await user.click(within(editor).getByRole('button', { name: 'Back' }))
+    const discard = await screen.findByRole('alertdialog', {
+      name: 'Unsaved changes',
+    })
+    await user.click(within(discard).getByRole('button', { name: 'Leave' }))
+    await waitFor(() => expect(editor).not.toBeInTheDocument())
+    expect(router.state.location.href).toBe(`/teams/9/${section}`)
+  }
+)
+
+it('reopens only an editable team member from a direct URL, and Back returns to the directory', async () => {
+  const { router } = await consoleFixture('members?member=7')
+  const dialog = await screen.findByRole('dialog', { name: 'Edit member' })
+  expect(dialog).toHaveAttribute('data-workspace-page', 'true')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+  await waitFor(() =>
+    expect(router.state.location.href).toBe('/teams/9/members')
+  )
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: 'Edit staff-example' }))[0]
+  )
+  await waitFor(() =>
+    expect(router.state.location.search).toMatchObject({ member: 7 })
+  )
+  await act(async () => router.history.back())
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Edit member' })
+    ).not.toBeInTheDocument()
+  )
 })
 
 it('edits team-local metadata without resubmitting an unchanged allowance', async () => {

@@ -19,16 +19,19 @@ For commercial licensing, please contact support@quantumnous.com
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { useEditorPage } from '@/hooks/use-editor-page'
 
 import { ApiKeysDialogs } from './components/api-keys-dialogs'
+import { ApiKeysMutateDrawer } from './components/api-keys-mutate-drawer'
 import { ApiKeysPrimaryButtons } from './components/api-keys-primary-buttons'
 import { ApiKeysProvider } from './components/api-keys-provider'
 import { ApiKeysTable } from './components/api-keys-table'
 
 export function ApiKeys() {
   const { t } = useTranslation()
+  const { editor, openEditor, closeEditor } = useEditorPage()
   return (
-    <ApiKeysProvider>
+    <ApiKeysProvider openEditor={openEditor}>
       <SectionPageLayout>
         <SectionPageLayout.Title>{t('API Keys')}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>
@@ -39,6 +42,13 @@ export function ApiKeys() {
         </SectionPageLayout.Content>
       </SectionPageLayout>
 
+      {editor !== undefined && (
+        <ApiKeysMutateDrawer
+          open
+          keyId={editor === 'new' ? undefined : editor}
+          onOpenChange={(next) => !next && closeEditor()}
+        />
+      )}
       <ApiKeysDialogs />
     </ApiKeysProvider>
   )

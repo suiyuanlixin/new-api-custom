@@ -18,26 +18,18 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Button } from '@/components/ui/button'
 
+import type { Model } from '../types'
 import { useModels } from './models-provider'
 
-type DescriptionCellProps = {
-  modelName: string
-  description: string
-}
-
-export function DescriptionCell({
-  modelName,
-  description,
-}: DescriptionCellProps) {
-  const { setOpen, setDescriptionData } = useModels()
-
+export function DescriptionCell({ model }: { model: Model }) {
+  const { setOpen } = useModels()
+  const { description } = model
   if (!description) {
     return <span className='text-muted-foreground text-xs'>-</span>
   }
 
   const handleClick = () => {
-    setDescriptionData({ modelName, description })
-    setOpen('description')
+    setOpen('description', model)
   }
 
   return (

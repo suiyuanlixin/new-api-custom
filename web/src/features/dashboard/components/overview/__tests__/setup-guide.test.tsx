@@ -276,6 +276,11 @@ describe('overview setup guide', () => {
     )
     expect(question.closest('[data-slot=scroll-area]')).toBeNull()
     expect(route.closest('[data-slot=scroll-area]')).toHaveClass('max-h-96')
+    expect(route.closest('[data-slot=scroll-area-viewport]')).toHaveClass(
+      'rounded-tile',
+      'max-h-[inherit]'
+    )
+    expect(route.closest('.scroll-cards')).not.toBeNull()
     question.focus()
     await user.keyboard('{Enter}')
     expect(await screen.findByText('Use the western endpoint.')).toBeVisible()

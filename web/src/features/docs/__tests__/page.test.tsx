@@ -248,10 +248,10 @@ describe('documentation center', () => {
     ).toHaveAttribute('aria-current', 'page')
     expect(
       within(nav).getByRole('link', { name: 'User Agreement' })
-    ).toHaveAttribute('href', '/user-agreement')
+    ).toHaveAttribute('href', '/legal?document=agreement')
     expect(
       within(nav).getByRole('link', { name: 'Privacy Policy' })
-    ).toHaveAttribute('href', '/privacy-policy')
+    ).toHaveAttribute('href', '/legal?document=privacy')
   })
 
   it('navigates to the CC Switch tutorial and restores the previous article on back', async () => {
@@ -580,10 +580,10 @@ describe('documentation center', () => {
     })
     expect(
       within(nav).getByRole('link', { name: 'User Agreement' })
-    ).toHaveAttribute('href', '/user-agreement')
+    ).toHaveAttribute('href', '/legal?document=agreement')
     expect(
       within(nav).getByRole('link', { name: 'Privacy Policy' })
-    ).toHaveAttribute('href', '/privacy-policy')
+    ).toHaveAttribute('href', '/legal?document=privacy')
   })
 
   it('places documentation search inside the directory sidebar', async () => {

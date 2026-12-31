@@ -26,6 +26,8 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { WorkspacePageBar, PageBackButton } from './workspace-page'
+
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot='sheet' {...props} />
 }
@@ -47,7 +49,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot='sheet-overlay'
       className={cn(
-        'overlay-backdrop fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs',
+        'overlay-backdrop fixed inset-0 z-50 bg-foreground/15',
         className
       )}
       {...props}
@@ -60,36 +62,55 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  page = false,
+  initialFocus,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
+  page?: boolean
 }) {
   // Side-specific classes are emitted via JS conditionals (rather than
   // `data-[side=*]:` variants) so consumer-provided width overrides such as
   // `sm:max-w-2xl` can be correctly merged by `tailwind-merge` and the CSS
   // cascade — the data-attribute variants would otherwise win on specificity
   // and trap the panel at the default `sm:max-w-sm` width.
+  const back = React.useRef<HTMLButtonElement>(null)
   return (
     <SheetPortal>
-      <SheetOverlay />
+      {!page && <SheetOverlay />}
       <SheetPrimitive.Popup
         data-slot='sheet-content'
+        data-workspace-page={page || undefined}
+        initialFocus={initialFocus ?? (page ? back : undefined)}
         data-side={side}
         className={cn(
-          'bg-popover text-popover-foreground fixed z-50 flex flex-col gap-4 overflow-hidden bg-clip-padding text-sm shadow-lg overlay-sheet',
-          side === 'right' &&
+          page ? 'fixed z-50 text-sm outline-none' : 'overlay-sheet',
+          !page &&
+            'bg-popover text-popover-foreground fixed z-50 flex flex-col gap-4 overflow-hidden bg-clip-padding text-sm shadow-lg',
+          !page &&
+            side === 'right' &&
             'inset-y-0 right-0 h-full w-3/4 rounded-l-overlay sm:max-w-sm',
-          side === 'left' &&
+          !page &&
+            side === 'left' &&
             'inset-y-0 left-0 h-full w-3/4 rounded-r-overlay sm:max-w-sm',
-          side === 'top' && 'inset-x-0 top-0 h-auto rounded-b-overlay',
-          side === 'bottom' && 'inset-x-0 bottom-0 h-auto rounded-t-overlay',
+          !page && side === 'top' && 'inset-x-0 top-0 h-auto rounded-b-overlay',
+          !page &&
+            side === 'bottom' &&
+            'inset-x-0 bottom-0 h-auto rounded-t-overlay',
           className
         )}
         {...props}
       >
+        {page && (
+          <WorkspacePageBar>
+            {showCloseButton && (
+              <SheetPrimitive.Close render={<PageBackButton ref={back} />} />
+            )}
+          </WorkspacePageBar>
+        )}
         {children}
-        {showCloseButton && (
+        {!page && showCloseButton && (
           <SheetPrimitive.Close
             data-slot='sheet-close'
             render={

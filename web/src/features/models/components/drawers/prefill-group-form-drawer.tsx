@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -63,6 +63,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { createPrefillGroup, updatePrefillGroup } from '../../api'
@@ -85,12 +86,14 @@ import {
 type PrefillGroupFormDrawerProps = {
   open: boolean
   onClose: () => void
+  onSaved: () => void
   currentGroup: PrefillGroup | null
 }
 
 export function PrefillGroupFormDrawer({
   open,
   onClose,
+  onSaved,
   currentGroup,
 }: PrefillGroupFormDrawerProps) {
   const { t } = useTranslation()
@@ -103,10 +106,10 @@ export function PrefillGroupFormDrawer({
     defaultValues: DEFAULT_FORM_VALUES,
   })
 
-  const selectedType = form.watch('type')
+  const selectedType = useWatch({ control: form.control, name: 'type' })
 
   useEffect(() => {
-    if (open) {
+    if (open && !form.formState.isDirty) {
       if (isEdit && currentGroup) {
         form.reset({
           id: currentGroup.id,
@@ -173,7 +176,7 @@ export function PrefillGroupFormDrawer({
         queryClient.invalidateQueries({
           queryKey: prefillGroupsQueryKeys.lists(),
         })
-        onClose()
+        onSaved()
       } else {
         handleServerError(response, t('Operation failed'))
       }
@@ -189,7 +192,8 @@ export function PrefillGroupFormDrawer({
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className={sideDrawerContentClassName('sm:max-w-2xl')}>
+      <SheetContent page className={sideDrawerContentClassName('sm:max-w-2xl')}>
+        <FormNavigationGuard when={form.formState.isDirty} />
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>
             {isEdit ? t('Edit Prefill Group') : t('Create Prefill Group')}

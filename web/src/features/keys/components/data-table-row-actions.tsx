@@ -87,6 +87,7 @@ export function DataTableRowActions<TData>({
   const { t } = useTranslation()
   const apiKey = apiKeySchema.parse(row.original)
   const {
+    openEditor,
     setOpen,
     setCurrentRow,
     triggerRefresh,
@@ -313,10 +314,7 @@ export function DataTableRowActions<TData>({
               <Button
                 variant='ghost'
                 size='icon-sm'
-                onClick={() => {
-                  setCurrentRow(apiKey)
-                  setOpen('update')
-                }}
+                onClick={() => openEditor?.(apiKey.id)}
                 aria-label={editLabel}
               />
             }

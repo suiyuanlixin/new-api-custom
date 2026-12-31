@@ -53,6 +53,7 @@ import {
 } from '@/components/ui/sheet'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
 import { formatTimestampToDate } from '@/lib/format'
 import { createServerError } from '@/lib/server-error-message'
 
@@ -70,6 +71,7 @@ export function VendorMutateDialog(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentVendor?: Vendor | null
+  routed?: boolean
 }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -87,12 +89,13 @@ export function VendorMutateDialog(props: {
     queryFn: async () => {
       if (!id) throw new Error(t('Select a saved vendor.'))
       const response = await getVendor(id)
-      if (!response.success || !response.data) {
+      if (!response.success || response.data?.id !== id) {
         throw createServerError(response, t('Failed to load vendor'))
       }
       return response.data
     },
     enabled: props.open && Boolean(id),
+    staleTime: 5000,
   })
   useEffect(() => {
     if (!props.open) {
@@ -143,7 +146,11 @@ export function VendorMutateDialog(props: {
   return (
     <>
       <Sheet open={props.open} onOpenChange={close}>
-        <SheetContent className={sideDrawerContentClassName('sm:max-w-3xl')}>
+        <SheetContent
+          page
+          className={sideDrawerContentClassName('sm:max-w-3xl')}
+        >
+          {props.routed && props.open && <FormNavigationGuard when={isDirty} />}
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle className='pr-6 break-all'>
               {id ? props.currentVendor?.name : t('Create Vendor')}
@@ -156,9 +163,9 @@ export function VendorMutateDialog(props: {
             <Tabs
               value={section}
               onValueChange={setSection}
-              className='shrink-0 px-4 pb-3'
+              className='shrink-0'
             >
-              <TabsList>
+              <TabsList variant='panel'>
                 <TabsTrigger value='details'>{t('Vendor details')}</TabsTrigger>
                 <TabsTrigger value='models'>
                   {t('Linked models')} ({query.data?.model_count ?? 0})
@@ -294,9 +301,14 @@ export function VendorMutateDialog(props: {
           )}
           {props.open && section === 'models' && query.data && (
             <VendorLinkedModels
+              routed={props.routed}
               key={query.data.id}
               vendor={query.data}
               onNavigate={(navigate) => {
+                if (props.routed) {
+                  navigate()
+                  return
+                }
                 pendingNavigation.current = navigate
                 if (close(false)) {
                   pendingNavigation.current = null

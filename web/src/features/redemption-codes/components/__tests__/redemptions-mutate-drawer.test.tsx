@@ -191,6 +191,21 @@ afterEach(() => {
 })
 
 describe('redemption drawer', () => {
+  test.each([{ status: 2 }, { status: 3 }, { expired_time: 1 }])(
+    'blocks a direct edit when the loaded redemption is unavailable: %o',
+    async (overrides) => {
+      const original = redemption(1)
+      apiClient.get = async () => ({
+        data: { success: true, data: { ...original, ...overrides } },
+      })
+      await renderDrawer(original)
+      const page = await screen.findByRole('dialog')
+      expect(page).toHaveAttribute('data-workspace-page', 'true')
+      expect(await screen.findByRole('button', { name: 'Back' })).toBeVisible()
+      await waitFor(() => expect(getSaveButton()).toBeDisabled())
+    }
+  )
+
   test('shows the reported CNY quota without floating-point noise', async () => {
     const original = redemption(1, 13888889)
     apiClient.get = async () => ({ data: { success: true, data: original } })

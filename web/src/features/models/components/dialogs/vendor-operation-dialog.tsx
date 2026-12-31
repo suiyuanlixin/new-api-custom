@@ -120,6 +120,7 @@ export function VendorOperationDialog(props: {
       (action !== 'merge' || Boolean(request.vendor_ids?.length)))
   return (
     <Dialog
+      page
       open
       onOpenChange={(open) => {
         if (!open && !busy) props.onClose()

@@ -26,26 +26,36 @@ export const VCHART_OPTION = {
   mode: 'desktop-browser',
 } as const
 
-// Only move the inner edge of a stacked segment. Keep the baseline, outermost
-// edge and small observations at their original coordinates.
+function stackSegment(
+  datum: Record<string, unknown>,
+  context: Record<string, unknown>
+) {
+  const scale = context.valueToY as (value: number) => number
+  const start = Number(datum[STACK_FIELD_START] ?? 0)
+  const bottom = scale(start)
+  const delta = scale(Number(datum[STACK_FIELD_END] ?? start)) - bottom
+  const height = Math.abs(delta)
+  // Open the inner gap gradually between 2 and 5px. Never move the baseline.
+  const gap = start === 0 ? 0 : Math.min(1, Math.max(0, (height - 2) / 3))
+  return { y1: bottom + Math.sign(delta) * gap, height: height - gap }
+}
+
 export function roundedBarStyle(radius = 10) {
+  const maxRadius = Math.min(6, Math.max(0, radius))
+  const cornerRadius = (
+    datum: Record<string, unknown>,
+    context: Record<string, unknown>
+  ) => {
+    // Leave a straight side even on short segments, instead of a full pill.
+    return Math.min(maxRadius, stackSegment(datum, context).height / 4)
+  }
   return {
     style: {
-      cornerRadius: Math.min(6, radius),
+      cornerRadius: maxRadius === 0 ? 0 : cornerRadius,
       lineWidth: 0,
       fillOpacity: 0.92,
-      y1: (
-        datum: Record<string, unknown>,
-        context: Record<string, unknown>
-      ) => {
-        const scale = context.valueToY as (value: number) => number
-        const start = Number(datum[STACK_FIELD_START] ?? 0)
-        const bottom = scale(start)
-        if (!start) return bottom
-        const top = scale(Number(datum[STACK_FIELD_END] ?? start))
-        const height = top - bottom
-        return Math.abs(height) >= 5 ? bottom + Math.sign(height) : bottom
-      },
+      y1: (datum: Record<string, unknown>, context: Record<string, unknown>) =>
+        stackSegment(datum, context).y1,
     },
     state: {
       hover: { fillOpacity: 1, lineWidth: 0 },

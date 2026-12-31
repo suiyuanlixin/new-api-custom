@@ -344,6 +344,7 @@ export function UptimeKumaSection({ data }: UptimeKumaSectionProps) {
       </div>
 
       <Dialog
+        page
         open={showDialog}
         onOpenChange={setShowDialog}
         title={

@@ -16,12 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState, useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { PersonalTeamTransfers } from '@/features/teams/personal-transfers'
 import { getSelf } from '@/lib/api'
+import { useControllableState } from '@/lib/use-controllable-state'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
@@ -30,42 +33,35 @@ import { RechargePanel } from './recharge-panel'
 import type { UserWalletData } from './types'
 
 interface WalletProps {
-  initialShowHistory?: boolean
+  showHistory?: boolean
+  onHistoryChange?: (open: boolean) => void
 }
 
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
-  const [user, setUser] = useState<UserWalletData | null>(null)
-  const [userLoading, setUserLoading] = useState(true)
-  const [billingDialogOpen, setBillingDialogOpen] = useState(false)
-  const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(false)
-
-  // Fetch and refresh user data
-  const fetchUser = useCallback(async () => {
-    try {
-      setUserLoading(true)
+  const userId = useAuthStore((s) => s.auth.user?.id)
+  const {
+    data: user = null,
+    isFetching: userLoading,
+    refetch: fetchUser,
+  } = useQuery({
+    queryKey: ['wallet', 'self', userId],
+    queryFn: async () => {
       const response = await getSelf()
-      if (response.success && response.data) {
-        setUser(response.data as UserWalletData)
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to fetch user data:', error)
-    } finally {
-      setUserLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchUser()
-  }, [fetchUser])
-
-  useEffect(() => {
-    if (props.initialShowHistory) {
-      setBillingDialogOpen(true)
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-  }, [props.initialShowHistory])
+      return response.success && response.data
+        ? (response.data as UserWalletData)
+        : null
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const [billingDialogOpen, setBillingDialogOpen] = useControllableState({
+    prop: props.showHistory,
+    defaultProp: false,
+    onChange: props.onHistoryChange,
+  })
+  const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(false)
 
   const handleSubscriptionAvailabilityChange = useCallback(
     (available: boolean) => {
@@ -98,7 +94,9 @@ export function Wallet(props: WalletProps) {
                     topupInfo={topupInfo}
                     onAvailabilityChange={handleSubscriptionAvailabilityChange}
                     userQuota={user?.quota}
-                    onPurchaseSuccess={fetchUser}
+                    onPurchaseSuccess={async () => {
+                      await fetchUser()
+                    }}
                   />
                 )}
               </RechargePanel>

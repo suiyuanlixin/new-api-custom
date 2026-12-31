@@ -74,13 +74,24 @@ function Table({
       table.style.setProperty('--table-crop-right', `${width - left}px`)
     }
 
+    const updateHeaderInset = () => {
+      if (fixedHeader) {
+        table.style.setProperty(
+          '--scroll-inset',
+          `calc(${head.getBoundingClientRect().height}px + 0.25rem) 0px`
+        )
+      }
+    }
     updateCrop()
+    updateHeaderInset()
     const observer = new ResizeObserver(() => {
       updateCrop()
+      updateHeaderInset()
       if (pageHeader) schedule()
     })
     observer.observe(viewport)
     observer.observe(table)
+    if (fixedHeader) observer.observe(head)
     viewport.addEventListener('scroll', updateCrop, { passive: true })
     if (pageHeader) {
       update()
@@ -92,6 +103,7 @@ function Table({
     return () => {
       observer.disconnect()
       viewport.removeEventListener('scroll', updateCrop)
+      table.style.removeProperty('--scroll-inset')
       table.style.removeProperty('--table-crop-left')
       table.style.removeProperty('--table-crop-right')
       if (pageHeader) {

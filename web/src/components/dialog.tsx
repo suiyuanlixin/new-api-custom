@@ -45,6 +45,7 @@ type DialogProps = React.ComponentProps<typeof DialogRoot> & {
   initialFocus?: boolean
   finalFocus?: React.ComponentProps<typeof DialogContent>['finalFocus']
   showCloseButton?: boolean
+  page?: boolean
 }
 
 export function Dialog({
@@ -63,12 +64,14 @@ export function Dialog({
   initialFocus,
   finalFocus,
   showCloseButton,
+  page,
   ...dialogProps
 }: DialogProps) {
   return (
     <DialogRoot {...dialogProps}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent
+        page={page}
         className={cn(
           'flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto p-4 sm:max-w-2xl sm:p-6',
           contentClassName
