@@ -18,8 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   STACK_FIELD_END,
+  STACK_FIELD_KEY,
   STACK_FIELD_START,
 } from '@visactor/vchart/esm/constant/data'
+import type { ISeries } from '@visactor/vchart/esm/series/interface'
 
 export const VCHART_OPTION = {
   // 与老前端保持一致（浏览器环境渲染优化）
@@ -28,27 +30,68 @@ export const VCHART_OPTION = {
 
 export const MAX_STACK_SEGMENTS = 4
 const BAR_WIDTH_PERCENT = 80
+const SEGMENT_GAP_PX = 2
 
-// Measure after scale and legend changes. Reserve a gap only at the inner
-// edge, leaving the baseline, subpixel marks and the column total intact.
-function segmentInnerEdge(
-  datum: Record<string, unknown>,
-  context: Record<string, unknown>
-) {
-  const scale = context.valueToY as (value: number) => number
+type BarDatum = Record<string, unknown>
+type BarContext = {
+  valueToY: (value: number) => number
+  xBandwidth: () => number
+  getRegion?: () => { getSeries: () => Pick<ISeries, 'getStackData'>[] }
+}
+
+function segmentGeometry(datum: BarDatum, context: BarContext) {
   const start = Number(datum[STACK_FIELD_START] ?? 0)
-  const base = scale(start)
-  if (start === 0) return base
-  const delta = scale(Number(datum[STACK_FIELD_END] ?? start)) - base
-  const height = Math.abs(delta)
-  if (height <= 4) return base
-  const bandwidth = context.xBandwidth as () => number
-  const width = (bandwidth() * BAR_WIDTH_PERCENT) / 100
-  const gap = Math.min(2, width / 8, (height - 4) * 0.2)
-  return base + Math.sign(delta) * gap
+  const base = context.valueToY(start)
+  const delta = context.valueToY(Number(datum[STACK_FIELD_END] ?? start)) - base
+  return { start, base, delta }
+}
+
+function segmentLayout(datum: BarDatum, context: BarContext, diameter: number) {
+  const { start, base, delta } = segmentGeometry(datum, context)
+  const width = (context.xBandwidth() * BAR_WIDTH_PERCENT) / 100
+  // Preserve the thin-mark cutoff for small or square theme corners.
+  const minimum = Math.max(diameter, 6, Math.min(8, width / 3))
+  if (start === 0 || Math.abs(delta) < minimum) {
+    return {
+      y: Math.round(base + delta),
+      y1: Math.round(base),
+      visible: Math.abs(delta) >= minimum,
+    }
+  }
+  const stack = context.getRegion?.().getSeries()[0]?.getStackData()
+  const column = stack?.nodes[String(datum[STACK_FIELD_KEY])]
+  const baseline = context.valueToY(0)
+  let inner = base
+  if (column && 'values' in column) {
+    inner = baseline
+    for (const row of column.values) {
+      const end = Number(row[STACK_FIELD_END])
+      // Positive and negative stacks each start at zero.
+      if (
+        Math.sign(end) !== Math.sign(start) ||
+        Math.abs(end) > Math.abs(start)
+      ) {
+        continue
+      }
+      const previous = segmentGeometry(row, context)
+      // The first visible slice starts at zero even if earlier ones were hidden.
+      const gap = inner === baseline ? 0 : SEGMENT_GAP_PX
+      if (Math.abs(previous.delta) >= minimum + gap) inner += previous.delta
+    }
+  }
+  // Snap the shared boundary before reserving the gap. Rounding the heights
+  // individually would accumulate error and move the top of the column.
+  const gap = inner === baseline ? 0 : SEGMENT_GAP_PX
+  return {
+    y: Math.round(inner + delta),
+    y1: Math.round(inner) + Math.sign(delta) * gap,
+    visible: Math.abs(delta) >= minimum + gap,
+  }
 }
 
 export function stackedBarStyle(radius = 10, reducedMotion = false) {
+  const cornerRadius = Math.max(0, Math.min(8, radius))
+  const diameter = Math.ceil(cornerRadius * 2)
   return {
     stack: true,
     barWidth: `${BAR_WIDTH_PERCENT}%`,
@@ -56,10 +99,17 @@ export function stackedBarStyle(radius = 10, reducedMotion = false) {
     crosshair: { xField: { visible: false } },
     animation: !reducedMotion,
     animationAppear: { preset: 'fadeIn' as const, duration: 280 },
+    animationUpdate: false,
     bar: {
       style: {
-        cornerRadius: Math.max(0, Math.min(8, radius)),
-        y1: segmentInnerEdge,
+        cornerRadius,
+        // Keep filtered values in the dimension tooltip and totals.
+        visible: (datum: BarDatum, context: BarContext) =>
+          segmentLayout(datum, context, diameter).visible,
+        y: (datum: BarDatum, context: BarContext) =>
+          segmentLayout(datum, context, diameter).y,
+        y1: (datum: BarDatum, context: BarContext) =>
+          segmentLayout(datum, context, diameter).y1,
         lineWidth: 0,
         fillOpacity: 0.92,
       },

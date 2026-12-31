@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import {
   STACK_FIELD_END,
+  STACK_FIELD_KEY,
   STACK_FIELD_START,
 } from '@visactor/vchart/esm/constant/data'
 import { expect, test } from 'vitest'
@@ -49,17 +50,101 @@ test('applies one radius at every position without clipping the outer segments a
   expect(segment(-30, -60)).toEqual({ corner: 8, edge: 132 })
 })
 
-test('reduces only the gap on thin and narrow segments without inflating their values', () => {
-  expect(segment(30, 30)).toEqual({ corner: 8, edge: 70 })
-  expect(segment(30, 30.5)).toEqual({ corner: 8, edge: 70 })
-  expect(segment(30, 38).edge).toBeGreaterThan(68)
-  expect(segment(30, 60, 10, 10).corner).toBe(8)
-  expect(segment(30, 60, 10, 10).edge).toBe(69)
-  expect(stackedBarStyle()).not.toHaveProperty('barMinHeight')
+test('reserves the full corner diameter after the gap at the current scale', () => {
+  const visible = (start: number, end: number, zoom = 1, radius = 8) =>
+    stackedBarStyle(radius).bar.style.visible(
+      { [STACK_FIELD_START]: start, [STACK_FIELD_END]: end },
+      {
+        valueToY: (value: number) => 200 - value * zoom,
+        xBandwidth: () => 10,
+      }
+    )
+
+  expect(visible(0, 0)).toBe(false)
+  expect(visible(0, 15.99)).toBe(false)
+  expect(visible(0, 16)).toBe(true)
+  expect(visible(30, 47.99)).toBe(false)
+  expect(visible(30, 48)).toBe(true)
+  expect(visible(-30, -47)).toBe(false)
+  expect(visible(-30, -39, 2)).toBe(true)
+  expect(visible(30, 41, 1, 5)).toBe(false)
+  expect(visible(30, 42, 1, 5)).toBe(true)
+  expect(visible(0, 0, 1, 0)).toBe(false)
+})
+
+test.each([
+  { bandwidth: 40, direction: 1 },
+  { bandwidth: 10, direction: 1 },
+  { bandwidth: 40, direction: -1 },
+])(
+  'keeps two pixels between short and tall segments at bandwidth $bandwidth and direction $direction',
+  ({ bandwidth, direction }) => {
+    const { style } = stackedBarStyle().bar
+    const context = {
+      valueToY: (n: number) => 100 - n,
+      xBandwidth: () => bandwidth,
+    }
+    const values = [0, 16.25, 34.25, 69.75, 88.25]
+    let previousEdge = 100
+    for (let i = 1; i < values.length; i++) {
+      const datum = {
+        [STACK_FIELD_START]: direction * values[i - 1],
+        [STACK_FIELD_END]: direction * values[i],
+      }
+      expect(style.visible(datum, context)).toBe(true)
+      const edge = style.y1(datum, context)
+      expect(edge).toBe(i === 1 ? 100 : previousEdge - direction * 2)
+      previousEdge = style.y(datum, context)
+      expect(Math.abs(edge - previousEdge)).toBeGreaterThanOrEqual(16)
+      expect(Number.isInteger(previousEdge)).toBe(true)
+    }
+    expect(previousEdge).toBe(100 - direction * 88)
+  }
+)
+
+test('closes holes from hidden segments without stretching adjacent values', () => {
+  const { style } = stackedBarStyle().bar
+  const values = [
+    [0, 4],
+    [4, 20],
+    [20, 37],
+    [37, 55],
+    [0, -2],
+    [-2, -18],
+  ].map(([start, end]) => ({
+    [STACK_FIELD_KEY]: 'day',
+    [STACK_FIELD_START]: start,
+    [STACK_FIELD_END]: end,
+  }))
+  const context = {
+    valueToY: (n: number) => 100 - n,
+    xBandwidth: () => 100,
+    getRegion: () => ({
+      getSeries: () => [
+        { getStackData: () => ({ nodes: { day: { values } } }) },
+      ],
+    }),
+  }
+  const bounds = (i: number) => [
+    style.y1(values[i], context),
+    style.y(values[i], context),
+  ]
+  expect(values.map((row) => style.visible(row, context))).toEqual([
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+  ])
+  expect(bounds(1)).toEqual([100, 84])
+  expect(bounds(3)).toEqual([82, 66])
+  expect(bounds(5)).toEqual([100, 116])
 })
 
 test('shows the rounded silhouette throughout entry and respects reduced motion', () => {
   expect(stackedBarStyle().animationAppear).toMatchObject({ preset: 'fadeIn' })
+  expect(stackedBarStyle().animationUpdate).toBe(false)
   expect(stackedBarStyle(10, true).animation).toBe(false)
 })
 
