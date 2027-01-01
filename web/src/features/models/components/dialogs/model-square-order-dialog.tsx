@@ -209,6 +209,7 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
   return (
     <Dialog
       page
+      backDisabled={saveOrder.isPending}
       open={props.open}
       onOpenChange={(open) => {
         if (!saveOrder.isPending) handleOpenChange(open)
@@ -219,18 +220,9 @@ export function ModelSquareOrderDialog(props: ModelSquareOrderDialogProps) {
       )}
       contentClassName='sm:max-w-xl'
       footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={saveOrder.isPending}
-            onClick={() => handleOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button type='submit' form={formId} disabled={!canSave}>
-            {t('Save')}
-          </Button>
-        </>
+        <Button type='submit' form={formId} disabled={!canSave}>
+          {t('Save')}
+        </Button>
       }
     >
       {optionsQuery.isError && (

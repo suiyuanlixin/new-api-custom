@@ -59,7 +59,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
           open={sidebarOpen ?? !narrow}
           onOpenChange={setSidebarOpen}
           className='bg-background min-h-svh flex-col [--console-page-height:calc(100svh-5.75rem)] sm:[--console-page-height:calc(100svh-6.25rem)] md:[--console-page-height:calc(100svh-7.25rem)]'
-          style={{ '--sidebar-width': '16.5rem' } as React.CSSProperties}
+          style={{ '--sidebar-width': '15rem' } as React.CSSProperties}
         >
           <ConsoleWorkspace>{props.children}</ConsoleWorkspace>
         </SidebarProvider>

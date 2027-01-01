@@ -425,7 +425,7 @@ describe('metadata editing', () => {
           'Existing vendor'
         )
       )
-      fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
       expect(close).toHaveBeenCalledWith(false)
       view.rerender(tree(model, false))
       await waitFor(() =>
@@ -528,9 +528,12 @@ describe('metadata editing', () => {
     await user.type(customIcon, 'Google.Mo')
     await user.click(await screen.findByRole('option', { name: 'Google.Mono' }))
     expect(customIcon).toHaveValue('Google.Mono')
-    expect((await screen.findByTitle('Google')).closest('svg')).toHaveAttribute(
-      'data-mono-icon',
-      'Google'
+    // The inherited and lazy-loaded custom icons have the same accessible title.
+    await waitFor(() =>
+      expect(screen.getByTitle('Google').closest('svg')).toHaveAttribute(
+        'data-mono-icon',
+        'Google'
+      )
     )
     await user.click(
       screen.getByRole('button', { name: 'Inherit vendor icon' })

@@ -27,7 +27,7 @@ export function SubscriptionsPrimaryButtons() {
   const { t } = useTranslation()
   const { complianceConfirmed, navigation } = useSubscriptions()
   return (
-    <div className='flex gap-2'>
+    <div className='flex shrink-0 items-center gap-2'>
       <Button
         size='sm'
         onClick={() => navigation.openEditor('new')}

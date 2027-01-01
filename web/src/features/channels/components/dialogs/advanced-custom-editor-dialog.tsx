@@ -686,19 +686,10 @@ export function AdvancedCustomEditorDialog({
       footerClassName='px-6 py-4'
       contentHeight='70vh'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => onOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button type='button' onClick={saveConfig}>
-            <Check data-icon='inline-start' />
-            {t('Save changes')}
-          </Button>
-        </>
+        <Button type='button' onClick={saveConfig}>
+          <Check data-icon='inline-start' />
+          {t('Save changes')}
+        </Button>
       }
     >
       <Tabs

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { Bell, X } from 'lucide-react'
+import { Bell, BellRing, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,6 +27,7 @@ import {
 } from '@/components/notification-feed'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconBadge } from '@/components/ui/icon-badge'
 import {
   Popover,
   PopoverContent,
@@ -73,7 +74,10 @@ export function NotificationPopover(props: NotificationPopoverProps) {
   const trigger = {
     variant: 'ghost',
     size: 'icon-lg',
-    className: cn('relative', props.className),
+    className: cn(
+      'relative rounded-full data-popup-open:bg-tone-blue data-popup-open:text-primary',
+      props.className
+    ),
     'aria-label': t('Notifications'),
   } as const
 
@@ -93,19 +97,26 @@ export function NotificationPopover(props: NotificationPopoverProps) {
       <PopoverTrigger render={<Button {...trigger} />}>{bell}</PopoverTrigger>
       <PopoverContent
         align='end'
-        sideOffset={24}
+        sideOffset={16}
         collisionPadding={12}
-        className='rounded-panel no-scrollbar max-h-[min(34.5rem,var(--available-height))] w-[min(25rem,calc(100vw-1.5rem))] gap-2 overflow-hidden p-3'
+        className='rounded-panel no-scrollbar max-h-[min(38rem,var(--available-height))] w-[min(28rem,calc(100vw-1.5rem))] gap-4 overflow-hidden p-4 shadow-xl'
       >
-        <PopoverHeader className='shrink-0 flex-row items-center justify-between gap-2 ps-2'>
-          <PopoverTitle className='text-base font-semibold wrap-anywhere'>
+        <PopoverHeader className='shrink-0 flex-row items-center gap-3'>
+          <IconBadge
+            tone='primary'
+            size='lg'
+            className='bg-tone-blue rounded-full'
+          >
+            <BellRing />
+          </IconBadge>
+          <PopoverTitle className='min-w-0 flex-1 text-xl leading-tight font-semibold tracking-tight wrap-anywhere'>
             {t('Notification center')}
           </PopoverTitle>
           <Button
             type='button'
             variant='ghost'
             size='icon-lg'
-            className='bg-muted rounded-full'
+            className='bg-muted text-muted-foreground rounded-full'
             aria-label={t('Close')}
             onClick={() => onOpenChange(false)}
           >

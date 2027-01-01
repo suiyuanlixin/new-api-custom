@@ -179,7 +179,7 @@ export function UploadDialog(props: UploadDialogProps) {
         page
         open={props.open}
         onOpenChange={close}
-        showCloseButton={!activateMutation.isPending}
+        showCloseButton={false}
         bodyClassName='space-y-4'
         title={t('Plugin uploaded successfully')}
         description={`${result.meta.name} (${result.meta.key}) · v${result.meta.version}`}
@@ -255,7 +255,7 @@ export function UploadDialog(props: UploadDialogProps) {
       page
       open={props.open}
       onOpenChange={close}
-      showCloseButton={!mutation.isPending}
+      backDisabled={mutation.isPending}
       contentClassName='sm:max-w-3xl'
       bodyClassName='space-y-4'
       title={
@@ -267,26 +267,17 @@ export function UploadDialog(props: UploadDialogProps) {
           : t('Upload a JavaScript plugin.')
       }
       footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={mutation.isPending}
-            onClick={() => close(false)}
-          >
-            {t('Close')}
-          </Button>
-          <Button
-            disabled={!source.trim() || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            {mutation.isPending ? (
-              <Spinner aria-hidden='true' />
-            ) : (
-              <Upload aria-hidden='true' />
-            )}
-            {mutation.isPending ? t('Uploading...') : t('Upload')}
-          </Button>
-        </>
+        <Button
+          disabled={!source.trim() || mutation.isPending}
+          onClick={() => mutation.mutate()}
+        >
+          {mutation.isPending ? (
+            <Spinner aria-hidden='true' />
+          ) : (
+            <Upload aria-hidden='true' />
+          )}
+          {mutation.isPending ? t('Uploading...') : t('Upload')}
+        </Button>
       }
     >
       <Alert variant='destructive'>

@@ -34,6 +34,44 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+test('keeps model categories in one equal-width row when filtering from three tabs to two', async () => {
+  const user = userEvent.setup()
+  render(
+    <UpstreamModelSelection
+      models={['gpt-one', 'gpt-two']}
+      selected={['gpt-one', 'retired']}
+      existingModels={['gpt-one']}
+      onChange={() => undefined}
+    />
+  )
+  const tabs = screen.getByRole('tablist')
+  expect(tabs).toHaveClass(
+    'grid',
+    'grid-flow-col',
+    'auto-cols-fr',
+    'group-data-horizontal/tabs:h-auto'
+  )
+  expect(screen.getAllByRole('tab')).toHaveLength(3)
+  for (const tab of screen.getAllByRole('tab')) {
+    expect(tab).toHaveClass(
+      'min-w-0',
+      'max-md:min-h-11',
+      'whitespace-normal',
+      'wrap-anywhere'
+    )
+  }
+  await user.click(screen.getByRole('tab', { name: 'Removed Models (1)' }))
+  await user.type(
+    screen.getByRole('textbox', { name: 'Search models...' }),
+    'gpt-'
+  )
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  expect(
+    screen.getByRole('tab', { name: 'Existing Models (1)' })
+  ).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: 'New Models (1)' })).toBeVisible()
+})
+
 test.each([
   {
     result: 'nonempty',

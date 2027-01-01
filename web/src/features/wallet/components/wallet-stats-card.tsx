@@ -39,7 +39,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   const teamStats = props.myAllowance !== undefined
   const gridClass = teamStats
     ? 'bg-card rounded-panel shadow-panel grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-4 md:gap-3 md:p-3'
-    : 'bg-card rounded-panel shadow-panel grid grid-cols-3 gap-2 p-2.5 md:gap-3 md:p-3'
+    : 'bg-card rounded-panel shadow-panel grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-[minmax(0,1.2fr)_repeat(2,minmax(0,1fr))] md:gap-3 md:p-3'
   if (props.loading) {
     return (
       <div className={gridClass}>
@@ -71,14 +71,14 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
       description: props.balanceDetail ?? t('Remaining quota'),
       showDescriptionOnMobile: !!props.balanceDetail,
       icon: WalletCards,
-      tone: 'success',
+      tone: 'primary',
     },
     {
       label: t('Total Usage'),
       value: formatQuota(props.user?.used_quota ?? 0),
       description: t('Total consumed quota'),
       icon: BarChart3,
-      tone: 'info',
+      tone: 'neutral',
     },
     {
       label: t('API Requests'),
@@ -88,7 +88,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
       ),
       description: t('Total requests made'),
       icon: Activity,
-      tone: 'chart-4',
+      tone: 'neutral',
     },
   ]
 
@@ -110,27 +110,34 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
         <div
           key={item.label}
           className={cn(
-            'flex min-w-0 flex-col rounded-tile bg-muted p-2.5 sm:p-4',
-            item.tone === 'success' && 'bg-tone-green',
-            item.tone === 'info' && 'bg-tone-blue',
-            item.tone === 'chart-4' && 'bg-tone-violet'
+            'flex min-w-0 flex-col rounded-tile p-2.5 sm:p-4',
+            item.tone === 'primary'
+              ? 'bg-accent text-accent-foreground'
+              : 'bg-muted text-muted-foreground'
           )}
         >
           <div className='flex grow flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-2.5'>
             <IconBadge tone={item.tone} size='stat'>
               <item.icon />
             </IconBadge>
-            <div className='text-muted-foreground min-w-0 text-xs font-medium wrap-anywhere'>
+            <div className='min-w-0 text-xs font-medium wrap-anywhere'>
               {item.label}
             </div>
           </div>
 
-          <div className='text-foreground mt-1.5 text-sm font-semibold wrap-anywhere tabular-nums sm:mt-2.5 sm:text-2xl'>
+          <div
+            className={cn(
+              'mt-1.5 font-semibold wrap-anywhere tabular-nums sm:mt-2.5',
+              item.tone === 'primary'
+                ? 'text-base sm:text-3xl'
+                : 'text-foreground text-sm sm:text-2xl'
+            )}
+          >
             {item.value}
           </div>
           <div
             className={cn(
-              'text-muted-foreground mt-1 text-xs wrap-anywhere',
+              'mt-1 text-xs wrap-anywhere',
               !item.showDescriptionOnMobile && 'hidden md:block'
             )}
           >

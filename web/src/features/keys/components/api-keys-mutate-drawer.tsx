@@ -54,7 +54,6 @@ import {
 import { Input } from '@/components/ui/input'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -440,7 +439,7 @@ export function WorkspaceKeyDrawer({
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   let drawerTitle = isUpdate ? t('Update API Key') : t('Create API Key')
-  let submitLabel = t('Save changes')
+  let submitLabel = isUpdate ? t('Save changes') : t('Create API Key')
   if (needsReissue) {
     drawerTitle = t('Reissue API key')
     submitLabel = drawerTitle
@@ -448,7 +447,7 @@ export function WorkspaceKeyDrawer({
   if (isSubmitting) submitLabel = t('Saving...')
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet backDisabled={isSubmitting} open={open} onOpenChange={onOpenChange}>
       <SheetContent page className={sideDrawerContentClassName()}>
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>{drawerTitle}</SheetTitle>
@@ -924,16 +923,10 @@ export function WorkspaceKeyDrawer({
           </form>
         </Form>
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <SheetClose
-            render={<Button variant='outline' className='w-full sm:w-auto' />}
-          >
-            {t('Close')}
-          </SheetClose>
           <Button
             type='button'
             onClick={form.handleSubmit(onSubmit, onInvalid)}
             disabled={!canSubmit || isSubmitting}
-            className='w-full sm:w-auto'
           >
             {submitLabel}
           </Button>

@@ -65,7 +65,14 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     ...actions
   } = props
   return (
-    <AlertDialog {...actions}>
+    <AlertDialog
+      {...actions}
+      onOpenChange={
+        page && isLoading
+          ? (_, details) => details.cancel()
+          : actions.onOpenChange
+      }
+    >
       <AlertDialogContent
         page={page}
         backDisabled={isLoading}

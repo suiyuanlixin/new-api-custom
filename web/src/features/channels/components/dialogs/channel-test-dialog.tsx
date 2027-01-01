@@ -310,7 +310,7 @@ function getTestTableColumnClass(columnId: string) {
     case 'select':
       return 'w-10 min-w-10'
     case 'model':
-      return 'w-auto min-w-48 whitespace-nowrap'
+      return 'w-auto min-w-24 whitespace-nowrap sm:min-w-48'
     case 'status':
       return 'w-28 min-w-28 whitespace-nowrap'
     case 'result':
@@ -327,6 +327,12 @@ export function ChannelTestDialog({
   onOpenChange,
 }: ChannelTestDialogProps) {
   const { currentRow } = useChannels()
+  // Keep the outgoing dialog mounted for its exit transition. A fresh instance
+  // on reopen isolates late test results, batch controls and row selection.
+  const [session, setSession] = useState({ open, id: 0 })
+  if (session.open !== open) {
+    setSession({ open, id: open ? session.id + 1 : session.id })
+  }
 
   if (!currentRow) {
     return null
@@ -334,7 +340,7 @@ export function ChannelTestDialog({
 
   return (
     <ChannelTestDialogContent
-      key={currentRow.id}
+      key={`${currentRow.id}:${session.id}`}
       open={open}
       onOpenChange={onOpenChange}
       currentRow={currentRow}
@@ -350,6 +356,8 @@ function ChannelTestDialogContent({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const currentChannelId = currentRow.id
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const compact = useIsMobile()
   const batchStopRequestedRef = useRef(false)
   const batchProgressToastIdRef = useRef<ReturnType<
     typeof toast.loading
@@ -405,7 +413,7 @@ function ChannelTestDialogContent({
   }, [])
 
   useEffect(() => {
-    if (!batchProgress) {
+    if (!open || !batchProgress) {
       dismissBatchProgressToast()
       return
     }
@@ -426,27 +434,15 @@ function ChannelTestDialogContent({
       id: batchProgressToastIdRef.current ?? undefined,
       description: `${completedText} · ${resultText}`,
     })
-  }, [batchProgress, dismissBatchProgressToast, isBatchStopRequested, t])
+  }, [batchProgress, dismissBatchProgressToast, isBatchStopRequested, open, t])
 
-  useEffect(() => dismissBatchProgressToast, [dismissBatchProgressToast])
-
-  const resetState = useCallback(() => {
-    batchStopRequestedRef.current = true
-    setEndpointType('auto')
-    setIsStreamTest(false)
-    setSearchTerm('')
-    setTestResults({})
-    setRowSelection({})
-    setTestingModels(() => new Set())
-    setIsBatchTesting(false)
-    setIsBatchStopRequested(false)
-    setBatchProgress(null)
-    setRemovedModels(() => new Set())
-    setIsDeleteFailedDialogOpen(false)
-    setIsDeletingFailed(false)
-    setFailureDetails(null)
-    setPagination({ pageIndex: 0, pageSize: 30 })
-  }, [])
+  useEffect(() => {
+    if (!open) return
+    return () => {
+      batchStopRequestedRef.current = true
+      dismissBatchProgressToast()
+    }
+  }, [dismissBatchProgressToast, open])
 
   const streamDisabled = STREAM_INCOMPATIBLE_ENDPOINTS.has(endpointType)
   const effectiveStreamTest = !streamDisabled && isStreamTest
@@ -845,20 +841,6 @@ function ChannelTestDialogContent({
     }
   }, [currentRow.id, models, refreshChannelLists, t, testResults])
 
-  const handleClose = useCallback(() => {
-    resetState()
-    onOpenChange(false)
-  }, [onOpenChange, resetState])
-
-  const handleDialogOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      if (!nextOpen) {
-        handleClose()
-      }
-    },
-    [handleClose]
-  )
-
   const isAnyTesting = testingModels.size > 0 || isBatchTesting
   const isFilteringModels = searchTerm.trim().length > 0
   const testAllButtonLabel = isFilteringModels
@@ -898,10 +880,11 @@ function ChannelTestDialogContent({
         cell: ({ row }) => {
           const model = row.original.model
           const isDefault = defaultTestModel === model
+          const result = testResults[model]
 
           return (
-            <div className='flex w-max items-center gap-2 whitespace-nowrap'>
-              <span className='font-medium whitespace-nowrap' title={model}>
+            <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal'>
+              <span className='min-w-0 font-medium wrap-anywhere' title={model}>
                 {model}
               </span>
               {isDefault && (
@@ -911,6 +894,19 @@ function ChannelTestDialogContent({
                   size='sm'
                   copyable={false}
                 />
+              )}
+              {compact && (
+                <div className='flex min-w-0 basis-full flex-wrap items-center gap-1.5'>
+                  <TestStatusCell result={result} />
+                  {(result?.status === 'success' ||
+                    result?.status === 'error') && (
+                    <TestResultCell
+                      model={model}
+                      result={result}
+                      onOpenDetails={setFailureDetails}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )
@@ -978,6 +974,7 @@ function ChannelTestDialogContent({
       },
     ],
     [
+      compact,
       defaultTestModel,
       isBatchTesting,
       t,
@@ -990,6 +987,7 @@ function ChannelTestDialogContent({
   const { table } = useDataTable({
     data: tableData,
     columns,
+    columnVisibility: { status: !compact, result: !compact },
     rowSelection,
     pagination,
     enableRowSelection: true,
@@ -1004,27 +1002,28 @@ function ChannelTestDialogContent({
   return (
     <>
       <Dialog
-        page
         open={open}
-        onOpenChange={handleDialogOpenChange}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) return
+          batchStopRequestedRef.current = true
+          onOpenChange(false)
+        }}
+        initialFocus={titleRef}
         title={
-          <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
-            <span className='shrink-0'>{t('Test Channel Connection')}:</span>
+          <span
+            ref={titleRef}
+            tabIndex={-1}
+            className='flex min-w-0 flex-wrap items-center gap-x-1.5 outline-none'
+          >
+            <span>{t('Test Channel Connection')}:</span>
             <span className='min-w-0 truncate'>{currentRow.name}</span>
           </span>
         }
-        contentClassName='max-h-[min(90dvh,var(--dialog-available-height))] overflow-y-auto sm:max-w-4xl'
-        contentHeight='auto'
-        bodyClassName='space-y-4'
-        footer={
-          <Button variant='outline' onClick={handleClose}>
-            {t('Close')}
-          </Button>
-        }
+        contentClassName='max-h-[min(90dvh,var(--dialog-available-height))] w-[calc(100%-2rem)] overflow-hidden sm:max-w-4xl'
       >
-        <div className='max-h-[78vh] space-y-4 overflow-y-auto py-4 pr-1'>
-          <div className='grid gap-4 md:grid-cols-2'>
-            <div className='grid gap-2'>
+        <div className='min-w-0 space-y-4'>
+          <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+            <div className='grid min-w-0 grid-cols-1 gap-2'>
               <Label htmlFor='endpoint-type'>{t('Endpoint Type')}</Label>
               <Combobox
                 options={endpointSelectItems}
@@ -1059,14 +1058,14 @@ function ChannelTestDialogContent({
             </div>
           </div>
 
-          <div className='space-y-3 max-sm:has-[div[role="toolbar"]]:pb-16'>
+          <div className='space-y-3'>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
               <div className='min-w-0 space-y-2'>
                 <p className='text-sm font-medium'>{t('Channel models')}</p>
                 <p className='text-muted-foreground text-xs'>
                   {t('Select models to run batch tests.')}
                 </p>
-                <div className='flex flex-wrap items-center gap-2'>
+                <div className='flex flex-wrap items-center gap-2 [&>button]:h-auto [&>button]:min-h-8 [&>button]:max-w-full [&>button]:py-1 [&>button]:whitespace-normal'>
                   {isBatchTesting ? (
                     <Button
                       variant='outline'
@@ -1133,8 +1132,8 @@ function ChannelTestDialogContent({
                   role: 'region',
                   'aria-label': t('Channel models'),
                 }}
-                tableContainerClassName='max-h-90 overflow-auto **:data-[slot=table-container]:overflow-visible'
-                tableClassName='w-max min-w-full table-auto'
+                tableContainerClassName='**:data-[slot=table-container]:max-h-90 **:data-[slot=table-container]:overflow-auto'
+                tableClassName='w-full table-auto'
                 pinnedColumns={[
                   {
                     columnId: 'actions',
@@ -1146,8 +1145,8 @@ function ChannelTestDialogContent({
                   <colgroup>
                     <col className='w-10 min-w-10' />
                     <col className='w-auto' />
-                    <col className='w-28' />
-                    <col className='w-80' />
+                    {!compact && <col className='w-28' />}
+                    {!compact && <col className='w-80' />}
                     <col className='w-px' />
                   </colgroup>
                 }
@@ -1170,7 +1169,7 @@ function ChannelTestDialogContent({
         </div>
       </Dialog>
       <ConfirmDialog
-        open={isDeleteFailedDialogOpen}
+        open={open && isDeleteFailedDialogOpen}
         onOpenChange={setIsDeleteFailedDialogOpen}
         title={t('Delete failed models')}
         desc={t(
@@ -1183,7 +1182,7 @@ function ChannelTestDialogContent({
         handleConfirm={handleDeleteFailedModels}
       />
       <FailureDetailsSheet
-        details={failureDetails}
+        details={open ? failureDetails : null}
         onOpenChange={(sheetOpen) => {
           if (!sheetOpen) {
             setFailureDetails(null)
@@ -1294,11 +1293,11 @@ function FailureResultContent({
   })
 
   return (
-    <div className='flex min-w-0 items-center gap-2 text-xs whitespace-normal'>
-      <p className='text-muted-foreground line-clamp-2 min-w-0 flex-1 leading-snug wrap-break-word'>
+    <div className='flex min-w-0 items-center gap-2 text-xs whitespace-normal max-md:w-full max-md:flex-wrap'>
+      <p className='text-muted-foreground line-clamp-2 min-w-0 flex-1 leading-snug wrap-anywhere max-md:basis-full'>
         {summary}
       </p>
-      <div className='flex shrink-0 flex-wrap items-center justify-end gap-1.5'>
+      <div className='flex max-w-full flex-wrap items-center justify-end gap-1.5'>
         {isModelPriceError && (
           <Button
             variant='outline'
@@ -1343,7 +1342,6 @@ function FailureDetailsSheet({
   return (
     <Sheet open={Boolean(details)} onOpenChange={onOpenChange}>
       <SheetContent
-        page
         side={isMobile ? 'bottom' : 'right'}
         className={
           isMobile
@@ -1383,7 +1381,9 @@ function FailureDetailsSheet({
                 </pre>
               </section>
             </div>
-            <SheetFooter className={sideDrawerFooterClassName('sm:px-5')}>
+            <SheetFooter
+              className={sideDrawerFooterClassName('grid-cols-1 sm:px-5')}
+            >
               <Button
                 variant='outline'
                 className='w-full sm:w-auto'
@@ -1416,7 +1416,7 @@ function TestModelsBulkActions({ table }: { table: TanStackTable<ModelRow> }) {
   }, [copyToClipboard, selectedModels])
 
   return (
-    <BulkActionsToolbar table={table} entityName='model'>
+    <BulkActionsToolbar table={table} entityName='model' placement='inline'>
       <Tooltip>
         <TooltipTrigger
           render={

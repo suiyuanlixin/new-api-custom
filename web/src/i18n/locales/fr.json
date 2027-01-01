@@ -7139,6 +7139,8 @@
     "Team API keys": "Clés API d’équipe",
     "Team balance": "Solde de l’équipe",
     "Team Collaboration": "Collaboration d'équipe",
+    "Team created, but the workspace list could not be refreshed.": "Équipe créée, mais impossible d’actualiser la liste des espaces de travail.",
+    "Team description (optional)": "Description de l’équipe (facultative)",
     "Team dissolved.": "Équipe dissoute.",
     "Team dissolved. The remaining balance was transferred to your personal wallet.": "Équipe dissoute. Le solde restant a été transféré vers votre portefeuille personnel.",
     "Team member": "Membre de l’équipe",

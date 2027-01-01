@@ -73,12 +73,14 @@ export function SidebarNavSection({
       <div className='sidebar-caption'>
         <SidebarGroupLabel
           id={labelId}
-          className='text-muted-foreground h-auto min-h-0 overflow-hidden px-3 text-sm leading-5 font-semibold wrap-anywhere group-data-[collapsible=icon]:flex'
+          className='text-muted-foreground h-auto min-h-0 overflow-hidden px-3 text-sm leading-5 font-semibold wrap-anywhere group-data-[collapsible=icon]:flex md:text-xs md:leading-4'
         >
           <span className='py-1.5'>{title}</span>
         </SidebarGroupLabel>
       </div>
-      <SidebarMenu>{children}</SidebarMenu>
+      <SidebarMenu className='group-data-[state=expanded]:gap-1'>
+        {children}
+      </SidebarMenu>
     </SidebarGroup>
   )
 }

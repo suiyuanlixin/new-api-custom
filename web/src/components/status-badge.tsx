@@ -39,28 +39,19 @@ For commercial licensing, please contact support@quantumnous.com
 import * as React from 'react'
 
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { stringToColor } from '@/lib/colors'
+import { namedDotColors, stringToColor } from '@/lib/colors'
 import { cn } from '@/lib/utils'
 
 export const dotColorMap = {
+  ...namedDotColors,
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-destructive',
   info: 'bg-info',
   neutral: 'bg-neutral',
-  purple: 'bg-chart-3',
-  amber: 'bg-warning',
-  blue: 'bg-chart-1',
-  cyan: 'bg-chart-2',
-  green: 'bg-success',
-  grey: 'bg-neutral',
   indigo: 'bg-chart-1',
-  'light-blue': 'bg-info',
-  'light-green': 'bg-success/80',
   lime: 'bg-success',
   orange: 'bg-warning',
-  pink: 'bg-chart-5',
-  red: 'bg-destructive',
   teal: 'bg-chart-2',
   violet: 'bg-chart-3',
   yellow: 'bg-warning',

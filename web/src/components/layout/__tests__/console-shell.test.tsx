@@ -417,26 +417,45 @@ it('opens channel status from the mobile header without leaving a sidebar or men
   ).not.toBeInTheDocument()
 })
 
-it('keeps sidebar section labels and links on the same typography scale', async () => {
+it('keeps the expanded sidebar narrow and lets long labels wrap beyond the minimum row height', async () => {
   await renderConsole()
   const navigation = screen.getByRole('navigation', { name: 'Console' })
+  const frame = navigation.closest<HTMLElement>('[data-slot=sidebar-wrapper]')
+  expect(frame?.style.getPropertyValue('--sidebar-width')).toBe('15rem')
+  expect(frame?.style.getPropertyValue('--sidebar-width-icon')).toBe('4rem')
+  expect(navigation.querySelector('.console-nav')).toHaveClass('gap-4')
   const labels = navigation.querySelectorAll('[data-slot=sidebar-group-label]')
   expect(
     within(navigation).getByRole('group', { name: 'Workbench' })
   ).toBeVisible()
   for (const label of labels) {
-    expect(label).toHaveClass('text-sm', 'leading-5', 'font-semibold')
+    expect(label).toHaveClass(
+      'md:text-xs',
+      'md:leading-4',
+      'font-semibold',
+      'wrap-anywhere'
+    )
   }
   const links = navigation.querySelectorAll('[data-sidebar=menu-button]')
   expect(links.length).toBeGreaterThan(0)
   for (const link of links) {
-    expect(link).toHaveClass('text-base')
+    expect(link).toHaveClass('min-h-10', 'text-sm', '[&_svg]:size-4.5')
   }
+  expect(within(navigation).getByText('API Keys')).toHaveClass(
+    'min-w-0',
+    'wrap-anywhere'
+  )
 })
 
 it('uses a sidebar title and documentation search field while exposing only the shared header actions', async () => {
   await renderConsole()
-  expect(screen.getByRole('heading', { name: 'Console' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Console' })).toHaveClass(
+    'text-base',
+    'truncate'
+  )
+  expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toHaveClass(
+    'size-10'
+  )
   const search = screen.getByRole('button', { name: 'Search console' })
   expect(search.closest('[data-slot=card-header]')).toHaveClass('px-3')
   expect(search.closest('[data-slot=card]')).toHaveClass(
@@ -449,12 +468,9 @@ it('uses a sidebar title and documentation search field while exposing only the 
   expect(search.closest('[data-slot=card]')).toContainElement(
     screen.getByRole('heading', { name: 'Console' })
   )
-  expect(document.querySelector('[data-sidebar=menu-button]')).toHaveClass(
-    'min-h-11',
-    'text-base'
-  )
   expect(search).toHaveClass(
-    'h-11',
+    'h-10',
+    'sm:pr-14',
     'rounded-xl',
     'text-muted-foreground',
     'bg-muted'
@@ -604,7 +620,10 @@ it.each([false, true])(
     expect(page).toContainElement(pagination)
     const heading = title.closest('[data-slot=page-header]')
     expect(heading).toHaveClass('bg-card', 'rounded-panel')
-    expect(heading).toContainElement(
+    const actions = heading?.querySelector('[data-slot=page-actions]')
+    expect(actions).toHaveClass('items-center', 'justify-end', 'flex-wrap')
+    expect(actions).not.toContainElement(title)
+    expect(actions).toContainElement(
       screen.getByRole('button', { name: 'Save changes' })
     )
     expect(heading).not.toContainElement(body)
@@ -1040,10 +1059,14 @@ it.each(['/keys', '/system-settings'])(
       'group-data-[collapsible=icon]:py-2.5'
     )
     expect(screen.getByRole('button', { name: 'Search console' })).toHaveClass(
-      'rounded-tile'
+      'rounded-tile',
+      'size-11',
+      '[&_svg]:size-5'
     )
     expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toHaveClass(
-      'rounded-tile'
+      'rounded-tile',
+      'size-11',
+      '[&_svg]:size-5'
     )
     // Leave 10px on each side of the compact 44px target.
     const menuContainers = sidebar?.querySelectorAll(
@@ -1056,7 +1079,10 @@ it.each(['/keys', '/system-settings'])(
     sidebar
       ?.querySelectorAll('[data-sidebar=menu-button]')
       .forEach((button) => {
-        expect(button).toHaveClass('group-data-[collapsible=icon]:size-11!')
+        expect(button).toHaveClass(
+          'group-data-[collapsible=icon]:size-11!',
+          '[&_svg]:size-5'
+        )
         expect(button.getAttribute('aria-label')).toBeTruthy()
       })
   }
@@ -1171,7 +1197,7 @@ it('closes the mobile directory when resized to a desktop sidebar', async () => 
   resize(1280)
   await waitFor(() => expect(dialog).not.toBeInTheDocument())
   expect(screen.getByRole('button', { name: 'Search console' })).toHaveClass(
-    'h-11'
+    'h-10'
   )
   expect(document.querySelector('[data-sidebar=content]')).toBeInTheDocument()
   resize(390)
@@ -1222,7 +1248,10 @@ it.each([390, 720])(
     expect(directory).toContainElement(navigation)
     expect(navigation.querySelector('[data-sidebar=group]')).toHaveClass('px-0')
     expect(navigation.querySelector('[data-sidebar=menu-button]')).toHaveClass(
-      'rounded-control'
+      'rounded-control',
+      'min-h-11',
+      'text-base',
+      '[&_svg]:size-5'
     )
     expect(
       within(directory).getByRole('button', { name: 'Change language' })

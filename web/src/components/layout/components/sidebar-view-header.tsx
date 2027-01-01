@@ -27,7 +27,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { cn } from '@/lib/utils'
 
 import type { SidebarView } from '../types'
 
@@ -51,10 +50,7 @@ export function SidebarViewHeader(props: SidebarViewHeaderProps) {
         <SidebarMenuItem>
           <SidebarMenuButton
             tooltip={t(props.view.parent.label)}
-            className={cn(
-              'text-muted-foreground hover:text-foreground',
-              'gap-1.5 text-base font-medium'
-            )}
+            className='text-muted-foreground hover:text-foreground gap-1.5 font-medium'
             render={
               <Link
                 to={props.view.parent.to}

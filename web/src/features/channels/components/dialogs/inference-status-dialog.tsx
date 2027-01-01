@@ -366,11 +366,6 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
       description={props.channelName}
       contentClassName='sm:max-w-3xl'
       bodyClassName='space-y-5'
-      footer={
-        <Button variant='outline' onClick={props.onClose}>
-          {t('Close')}
-        </Button>
-      }
     >
       <div className='flex flex-wrap items-center gap-2'>
         <Button

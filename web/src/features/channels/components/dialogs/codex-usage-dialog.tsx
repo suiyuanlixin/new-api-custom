@@ -1067,15 +1067,6 @@ export function CodexUsageDialog({
       titleClassName='flex items-center gap-2'
       contentHeight='auto'
       bodyClassName='flex flex-col gap-4'
-      footer={
-        <Button
-          type='button'
-          variant='outline'
-          onClick={() => handleDialogOpenChange(false)}
-        >
-          {t('Close')}
-        </Button>
-      }
     >
       <div className='flex flex-col gap-4'>
         {errorMessage && (

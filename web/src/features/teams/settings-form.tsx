@@ -16,12 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { FormNavigationGuard } from '@/features/system-settings/components/form-navigation-guard'
@@ -34,24 +35,32 @@ import { getCurrencyLabel } from '@/lib/currency'
 import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
 
 import { useTeamAction, type Team } from './api'
+import {
+  teamSettingsSchema,
+  type TeamSettingsValues,
+} from './lib/team-settings'
 
-export function TeamSettingsForm({
-  team,
-  onSaved,
-}: {
-  team?: Team
-  onSaved?: (id?: number) => void
-}) {
+type TeamSettingsFormProps =
+  | { team: Team; onSaved: () => void }
+  | {
+      team?: undefined
+      onCancel: () => void
+      onCreated: (team: Team) => void
+    }
+
+export function TeamSettingsForm(props: TeamSettingsFormProps) {
   const { t } = useTranslation()
+  const team = props.team
   const prefix = useId()
   const form = useRef<HTMLFormElement>(null)
-  const action = useTeamAction()
+  const action = useTeamAction({ refetchOnSuccess: !!team })
   const {
     register,
     handleSubmit,
     reset,
-    formState: { isDirty },
-  } = useForm({
+    formState: { errors, isDirty },
+  } = useForm<TeamSettingsValues>({
+    resolver: team ? undefined : zodResolver(teamSettingsSchema),
     defaultValues: {
       name: team?.name ?? '',
       description: team?.description ?? '',
@@ -69,16 +78,20 @@ export function TeamSettingsForm({
   return (
     <form
       ref={form}
-      className='w-full space-y-5'
+      aria-label={team ? undefined : t('Create team')}
+      noValidate={!team}
+      className={team ? 'w-full space-y-5' : 'w-full space-y-3'}
       onSubmit={handleSubmit((values) => {
         if (action.isPending) return
+        const name = values.name.trim()
+        const description = values.description.trim()
         action.mutate(
           {
             path: team ? `/${team.id}/settings` : '',
             method: team ? 'patch' : 'post',
             data: {
-              name: values.name.trim(),
-              description: values.description.trim(),
+              name,
+              description,
               ...(team && {
                 daily_limit:
                   values.day === ''
@@ -93,12 +106,16 @@ export function TeamSettingsForm({
           },
           {
             onSuccess: (result) => {
-              reset({
-                ...values,
-                name: values.name.trim(),
-                description: values.description.trim(),
+              reset({ ...values, name, description })
+              if (props.team) {
+                props.onSaved()
+                return
+              }
+              // The create response omits the membership role. The creator is the owner.
+              props.onCreated({
+                ...(result as Omit<Team, 'role'>),
+                role: 'owner',
               })
-              onSaved?.((result as Team | null)?.id)
             },
           }
         )
@@ -112,26 +129,36 @@ export function TeamSettingsForm({
           isSaveDisabled={!isDirty}
         />
       )}
-      <SettingsFormGrid>
+      <SettingsFormGrid className={team ? undefined : 'gap-2 md:gap-2'}>
         <SettingsFormGridItem span='full'>
-          <Field>
+          <Field data-invalid={!!errors.name}>
             <FieldLabel htmlFor={`${prefix}name`}>{t('Team name')}</FieldLabel>
             <Input
               id={`${prefix}name`}
               required
               maxLength={80}
+              readOnly={!team && action.isPending}
+              aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? `${prefix}error` : undefined}
               {...register('name')}
             />
+            {errors.name && (
+              <FieldError id={`${prefix}error`}>
+                {t('Please enter a name')}
+              </FieldError>
+            )}
           </Field>
         </SettingsFormGridItem>
         <SettingsFormGridItem span='full'>
           <Field>
             <FieldLabel htmlFor={`${prefix}description`}>
-              {t('Description')}
+              {team ? t('Description') : t('Team description (optional)')}
             </FieldLabel>
             <Textarea
               id={`${prefix}description`}
               maxLength={512}
+              readOnly={!team && action.isPending}
+              className={team ? undefined : 'max-h-24 min-h-14 resize-none'}
               {...register('description')}
             />
           </Field>
@@ -161,10 +188,19 @@ export function TeamSettingsForm({
           </>
         )}
       </SettingsFormGrid>
-      {!team && (
-        <div className='flex justify-end'>
-          <Button type='submit' disabled={action.isPending}>
-            {t('Create team')}
+      {!props.team && (
+        <div className='flex flex-wrap justify-end gap-2'>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            disabled={action.isPending}
+            onClick={props.onCancel}
+          >
+            {t('Cancel')}
+          </Button>
+          <Button type='submit' size='sm' disabled={action.isPending}>
+            {action.isPending ? t('Creating...') : t('Create team')}
           </Button>
         </div>
       )}

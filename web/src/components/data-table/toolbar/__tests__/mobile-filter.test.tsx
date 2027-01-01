@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 
 import { useDataTable } from '../../hooks/use-data-table'
 import { DataTableToolbar } from '../toolbar'
+import { DataTableViewModeToggle } from '../view-mode-toggle'
 
 const rows = [
   { name: 'Channel', model: 'model', status: 'enabled', group: 'image' },
@@ -244,6 +245,20 @@ it('searches the new label after an open option is masked and no longer matches 
   await user.clear(search)
   await user.type(search, '••')
   expect(screen.getByRole('option', { name: '••••' })).toBeVisible()
+})
+
+it('keeps both view switches level with the desktop and mobile toolbar actions', async () => {
+  const change = vi.fn()
+  render(<DataTableViewModeToggle value='card' onChange={change} />)
+  const group = screen.getByRole('group', { name: 'View mode' })
+  expect(group).toHaveClass('items-center')
+  for (const action of within(group).getAllByRole('button')) {
+    expect(action).toHaveClass('size-9', 'max-md:size-11')
+  }
+  await userEvent.click(
+    within(group).getByRole('button', { name: 'Table view' })
+  )
+  expect(change).toHaveBeenCalledWith('table')
 })
 
 it('hides the mobile filter group while keeping reset and quick actions accessible', async () => {

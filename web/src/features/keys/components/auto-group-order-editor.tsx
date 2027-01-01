@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ArrowReloadHorizontalIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Reorder } from 'motion/react'
 import { useMemo, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -111,10 +113,16 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
       aria-label={props['aria-label'] || t('Auto group order')}
       aria-describedby={props['aria-describedby']}
       aria-invalid={props['aria-invalid']}
-      className={cn('flex flex-col gap-2', props.className)}
+      className={cn(
+        'bg-muted rounded-tile @container/order flex min-w-0 flex-col gap-2 p-2',
+        props.className
+      )}
     >
-      <div className='flex items-center justify-between gap-3'>
-        <p className='text-muted-foreground text-xs' aria-live='polite'>
+      <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 ps-2'>
+        <p
+          className='text-muted-foreground flex-1 basis-36 text-xs leading-5 font-medium wrap-anywhere'
+          aria-live='polite'
+        >
           {isInheriting
             ? t('Using the complete global Auto order ({{count}} groups)', {
                 count: props.globalOptions.length,
@@ -128,89 +136,99 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
           type='button'
           variant='ghost'
           size='sm'
+          className='text-primary hover:bg-accent ms-auto h-auto min-h-8 max-w-full rounded-full py-1 whitespace-normal'
           disabled={isInheriting}
           onClick={() => {
             props.onChange({ groups: [], mode: 'inherit' })
           }}
         >
+          <HugeiconsIcon
+            icon={ArrowReloadHorizontalIcon}
+            data-icon='inline-start'
+            aria-hidden
+          />
           {t('Restore global Auto')}
         </Button>
       </div>
 
-      <div className='rounded-control bg-muted flex flex-col'>
-        {displayedGroups.length > 0 && (
-          <Reorder.Group
-            axis='y'
-            values={displayedGroups}
-            onReorder={(groups) => props.onChange({ groups, mode: 'custom' })}
-            className='flex flex-col space-y-2'
-          >
-            {displayedGroups.map((group, index) => (
-              <AutoGroupOrderItem
-                key={group}
-                variant='row'
-                group={group}
-                index={index}
-                count={displayedGroups.length}
-                leading={
-                  <span className='text-muted-foreground w-4 shrink-0 text-center text-xs tabular-nums'>
-                    {formatNumber(index + 1, locale)}
-                  </span>
-                }
-                onMove={handleMove}
-                onRemove={handleRemove}
-              >
-                <GroupTagBadge tag={optionsByValue.get(group)?.tag} />
-                <GroupRatioBadge ratio={optionsByValue.get(group)?.ratio} />
-              </AutoGroupOrderItem>
-            ))}
-          </Reorder.Group>
-        )}
-
-        {isInheriting && props.globalOptions.length === 0 && (
-          <Empty className='min-h-20 px-4 py-3'>
-            <EmptyHeader>
-              <EmptyTitle>{t('Inherit global Auto order')}</EmptyTitle>
-              <EmptyDescription>
-                {t('No available groups in the global Auto order.')}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-
-        {!isInheriting && props.value.length === 0 && (
-          <Empty className='min-h-20 px-4 py-3'>
-            <EmptyHeader>
-              <EmptyTitle>{t('Auto group order')}</EmptyTitle>
-              <EmptyDescription>
-                {t(
-                  'No valid custom Auto groups remain. Add a group or restore global Auto.'
-                )}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-
-        <div
-          className={cn(
-            'p-1.5',
-            displayedGroups.length > 0 && 'border-border border-t'
-          )}
+      {displayedGroups.length > 0 && (
+        <Reorder.Group
+          as='ol'
+          axis='y'
+          aria-label={t('Auto group order')}
+          values={displayedGroups}
+          onReorder={(groups) => props.onChange({ groups, mode: 'custom' })}
+          className='flex min-w-0 flex-col gap-1'
         >
-          <ApiKeyGroupCombobox
-            size='compact'
-            options={candidates}
-            value={undefined}
-            onValueChange={handleAdd}
-            placeholder={
-              atLimit
-                ? t('Maximum {{max}} groups selected', { max: maxCount })
-                : t('Add Auto group')
-            }
-            disabled={atLimit || candidates.length === 0}
-          />
-        </div>
-      </div>
+          {displayedGroups.map((group, index) => (
+            <AutoGroupOrderItem
+              key={group}
+              variant='row'
+              group={group}
+              index={index}
+              count={displayedGroups.length}
+              leading={
+                <span
+                  className={cn(
+                    'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+                    index === 0
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-tone-blue text-primary'
+                  )}
+                >
+                  {formatNumber(index + 1, locale)}
+                </span>
+              }
+              onMove={handleMove}
+              onRemove={handleRemove}
+            >
+              <span className='flex min-w-0 flex-auto items-center gap-1'>
+                <GroupTagBadge tag={optionsByValue.get(group)?.tag} />
+                <span className='ms-auto'>
+                  <GroupRatioBadge ratio={optionsByValue.get(group)?.ratio} />
+                </span>
+              </span>
+            </AutoGroupOrderItem>
+          ))}
+        </Reorder.Group>
+      )}
+
+      {isInheriting && props.globalOptions.length === 0 && (
+        <Empty className='rounded-control bg-card min-h-20 px-4 py-3'>
+          <EmptyHeader>
+            <EmptyTitle>{t('Inherit global Auto order')}</EmptyTitle>
+            <EmptyDescription>
+              {t('No available groups in the global Auto order.')}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
+      {!isInheriting && props.value.length === 0 && (
+        <Empty className='rounded-control bg-card min-h-20 px-4 py-3'>
+          <EmptyHeader>
+            <EmptyTitle>{t('Auto group order')}</EmptyTitle>
+            <EmptyDescription>
+              {t(
+                'No valid custom Auto groups remain. Add a group or restore global Auto.'
+              )}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
+      <ApiKeyGroupCombobox
+        size='compact'
+        options={candidates}
+        value={undefined}
+        onValueChange={handleAdd}
+        placeholder={
+          atLimit
+            ? t('Maximum {{max}} groups selected', { max: maxCount })
+            : t('Add Auto group')
+        }
+        disabled={atLimit || candidates.length === 0}
+      />
     </div>
   )
 }

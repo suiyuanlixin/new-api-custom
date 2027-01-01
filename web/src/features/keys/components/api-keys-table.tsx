@@ -78,8 +78,14 @@ const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
   (_, index) => `api-key-mobile-skeleton-${index + 1}`
 )
 
-function isDisabledApiKeyRow(apiKey: ApiKey) {
-  return apiKey.status !== API_KEY_STATUS.ENABLED
+function apiKeyRowTone(status: ApiKey['status'], layout: 'desktop' | 'mobile') {
+  if (status === API_KEY_STATUS.ENABLED) return undefined
+  if (status === API_KEY_STATUS.DISABLED) {
+    return layout === 'mobile'
+      ? 'bg-tone-red'
+      : '[--data-table-card-bg:var(--tone-red)]'
+  }
+  return layout === 'mobile' ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
 }
 
 function ApiKeysMobileSkeleton() {
@@ -153,7 +159,7 @@ function ApiKeysMobileList({
             key={row.id}
             className={cn(
               'rounded-tile bg-muted min-w-0 px-3 space-y-2 py-3.5 text-xs leading-4',
-              isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
+              apiKeyRowTone(apiKey.status, 'mobile')
             )}
           >
             <div className='flex items-start justify-between gap-3'>
@@ -435,9 +441,7 @@ export function ApiKeysTable() {
       mobile={
         <ApiKeysMobileList table={table} isLoading={isLoading} now={now} />
       }
-      getRowClassName={(row) =>
-        isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined
-      }
+      getRowClassName={(row) => apiKeyRowTone(row.original.status, 'desktop')}
       bulkActions={<DataTableBulkActions table={table} />}
     />
   )

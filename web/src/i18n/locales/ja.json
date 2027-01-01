@@ -7139,6 +7139,8 @@
     "Team API keys": "チーム API キー",
     "Team balance": "チーム残高",
     "Team Collaboration": "チームコラボレーション",
+    "Team created, but the workspace list could not be refreshed.": "チームを作成しましたが、ワークスペース一覧を更新できませんでした。",
+    "Team description (optional)": "チームの説明（任意）",
     "Team dissolved.": "チームを解散しました。",
     "Team dissolved. The remaining balance was transferred to your personal wallet.": "チームを解散し、残高を個人ウォレットに移しました。",
     "Team member": "チームメンバー",

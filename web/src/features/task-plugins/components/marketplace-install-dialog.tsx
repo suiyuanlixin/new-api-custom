@@ -220,27 +220,22 @@ function MarketplaceInstallContent(
         source: target.source.name,
       })}
       footer={
-        <>
-          <Button variant='outline' onClick={() => props.onOpenChange(false)}>
-            {props.reviewOnly ? t('Back') : t('Cancel')}
+        !props.reviewOnly && (
+          <Button
+            disabled={
+              !entry ||
+              !sourceQuery.data ||
+              sourceQuery.isFetching ||
+              sourceQuery.isError ||
+              digestMismatch ||
+              installMutation.isPending
+            }
+            onClick={() => installMutation.mutate()}
+          >
+            <Download />
+            {confirmLabel}
           </Button>
-          {!props.reviewOnly && (
-            <Button
-              disabled={
-                !entry ||
-                !sourceQuery.data ||
-                sourceQuery.isFetching ||
-                sourceQuery.isError ||
-                digestMismatch ||
-                installMutation.isPending
-              }
-              onClick={() => installMutation.mutate()}
-            >
-              <Download />
-              {confirmLabel}
-            </Button>
-          )}
-        </>
+        )
       }
     >
       <MarketplaceAuthorLine plugin={target.plugin} />

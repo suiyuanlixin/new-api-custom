@@ -46,7 +46,7 @@ export function ErrorReference(props: { sections: DocumentationSection[] }) {
             <col className='w-[30%]' />
             <col className='w-[58%]' />
           </colgroup>
-          <TableHeader className='bg-secondary'>
+          <TableHeader>
             <TableRow>
               <TableHead>{t('Status code')}</TableHead>
               <TableHead>{t('Meaning')}</TableHead>

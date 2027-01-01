@@ -113,7 +113,11 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
     sourcesQuery.isFetching || sourcesQuery.isError || saveMutation.isPending
 
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog
+      backDisabled={saveMutation.isPending}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+    >
       <DialogContent page className='max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{t('Marketplace sources')}</DialogTitle>
@@ -249,9 +253,6 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           )}
         </div>
         <DialogFooter>
-          <Button variant='outline' onClick={() => props.onOpenChange(false)}>
-            {t('Cancel')}
-          </Button>
           <Button
             disabled={sourceEditorDisabled || !sourcesQuery.data || invalidRow}
             onClick={() =>

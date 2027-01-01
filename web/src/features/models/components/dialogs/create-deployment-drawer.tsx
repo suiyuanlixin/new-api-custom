@@ -54,7 +54,6 @@ import {
 } from '@/components/ui/select'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -403,7 +402,11 @@ export function CreateDeploymentDrawer({
   void priceSummary
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      backDisabled={createMutation.isPending}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
       <SheetContent
         page
         className={sideDrawerContentClassName('sm:max-w-[600px]')}
@@ -796,9 +799,6 @@ export function CreateDeploymentDrawer({
         </Form>
 
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <SheetClose render={<Button variant='outline' />}>
-            {t('Cancel')}
-          </SheetClose>
           <Button
             form='deployment-form'
             type='submit'

@@ -236,25 +236,16 @@ export function UpdateConfigDialog({
       bodyClassName='space-y-4'
       footer={
         isLoading || !details ? null : (
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button
-              type='submit'
-              form={UPDATE_CONFIG_FORM_ID}
-              disabled={form.formState.isSubmitting}
-            >
-              {form.formState.isSubmitting ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-              ) : null}
-              {t('Update')}
-            </Button>
-          </>
+          <Button
+            type='submit'
+            form={UPDATE_CONFIG_FORM_ID}
+            disabled={form.formState.isSubmitting}
+          >
+            {form.formState.isSubmitting ? (
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+            ) : null}
+            {t('Update')}
+          </Button>
         )
       }
     >

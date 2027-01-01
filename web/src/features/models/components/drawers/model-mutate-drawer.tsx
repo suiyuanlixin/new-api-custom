@@ -231,7 +231,7 @@ function ModelEditor(props: ModelEditorProps) {
 
   return (
     <>
-      <Sheet open={props.open} onOpenChange={close}>
+      <Sheet backDisabled={isSubmitting} open={props.open} onOpenChange={close}>
         <SheetContent
           page
           className={sideDrawerContentClassName('sm:max-w-[1280px]')}
@@ -593,13 +593,6 @@ function ModelEditor(props: ModelEditorProps) {
                     </AlertDescription>
                   </Alert>
                 )}
-                <Button
-                  variant='outline'
-                  onClick={() => close(false)}
-                  disabled={isSubmitting}
-                >
-                  {t('Close')}
-                </Button>
                 <Button
                   form='model-form'
                   type='submit'

@@ -55,7 +55,6 @@ import {
 } from '@/components/ui/select'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -191,7 +190,7 @@ export function PrefillGroupFormDrawer({
     PREFILL_GROUP_TYPE_META[selectedType] || PREFILL_GROUP_TYPE_META.model
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
+    <Sheet backDisabled={isSaving} open={open} onOpenChange={handleOpenChange}>
       <SheetContent page className={sideDrawerContentClassName('sm:max-w-2xl')}>
         <FormNavigationGuard when={form.formState.isDirty} />
         <SheetHeader className={sideDrawerHeaderClassName()}>
@@ -393,13 +392,6 @@ export function PrefillGroupFormDrawer({
         </Form>
 
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <SheetClose
-            render={
-              <Button type='button' variant='outline' disabled={isSaving} />
-            }
-          >
-            {t('Cancel')}
-          </SheetClose>
           <Button type='submit' form='prefill-group-form' disabled={isSaving}>
             {isSaving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
             {isSaving && t('Saving...')}

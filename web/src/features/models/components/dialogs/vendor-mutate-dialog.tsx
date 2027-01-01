@@ -145,7 +145,11 @@ export function VendorMutateDialog(props: {
   }
   return (
     <>
-      <Sheet open={props.open} onOpenChange={close}>
+      <Sheet
+        backDisabled={save.isPending}
+        open={props.open}
+        onOpenChange={close}
+      >
         <SheetContent
           page
           className={sideDrawerContentClassName('sm:max-w-3xl')}
@@ -279,13 +283,6 @@ export function VendorMutateDialog(props: {
                 )}
               </div>
               <SheetFooter className={sideDrawerFooterClassName()}>
-                <Button
-                  variant='outline'
-                  disabled={save.isPending}
-                  onClick={() => close(false)}
-                >
-                  {t('Close')}
-                </Button>
                 <Button
                   type='submit'
                   form='vendor-mutate-form'

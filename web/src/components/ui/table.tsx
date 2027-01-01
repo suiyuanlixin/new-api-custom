@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 
 function Table({
   className,
+  ref,
   withContainer = true,
   pageHeader = false,
   fixedHeader = false,
@@ -36,20 +37,26 @@ function Table({
   fixedHeader?: boolean
   containerClassName?: string
 }) {
-  const viewportRef = React.useRef<HTMLDivElement>(null)
+  const tableRef = React.useRef<HTMLTableElement>(null)
+  React.useImperativeHandle<HTMLTableElement | null, HTMLTableElement | null>(
+    ref,
+    () => tableRef.current,
+    [withContainer]
+  )
   // overflow-x creates a scroll container, so native sticky cannot follow the
   // document. Move the real thead only on Y; sizing, pinning and focus stay native.
   React.useLayoutEffect(() => {
-    const viewport = viewportRef.current
-    if (!viewport || (!pageHeader && !fixedHeader)) return
-    const table = viewport.querySelector('table')
-    const head = table?.tHead
-    if (!table || !head) return
+    const table = tableRef.current
+    // With no built-in container, the caller supplies the scroll surface.
+    const viewport = table?.parentElement
+    if (!table || !viewport) return
+    const head = table.tHead
 
     let offset = 0
     let frame = 0
     const update = () => {
       frame = 0
+      if (!head) return
       const rect = head.getBoundingClientRect()
       const top = rect.top - offset
       const inset =
@@ -75,7 +82,7 @@ function Table({
     }
 
     const updateHeaderInset = () => {
-      if (fixedHeader) {
+      if (fixedHeader && head) {
         table.style.setProperty(
           '--scroll-inset',
           `calc(${head.getBoundingClientRect().height}px + 0.25rem) 0px`
@@ -91,9 +98,9 @@ function Table({
     })
     observer.observe(viewport)
     observer.observe(table)
-    if (fixedHeader) observer.observe(head)
+    if (fixedHeader && head) observer.observe(head)
     viewport.addEventListener('scroll', updateCrop, { passive: true })
-    if (pageHeader) {
+    if (pageHeader && head) {
       update()
       observer.observe(head)
       observer.observe(document.body)
@@ -106,17 +113,18 @@ function Table({
       table.style.removeProperty('--scroll-inset')
       table.style.removeProperty('--table-crop-left')
       table.style.removeProperty('--table-crop-right')
-      if (pageHeader) {
+      if (pageHeader && head) {
         window.removeEventListener('scroll', schedule)
         window.removeEventListener('resize', schedule)
         cancelAnimationFrame(frame)
         head.style.removeProperty('translate')
       }
     }
-  }, [pageHeader, fixedHeader])
+  }, [pageHeader, fixedHeader, withContainer])
 
   const table = (
     <table
+      ref={tableRef}
       data-slot='table'
       data-page-table={pageHeader || undefined}
       data-scroll-table={fixedHeader || undefined}
@@ -133,7 +141,6 @@ function Table({
 
   return (
     <div
-      ref={viewportRef}
       data-slot='table-container'
       className={cn(
         'relative w-full',
@@ -150,7 +157,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot='table-header'
-      className={cn('bg-secondary', className)}
+      className={cn('bg-transparent', className)}
       {...props}
     />
   )
@@ -170,7 +177,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
   return (
     <tfoot
       data-slot='table-footer'
-      className={cn('bg-secondary font-medium', className)}
+      className={cn('bg-transparent font-medium', className)}
       {...props}
     />
   )

@@ -61,35 +61,17 @@ For commercial licensing, please contact support@quantumnous.com
     translate: 0
       calc(min(0.5rem, var(--edge-start)) - min(0.5rem, var(--edge-end)));
   }
-  &:is([data-edge='preview'], [data-edge='sliver']) > *,
-  &[data-edge='compact']
-    > :not(.announcement-actions, :has(.announcement-actions)),
-  &[data-edge='compact']
-    > *:has(.announcement-actions)
-    > :not(.announcement-actions) {
-    opacity: 0;
-    pointer-events: none;
-  }
-  &[data-edge='compact'] {
-    --reserve-actions: 2.25rem;
-    & .announcement-actions {
-      translate: 0 calc(-1 * var(--edge-end) + 0.25rem);
-    }
-  }
-  &:is([data-edge='preview'], [data-edge='compact'])::before {
+  &[data-edge='preview']::before {
     content: attr(data-card-title) / '';
     position: absolute;
     inset-inline: 1rem;
     top: calc(var(--edge-start) + 0.25rem);
-    bottom: calc(var(--edge-end) + 0.25rem + var(--reserve-actions, 0rem));
+    bottom: calc(var(--edge-end) + 0.25rem);
     margin-block: auto;
     height: fit-content;
     max-height: round(
       down,
-      calc(
-        100% - var(--edge-start) - var(--edge-end) - 0.5rem -
-          var(--reserve-actions, 0rem)
-      ),
+      calc(100% - var(--edge-start) - var(--edge-end) - 0.5rem),
       1.25rem
     );
     overflow: hidden;
@@ -98,6 +80,35 @@ For commercial licensing, please contact support@quantumnous.com
     font-weight: 600;
     line-height: 1.25rem;
   }
+  &[data-slot='timeline-card'][data-edge='preview']::before {
+    /* Preserve the normal text column after the 0.5rem marker and 0.625rem gap. */
+    inset-inline: 1.125rem 0;
+    padding-inline: inherit;
+  }
+}
+
+[data-card-title]:is([data-edge='preview'], [data-edge='sliver']):not(
+    :focus-visible,
+    :has(:focus-visible)
+  )
+  > :not([data-slot='timeline-marker']) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Center the marker with the preview, even when only the dot still fits. */
+[data-card-title]:is([data-edge='preview'], [data-edge='sliver']):not(
+    :focus-visible,
+    :has(:focus-visible)
+  )
+  > [data-slot='timeline-marker'] {
+  align-self: center;
+  margin-block: 0;
+  translate: 0 calc((var(--edge-start) - var(--edge-end)) / 2);
+}
+[data-edge='reading']:not(:has(:focus-visible))
+  > [data-slot='timeline-marker'] {
+  translate: 0 var(--edge-start);
 }
 
 /* Preserve control sizes and hit targets for tables, selectors and navigation.

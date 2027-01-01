@@ -225,7 +225,7 @@ test('replacement previews include every selected model even when several share 
   })
 })
 
-test('cancelling after configuring a rule does not apply mappings', async () => {
+test('going back after configuring a rule does not apply mappings', async () => {
   const user = userEvent.setup()
   const onApply = vi.fn()
   const onOpenChange = vi.fn()
@@ -239,8 +239,10 @@ test('cancelling after configuring a rule does not apply mappings', async () => 
   )
   await user.click(screen.getByRole('checkbox', { name: 'gpt-4o' }))
   await user.type(screen.getByRole('textbox', { name: 'Suffix' }), '-all')
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(onOpenChange).toHaveBeenCalledWith(false)
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(onOpenChange).toHaveBeenCalledOnce()
+  expect(onOpenChange.mock.calls[0][0]).toBe(false)
   expect(onApply).not.toHaveBeenCalled()
 })
 

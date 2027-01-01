@@ -561,7 +561,14 @@ function SidebarMenuButton({
       {
         'aria-label':
           tooltipEnabled && typeof tooltip === 'string' ? tooltip : undefined,
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+        className: cn(
+          sidebarMenuButtonVariants({ variant, size }),
+          size === 'default' &&
+            !isMobile &&
+            state === 'expanded' &&
+            'min-h-10 gap-2.5 text-sm [&_svg]:size-4.5',
+          className
+        ),
       },
       props
     ),
@@ -685,7 +692,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>) {
       data-slot='sidebar-menu-sub'
       data-sidebar='menu-sub'
       className={cn(
-        'ms-5 flex min-w-0 flex-col gap-1.5 py-1.5 group-data-[collapsible=icon]:hidden',
+        'ms-5 flex min-w-0 flex-col gap-1.5 py-1.5 group-data-[collapsible=icon]:hidden md:gap-1 md:py-1',
         className
       )}
       {...props}
@@ -723,7 +730,7 @@ function SidebarMenuSubButton({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'flex min-h-10 min-w-0 items-center gap-2 overflow-hidden rounded-control px-3 py-2 md:rounded-tile text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-sidebar-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[15px] data-[size=sm]:text-sm data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
+          'flex min-h-10 min-w-0 items-center gap-2 overflow-hidden rounded-control px-3 py-2 md:rounded-tile text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-sidebar-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[15px] md:data-[size=md]:text-sm data-[size=sm]:text-sm data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
           className
         ),
       },

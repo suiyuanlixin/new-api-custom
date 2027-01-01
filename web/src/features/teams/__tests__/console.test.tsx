@@ -135,7 +135,9 @@ async function consoleFixture(
   role: TeamOverview['role'] = 'owner',
   balance = 0,
   canManageMembers = role === 'owner',
-  history = createMemoryHistory({ initialEntries: [`/teams/9/${section}`] })
+  history = createMemoryHistory({
+    initialEntries: [section.startsWith('/') ? section : `/teams/9/${section}`],
+  })
 ) {
   const status = {
     team_workspaces_enabled: true,
@@ -174,6 +176,7 @@ async function consoleFixture(
     month_spent: 0,
     relay_enabled: false,
   }
+  const teams = [info.team]
   let resolveMembership!: (info: TeamOverview) => void
   const nextMembership = new Promise<TeamOverview>((resolve) => {
     resolveMembership = resolve
@@ -203,7 +206,7 @@ async function consoleFixture(
         data = info
         break
       case '/api/teams':
-        data = { teams: [info.team], invites: [] }
+        data = { teams: [...teams], invites: [] }
         break
       case '/api/verify/methods':
         data = {
@@ -263,7 +266,7 @@ async function consoleFixture(
           {navGroups.map((g) => (
             <div key={g.id} aria-label={g.title} role='group'>
               {g.items.map((i) => (
-                <span key={i.url}>{i.title}</span>
+                <span key={i.url ?? i.title}>{i.title}</span>
               ))}
             </div>
           ))}
@@ -310,7 +313,7 @@ async function consoleFixture(
       </SidebarProvider>
     </QueryClientProvider>
   )
-  return { client, get, info, router, resolveMembership }
+  return { client, get, info, router, resolveMembership, teams }
 }
 it('groups team members with team settings without adding site administration links', async () => {
   const { get } = await consoleFixture('overview')
@@ -370,7 +373,7 @@ it('lets only the team owner select members using the original key drawer', asyn
   const drawer = within(
     await screen.findByRole('dialog', { name: 'Create API Key' })
   )
-  const save = drawer.getByRole('button', { name: 'Save changes' })
+  const save = drawer.getByRole('button', { name: 'Create API Key' })
   await waitFor(() => expect(save).toBeEnabled())
   await user.type(drawer.getByRole('textbox', { name: 'Name' }), 'Project')
   await user.click(
@@ -410,7 +413,7 @@ it('pauses key creation until the member list can be loaded on retry', async () 
   expect(
     drawer.getByRole('combobox', { name: 'Who can use this key' })
   ).toBeDisabled()
-  const save = drawer.getByRole('button', { name: 'Save changes' })
+  const save = drawer.getByRole('button', { name: 'Create API Key' })
   expect(save).toBeDisabled()
 
   get.mockImplementation(async (...args) => fixtureGet?.(...args))
@@ -560,7 +563,7 @@ it('shows that a legacy key needs reissue and defaults to owner-only access', as
 })
 
 it('keeps the team navigation in the chooser and after creating a team until a card is selected', async () => {
-  const { router, get, info } = await consoleFixture('keys', 'member')
+  const { router, teams, info } = await consoleFixture('keys', 'member')
   const user = userEvent.setup()
   const nav = within(
     screen.getByRole('navigation', { name: 'workspace navigation' })
@@ -595,44 +598,49 @@ it('keeps the team navigation in the chooser and after creating a team until a c
     'href',
     '/dashboard/overview'
   )
-  await user.click(screen.getByRole('button', { name: 'Create team' }))
-  const form = within(
-    await screen.findByRole('dialog', { name: 'Create team' })
-  )
+  const trigger = screen.getByRole('button', { name: 'Create team' })
+  await user.click(trigger)
+  const editor = await screen.findByRole('form', { name: 'Create team' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(activeWorkspace).toBeVisible()
+  expect(editor).toAppearAfter(activeWorkspace)
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  const form = within(editor)
+  const name = form.getByRole('textbox', { name: 'Team name' })
+  expect(name).toHaveFocus()
   expect(form.getAllByRole('textbox')).toHaveLength(2)
   expect(form.queryByRole('spinbutton')).toBeNull()
   expect(form.queryByRole('switch')).toBeNull()
+  await user.type(name, ' New Studio ')
   await user.type(
-    form.getByRole('textbox', { name: 'Team name' }),
-    'New Studio'
+    form.getByRole('textbox', { name: 'Team description (optional)' }),
+    ' New team '
   )
-  await user.type(
-    form.getByRole('textbox', { name: 'Description' }),
-    'New team'
-  )
-  const originalGet = get.getMockImplementation()
+  await user.click(trigger)
+  expect(name).toHaveFocus()
+  expect(name).toHaveValue(' New Studio ')
+  expect(screen.getAllByRole('form', { name: 'Create team' })).toHaveLength(1)
+  const created = {
+    ...info.team,
+    id: 10,
+    name: 'New Studio',
+    description: 'New team',
+    owner_id: 2,
+  }
   const request = vi.spyOn(api, 'request').mockImplementation(async () => {
-    get.mockImplementation(async (...args) =>
-      args[0] === '/api/teams'
-        ? {
-            data: {
-              success: true,
-              data: {
-                teams: [
-                  info.team,
-                  { ...info.team, id: 10, name: 'New Studio' },
-                ],
-                invites: [],
-              },
-            },
-          }
-        : originalGet?.(...args)
-    )
-    return { data: { success: true, data: { id: 10 } } }
+    teams.push({ ...created, role: 'owner' })
+    return { data: { success: true, data: created } }
   })
   await user.click(form.getByRole('button', { name: 'Create team' }))
   const newCard = await screen.findByRole('link', { name: 'New Studio' })
-  expect(router.state.location.pathname).toBe('/teams/9/workspaces')
+  await waitFor(() => expect(editor).not.toBeInTheDocument())
+  expect(newCard).toHaveTextContent('New team')
+  expect(newCard).toHaveTextContent('Owner')
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await waitFor(() =>
+    expect(router.state.location.href).toBe('/teams/9/workspaces')
+  )
+  await waitFor(() => expect(newCard).toHaveFocus())
   expect(
     nav.getByRole('link', { name: 'Switch workspace: Studio' })
   ).toBeVisible()
@@ -646,6 +654,173 @@ it('keeps the team navigation in the chooser and after creating a team until a c
       data: { name: 'New Studio', description: 'New team' },
     })
   )
+})
+
+it('opens a direct personal creation link in the grid and returns focus on cancel', async () => {
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+  const { router } = await consoleFixture('/workspaces?team=new')
+  const user = userEvent.setup()
+  const editor = await screen.findByRole('form', { name: 'Create team' })
+  const trigger = screen.getByRole('button', {
+    name: 'Create team',
+    expanded: true,
+  })
+  const card = editor.closest('[data-slot="card"]')
+  expect(trigger).toHaveAttribute('aria-controls', card?.id)
+  expect(card).toContainElement(editor)
+  expect(scroll.mock.contexts).toContain(card)
+  expect(card?.parentElement).toHaveClass(
+    'has-[form]:items-start',
+    'grid-cols-1',
+    '@min-[42rem]/content:grid-cols-2',
+    '@min-[64rem]/content:grid-cols-3'
+  )
+  expect(
+    within(editor).getByRole('textbox', { name: 'Team name' })
+  ).toHaveFocus()
+  expect(
+    screen.getByRole('link', { name: 'Personal', current: true })
+  ).toBeVisible()
+  await user.click(within(editor).getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(trigger).toHaveFocus())
+  expect(router.state.location.href).toBe('/workspaces')
+  expect(editor).not.toBeInTheDocument()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+})
+
+it('rejects a blank team name and bounds both inputs inside the creation card', async () => {
+  await consoleFixture('workspaces?team=new')
+  const request = vi.spyOn(api, 'request')
+  const user = userEvent.setup()
+  const form = within(await screen.findByRole('form', { name: 'Create team' }))
+  const name = form.getByRole('textbox', { name: 'Team name' })
+  const description = form.getByRole('textbox', {
+    name: 'Team description (optional)',
+  })
+  expect(name).toBeRequired()
+  expect(description).not.toBeRequired()
+  expect(description).toHaveClass('max-h-24', 'overflow-y-auto')
+  await user.type(name, '   {Enter}')
+  expect(await form.findByRole('alert')).toHaveTextContent(
+    'Please enter a name'
+  )
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(request).not.toHaveBeenCalled()
+  await user.clear(name)
+  await user.paste('n'.repeat(81))
+  expect(name).toHaveValue('n'.repeat(80))
+  await user.click(description)
+  await user.paste('d'.repeat(513))
+  expect(description).toHaveValue('d'.repeat(512))
+})
+
+it('locks a pending creation and keeps both fields available for retry after a rejection', async () => {
+  await consoleFixture('workspaces?team=new')
+  const user = userEvent.setup()
+  const form = within(await screen.findByRole('form', { name: 'Create team' }))
+  const name = form.getByRole('textbox', { name: 'Team name' })
+  const description = form.getByRole('textbox', {
+    name: 'Team description (optional)',
+  })
+  let reject!: (error: Error) => void
+  const pending = new Promise<never>((_, fail) => {
+    reject = fail
+  })
+  const request = vi.spyOn(api, 'request').mockReturnValueOnce(pending)
+  await user.type(name, 'Draft')
+  await user.type(description, 'Keep this')
+  await user.click(form.getByRole('button', { name: 'Create team' }))
+  const submit = await form.findByRole('button', { name: 'Creating...' })
+  expect(submit).toBeDisabled()
+  expect(form.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await user.click(submit)
+  expect(request).toHaveBeenCalledTimes(1)
+  reject(new Error('Please try again later.'))
+  expect(await form.findByRole('button', { name: 'Create team' })).toBeEnabled()
+  expect(name).toHaveValue('Draft')
+  expect(description).toHaveValue('Keep this')
+  await user.type(name, ' amended')
+  expect(name).toHaveValue('Draft amended')
+})
+
+it('keeps the new team visible in personal workspaces when refresh fails and retries only the list', async () => {
+  const { router, get, info, teams } = await consoleFixture('/workspaces')
+  const user = userEvent.setup()
+  await screen.findByRole('link', { name: 'Studio' })
+  const created = { ...info.team, id: 11, name: 'Writers', description: '' }
+  const request = vi
+    .spyOn(api, 'request')
+    .mockResolvedValue({ data: { success: true, data: created } })
+  await user.click(screen.getByRole('button', { name: 'Create team' }))
+  const name = await screen.findByRole('textbox', { name: 'Team name' })
+  get
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockRejectedValueOnce(new Error('Still offline'))
+  await user.type(name, 'Writers{Enter}')
+  const warning = 'Team created, but the workspace list could not be refreshed.'
+  expect(await screen.findByText(warning)).toBeVisible()
+  expect(screen.queryByRole('form', { name: 'Create team' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Writers' })).toHaveTextContent(
+    'No description'
+  )
+  expect(
+    screen.getByRole('link', { name: 'Personal', current: true })
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  )
+  expect(screen.getByText(warning)).toBeVisible()
+  teams.push(created)
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.getAllByRole('link', { name: 'Writers' })).toHaveLength(1)
+  expect(router.state.location.href).toBe('/workspaces')
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      url: '/api/teams',
+      method: 'post',
+      data: { name: 'Writers', description: '' },
+    })
+  )
+})
+
+it('keeps an unsaved name on a network interruption and removes cached workspaces if access is denied', async () => {
+  const { client, get } = await consoleFixture('workspaces?team=new')
+  const name = await screen.findByRole('textbox', { name: 'Team name' })
+  await userEvent.type(name, 'Draft')
+  get.mockRejectedValueOnce(new Error('Offline'))
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['teams', 2, ''] })
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load')
+  expect(name).toHaveValue('Draft')
+  get.mockRejectedValueOnce({ response: { status: 403 } })
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: 'Studio' })).toBeNull()
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('Team access denied')
+  expect(screen.getByRole('button', { name: 'Create team' })).toBeDisabled()
+  expect(name).not.toBeInTheDocument()
+})
+
+it('reopens a blank creation card on Forward and returns focus to the trigger on cancel', async () => {
+  const { router } = await consoleFixture('workspaces')
+  const user = userEvent.setup()
+  const trigger = await screen.findByRole('button', { name: 'Create team' })
+  await waitFor(() => expect(trigger).toBeEnabled())
+  await user.click(trigger)
+  await screen.findByRole('form', { name: 'Create team' })
+  await act(async () => router.history.back())
+  await waitFor(() => expect(trigger).toHaveFocus())
+  await act(async () => router.history.forward())
+  const fresh = await screen.findByRole('form', { name: 'Create team' })
+  expect(within(fresh).getByRole('textbox', { name: 'Team name' })).toHaveValue(
+    ''
+  )
+  await user.click(within(fresh).getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(trigger).toHaveFocus())
 })
 
 it('switches to personal only after selecting its card and restores the previous workspace on Back', async () => {
@@ -700,11 +875,18 @@ it('renders the team directory with the original searchable table when permitted
 })
 
 it.each([
-  ['workspaces', 'Create team', 'Create team', 'Team name'],
-  ['members', 'Edit staff-example', 'Edit member', 'Team nickname'],
+  ['workspaces', 'Create team', 'form', 'Create team', 'Team name', 'Cancel'],
+  [
+    'members',
+    'Edit staff-example',
+    'dialog',
+    'Edit member',
+    'Team nickname',
+    'Back',
+  ],
 ])(
   'keeps the %s draft on Stay and returns to the list on Leave',
-  async (section, trigger, title, label) => {
+  async (section, trigger, role, title, label, close) => {
     // Back/forward navigation blockers run on the browser popstate event.
     const previous = { state: window.history.state, url: window.location.href }
     window.history.replaceState(null, '', `/teams/9/${section}`)
@@ -718,7 +900,7 @@ it.each([
     await user.click(
       (await screen.findAllByRole('button', { name: trigger }))[0]
     )
-    const editor = await screen.findByRole('dialog', { name: title })
+    const editor = await screen.findByRole(role, { name: title })
     const field = within(editor).getByRole('textbox', { name: label })
     await user.type(field, 'Draft')
     await act(async () => router.history.back())
@@ -729,7 +911,7 @@ it.each([
     expect(field).toBeVisible()
     expect(field).toHaveValue('Draft')
 
-    await user.click(within(editor).getByRole('button', { name: 'Back' }))
+    await user.click(within(editor).getByRole('button', { name: close }))
     const discard = await screen.findByRole('alertdialog', {
       name: 'Unsaved changes',
     })

@@ -392,13 +392,19 @@ test('mobile batch actions follow selection across views and clear on request', 
   }))
   await mount('card', false)
   const user = userEvent.setup()
+  const header = within(screen.getByRole('banner'))
+  expect(header.queryByRole('button', { name: 'Batch Operations' })).toBeNull()
+  expect(header.queryByRole('button', { name: 'Tag Mode' })).toBeNull()
   await user.click(
-    within(screen.getByRole('banner')).getByRole('button', {
+    header.getByRole('button', {
       name: 'More actions',
     })
   )
+  expect(
+    await screen.findByRole('menuitemcheckbox', { name: 'Tag Mode' })
+  ).toHaveAttribute('aria-checked', 'false')
   await user.click(
-    await screen.findByRole('menuitemcheckbox', { name: 'Batch Operations' })
+    screen.getByRole('menuitemcheckbox', { name: 'Batch Operations' })
   )
   await user.keyboard('{Escape}')
   await user.click(
@@ -436,7 +442,7 @@ test('keeps the selected channel IDs across tag groups and views', async () => {
   localStorage.setItem('enable-tag-mode', 'true')
   await mount('table', false)
   const user = userEvent.setup()
-  await user.click(screen.getByRole('switch', { name: 'Batch Operations' }))
+  await user.click(screen.getByRole('button', { name: 'Batch Operations' }))
   await user.click(
     await screen.findByRole('button', { name: 'Expand group-a' })
   )
@@ -468,7 +474,7 @@ test('keeps the selected channel IDs across tag groups and views', async () => {
 test('disables repeated submission while a batch channel deletion is pending', async () => {
   await mount('card', false)
   const user = userEvent.setup()
-  await user.click(screen.getByRole('switch', { name: 'Batch Operations' }))
+  await user.click(screen.getByRole('button', { name: 'Batch Operations' }))
   await user.click(
     (await screen.findAllByRole('checkbox', { name: 'Select row' }))[0]
   )
@@ -770,15 +776,50 @@ test('moving from a card edge to its center joins the tier despite the moving pl
   vi.unstubAllGlobals()
 })
 
-test('tag grouping disables reorder mode', async () => {
+test('the tag button restores the saved mode and disables drag only while grouping', async () => {
   localStorage.setItem('enable-tag-mode', 'true')
   await mount('card', false)
-  expect(
-    screen.getByRole('button', {
-      name: 'Drag mode',
-    })
-  ).toBeDisabled()
+  const user = userEvent.setup()
+  const tag = screen.getByRole('button', { name: 'Tag Mode', pressed: true })
+  const drag = screen.getByRole('button', { name: 'Drag mode' })
+  expect(drag).toBeDisabled()
+  await user.click(tag)
+  expect(tag).toHaveAttribute('aria-pressed', 'false')
+  expect(localStorage.getItem('enable-tag-mode')).toBe('false')
+  await waitFor(() => expect(drag).toBeEnabled())
+  await user.click(drag)
+  expect(drag).toHaveAttribute('aria-pressed', 'true')
+  await user.click(tag)
+  expect(tag).toHaveAttribute('aria-pressed', 'true')
+  expect(localStorage.getItem('enable-tag-mode')).toBe('true')
+  expect(drag).toBeDisabled()
+  expect(drag).toHaveAttribute('aria-pressed', 'false')
   expect(requests).toEqual([])
+})
+
+test('the batch button toggles row selection by click and keyboard and clears it on exit', async () => {
+  await mount('card', false)
+  const user = userEvent.setup()
+  const batch = screen.getByRole('button', {
+    name: 'Batch Operations',
+    pressed: false,
+  })
+  await user.click(batch)
+  expect(batch).toHaveAttribute('aria-pressed', 'true')
+  await user.click(
+    (await screen.findAllByRole('checkbox', { name: 'Select row' }))[0]
+  )
+  expect(
+    screen.getByRole('toolbar', { name: /Bulk actions for 1/ })
+  ).toBeVisible()
+  batch.focus()
+  await user.keyboard(' ')
+  expect(batch).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByRole('checkbox', { name: 'Select row' })).toBeNull()
+  await user.keyboard('{Enter}')
+  expect(batch).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('toolbar', { name: /Bulk actions/ })).toBeNull()
+  expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
 })
 
 test.each(['table', 'card'] as const)(
@@ -844,11 +885,38 @@ test('the header places reorder before batch mode while shared display controls 
   const header = within(screen.getByRole('banner'))
   const toolbar = within(screen.getByRole('region', { name: 'Channels' }))
   const reorder = header.getByRole('button', { name: 'Drag mode' })
+  const help = header.getByRole('button', { name: 'Drag mode help' })
+  const direction = header.getByRole('button', { name: 'Descending' })
+  const more = header.getByRole('button', { name: 'More actions' })
+  for (const button of [help, direction, more]) {
+    expect(button).toHaveClass('size-9', 'max-md:size-11')
+  }
+  const batch = header.getByRole('button', { name: 'Batch Operations' })
+  const tag = header.getByRole('button', { name: 'Tag Mode' })
+  for (const group of [
+    header.getByRole('group', { name: 'Drag mode' }),
+    header.getByRole('group', { name: 'Sort channels by' }),
+    batch.closest('[data-slot=channel-modes]'),
+    more.closest('[data-slot=channel-actions]'),
+  ]) {
+    expect(group).toHaveClass('items-center', 'gap-2')
+  }
+  for (const mode of [reorder, batch, tag]) {
+    expect(mode).toHaveAttribute('aria-pressed', 'false')
+    expect(mode).toHaveClass('h-9', 'max-md:min-h-11', 'max-md:min-w-11')
+    expect(mode).toHaveAttribute('aria-label', mode.textContent)
+    expect(within(mode).getByText(mode.textContent)).toHaveClass(
+      '@max-[54rem]/content:hidden',
+      '@max-5xl/content:[&:not(:lang(zh))]:hidden'
+    )
+  }
   reorder.focus()
   await user.tab()
   expect(header.getByRole('button', { name: 'Drag mode help' })).toHaveFocus()
   await user.tab()
-  expect(header.getByRole('switch', { name: 'Batch Operations' })).toHaveFocus()
+  expect(batch).toHaveFocus()
+  await user.tab()
+  expect(tag).toHaveFocus()
   expect(
     toolbar.queryByRole('button', { name: 'Drag mode' })
   ).not.toBeInTheDocument()

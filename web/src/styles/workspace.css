@@ -38,6 +38,52 @@ For commercial licensing, please contact support@quantumnous.com
   mask-repeat: no-repeat;
   mask-size: contain;
 }
+
+/* Match controls across page headers and filter rows, including portal actions.
+   Keep buttons inside compound inputs and status badges at their own sizes. */
+:is([data-slot='page-actions'], [data-slot='table-toolbar']) {
+  --action-size: 2.25rem;
+  @media (width < 48rem) {
+    --action-size: 2.75rem;
+  }
+
+  &
+    :is([data-motion-action], [data-slot='select-trigger']):not(
+      [data-slot='input-group'] *,
+      [data-slot='status-badge'] *,
+      [data-slot='badge'] *
+    ) {
+    min-block-size: var(--action-size);
+    max-inline-size: 100%;
+  }
+
+  &
+    [data-motion-action]:has(> svg:only-child):not(
+      [data-slot='input-group'] *
+    ) {
+    min-inline-size: var(--action-size);
+  }
+}
+
+[data-slot='page-actions'] {
+  & [data-slot='tabs-list'] {
+    height: var(--action-size);
+  }
+  & [data-motion-action]:not([data-slot='status-badge'] *) {
+    height: auto;
+    padding-block: 0.375rem;
+    font-size: var(--text-sm);
+    line-height: 1.25rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+[data-slot='table-toolbar']
+  :is([data-slot='input'], [data-slot='input-group']) {
+  min-block-size: var(--action-size);
+}
+
 /* Reserve the fixed bar and the page action row when jumping to a field. */
 @media (min-height: 600px) {
   [data-slot='page-header'][data-sticky] {
@@ -96,7 +142,6 @@ For commercial licensing, please contact support@quantumnous.com
     column-gap: 0.25rem;
   }
   :is(
-      [data-slot='page-header'],
       [data-slot='dialog-footer'],
       [data-slot='sheet-footer'],
       [data-slot='alert-dialog-footer']
@@ -113,9 +158,6 @@ For commercial licensing, please contact support@quantumnous.com
       [data-slot='input-group'],
       [data-slot='select-trigger']
     ) {
-    min-height: 2.75rem;
-  }
-  [data-slot='page-header'][data-sticky] [data-motion-action] {
     min-height: 2.75rem;
   }
 }
@@ -286,63 +328,35 @@ For commercial licensing, please contact support@quantumnous.com
   &[data-ending-style] {
     opacity: 0;
   }
-  & > [data-slot='workspace-actions'] {
-    position: absolute;
-    inset-inline-start: calc(var(--workspace-inline) + 0.625rem);
-    top: calc(var(--workspace-top) + 0.75rem);
-    z-index: 2;
-    &:empty {
-      display: none;
+  & > [data-slot='page-header'] {
+    &
+      :is(
+        [data-slot='dialog-header'],
+        [data-slot='sheet-header'],
+        [data-slot='alert-dialog-header']
+      ):not(.sr-only) {
+      padding: 0;
+      max-inline-size: 100%;
+      text-align: start;
+      justify-items: start;
     }
-  }
-  &
-    > :is(
-      [data-slot='dialog-header'],
-      [data-slot='sheet-header'],
-      [data-slot='alert-dialog-header']
-    ):not(.sr-only) {
-    min-height: 4rem;
-    flex: none;
-    padding: 0.875rem 1.25rem;
-    justify-content: center;
-    text-align: start;
-    background: var(--card);
-    border-radius: var(--radius-panel);
-  }
-  &:has(> [data-slot='workspace-actions']:not(:empty))
-    > :is(
-      [data-slot='dialog-header'],
-      [data-slot='sheet-header'],
-      [data-slot='alert-dialog-header']
-    ):not(.sr-only) {
-    padding-inline-start: 6.25rem;
-    overflow-wrap: anywhere;
-  }
-  & > [data-slot='workspace-actions']:not(:empty):has(+ .sr-only),
-  &
-    > [data-slot='workspace-actions']:not(:empty):not(
-      :has(
-        + :is(
-          [data-slot='dialog-header'],
-          [data-slot='sheet-header'],
-          [data-slot='alert-dialog-header']
-        )
-      )
-    ) {
-    position: static;
-    flex: none;
-    align-self: start;
-    border-radius: var(--radius-panel);
-    background: var(--card);
-  }
-  &
-    :is(
-      [data-slot='dialog-title'],
-      [data-slot='sheet-title'],
-      [data-slot='alert-dialog-title']
-    ) {
-    font-size: 1.125rem;
-    line-height: 1.5;
+    &
+      :is(
+        [data-slot='dialog-title'],
+        [data-slot='sheet-title'],
+        [data-slot='alert-dialog-title']
+      ) {
+      font-size: var(--text-xl);
+      line-height: var(--leading-tight);
+      letter-spacing: var(--tracking-tight);
+      overflow-wrap: anywhere;
+      @media (width >= 64rem) {
+        font-size: var(--text-2xl);
+      }
+    }
+    & :is([data-slot='sheet-footer'], [data-slot='dialog-footer']) {
+      display: contents;
+    }
   }
   & > [data-slot='tabs']:has([data-slot='tabs-content']) {
     background: var(--card);

@@ -1763,18 +1763,9 @@ export function ParamOverrideEditorDialog(
       contentHeight='min(72vh, 720px)'
       bodyClassName='space-y-4'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => props.onOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button type='button' onClick={handleSave}>
-            {t('Save')}
-          </Button>
-        </>
+        <Button type='button' onClick={handleSave}>
+          {t('Save')}
+        </Button>
       }
     >
       {/* Toolbar */}

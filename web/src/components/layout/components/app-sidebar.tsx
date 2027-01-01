@@ -189,12 +189,16 @@ export function AppSidebar(props: { siteNavigation?: ReactNode }) {
         <CardHeader className='shrink-0 grid-cols-[minmax(0,1fr)] gap-2 px-3 pb-3 group-data-[collapsible=icon]:px-2.5'>
           <div className='flex min-w-0 items-center justify-end'>
             {!compact && (
-              <h2 className='me-auto min-w-0 truncate ps-2 text-lg font-semibold'>
+              <h2 className='me-auto min-w-0 truncate ps-2 text-base font-semibold'>
                 {t('Console')}
               </h2>
             )}
             <SidebarTrigger
-              className='rounded-tile size-11 [&_svg]:size-5'
+              className={
+                compact
+                  ? 'rounded-tile size-11 [&_svg]:size-5'
+                  : 'rounded-tile size-10 [&_svg]:size-4.5'
+              }
               ref={navigationTriggerRef}
               aria-label={t('Toggle sidebar')}
               aria-controls={navigationId}
@@ -218,7 +222,7 @@ export function AppSidebar(props: { siteNavigation?: ReactNode }) {
           <div
             key={key}
             ref={contentRef}
-            className='console-nav flex flex-col gap-5 group-data-[collapsible=icon]:gap-3'
+            className='console-nav flex flex-col gap-4 group-data-[collapsible=icon]:gap-3'
           >
             <WorkspaceSwitcher compact={compact} />
             {navigation}

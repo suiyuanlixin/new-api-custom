@@ -16,28 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Bell, Megaphone } from 'lucide-react'
+import { History, Megaphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  AnnouncementLink,
-  AnnouncementTime,
-} from '@/components/announcement-link'
+import { AnnouncementTimeline } from '@/components/announcement-timeline'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { RichContent } from '@/components/rich-content'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getPreviewText } from '@/features/dashboard/lib/text'
 import { toIntlLocale } from '@/i18n/languages'
-import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatNumber } from '@/lib/format'
-import {
-  announcementTone,
-  type NotificationEntry,
-  type NotificationTab,
-} from '@/lib/notification'
+import type { NotificationEntry, NotificationTab } from '@/lib/notification'
 import { cn } from '@/lib/utils'
 
 export type NotificationFeedProps = {
@@ -51,79 +41,6 @@ export type NotificationFeedProps = {
   error?: boolean
 }
 
-function Timeline(props: {
-  announcements: NotificationEntry[]
-  fullPage: boolean
-}) {
-  const { t } = useTranslation()
-  if (!props.announcements.length) {
-    return (
-      <EmptyState
-        title={t('No system announcements')}
-        icon={Megaphone}
-        className='bg-muted rounded-tile min-h-40 p-4'
-      />
-    )
-  }
-  return (
-    <ScrollArea
-      cardList
-      className={props.fullPage ? 'h-full' : 'max-h-[inherit]'}
-    >
-      <ol
-        aria-label={t('Announcements')}
-        className='scroll-cards flex flex-col gap-2'
-      >
-        {props.announcements.map((item, index) => {
-          const [first, ...lines] = (item.content ?? '').trim().split(/\r?\n/)
-          const title =
-            getPreviewText(item.title || first, 96) || t('Announcement Details')
-          const body = item.title ? item.content : lines.join('\n')
-          const preview = getPreviewText(
-            [body, item.extra].filter(Boolean).join(' '),
-            180
-          )
-          return (
-            <li
-              data-card-title={title}
-              key={item.id ?? `announcement-${index}`}
-              className={cn(
-                'rounded-tile flex min-w-0 flex-col gap-1.5 p-3 wrap-anywhere',
-                announcementTone(item.type)
-              )}
-            >
-              <div className='flex items-start gap-2'>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'mt-1.5 size-2 shrink-0 rounded-full',
-                    getAnnouncementColorClass(item.type)
-                  )}
-                />
-                <h3 className='line-clamp-2 text-sm leading-5 font-semibold'>
-                  {title}
-                </h3>
-              </div>
-              {preview && (
-                <p className='text-muted-foreground line-clamp-2 ps-4 text-sm leading-5'>
-                  {preview}
-                </p>
-              )}
-              <div className='announcement-actions flex flex-wrap items-center gap-1 ps-4'>
-                <AnnouncementTime date={item.publishDate} />
-                <AnnouncementLink
-                  item={item}
-                  source={props.fullPage ? 'page' : 'popover'}
-                />
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </ScrollArea>
-  )
-}
-
 export function NotificationFeed(
   props: NotificationFeedProps & { fullPage?: boolean }
 ) {
@@ -133,13 +50,13 @@ export function NotificationFeed(
     {
       value: 'notice',
       label: t('Site notice'),
-      icon: Bell,
+      icon: Megaphone,
       count: props.unreadNoticeCount,
     },
     {
       value: 'announcements',
       label: t('Timeline'),
-      icon: Megaphone,
+      icon: History,
       count: props.unreadAnnouncementsCount,
     },
   ] as const
@@ -161,19 +78,19 @@ export function NotificationFeed(
       }}
       className={cn('min-h-0 min-w-0 gap-3', props.fullPage && 'flex-1')}
     >
-      <TabsList className='rounded-tile grid w-full shrink-0 grid-cols-2 gap-1 p-1 group-data-horizontal/tabs:h-auto'>
+      <TabsList className='[&_[data-slot=tabs-indicator]]:bg-primary grid w-full shrink-0 grid-cols-2 gap-1 rounded-full p-1 group-data-horizontal/tabs:h-auto [&_[data-slot=tabs-indicator]]:rounded-full'>
         {categories.map(({ value, label, icon: Icon, count }) => (
           <TabsTrigger
             key={value}
             value={value}
-            className='rounded-control min-h-9 min-w-0 px-1 py-1.5 leading-5 wrap-anywhere whitespace-normal'
+            className='data-active:bg-primary data-active:text-primary-foreground min-h-10 min-w-0 rounded-full px-2 py-2 leading-5 wrap-anywhere whitespace-normal'
           >
             <Icon aria-hidden className='shrink-0' />
             <span>{label}</span>
             {!!count && (
               <span
                 aria-hidden
-                className='bg-card text-primary rounded-inset min-w-5 px-1 text-xs font-semibold tabular-nums'
+                className='bg-card text-primary min-w-5 rounded-full px-1 text-xs font-semibold tabular-nums'
               >
                 {formatNumber(count, locale)}
               </span>
@@ -195,7 +112,7 @@ export function NotificationFeed(
           ) : (
             <EmptyState
               title={t('No announcements at this time')}
-              icon={Bell}
+              icon={Megaphone}
               className='min-h-32 p-2'
             />
           ))}
@@ -205,15 +122,22 @@ export function NotificationFeed(
         className={cn(
           'min-h-0 min-w-0',
           !props.fullPage &&
-            'max-h-[min(26rem,calc(var(--available-height)-8.5rem))]'
+            'max-h-[min(28.75rem,calc(var(--available-height)-9.25rem))]'
         )}
       >
-        {pending ?? (
-          <Timeline
-            announcements={props.announcements}
-            fullPage={Boolean(props.fullPage)}
-          />
-        )}
+        {pending ??
+          (props.announcements.length ? (
+            <AnnouncementTimeline
+              items={props.announcements}
+              className={props.fullPage ? 'h-full' : 'max-h-[inherit]'}
+            />
+          ) : (
+            <EmptyState
+              title={t('No messages yet')}
+              icon={History}
+              className='bg-muted rounded-tile min-h-40 p-4'
+            />
+          ))}
       </TabsContent>
     </Tabs>
   )

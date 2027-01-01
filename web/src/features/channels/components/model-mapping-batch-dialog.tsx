@@ -129,28 +129,19 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
       contentClassName='sm:max-w-4xl'
       bodyClassName='flex flex-col gap-5'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => props.onOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            type='button'
-            disabled={!hasRule || derivation.pairs.length === 0}
-            onClick={() => {
-              props.onApply({
-                pairs: derivation.pairs,
-                syncModels: direction === 'upstream' && syncModels,
-              })
-              props.onOpenChange(false)
-            }}
-          >
-            {t('Add {{count}} mapping(s)', { count: derivation.pairs.length })}
-          </Button>
-        </>
+        <Button
+          type='button'
+          disabled={!hasRule || derivation.pairs.length === 0}
+          onClick={() => {
+            props.onApply({
+              pairs: derivation.pairs,
+              syncModels: direction === 'upstream' && syncModels,
+            })
+            props.onOpenChange(false)
+          }}
+        >
+          {t('Add {{count}} mapping(s)', { count: derivation.pairs.length })}
+        </Button>
       }
     >
       <FieldSet>

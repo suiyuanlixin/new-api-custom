@@ -88,15 +88,22 @@ function AlertDialogContent({
         )}
         {...props}
       >
-        {page && (
-          <WorkspacePageBar>
-            <AlertDialogPrimitive.Close
-              disabled={backDisabled}
-              render={<PageBackButton ref={back} />}
-            />
+        {page ? (
+          <WorkspacePageBar
+            header={AlertDialogHeader}
+            title={AlertDialogTitle}
+            back={
+              <AlertDialogPrimitive.Close
+                disabled={backDisabled}
+                render={<PageBackButton ref={back} />}
+              />
+            }
+          >
+            {children}
           </WorkspacePageBar>
+        ) : (
+          children
         )}
-        {children}
       </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )

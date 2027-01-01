@@ -888,7 +888,7 @@ test('plugin model selection shares the field state, preserves other sources, an
     dialog.getAllByRole('checkbox', { name: 'custom-model' })
   ).toHaveLength(1)
   expect(dialog.getByRole('checkbox', { name: 'sora-2' })).toBeChecked()
-  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await user.click(dialog.getByRole('button', { name: 'Back' }))
   await waitFor(() => expect(sora).toHaveFocus())
   expect(sora).toHaveAccessibleName('Sora Selected 1 / 2')
   expect(
@@ -2087,7 +2087,7 @@ test('model configuration uses only the current form models and persists changes
     reopened.queryByRole('checkbox', { name: 'manual-model' })
   ).not.toBeInTheDocument()
   expect(reopened.getByRole('checkbox', { name: 'gpt-two' })).toBeChecked()
-  await user.click(reopened.getByRole('button', { name: 'Cancel' }))
+  await user.click(reopened.getByRole('button', { name: 'Back' }))
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   expect(put.mock.calls[0]?.[1]).toMatchObject({
@@ -2096,7 +2096,7 @@ test('model configuration uses only the current form models and persists changes
   })
 })
 
-test.each(['Cancel', 'Back', 'Escape'])(
+test.each(['Back', 'Escape'])(
   'model configuration discards changes on %s and restores focus to its trigger',
   async (action) => {
     editingChannel.models = 'gpt-one,gpt-two'
@@ -2109,6 +2109,7 @@ test.each(['Cancel', 'Back', 'Escape'])(
     const dialog = within(
       screen.getByRole('dialog', { name: 'Configure Models' })
     )
+    expect(dialog.queryByRole('button', { name: 'Cancel' })).toBeNull()
     const model = dialog.getByRole('checkbox', { name: 'gpt-one' })
     model.focus()
     await user.keyboard(' ')
@@ -2195,7 +2196,7 @@ test('model configuration is available for a plugin channel without upstream dis
     screen.getByRole('dialog', { name: 'Configure Models' })
   )
   expect(dialog.getByRole('checkbox', { name: 'video-a-1' })).toBeChecked()
-  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await user.click(dialog.getByRole('button', { name: 'Back' }))
   await user.click(screen.getByRole('button', { name: 'Clear All' }))
 
   expect(trigger).toBeDisabled()
@@ -3058,7 +3059,7 @@ test('the redirect panel batch action starts empty and only applies explicitly s
   expect(dialog.getByRole('checkbox', { name: 'o3-all' })).not.toBeChecked()
   await user.click(dialog.getByRole('checkbox', { name: 'gpt-4o-all' }))
   await user.type(dialog.getByRole('textbox', { name: 'Suffix' }), '-all')
-  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await user.click(dialog.getByRole('button', { name: 'Back' }))
   const picker = within(screen.getByRole('group', { name: 'Models' }))
   expect(picker.getByRole('button', { name: 'gpt-4o-all' })).toBeVisible()
   expect(

@@ -40,7 +40,6 @@ import {
   examples,
   insightSamples,
   routes,
-  trendPath,
   verticalRoutes,
   type Journey,
   type Sample,
@@ -237,6 +236,22 @@ export function Insights({
   }))
   return (
     <div className='home-insights'>
+      <div className='home-insight-title'>
+        <div>
+          <h2 id='insights-heading'>{t('Track every call')}</h2>
+          <span>{t('Illustrative data')}</span>
+        </div>
+        {destinations.console && (
+          <Button
+            variant='secondary'
+            role='link'
+            render={<Link to='/dashboard' />}
+          >
+            {t('Go to console')}
+            <ChevronRight aria-hidden />
+          </Button>
+        )}
+      </div>
       <div className='home-trend' data-tone={model.motif}>
         <div className='home-trend-header'>
           <div>
@@ -252,15 +267,6 @@ export function Insights({
           {times.map(({ sequence, value }) => (
             <i key={sequence} style={{ height: `${value * 5}%` }} />
           ))}
-          <svg viewBox='0 0 1000 240' preserveAspectRatio='none' fill='none'>
-            <path
-              stroke='currentColor'
-              strokeWidth='4'
-              strokeLinecap='round'
-              vectorEffect='non-scaling-stroke'
-              d={trendPath(failover)}
-            />
-          </svg>
         </div>
       </div>
       <dl className='home-metrics'>
@@ -302,22 +308,6 @@ export function Insights({
           {Array.from({ length: 28 }, (_, i) => (
             <i key={i} data-error={failover && i === 26} />
           ))}
-        </div>
-      </div>
-      <div className='home-insight-title'>
-        <h2 id='insights-heading'>{t('Track every call')}</h2>
-        <div>
-          <span>{t('Illustrative data')}</span>
-          {destinations.console && (
-            <Button
-              variant='secondary'
-              role='link'
-              render={<Link to='/dashboard' />}
-            >
-              {t('Go to console')}
-              <ChevronRight aria-hidden />
-            </Button>
-          )}
         </div>
       </div>
     </div>

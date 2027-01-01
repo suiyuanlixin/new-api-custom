@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Add01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { Fragment, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -67,7 +69,10 @@ export function GroupTagBadge(props: { tag?: string }) {
   if (!tag) return null
 
   return (
-    <Badge className='h-4 max-w-32 shrink-0 px-1.5 text-[11px]'>
+    <Badge
+      className='h-4 max-w-32 min-w-0 shrink px-1.5 text-[11px]'
+      title={tag}
+    >
       <span className='truncate'>{tag}</span>
     </Badge>
   )
@@ -175,6 +180,8 @@ export function ApiKeyGroupCombobox({
   const [searchValue, setSearchValue] = useState('')
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const selectedOption = options.find((option) => option.value === value)
+  const isAddPicker = size === 'compact' && !selectedOption
+  const pickerLabel = placeholder || t('Select a group')
   const isAutoSelected = selectedOption?.value === AUTO_GROUP
   const selectedHistoryId = `${historyId}-selected`
   // Auto has no monitor: its slot shows the decorative filler and adds no description id.
@@ -230,10 +237,10 @@ export function ApiKeyGroupCombobox({
         render={
           <Button
             type='button'
-            variant='outline'
+            variant={isAddPicker ? 'ghost' : 'outline'}
             role='combobox'
             id={id}
-            aria-label={ariaLabel}
+            aria-label={ariaLabel ?? (isAddPicker ? pickerLabel : undefined)}
             aria-describedby={triggerDescription || undefined}
             aria-expanded={open}
             data-auto-group-effect={isAutoSelected ? 'trigger' : undefined}
@@ -241,8 +248,8 @@ export function ApiKeyGroupCombobox({
             className={cn(
               'bg-field hover:bg-secondary after:hidden data-popup-open:ring-ring relative h-auto min-h-14 w-full justify-between gap-2 px-3 py-2 text-start data-popup-open:ring-1 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
               groupCards && 'min-h-12 gap-3 sm:min-h-14 sm:px-3 sm:py-2.5',
-              size === 'compact' &&
-                'min-h-9 gap-2 px-2.5 py-1.5 sm:min-h-9 sm:gap-2 sm:px-2.5 sm:py-1.5',
+              isAddPicker &&
+                'bg-accent text-accent-foreground hover:bg-chip disabled:bg-transparent disabled:text-muted-foreground min-h-10 justify-center rounded-full px-3 py-2 disabled:opacity-100 sm:min-h-10 sm:py-2',
               isAutoSelected && AUTO_GROUP_FRAME_CLASS_NAME,
               isAutoSelected && 'hover:border-ring'
             )}
@@ -252,34 +259,50 @@ export function ApiKeyGroupCombobox({
         {isAutoSelected && (
           <AutoGroupFlowBorder shouldReduceMotion={shouldReduceMotion} />
         )}
-        <span className='flex min-w-0 flex-1 items-center gap-2 sm:gap-3'>
-          {groupCards && selectedOption && (
-            <Check aria-hidden='true' className='size-4 shrink-0 self-center' />
-          )}
-          <GroupCardRow
-            label={
-              isAutoSelected
-                ? t('Auto', { context: 'routing' })
-                : selectedOption?.label || placeholder || t('Select a group')
-            }
-            trigger
-            option={selectedOption}
-            card={groupCards}
-            history={selectedHistory}
-            trailing={
-              <GroupRatioBadge
-                ratio={selectedOption?.ratio}
-                isAuto={isAutoSelected}
+        {isAddPicker ? (
+          <>
+            {!disabled && (
+              <HugeiconsIcon
+                icon={Add01Icon}
+                data-icon='inline-start'
+                aria-hidden
               />
-            }
-          />
-          {(!hideChevronWhenSelected || !selectedOption) && (
-            <ChevronsUpDown
-              aria-hidden='true'
-              className='size-4 shrink-0 opacity-50'
+            )}
+            <span className='whitespace-normal'>{pickerLabel}</span>
+          </>
+        ) : (
+          <span className='flex min-w-0 flex-1 items-center gap-2 sm:gap-3'>
+            {groupCards && selectedOption && (
+              <Check
+                aria-hidden='true'
+                className='size-4 shrink-0 self-center'
+              />
+            )}
+            <GroupCardRow
+              label={
+                isAutoSelected
+                  ? t('Auto', { context: 'routing' })
+                  : selectedOption?.label || pickerLabel
+              }
+              trigger
+              option={selectedOption}
+              card={groupCards}
+              history={selectedHistory}
+              trailing={
+                <GroupRatioBadge
+                  ratio={selectedOption?.ratio}
+                  isAuto={isAutoSelected}
+                />
+              }
             />
-          )}
-        </span>
+            {(!hideChevronWhenSelected || !selectedOption) && (
+              <ChevronsUpDown
+                aria-hidden='true'
+                className='size-4 shrink-0 opacity-50'
+              />
+            )}
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent
         className={cn(

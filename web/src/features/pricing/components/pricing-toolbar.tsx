@@ -113,7 +113,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
                 <Button
                   type='button'
                   variant='outline'
-                  className='gap-1.5 max-sm:min-h-11 xl:hidden'
+                  className='gap-1.5 max-md:h-11 xl:hidden'
                 />
               }
             >
@@ -167,7 +167,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
                     type='button'
                     variant='outline'
                     aria-label={`${t('Sort')}: ${sortLabels[props.sortBy]}`}
-                    className='min-w-0 shrink text-xs max-sm:h-12 max-sm:grow'
+                    className='min-w-0 shrink text-xs max-md:h-11 max-sm:grow'
                   />
                 }
               >

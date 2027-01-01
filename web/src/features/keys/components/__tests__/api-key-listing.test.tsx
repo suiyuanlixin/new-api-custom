@@ -516,6 +516,13 @@ it.each([
       })
     )
     await screen.findByText(nextLabel)
+    const row = screen.getByText('production').closest('tr')
+    const errorTone = '[--data-table-card-bg:var(--tone-red)]'
+    if (nextStatus === 2) {
+      expect(row).toHaveClass(errorTone)
+    } else {
+      expect(row).not.toHaveClass(errorTone)
+    }
     expect(post).not.toHaveBeenCalled()
   }
 )
@@ -526,6 +533,9 @@ it('keeps expired status when the server refuses reactivation', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Enable' }))
   await screen.findByText('Token expired')
   expect(screen.getByText('Expired')).toBeInTheDocument()
+  expect(screen.getByText('production').closest('tr')).toHaveClass(
+    '[--data-table-card-bg:var(--table-disabled)]'
+  )
   expect(screen.queryByText('Enabled')).not.toBeInTheDocument()
   expect(post).not.toHaveBeenCalled()
 })
@@ -836,6 +846,23 @@ it('counts and resets a hidden mobile key search without exposing its value in t
     screen.getByRole('textbox', { name: 'Filter by API key...' })
   ).toHaveValue('')
   expect(router.state.location.search).toEqual({})
+})
+
+it('uses the error-log surface on a disabled mobile key and clears it on enable', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query.includes('max-width'),
+  }))
+  const { post } = await renderKeysPage(2)
+  const card = screen.getByText('production').closest('.rounded-tile')
+  expect(card).toHaveClass('bg-tone-red')
+  await userEvent.click(screen.getByRole('button', { name: 'Enable' }))
+  await screen.findByText('Enabled')
+  expect(screen.getByText('production').closest('.rounded-tile')).toHaveClass(
+    'bg-muted'
+  )
+  expect(post).not.toHaveBeenCalled()
 })
 
 it('keeps full mobile information without group or quota section headings', async () => {

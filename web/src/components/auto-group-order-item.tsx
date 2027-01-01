@@ -21,6 +21,7 @@ import {
   ArrowUp01Icon,
   Cancel01Icon,
   Drag01Icon,
+  DragDropVerticalIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Reorder, useDragControls } from 'motion/react'
@@ -36,7 +37,7 @@ type AutoGroupOrderItemProps = {
   value?: string
   index: number
   count: number
-  /** `row` drops the per-row border for use inside a bordered list panel. */
+  /** The connected list row uses its position marker as part of the drag handle. */
   variant?: 'card' | 'row'
   leading?: ReactNode
   children?: ReactNode
@@ -47,6 +48,7 @@ type AutoGroupOrderItemProps = {
 export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
   const { t } = useTranslation()
   const dragControls = useDragControls()
+  const row = props.variant === 'row'
 
   const handleDragStart = (event: PointerEvent<HTMLButtonElement>) => {
     dragControls.start(event)
@@ -71,8 +73,8 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
       dragControls={dragControls}
       className={cn(
         'relative flex min-w-0 items-center gap-2',
-        props.variant === 'row'
-          ? 'bg-card px-2 py-1.5'
+        row
+          ? 'bg-card rounded-md first:rounded-t-control last:rounded-b-control gap-1 p-2 @max-[22rem]/order:px-1 @min-[22rem]/order:gap-3'
           : 'bg-background rounded-lg p-2'
       )}
     >
@@ -80,16 +82,32 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
         type='button'
         variant='ghost'
         size='icon-sm'
-        className='text-muted-foreground cursor-grab touch-none font-mono active:cursor-grabbing'
+        className={cn(
+          'text-muted-foreground cursor-grab touch-none active:cursor-grabbing',
+          row ? 'w-auto gap-1 rounded-full p-1 pe-1.5' : 'font-mono'
+        )}
         aria-label={t('Drag {{group}} to reorder', { group: props.group })}
         title={t('Drag {{group}} to reorder', { group: props.group })}
         onPointerDown={handleDragStart}
         onKeyDown={handleDragKeyDown}
       >
-        <HugeiconsIcon icon={Drag01Icon} strokeWidth={2} aria-hidden='true' />
+        <HugeiconsIcon
+          icon={row ? DragDropVerticalIcon : Drag01Icon}
+          className={
+            row && props.leading ? '@max-[17rem]/order:hidden' : undefined
+          }
+          strokeWidth={2}
+          aria-hidden='true'
+        />
+        {row && props.leading}
       </Button>
-      {props.leading}
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+      {!row && props.leading}
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-wrap items-center gap-2',
+          row && 'gap-y-1'
+        )}
+      >
         <span
           className='min-w-0 truncate text-sm font-medium'
           title={props.group}
@@ -98,7 +116,12 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
         </span>
         {props.children}
       </div>
-      <div className='flex shrink-0 gap-1'>
+      <div
+        className={cn(
+          'flex shrink-0 gap-1',
+          row && 'text-muted-foreground gap-0 *:rounded-full'
+        )}
+      >
         <Button
           type='button'
           variant='ghost'
@@ -131,6 +154,9 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           type='button'
           variant='ghost'
           size='icon-sm'
+          className={
+            row ? 'hover:bg-tone-red hover:text-destructive' : undefined
+          }
           aria-label={t('Remove {{group}}', { group: props.group })}
           onClick={() => props.onRemove(props.value ?? props.group)}
         >

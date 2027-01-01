@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createContext } from 'react'
 
-// Reduced motion draws the same emblems in their local slots.
+// Reduced motion keeps every emblem in its own panel.
 export const SharedStage = createContext(false)
 
 // Local illustrations only. These are neither service metrics nor a model catalog.
@@ -51,8 +51,7 @@ export const examples = [
 
 export type Sample = (typeof examples)[number]
 
-// The first three surfaces of the dashboard and its exit animation use
-// the same order: request trend, response time and token usage.
+// Pair the selected model with the trend and the other tones with the metrics.
 export function insightSamples(model: Sample) {
   const [latency, usage] = examples.filter((sample) => sample !== model)
   return [model, latency, usage] as const
@@ -63,7 +62,7 @@ export type Journey = {
   failover: boolean
 }
 
-// Matching SVG commands let the active route become the trend line in either direction.
+// Each branch links the gateway and response through one channel.
 export const routes = [
   'M0 120 C185 120 115 28 320 28 S730 28 760 28 C885 28 820 120 1000 120',
   'M0 120 C185 120 115 120 320 120 S730 120 760 120 C885 120 820 120 1000 120',
@@ -75,7 +74,3 @@ export const verticalRoutes = [37, 120, 203].map(
   (y) =>
     `M0 0 C0 ${y - 8} 0 ${y} 420 ${y} S720 ${y} 840 ${y} C900 ${y} 950 ${y} 1000 ${y}`
 )
-
-export function trendPath(failover: boolean) {
-  return `M0 155 C105 153 122 76 280 101 S478 23 618 50 C774 87 786 21 1000 ${failover ? 8 : 32}`
-}

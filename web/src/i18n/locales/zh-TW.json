@@ -7139,6 +7139,8 @@
     "Team API keys": "團隊 API 金鑰",
     "Team balance": "團隊餘額",
     "Team Collaboration": "團隊協作",
+    "Team created, but the workspace list could not be refreshed.": "團隊已建立，但無法重新整理工作區清單。",
+    "Team description (optional)": "團隊介紹（選填）",
     "Team dissolved.": "團隊已解散。",
     "Team dissolved. The remaining balance was transferred to your personal wallet.": "團隊已解散，剩餘餘額已轉入你的個人錢包。",
     "Team member": "團隊成員",

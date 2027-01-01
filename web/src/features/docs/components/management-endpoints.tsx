@@ -51,7 +51,7 @@ export function ManagementEndpoints() {
           <col className='w-[26%]' />
           <col className='w-[24%]' />
         </colgroup>
-        <TableHeader className='bg-secondary'>
+        <TableHeader>
           <TableRow>
             <TableHead>{t('Method')}</TableHead>
             <TableHead>{t('Endpoint')}</TableHead>

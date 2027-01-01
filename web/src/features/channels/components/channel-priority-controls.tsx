@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ArrowDown, ArrowUp, GripVertical, Undo2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  GripVertical,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react'
 import { useContext, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -100,7 +106,10 @@ export function ChannelSortControl(props: {
     { value: 'test_time', label: t('Last Tested') },
   ]
   return (
-    <ButtonGroup aria-label={t('Sort channels by')} className='shrink-0'>
+    <ButtonGroup
+      aria-label={t('Sort channels by')}
+      className='shrink-0 items-center gap-2'
+    >
       <Select
         value={props.field}
         disabled={props.disabled}
@@ -111,7 +120,7 @@ export function ChannelSortControl(props: {
       >
         <SelectTrigger
           aria-label={t('Sort channels by')}
-          className='bg-muted min-w-24'
+          className='bg-muted min-w-24 max-md:h-11'
         >
           <SelectValue />
         </SelectTrigger>
@@ -125,7 +134,8 @@ export function ChannelSortControl(props: {
       </Select>
       <Button
         type='button'
-        size='icon'
+        size='icon-lg'
+        className='max-md:size-11'
         variant='outline'
         disabled={props.disabled}
         aria-label={props.desc ? t('Descending') : t('Ascending')}
@@ -139,6 +149,41 @@ export function ChannelSortControl(props: {
         )}
       </Button>
     </ButtonGroup>
+  )
+}
+
+export function ChannelModeButton(props: {
+  icon: LucideIcon
+  label: string
+  active: boolean
+  compact?: boolean
+  disabled?: boolean
+  hint?: string
+  onClick: () => void
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className='inline-flex' />}>
+        <Button
+          type='button'
+          variant='outline'
+          size={props.compact ? 'icon-lg' : 'default'}
+          className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary aria-pressed:ring-primary aria-pressed:hover:bg-accent min-w-9 px-2.5 max-md:min-h-11 max-md:min-w-11'
+          aria-label={props.label}
+          aria-pressed={props.active}
+          disabled={props.disabled}
+          onClick={props.onClick}
+        >
+          <props.icon className='size-4' aria-hidden />
+          {!props.compact && (
+            <span className='whitespace-nowrap @max-[54rem]/content:hidden @max-5xl/content:[&:not(:lang(zh))]:hidden'>
+              {props.label}
+            </span>
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{props.hint ?? props.label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -174,39 +219,32 @@ export function ChannelPriorityModeToggle(props: {
       // Remember dismissal for this visit when browser storage is unavailable.
     }
   }
-  let hint = t('Drag mode')
+  let hint: string | undefined
   if (props.reason === 'sort') hint = t('Sort by priority to drag channels')
   if (props.reason === 'tag') hint = t('Disable tag grouping to drag channels')
   if (props.reason === 'permission') {
     hint = t('You do not have permission to edit channels')
   }
   if (props.reason === 'busy') hint = t('Saving...')
-  const label = props.active ? t('Finish reordering') : t('Drag mode')
   return (
-    <ButtonGroup aria-label={t('Drag mode')} className='shrink-0'>
-      <Tooltip>
-        <TooltipTrigger render={<span className='inline-flex' />}>
-          <Button
-            type='button'
-            variant='outline'
-            size={props.compact ? 'icon' : 'default'}
-            className='text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent max-sm:min-h-11 max-sm:min-w-11'
-            aria-label={label}
-            aria-pressed={props.active}
-            disabled={!!props.reason}
-            onClick={() => {
-              props.onChange()
-              if (!props.active && !guideSeen[props.viewMode]) {
-                setGuideOpen(true)
-              }
-            }}
-          >
-            <GripVertical className='size-4' aria-hidden />
-            {!props.compact && label}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
-      </Tooltip>
+    <ButtonGroup
+      aria-label={t('Drag mode')}
+      className='shrink-0 items-center gap-2'
+    >
+      <ChannelModeButton
+        icon={GripVertical}
+        label={props.active ? t('Finish reordering') : t('Drag mode')}
+        active={props.active}
+        compact={props.compact}
+        disabled={!!props.reason}
+        hint={hint}
+        onClick={() => {
+          props.onChange()
+          if (!props.active && !guideSeen[props.viewMode]) {
+            setGuideOpen(true)
+          }
+        }}
+      />
       <ChannelPriorityGuide
         open={guideOpen}
         viewMode={props.viewMode}

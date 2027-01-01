@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils'
 export type SectionPageHeaderProps = {
   variant?: 'default' | 'hero'
   title: ReactNode
+  /** Dialog and sheet titles already provide a labelled heading. */
+  titleAsChild?: boolean
   actions?: ReactNode
   description?: ReactNode
   breadcrumb?: ReactNode
@@ -64,16 +66,23 @@ export function SectionPageHeader(props: SectionPageHeaderProps) {
     >
       {props.breadcrumb}
       <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2'>
-        <h1
-          className={cn(
-            'min-w-0 text-xl leading-tight font-semibold tracking-tight wrap-anywhere lg:text-2xl',
-            props.stackActionsOnMobile && 'max-sm:basis-full'
-          )}
-        >
-          {props.title}
-        </h1>
+        {props.titleAsChild ? (
+          props.title
+        ) : (
+          <h1
+            className={cn(
+              'min-w-0 text-xl leading-tight font-semibold tracking-tight wrap-anywhere lg:text-2xl',
+              props.stackActionsOnMobile && 'max-sm:basis-full'
+            )}
+          >
+            {props.title}
+          </h1>
+        )}
         {props.actions != null && (
-          <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2 empty:hidden md:justify-end'>
+          <div
+            data-slot='page-actions'
+            className='ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden'
+          >
             {props.actions}
           </div>
         )}

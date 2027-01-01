@@ -25,10 +25,33 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-import { WorkspacePageBar, PageBackButton } from './workspace-page'
+import {
+  WorkspacePageBar,
+  PageBackButton,
+  WorkspaceBackDisabled,
+} from './workspace-page'
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />
+function Dialog({
+  backDisabled = false,
+  onOpenChange,
+  ...props
+}: DialogPrimitive.Root.Props & { backDisabled?: boolean }) {
+  return (
+    <WorkspaceBackDisabled value={backDisabled}>
+      <DialogPrimitive.Root
+        data-slot='dialog'
+        {...props}
+        onOpenChange={(open, details) => {
+          // Escape and outside presses must respect the same guard as Back.
+          if (!open && backDisabled && details.reason !== 'imperative-action') {
+            details.cancel()
+            return
+          }
+          onOpenChange?.(open, details)
+        }}
+      />
+    </WorkspaceBackDisabled>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -71,6 +94,7 @@ function DialogContent({
   page?: boolean
 }) {
   const { t } = useTranslation()
+  const backDisabled = React.useContext(WorkspaceBackDisabled)
   const back = React.useRef<HTMLButtonElement>(null)
   return (
     <DialogPortal>
@@ -87,14 +111,25 @@ function DialogContent({
         )}
         {...props}
       >
-        {page && (
-          <WorkspacePageBar>
-            {showCloseButton && (
-              <DialogPrimitive.Close render={<PageBackButton ref={back} />} />
-            )}
+        {page ? (
+          <WorkspacePageBar
+            header={DialogHeader}
+            title={DialogTitle}
+            footer={DialogFooter}
+            back={
+              showCloseButton && (
+                <DialogPrimitive.Close
+                  disabled={backDisabled}
+                  render={<PageBackButton ref={back} />}
+                />
+              )
+            }
+          >
+            {children}
           </WorkspacePageBar>
+        ) : (
+          children
         )}
-        {children}
         {!page && showCloseButton && (
           <DialogPrimitive.Close
             data-slot='dialog-close'

@@ -15,6 +15,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Wallet } from '..'
 import { SubscriptionPlansCard } from '../components/subscription-plans-card'
+import { WalletStatsCard } from '../components/wallet-stats-card'
 
 let client: QueryClient
 let plans: Deferred<ApiResponse<PlanRecord[]>>
@@ -96,6 +97,19 @@ function renderWalletContent(children: ReactNode) {
     </QueryClientProvider>
   )
 }
+
+it('emphasizes the balance and keeps team allowances separate from usage totals', () => {
+  const user = { quota: 5000000, used_quota: 500000, request_count: 42 }
+  const { rerender } = render(<WalletStatsCard user={user} />)
+  expect(screen.getByText('$10')).toHaveClass('text-base', 'sm:text-3xl')
+  expect(screen.getByText('$1')).toHaveClass('sm:text-2xl')
+  expect(screen.getByText('42')).toHaveClass('sm:text-2xl')
+  expect(screen.queryByText('My available allowance')).not.toBeInTheDocument()
+  rerender(<WalletStatsCard user={user} myAllowance={null} />)
+  expect(screen.getByText('My available allowance')).toBeVisible()
+  expect(screen.getByText('Unlimited')).toBeVisible()
+  expect(screen.getByText('$10')).toHaveClass('sm:text-3xl')
+})
 
 it('keeps recharge full width without a subscription placeholder while availability is unknown or empty', async () => {
   renderWalletContent(<Wallet />)

@@ -317,18 +317,9 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
         contentHeight='auto'
         bodyClassName='space-y-4'
         footer={
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button type='submit' form={FAQ_FORM_ID}>
-              {editingFaq ? t('Update') : t('Add')}
-            </Button>
-          </>
+          <Button type='submit' form={FAQ_FORM_ID}>
+            {editingFaq ? t('Update') : t('Add')}
+          </Button>
         }
       >
         <Form {...form}>

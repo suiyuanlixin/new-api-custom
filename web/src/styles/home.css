@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-.home-main,
-.home-footer {
-  --paper: color-mix(in srgb, var(--card) 80%, var(--tone-blue));
+/* The footer can extend past the last panel when links wrap or a safe area is present. */
+div:has(> .home-main) {
+  --paper: color-mix(in srgb, var(--card) 72%, var(--tone-blue));
   --footer-space: 5.5rem;
   background: var(--paper);
 }
-.dark :is(.home-main, .home-footer) {
+.dark div:has(> .home-main) {
   --paper: color-mix(in srgb, var(--card), var(--tone-blue) 22%);
 }
 .home-main {
@@ -62,6 +62,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .home-footer {
+  position: relative;
+  z-index: 3;
   margin-block-start: calc(-1 * var(--footer-space));
   min-height: var(--footer-space);
   padding-block: 0 env(safe-area-inset-bottom);
@@ -187,32 +189,57 @@ For commercial licensing, please contact support@quantumnous.com
   padding: calc(var(--page-sticky-top) + 0.75rem) var(--gutter) var(--bottom);
   isolation: isolate;
 }
-.home-track[data-continuous='true'] .home-pages {
-  pointer-events: none;
+/* The track supplies the native scroll distance. Both pinned layers share a
+   viewport, so no JS transform has to counteract the browser's scrolling. */
+.home-track[data-continuous='true'] {
+  height: var(--chapters-height, var(--stage-height));
+  overflow-anchor: none;
+  & .home-pages {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    align-self: start;
+    overflow: clip;
+    pointer-events: none;
+  }
+  & .home-page {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  /* Fade the outgoing and incoming layouts on opposite sides of a soft
+     edge. Headlines and controls never print on top of one another. */
+  &[data-settled='false'] .home-page {
+    --edge: calc(
+      (var(--chapter-position) - var(--chapter-index)) * 240svh - 70svh
+    );
+    mask-image: linear-gradient(
+      transparent var(--edge),
+      black calc(var(--edge) + 22svh),
+      black calc(var(--edge) + 218svh),
+      transparent calc(var(--edge) + 240svh)
+    );
+  }
+  & #insights .home-inner {
+    transform-origin: top center;
+    scale: calc(1 - 0.025 * clamp(0, (var(--chapter-position) - 3) * 2, 1));
+  }
+  & #connect-heading {
+    opacity: clamp(0, (var(--chapter-position) - 3.71) / 0.16, 1);
+  }
+  & .home-terminal {
+    --reveal: clamp(0, (var(--chapter-position) - 3.64) / 0.27, 1);
+    opacity: var(--reveal);
+    transform: translateY(calc(16px * (1 - var(--reveal))))
+      scale(calc(0.97 + 0.03 * var(--reveal)));
+  }
+  & .home-terminal > :is(pre, p),
+  & .home-connect > :is(.home-actions, .home-endpoint) {
+    opacity: clamp(0, (var(--chapter-position) - 3.78) / 0.18, 1);
+  }
 }
 
-.home-merging-tile {
-  position: absolute;
-  inset: 0;
-  width: 480px;
-  height: 240px;
-  transform-origin: 0 0;
-  border-radius: var(--radius-hero);
-  background: var(--tint, var(--card));
-}
-.home-merging-tile:first-child {
-  z-index: 1;
-}
 .home-traveler {
   z-index: 2;
-}
-.home-ribbon {
-  position: absolute;
-  inset: 0;
-  max-width: none;
-  transform-origin: 0 0;
-  overflow: visible;
-  color: var(--model-ink);
 }
 
 #connect .home-inner {
@@ -261,19 +288,20 @@ For commercial licensing, please contact support@quantumnous.com
   min-width: 0;
 }
 .home-poster h1 {
-  font-size: clamp(4rem, min(9vw, 15svh), 7.5rem);
-  line-height: 1.1;
-  letter-spacing: -0.06em;
+  font-size: clamp(4rem, min(9.8vw, 15svh), 8.5rem);
+  line-height: 1.06;
+  letter-spacing: -0.055em;
   max-width: 59%;
-  color: var(--ink);
-  font-weight: 690;
+  color: color-mix(in srgb, var(--ink) 72%, var(--primary-ink));
+  font-weight: 710;
 }
 .home-poster p {
-  margin-top: 1rem;
+  margin-top: clamp(1rem, 2.6svh, 1.5rem);
   font-weight: 520;
-  font-size: clamp(1.45rem, 2.38vw, 2.18rem);
+  font-size: clamp(1.35rem, 2vw, 2rem);
   line-height: 1.38;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
+  color: var(--muted-foreground);
   max-width: 59%;
   text-wrap: balance;
 }
@@ -304,9 +332,9 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 0.875rem;
   align-items: center;
   min-width: 0;
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   max-width: min(59%, 34rem);
-  background: var(--muted);
+  background: color-mix(in srgb, var(--tone-blue) 54%, var(--card));
   padding: 0.38rem 0.38rem 0.38rem 0.55rem;
   border-radius: var(--radius-panel);
 }
@@ -337,10 +365,10 @@ For commercial licensing, please contact support@quantumnous.com
   color: var(--primary);
 }
 
-/* Three reusable planar shapes and a few cropped paper cutouts. */
+/* One viewport backdrop, outside the panels' masks and fades. */
 .home-confetti {
   z-index: -1;
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: clip;
   pointer-events: none;
@@ -350,14 +378,14 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-fan {
   width: min(24%, 38svh);
-  right: -7%;
+  right: max(-7%, -12svh);
   bottom: -9%;
   color: var(--iris);
   rotate: -5deg;
 }
 .home-petals {
   width: min(15%, 25svh);
-  left: -4%;
+  left: max(-5%, -7svh);
   bottom: 4%;
   color: var(--mint);
   rotate: -16deg;
@@ -376,9 +404,12 @@ For commercial licensing, please contact support@quantumnous.com
   rotate: -18deg;
   color: var(--iris);
 }
-.home-star {
-  width: 4%;
+.home-star,
+.home-seed {
   aspect-ratio: 1;
+}
+.home-star {
+  width: min(4%, 8svh);
   background: var(--primary);
   clip-path: polygon(
     50% 0,
@@ -390,32 +421,92 @@ For commercial licensing, please contact support@quantumnous.com
     0 50%,
     39% 36%
   );
-}
-.home-star:nth-of-type(1) {
   left: 8%;
   top: 52%;
   rotate: 12deg;
 }
-.home-star:nth-of-type(2) {
-  width: 5.5%;
-  right: 26%;
-  bottom: 15%;
+.home-star-mint {
+  width: min(5.5%, 10svh);
+  inset: auto 26% 15% auto;
   rotate: -12deg;
   background: var(--mint);
 }
 .home-seed {
-  aspect-ratio: 1;
-  width: 1.5%;
-  border-radius: 100%;
+  width: min(1.5%, 3svh);
+  border-radius: 50%;
   background: var(--iris);
   left: 34%;
   bottom: 17%;
 }
-.home-seed:last-child {
-  left: 68%;
-  top: 14%;
-  width: 1.75%;
+.home-seed-mint {
+  inset: 14% auto auto 68%;
+  width: min(1.75%, 3.5svh);
   background: var(--mint);
+}
+
+/* Smaller viewports share a tighter composition across all five panels. */
+@media (100rem <= width < 130rem) {
+  .home-star-mint {
+    right: 17%;
+    bottom: 11%;
+  }
+  .home-wave {
+    top: 13%;
+  }
+}
+@media (46rem <= width < 100rem) {
+  .home-fan {
+    right: max(-15%, -24svh);
+  }
+  .home-petals {
+    left: max(-9%, -15svh);
+  }
+  .home-rainbow {
+    right: 0;
+    top: -12%;
+  }
+  .home-wave {
+    top: max(12%, var(--page-sticky-top) - 0.4rem);
+    width: min(8%, 10svh);
+  }
+  .home-star:not(.home-star-mint) {
+    left: 1%;
+    width: min(3vw, 6svh);
+  }
+  .home-star-mint {
+    right: 14%;
+    bottom: 10%;
+    width: min(3vw, 4svh);
+  }
+  .home-seed:not(.home-seed-mint) {
+    left: 29%;
+    bottom: 9%;
+  }
+}
+@media (46rem <= width < 80rem) {
+  .home-rainbow {
+    right: -6%;
+  }
+  .home-wave {
+    left: 34%;
+    top: max(10%, var(--page-sticky-top) - 0.5rem);
+  }
+  .home-star-mint {
+    right: 20%;
+    bottom: 3%;
+    width: min(2.2vw, 3svh);
+  }
+  .home-seed:not(.home-seed-mint) {
+    left: 15%;
+    bottom: 4%;
+  }
+}
+@media (46rem <= width < 100rem) and (height < 42rem) {
+  .home-wave {
+    left: 17%;
+    top: var(--page-sticky-top);
+    width: min(7vw, 8svh);
+  }
 }
 .home-spot {
   display: block;
@@ -423,43 +514,25 @@ For commercial licensing, please contact support@quantumnous.com
   flex: none;
   pointer-events: none;
 }
-.home-docked-spots {
-  display: contents;
-}
 .home-poster > .home-spot,
 .home-docked-spots > .home-spot {
   position: absolute;
   translate: -50% -50%;
 }
 .home-poster [data-spot='bloom'] {
-  left: 12%;
-  top: max(28%, calc(var(--page-sticky-top) + min(8.5vw, 13svh)));
-  width: min(17%, 26svh);
+  left: 13%;
+  top: max(32%, calc(var(--page-sticky-top) + min(8vw, 13svh)));
+  width: min(15%, 24svh);
 }
 .home-poster [data-spot='pebble'] {
-  left: 19%;
-  top: 78%;
-  width: min(13%, 21svh);
+  left: 18%;
+  top: 77%;
+  width: min(11%, 19svh);
 }
 .home-poster [data-spot='spark'] {
-  left: 87%;
-  top: 51%;
-  width: min(17%, 26svh);
-}
-.home-connect [data-spot='bloom'] {
-  left: 7%;
-  top: 34%;
-  width: 10%;
-}
-.home-connect [data-spot='pebble'] {
-  left: 20%;
-  top: 83%;
-  width: 6%;
-}
-.home-connect [data-spot='spark'] {
-  left: 93%;
-  top: 51%;
-  width: min(11%, 19svh);
+  left: 86%;
+  top: 55%;
+  width: min(15%, 24svh);
 }
 .home-traveler {
   width: 200px;
@@ -531,21 +604,24 @@ For commercial licensing, please contact support@quantumnous.com
   margin: auto;
 }
 .home-gallery-title,
+.home-insight-title,
 .home-model-foot,
 .home-trend-header,
-.home-health-title,
-.home-insight-title > div {
+.home-health-title {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
 }
-.home-gallery-title p {
-  margin-top: 0.8rem;
+.home-gallery-title p,
+.home-insight-title span {
+  display: block;
+  margin-top: 0.65rem;
   color: var(--muted-foreground);
   font-size: clamp(0.95rem, 1.25vw, 1.13rem);
 }
-.home-gallery-title a {
+.home-gallery-title a,
+.home-insight-title a {
   flex: none;
 }
 .home-models .home-gallery {
@@ -566,23 +642,19 @@ For commercial licensing, please contact support@quantumnous.com
   position: relative;
   white-space: normal;
   border-radius: var(--radius-hero);
-  --model-surface: color-mix(in oklab, var(--tint) 55%, var(--muted));
+  --model-surface: color-mix(in srgb, var(--tint) 68%, var(--card));
   background: var(--model-surface);
-  color: var(--model-ink);
+  color: var(--ink);
 }
 .home-gallery [data-model]:hover {
-  background: color-mix(in srgb, var(--swatch) 25%, var(--model-surface));
+  background: color-mix(in srgb, var(--swatch) 18%, var(--model-surface));
 }
 .home-gallery [data-model][aria-pressed='true'] {
   background: color-mix(in srgb, var(--swatch) 50%, var(--model-surface));
-  flex-grow: 1.38;
 }
 .home-gallery .home-spot {
-  width: clamp(5rem, 15svh, 9rem);
+  width: clamp(5rem, 16svh, 9.5rem);
   margin-bottom: clamp(0.35rem, 1.8svh, 1.25rem);
-}
-.home-gallery [aria-pressed='true'] .home-spot {
-  width: clamp(5.7rem, 18svh, 10rem);
 }
 .home-model-name {
   font-size: clamp(1.25rem, 2vw, 2rem);
@@ -592,7 +664,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-gallery code {
   font-size: 0.9rem;
-  color: inherit;
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
 .home-selected {
@@ -601,8 +673,10 @@ For commercial licensing, please contact support@quantumnous.com
   right: 1rem;
   border-radius: 99rem;
   padding: 0.5rem;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--model-ink);
+  color: var(--card);
+  display: grid;
+  place-items: center;
 }
 .home-model-foot {
   color: var(--muted-foreground);
@@ -620,6 +694,8 @@ For commercial licensing, please contact support@quantumnous.com
   position: relative;
 }
 .home-pipeline {
+  --node: clamp(4rem, 8vw, 6.5rem);
+  --line: 3px;
   display: grid;
   grid-template-columns: 18% 20% 44% 18%;
   align-items: center;
@@ -635,7 +711,7 @@ For commercial licensing, please contact support@quantumnous.com
   z-index: 1;
 }
 .home-node > span:first-child {
-  width: clamp(4rem, 8vw, 6.5rem);
+  width: var(--node);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -660,11 +736,11 @@ For commercial licensing, please contact support@quantumnous.com
 .home-result:before {
   content: '';
   position: absolute;
-  top: 50%;
-  height: 4px;
+  top: calc(50% - var(--line) / 2);
+  height: var(--line);
   background: var(--primary);
-  left: calc(50% + min(4vw, 3.25rem));
-  width: calc(106% - min(8vw, 6.5rem));
+  left: calc(50% + var(--node) / 2);
+  width: calc(106% - var(--node));
   border-radius: 4px;
 }
 .home-gateway:after {
@@ -673,7 +749,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-result:before {
   left: 0;
-  right: calc(50% + min(4vw, 3.25rem));
+  right: calc(50% + var(--node) / 2);
   width: auto;
 }
 .home-branches {
@@ -687,17 +763,18 @@ For commercial licensing, please contact support@quantumnous.com
   height: 100%;
 }
 .home-branches > svg > path {
-  stroke: var(--accent);
-  stroke-width: 4;
+  stroke: color-mix(in srgb, var(--primary) 19%, var(--paper));
+  stroke-width: var(--line);
   stroke-linecap: round;
 }
 .home-branches .is-active {
   stroke: var(--primary);
 }
 .home-branches .home-packet {
-  stroke: var(--blue);
-  stroke-width: 9;
-  stroke-dasharray: 1 99;
+  stroke: var(--primary);
+  stroke-width: 8;
+  stroke-dasharray: 0.65 99.35;
+  opacity: 0;
 }
 .home-channels {
   display: grid;
@@ -783,12 +860,19 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* A flat, twelve-sample illustration without a scale or live data. */
 .home-insights {
-  --space: clamp(0.8rem, 1.5vw, 1.4rem);
+  --space: clamp(0.8rem, 1.4vw, 1.25rem);
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: var(--space);
   width: min(100%, 67rem);
   margin: auto;
+}
+.home-insight-title,
+.home-health {
+  grid-column: 1 / -1;
+}
+.home-insight-title {
+  margin-bottom: clamp(0rem, 1svh, 0.75rem);
 }
 .home-trend,
 .home-health,
@@ -797,27 +881,22 @@ For commercial licensing, please contact support@quantumnous.com
   padding: clamp(1.15rem, 2.1vw, 2rem);
 }
 .home-insights [data-tone] {
-  background: var(--tint);
-  color: var(--model-ink);
+  background: color-mix(in srgb, var(--tint) 42%, var(--card));
 }
 .home-trend {
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
-  min-height: clamp(16rem, 40svh, 25rem);
+  min-height: clamp(15rem, 34svh, 23rem);
 }
 .home-trend h3 {
   font-weight: 610;
   font-size: 1.35rem;
 }
 .home-health-title,
-.home-insight-title span {
-  color: var(--muted-foreground);
-}
 .home-trend-header > div span,
-.home-health-title,
-.home-insight-title span,
 .home-metrics dt {
+  color: var(--muted-foreground);
   font-size: 0.9rem;
 }
 .home-source {
@@ -833,7 +912,6 @@ For commercial licensing, please contact support@quantumnous.com
   width: 2.75rem;
 }
 .home-plot {
-  position: relative;
   display: flex;
   gap: 2.4%;
   align-items: end;
@@ -841,19 +919,12 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .home-plot > i {
   flex: 1;
-  background: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) 72%, var(--model-ink));
   border-radius: 3rem;
   min-width: 0;
 }
 .home-plot > i:last-of-type {
-  background: currentColor;
-}
-.home-plot svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 90%;
-  overflow: visible;
+  background: var(--model-ink);
 }
 .home-metrics {
   display: grid;
@@ -873,11 +944,12 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 1rem;
 }
 .home-metrics dd {
-  font-size: clamp(2.25rem, 4vw, 3.75rem);
+  font-size: clamp(2.25rem, 3.7vw, 3.5rem);
   font-weight: 570;
   line-height: 1.14;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  color: var(--model-ink);
 }
 .home-metrics small {
   font-size: 0.45em;
@@ -886,9 +958,9 @@ For commercial licensing, please contact support@quantumnous.com
 .home-health {
   display: grid;
   align-content: center;
-  background: var(--card);
-  gap: 0.85rem;
-  padding-block: 1rem;
+  background: var(--tone-blue);
+  gap: 0.55rem;
+  padding-block: 0.875rem 1.375rem;
 }
 .home-health-title a {
   margin-inline-start: -0.7rem;
@@ -899,100 +971,75 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 1.2%;
 }
 .home-pulses i {
-  height: clamp(1.5rem, 4.3svh, 3rem);
+  height: clamp(1.25rem, 3svh, 1.75rem);
   flex: 1;
-  background: var(--mint);
+  background: color-mix(in srgb, var(--primary) 38%, var(--tone-blue));
   border-radius: 3rem;
+}
+.home-pulses i:last-child {
+  background: var(--primary);
 }
 .home-pulses [data-error='true'] {
   background: var(--destructive);
 }
-.home-insight-title {
-  padding: 1rem 0.25rem 0.75rem;
-  align-self: center;
-}
-.home-insight-title h2 {
-  font-size: clamp(2rem, 3vw, 3rem);
-  margin-bottom: 1rem;
-}
 
 /* Connection example */
-#connect .home-confetti {
-  opacity: 0.75;
+.home-docked-spots {
+  display: contents;
 }
-#connect .home-fan {
-  width: min(17%, 28svh);
-  bottom: -7%;
+.home-connect [data-spot='bloom'] {
+  left: 7%;
+  top: 34%;
+  width: 10%;
 }
-#connect .home-wave {
-  left: 15%;
+.home-connect [data-spot='pebble'] {
+  left: 20%;
+  top: 83%;
+  width: 6%;
 }
-#connect .home-petals {
+.home-connect [data-spot='spark'] {
+  left: 93%;
+  top: 51%;
   width: min(11%, 19svh);
-}
-#connect .home-rainbow {
-  width: 16%;
-  right: 4%;
-}
-#connect .home-star:first-of-type {
-  top: 64%;
-  left: 8%;
-}
-#connect .home-star:nth-of-type(2) {
-  right: 15%;
-  bottom: 12%;
-}
-#connect .home-seed {
-  display: none;
 }
 .home-terminal {
   --code-font: 'JetBrains Mono Variable', var(--font-ui-sans);
-  font-family: var(--code-font);
-  font-weight: 600;
-  width: min(81%, 54rem);
+  width: min(81%, 71vw, 54rem);
   border-radius: var(--radius-hero);
   text-align: start;
-  padding: 0.75rem 1.25rem 1.25rem;
+  padding: 0.65rem 1.1rem 1.1rem;
   background: var(--tone-blue);
   margin-top: var(--section-gap);
 }
 .home-terminal > div {
-  padding-left: 0.5rem;
-}
-.home-terminal button {
-  min-width: 2.75rem;
-  min-height: 2.5rem;
-  border-radius: 99rem;
+  padding-inline-start: 0.5rem;
+  color: var(--primary-ink);
 }
 .home-terminal pre::first-line {
   color: var(--primary-ink);
   font-weight: 700;
 }
 .home-inner .home-terminal button {
-  flex-shrink: 1;
-  min-width: 0;
-}
-.home-terminal :is(pre, code, button) {
-  font-family: var(--code-font);
-  font-weight: 600;
-  font-variant-ligatures: none;
-}
-.home-terminal pre code {
-  font-weight: inherit;
+  min-width: 2.75rem;
+  color: var(--primary-ink);
 }
 .home-terminal pre {
-  padding: 1.25rem;
+  font-family: var(--code-font);
+  font-weight: 500;
+  font-variant-ligatures: none;
+  padding: 1.35rem;
   border-radius: calc(var(--radius-hero) - 1rem);
   line-height: 1.82;
   background: var(--card);
-  margin: 0.5rem 0 0.8rem;
+  margin: 0.4rem 0 0.9rem;
   white-space: pre-wrap;
-  text-wrap: pretty;
   overflow-wrap: anywhere;
   font-size: clamp(0.875rem, 1.04vw, 1rem);
 }
+.home-terminal pre code {
+  font: inherit;
+}
 .home-terminal p {
-  font-weight: 550;
   padding-inline: 0.5rem;
   font-size: 0.875rem;
   color: var(--muted-foreground);
@@ -1041,13 +1088,11 @@ For commercial licensing, please contact support@quantumnous.com
   .home-metrics > div {
     padding: 1rem 1.4rem;
   }
-  .home-insight-title h2 {
-    font-size: 1.9rem;
-    margin-bottom: 0.45rem;
+  .home-health {
+    padding-block: 0.5rem 0.85rem;
   }
-  .home-health,
   .home-insight-title {
-    padding-block: 0.6rem;
+    margin-bottom: 0;
   }
   .home-pipeline {
     margin-block: 1.6rem 2.5rem;
@@ -1117,7 +1162,7 @@ For commercial licensing, please contact support@quantumnous.com
     position: relative;
     align-self: stretch;
     justify-content: center;
-    padding-block: min(20svh, 11.5rem) min(16svh, 9.5rem);
+    padding-block: min(19svh, 11.5rem) min(16svh, 9.5rem);
   }
   .home-actions {
     gap: 0.5rem;
@@ -1130,8 +1175,8 @@ For commercial licensing, please contact support@quantumnous.com
     font-size: 0.89rem;
   }
   .home-endpoint {
-    gap: 0.5rem;
-    padding: 0.32rem 0.32rem 0.32rem 0.65rem;
+    gap: 0.4rem;
+    padding: 0.32rem 0.32rem 0.32rem 0.55rem;
     max-width: 100%;
     margin-top: 1rem;
   }
@@ -1143,7 +1188,11 @@ For commercial licensing, please contact support@quantumnous.com
   }
   .home-endpoint dt {
     font-size: 0.64rem;
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.4rem;
+  }
+  .home-inner .home-endpoint button {
+    padding: 0;
+    width: 2.75rem;
   }
   .home-poster [data-spot='bloom'] {
     top: min(9svh, 5.5rem);
@@ -1162,41 +1211,48 @@ For commercial licensing, please contact support@quantumnous.com
     left: 86%;
     width: min(21%, 13svh);
   }
-  .home-fan {
-    width: min(32%, 17svh);
-    bottom: var(--bottom);
-    right: -18%;
-  }
-  .home-rainbow {
-    width: 34%;
-    top: -6%;
-  }
-  .home-petals {
-    width: min(26%, 13svh);
-    bottom: var(--bottom);
-    left: -1%;
-  }
-  .home-wave {
-    width: 17%;
-    left: 40%;
-    top: calc(var(--page-sticky-top) + min(7svh, 4.5rem));
-  }
-  .home-star:nth-of-type(1) {
-    top: calc(var(--page-sticky-top) + min(13svh, 7rem));
-    left: 32%;
-    width: 7%;
-  }
-  .home-star:nth-of-type(2) {
-    bottom: calc(var(--bottom) + min(10svh, 6rem));
-    right: 54%;
-    width: 10%;
-  }
-  .home-seed:not(:last-child) {
-    width: 3%;
-    bottom: calc(var(--bottom) + min(5svh, 3rem));
-  }
-  .home-seed:last-child {
-    top: calc(var(--page-sticky-top) + min(4svh, 3rem));
+  .home-confetti {
+    --art-top: clamp(4.75rem, 13svh, 7.5rem);
+    & .home-fan {
+      width: min(32%, 17svh);
+      right: max(-25%, -13.5svh);
+      bottom: -1%;
+    }
+    & .home-rainbow {
+      width: min(34%, 17svh);
+      top: -6%;
+      right: -4%;
+    }
+    & .home-petals {
+      width: min(26%, 13svh);
+      bottom: -1%;
+      left: max(-21%, -11svh);
+    }
+    & .home-wave {
+      width: min(14%, 9svh);
+      left: 30%;
+      @media (height < 44rem) {
+        left: 18%;
+      }
+      top: var(--art-top);
+    }
+    & .home-star:not(.home-star-mint) {
+      top: var(--art-top);
+      left: 2%;
+      width: min(5%, 3svh);
+    }
+    & .home-star-mint {
+      inset: auto 24% 1.5% auto;
+      width: min(6%, 3svh);
+    }
+    & .home-seed {
+      width: min(3%, 2svh);
+      bottom: 1.5%;
+      left: 60%;
+    }
+    & .home-seed-mint {
+      inset: var(--art-top) auto auto 70%;
+    }
   }
   .home-models .home-gallery {
     gap: 0.75rem;
@@ -1221,10 +1277,9 @@ For commercial licensing, please contact support@quantumnous.com
     font-size: 0.8rem;
     padding: 0.5rem 0.8rem;
   }
-  .home-gallery [data-model],
-  .home-gallery [data-model][aria-pressed='true'] {
+  .home-gallery [data-model] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) 1.875rem;
     grid-template-rows: 1fr 1fr;
     padding: 0.875rem;
     column-gap: 1rem;
@@ -1235,8 +1290,7 @@ For commercial licensing, please contact support@quantumnous.com
     text-align: start;
     border-radius: var(--radius-panel);
   }
-  .home-gallery [data-model] .home-spot,
-  .home-gallery [data-model][aria-pressed='true'] .home-spot {
+  .home-gallery [data-model] .home-spot {
     grid-row: 1/3;
     width: clamp(3.4rem, 16vw, 5rem);
     margin: 0;
@@ -1279,9 +1333,6 @@ For commercial licensing, please contact support@quantumnous.com
     align-items: center;
     text-align: left;
   }
-  .home-node > span:first-child {
-    width: var(--node);
-  }
   .home-node strong,
   .home-node > code,
   .home-match {
@@ -1314,9 +1365,6 @@ For commercial licensing, please contact support@quantumnous.com
     width: var(--branch-gap);
     overflow: visible;
     z-index: 1;
-  }
-  .home-branches > svg > path {
-    stroke-width: 3;
   }
   .home-branches .home-packet {
     stroke-width: 6;
@@ -1361,14 +1409,19 @@ For commercial licensing, please contact support@quantumnous.com
     gap: 0.8rem;
   }
   .home-insight-title {
-    grid-row: 1;
-    padding: 0.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    margin-bottom: 0;
   }
   .home-insight-title h2 {
-    margin-bottom: 0.6rem;
+    grid-column: 1/-1;
   }
   .home-insight-title > div {
-    gap: 0.5rem;
+    display: contents;
+  }
+  .home-insight-title span {
+    margin-top: 0;
   }
   .home-insight-title [data-slot='button'],
   .home-health-title [data-slot='button'] {
@@ -1416,10 +1469,6 @@ For commercial licensing, please contact support@quantumnous.com
     font-size: 1.9rem;
     margin-top: 0.5rem;
   }
-  .home-health {
-    gap: 0.25rem;
-    padding-top: 0.45rem;
-  }
   .home-docked-spots {
     display: flex;
     gap: 0.625rem;
@@ -1430,8 +1479,9 @@ For commercial licensing, please contact support@quantumnous.com
     width: clamp(2rem, 5svh, 3.5rem);
     translate: none;
   }
-  #connect .home-confetti {
-    display: none;
+  .home-health {
+    gap: 0.25rem;
+    padding-top: 0.45rem;
   }
   .home-terminal {
     width: 100%;
@@ -1441,9 +1491,8 @@ For commercial licensing, please contact support@quantumnous.com
   }
   .home-terminal pre {
     padding: 0.85rem;
-    font-size: 0.78rem;
-    text-wrap: balance;
-    line-height: 1.6;
+    font-size: clamp(0.72rem, 3.2vw, 0.81rem);
+    line-height: 1.65;
     border-radius: var(--radius-tile);
   }
   .home-terminal p {
@@ -1466,6 +1515,9 @@ For commercial licensing, please contact support@quantumnous.com
   }
   .home-gallery [data-model] {
     column-gap: 0.625rem;
+  }
+  .home-endpoint code {
+    font-size: 0.72rem;
   }
   .home-selected {
     padding: 0.25rem;
@@ -1514,16 +1566,14 @@ For commercial licensing, please contact support@quantumnous.com
   .home-trend {
     min-height: 14.5rem;
   }
-  .home-insight-title h2 {
-    font-size: 1.7rem;
-  }
 }
 @media (width < 46rem) {
   .home-terminal button span {
     display: none;
   }
   .home-inner .home-terminal button {
-    padding-inline: 0.85rem;
+    padding: 0;
+    width: 2.75rem;
   }
   .home-switch [data-slot='toggle-group-item'] {
     flex: 1 1 auto;
@@ -1537,10 +1587,6 @@ For commercial licensing, please contact support@quantumnous.com
   .home-connect .home-actions [data-slot='button'] {
     font-size: 0.8rem;
     padding-inline: 0.88rem;
-  }
-  .home-terminal pre {
-    font-size: clamp(0.69rem, 3.2vw, 0.79rem);
-    line-height: 1.65;
   }
   .home-plot {
     min-height: 7rem;
@@ -1659,9 +1705,6 @@ For commercial licensing, please contact support@quantumnous.com
   .home-trend h3 {
     font-size: 0.875rem;
   }
-  .home-insight-title h2 {
-    margin-bottom: 0.35rem;
-  }
   .home-plot {
     min-height: 4rem;
   }
@@ -1691,82 +1734,156 @@ For commercial licensing, please contact support@quantumnous.com
     margin-top: 0.25rem;
   }
 }
-@media (height < 37.5rem) {
-  .home-track {
-    --bottom: 3rem;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .home-emblem {
-    animation: home-appear 0.7s var(--ease) backwards;
+  /* Only the cutouts respond to the chapter timeline. No idle loop or
+     animation restart when direction changes. */
+  .home-confetti {
+    --turn: calc(var(--chapter-position, 0) * 1turn);
+    --sway: sin(calc(var(--turn) / 2));
+    --pulse: calc((1 - cos(var(--turn))) / 2);
+    & .home-fan {
+      transform: rotate(calc(var(--turn) / 16));
+    }
+    & .home-rainbow {
+      transform: translateY(calc(-5% * var(--pulse)))
+        rotate(calc(4deg * var(--sway)));
+    }
+    & .home-petals {
+      transform: rotate(calc(-12deg * var(--sway)));
+    }
+    & .home-wave {
+      translate: calc(8% * var(--sway)) calc(-18% * var(--pulse));
+    }
+    & .home-star {
+      transform: rotate(calc(var(--turn) / 4))
+        scale(calc(1 - 0.15 * var(--pulse)));
+    }
+    & .home-star-mint {
+      transform: rotate(calc(var(--turn) / -8));
+    }
+    & .home-seed {
+      translate: calc(-45% * var(--pulse)) calc(55% * var(--sway));
+    }
+    & .home-seed-mint {
+      translate: calc(50% * var(--sway)) calc(-60% * var(--pulse));
+    }
   }
-  .home-silhouette {
-    transition:
-      rotate 0.45s var(--ease),
-      scale 0.45s var(--ease);
+  .home-stage,
+  .home-poster .home-emblem,
+  .home-poster > :where(h1, p, .home-actions, .home-endpoint) {
+    animation: home-appear 440ms var(--ease) backwards;
   }
-  .home-track:has(.home-gallery [data-tone='bloom']:is(:hover, :focus-visible))
-    [data-motif='bloom']
-    .home-silhouette,
-  .home-track:has(.home-gallery [data-tone='pebble']:is(:hover, :focus-visible))
-    [data-motif='pebble']
-    .home-silhouette,
-  .home-track:has(.home-gallery [data-tone='spark']:is(:hover, :focus-visible))
-    [data-motif='spark']
-    .home-silhouette {
-    rotate: 14deg;
-    scale: 1.07;
+  .home-poster > p {
+    animation-delay: 65ms;
   }
-  .home-confetti > * {
-    animation: home-appear 0.85s var(--ease) backwards;
+  .home-poster > .home-actions {
+    animation-delay: 110ms;
+  }
+  .home-poster > .home-endpoint {
+    animation-delay: 150ms;
+  }
+  /* Let the moving marks clear the labels before the type appears. */
+  .home-poster > :is(.home-actions, .home-endpoint) {
+    opacity: clamp(0, (0.39 - var(--chapter-position, 0)) / 0.22, 1);
+  }
+  @media (width < 46rem) {
+    .home-poster > :is(h1, p) {
+      opacity: clamp(0, (0.34 - var(--chapter-position, 0)) / 0.18, 1);
+    }
+    .home-gallery [data-tone='spark'] :is(.home-model-name, code) {
+      opacity: clamp(
+        0,
+        min(
+            var(--chapter-position, 1) - 0.87,
+            1.4 - var(--chapter-position, 1)
+          ) /
+          0.12,
+        1
+      );
+    }
+  }
+  .home-gallery-title p {
+    opacity: clamp(0, (var(--chapter-position, 1) - 0.62) / 0.2, 1);
+  }
+  .home-gallery :is(.home-model-name, code) {
+    opacity: clamp(
+      0,
+      min(var(--chapter-position, 1) - 0.73, 1.4 - var(--chapter-position, 1)) /
+        0.2,
+      1
+    );
+  }
+  .home-channels,
+  .home-node > :is(strong, code, .home-match) {
+    opacity: clamp(
+      0,
+      min(var(--chapter-position, 2) - 1.64, 2.3 - var(--chapter-position, 2)) /
+        0.21,
+      1
+    );
+  }
+  .home-trend-header,
+  .home-metrics dt {
+    opacity: clamp(
+      0,
+      min(
+          var(--chapter-position, 3) - 2.63,
+          3.33 - var(--chapter-position, 3)
+        ) /
+        0.22,
+      1
+    );
   }
   .home-channels > div,
   .home-switch button,
-  .home-inner [data-slot='button'] {
-    transition:
-      background-color 0.22s,
-      color 0.22s;
-  }
-  .home-track[data-continuous='true'][data-chapter='insights'] .home-plot > i {
-    animation: home-bars 0.7s var(--ease) backwards;
-    transform-origin: bottom;
-  }
-  .home-packet {
-    animation: home-transit 1.8s ease-in-out 2;
-  }
+  .home-inner [data-slot='button'],
   .home-gallery [data-model] {
     transition:
-      background-color 0.26s,
-      flex-grow 0.46s var(--ease);
+      background-color var(--motion-standard),
+      color var(--motion-standard),
+      box-shadow var(--motion-standard);
   }
-  .home-gallery .home-spot {
-    transition: width 0.42s var(--ease);
+
+  /* Clip the actual routing paths in place. Reverse the same reveal on exit. */
+  .home-branches {
+    --route-cut: clamp(
+      0%,
+      max(
+          1.94 - var(--chapter-position, 2),
+          var(--chapter-position, 2) - 2.06
+        ) *
+        190%,
+      100%
+    );
   }
-  .home-plot i {
-    transition: height 0.4s var(--ease);
+  .home-branches > svg {
+    clip-path: inset(-5px calc(var(--route-cut) - 5px) -5px -5px);
+  }
+  @media (width < 46rem) {
+    .home-branches > svg {
+      clip-path: inset(-5px -5px calc(var(--route-cut) - 5px) -5px);
+    }
+  }
+  .home-packet {
+    animation: home-transit 1.15s ease-in-out;
+  }
+  .home-plot > i {
+    transform-origin: bottom;
+    scale: 1 clamp(0.12, (var(--chapter-position, 3) - 2.42) * 1.85, 1);
   }
 }
 @keyframes home-appear {
   from {
     opacity: 0;
-    scale: 0.66;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
-  }
-}
-@keyframes home-bars {
-  from {
-    scale: 1 0.08;
-  }
-  to {
-    scale: 1 1;
   }
 }
 @keyframes home-transit {
   from {
     stroke-dashoffset: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
   }
   to {
     stroke-dashoffset: -100;

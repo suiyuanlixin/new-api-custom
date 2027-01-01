@@ -99,7 +99,7 @@ describe('vendor management', () => {
     const user = userEvent.setup()
     await user.clear(name)
     await user.type(name, '  Updated  ')
-    await user.click(screen.getAllByRole('button', { name: 'Close' })[0])
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByText('Discard unsaved changes?')).toBeVisible()
     expect(close).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))

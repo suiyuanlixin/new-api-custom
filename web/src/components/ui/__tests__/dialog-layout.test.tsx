@@ -25,21 +25,111 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../dialog'
-import { Sheet, SheetContent, SheetTitle } from '../sheet'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '../sheet'
 
 describe('dialog viewport layout', () => {
+  test('places the editor heading before Back and Create, with the description below both actions', async () => {
+    const submit = vi.fn()
+    render(
+      <Sheet defaultOpen backDisabled>
+        <SheetContent page>
+          <SheetHeader>
+            <SheetTitle>Create entry</SheetTitle>
+            <SheetDescription>Configure the entry</SheetDescription>
+          </SheetHeader>
+          <>
+            <form
+              id='entry'
+              onSubmit={(event) => {
+                event.preventDefault()
+                submit()
+              }}
+            />
+            <SheetFooter>
+              <Button type='submit' form='entry'>
+                Create
+              </Button>
+            </SheetFooter>
+          </>
+        </SheetContent>
+      </Sheet>
+    )
+    const editor = screen.getByRole('dialog', { name: 'Create entry' })
+    const heading = screen.getByRole('heading', { name: 'Create entry' })
+    const bar = heading.closest('[data-slot=page-header]')
+    const back = screen.getByRole('button', { name: 'Back' })
+    const create = screen.getByRole('button', { name: 'Create' })
+    expect(bar).toContainElement(back)
+    expect(bar).toContainElement(create)
+    expect(heading).toAppearBefore(back)
+    expect(back).toAppearBefore(create)
+    expect(back).toBeDisabled()
+    expect(create).toAppearBefore(screen.getByText('Configure the entry'))
+    expect(editor).toHaveAccessibleDescription('Configure the entry')
+    await userEvent.click(create)
+    expect(submit).toHaveBeenCalledOnce()
+    await userEvent.keyboard('{Escape}')
+    expect(editor).toBeInTheDocument()
+  })
+
   test('opens a large task as a full page with a return action and no scrim', async () => {
     const close = vi.fn()
     render(
-      <Dialog page open onOpenChange={close} title='Edit plan'>
+      <Dialog
+        page
+        open
+        onOpenChange={close}
+        title='Edit plan'
+        footer={<Button>Save</Button>}
+      >
         <p>Plan settings</p>
       </Dialog>
     )
     const page = screen.getByRole('dialog', { name: 'Edit plan' })
     expect(page).toHaveAttribute('data-workspace-page')
+    const header = page.querySelector('[data-slot=page-header]')
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Back' })
+    )
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Save' })
+    )
+    expect(header).not.toContainElement(screen.getByText('Plan settings'))
     expect(page.querySelector('[data-slot=workspace-art]')).toBeNull()
     expect(document.querySelector('[data-slot=dialog-overlay]')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(close).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  test('Escape keeps the draft while saving and closes the editor again after a failed save', async () => {
+    const user = userEvent.setup()
+    const close = vi.fn()
+    const editor = (saving: boolean) => (
+      <Dialog
+        page
+        open
+        title='Rename'
+        backDisabled={saving}
+        onOpenChange={close}
+      >
+        <input aria-label='Name' defaultValue='Draft' />
+      </Dialog>
+    )
+    const { rerender } = render(editor(true))
+    const input = screen.getByRole('textbox', { name: 'Name' })
+    await user.click(input)
+    await user.keyboard('{Escape}')
+    expect(close).not.toHaveBeenCalled()
+    rerender(editor(false))
+    expect(input).toHaveValue('Draft')
+    await user.keyboard('{Escape}')
     expect(close).toHaveBeenCalledWith(false, expect.anything())
   })
 
@@ -59,6 +149,7 @@ describe('dialog viewport layout', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.keyboard('{Escape}')
     expect(close).not.toHaveBeenCalled()
   })
 

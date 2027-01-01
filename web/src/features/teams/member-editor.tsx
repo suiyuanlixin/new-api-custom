@@ -38,7 +38,6 @@ import {
   SheetHeader,
   SheetFooter,
   SheetDescription,
-  SheetClose,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -100,6 +99,7 @@ export function MemberEditor({
   return (
     <>
       <Sheet
+        backDisabled={busy}
         open={!verification.isActive}
         onOpenChange={(open) => {
           if (!open && !busy) onClose()
@@ -272,9 +272,6 @@ export function MemberEditor({
             )}
           </form>
           <SheetFooter className={sideDrawerFooterClassName()}>
-            <SheetClose render={<Button variant='outline' disabled={busy} />}>
-              {t('Close')}
-            </SheetClose>
             {stale ? (
               <Button type='button' onClick={reload} disabled={busy}>
                 {t('Refresh')}

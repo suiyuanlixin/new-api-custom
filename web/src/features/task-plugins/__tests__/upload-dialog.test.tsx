@@ -497,7 +497,7 @@ describe('UploadDialog upload lifecycle', () => {
     await user.type(screen.getByLabelText('Import from URL'), 'plugin.js')
     await screen.findByText('plugin.js')
 
-    await user.click(footerButton('Close'))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
 
     view.rerender(

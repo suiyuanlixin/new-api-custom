@@ -35,31 +35,36 @@ export type SemanticColor =
   | 'grey'
   | 'slate'
 
+export const namedDotColors = {
+  blue: 'bg-chart-1',
+  green: 'bg-success',
+  cyan: 'bg-chart-2',
+  purple: 'bg-chart-3',
+  pink: 'bg-chart-5',
+  red: 'bg-destructive',
+  amber: 'bg-warning',
+  'light-green': 'bg-success/80',
+  'light-blue': 'bg-info',
+  grey: 'bg-neutral',
+} as const
+
+// The route picker offers separate swatches for shades grouped by status badges.
 export const colorToBgClass: Record<SemanticColor, string> = {
-  blue: 'bg-blue-500',
-  green: 'bg-green-500',
-  cyan: 'bg-cyan-500',
-  purple: 'bg-purple-500',
-  pink: 'bg-pink-500',
-  red: 'bg-red-500',
-  orange: 'bg-orange-500',
-  amber: 'bg-amber-500',
-  yellow: 'bg-yellow-500',
-  lime: 'bg-lime-500',
-  'light-green': 'bg-green-400',
-  teal: 'bg-teal-500',
-  'light-blue': 'bg-sky-400',
-  indigo: 'bg-indigo-500',
-  violet: 'bg-violet-500',
-  grey: 'bg-gray-400',
-  slate: 'bg-slate-500',
+  ...namedDotColors,
+  orange: 'bg-chart-4',
+  yellow: 'bg-[color-mix(in_oklab,var(--warning)_75%,var(--color-yellow-400))]',
+  lime: 'bg-[color-mix(in_oklab,var(--success)_55%,var(--chart-4))]',
+  teal: 'bg-[color-mix(in_oklab,var(--chart-2)_50%,var(--success))]',
+  indigo: 'bg-[color-mix(in_oklab,var(--chart-1)_50%,var(--chart-3))]',
+  violet: 'bg-label-violet',
+  slate: 'bg-neutral',
 }
 
 export function getBgColorClass(color?: string): string {
-  if (!color) return colorToBgClass.blue
-  return (
-    (colorToBgClass as Record<string, string>)[color] || colorToBgClass.blue
-  )
+  if (!color || !Object.hasOwn(colorToBgClass, color)) {
+    return colorToBgClass.blue
+  }
+  return colorToBgClass[color as SemanticColor]
 }
 
 // The first five entries mirror the default CSS chart tokens until the

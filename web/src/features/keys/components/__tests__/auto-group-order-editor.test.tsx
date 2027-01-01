@@ -182,6 +182,33 @@ function getCommandItem(label: string): HTMLElement {
 }
 
 describe('Auto group order editor', () => {
+  test('moves the highlighted first position with the visible order while keeping group details and actions together', () => {
+    const { container } = render(<InheritanceHarness />)
+    const list = within(container).getByRole('list', {
+      name: 'Auto group order',
+    })
+    const [first, second] = within(list).getAllByRole('listitem')
+    expect(first).toHaveClass(
+      'first:rounded-t-control',
+      'last:rounded-b-control'
+    )
+    expect(findButton(first, 'Drag vip to reorder')).toContainElement(
+      within(first).getByText('1')
+    )
+    expect(within(first).getByText('1')).toHaveClass(
+      'bg-primary',
+      'rounded-full'
+    )
+    expect(within(first).getByText('vip')).toHaveClass('truncate')
+    expect(within(first).getByText('3x')).toBeVisible()
+    expect(within(second).getByText('2')).toHaveClass('bg-tone-blue')
+    fireEvent.click(findButton(container, 'Move vip down'))
+    expect(within(second).getByText('1')).toHaveClass('bg-primary')
+    expect(findButton(second, 'Move default up')).toBeDisabled()
+    expect(within(first).getByText('2')).toHaveClass('bg-tone-blue')
+    expect(findButton(first, 'Move vip up')).toBeEnabled()
+  })
+
   test('shows the group tag on its list row and leaves untagged rows plain', () => {
     const { container } = render(<TaggedHarness />)
 
@@ -189,11 +216,9 @@ describe('Auto group order editor', () => {
     const plainRow = findButton(container, 'Remove default').closest('li')
     expect(taggedRow).not.toBeNull()
     expect(plainRow).not.toBeNull()
-    expect(
-      within(taggedRow as HTMLElement)
-        .getByText('Fast')
-        .closest('[data-slot="badge"]')
-    ).not.toBeNull()
+    const tag = within(taggedRow as HTMLElement).getByText('Fast')
+    expect(tag).toHaveClass('truncate')
+    expect(tag.closest('[data-slot="badge"]')).toHaveClass('min-w-0', 'shrink')
     expect(
       (plainRow as HTMLElement).querySelector('[data-slot="badge"]')
     ).toBeNull()
@@ -250,6 +275,8 @@ describe('Auto group order editor', () => {
     expect(within(container).getByTestId('order')).toHaveTextContent('default')
     const addButton = within(container).getByRole('combobox')
     expect(addButton).toBeEnabled()
+    expect(addButton).toHaveAccessibleName('Add Auto group')
+    expect(addButton).toHaveClass('rounded-full', 'bg-accent')
 
     fireEvent.click(addButton)
     fireEvent.click(getCommandItem('team'))
@@ -257,6 +284,7 @@ describe('Auto group order editor', () => {
       'default,team'
     )
     expect(addButton).toBeDisabled()
+    expect(addButton).toHaveAccessibleName('Maximum 2 groups selected')
 
     fireEvent.click(
       within(container).getByRole('button', { name: 'Restore global Auto' })

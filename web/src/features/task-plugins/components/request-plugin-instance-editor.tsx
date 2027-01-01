@@ -438,6 +438,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
         if (!props.saving) props.onOpenChange(open)
       }}
       title={title}
+      backDisabled={props.saving}
       description={
         plugin
           ? resolveLocalizedText(plugin.description, i18n.language)
@@ -445,44 +446,32 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
       }
       contentClassName={plugin ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}
       footer={
-        <div className='flex w-full flex-wrap items-center justify-between gap-3'>
-          <div className='flex items-center gap-3'>
-            {!props.instance && (
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                disabled={props.saving}
-                onClick={() => setPluginKey('')}
-              >
-                <ArrowLeft aria-hidden='true' />
-                {t('Other plugins')}
-              </Button>
-            )}
-            <label className='flex items-center gap-2.5 text-sm'>
-              <Switch
-                checked={enabled}
-                disabled={props.saving}
-                onCheckedChange={setEnabled}
-              />
-              {t('Enabled')}
-            </label>
-          </div>
-          <div className='flex gap-2'>
+        <>
+          {!props.instance && (
             <Button
               type='button'
-              variant='outline'
+              variant='ghost'
+              size='sm'
               disabled={props.saving}
-              onClick={() => props.onOpenChange(false)}
+              onClick={() => setPluginKey('')}
             >
-              {t('Cancel')}
+              <ArrowLeft aria-hidden='true' />
+              {t('Other plugins')}
             </Button>
-            <Button type='submit' form={formId} disabled={props.saving}>
-              {props.saving && <Spinner aria-hidden='true' />}
-              {props.saving ? t('Saving...') : t('Save')}
-            </Button>
-          </div>
-        </div>
+          )}
+          <label className='flex items-center gap-2.5 text-sm'>
+            <Switch
+              checked={enabled}
+              disabled={props.saving}
+              onCheckedChange={setEnabled}
+            />
+            {t('Enabled')}
+          </label>
+          <Button type='submit' form={formId} disabled={props.saving}>
+            {props.saving && <Spinner aria-hidden='true' />}
+            {props.saving ? t('Saving...') : t('Save')}
+          </Button>
+        </>
       }
     >
       <div

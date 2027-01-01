@@ -263,18 +263,9 @@ export function RuleEditorDialog(props: Props) {
       contentHeight='auto'
       bodyClassName='pr-2'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => props.onOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button type='submit' form={RULE_FORM_ID}>
-            {t('Save')}
-          </Button>
-        </>
+        <Button type='submit' form={RULE_FORM_ID}>
+          {t('Save')}
+        </Button>
       }
     >
       <form

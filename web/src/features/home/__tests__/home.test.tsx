@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -33,7 +36,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
@@ -258,12 +261,23 @@ it('keeps guarded destinations under their existing routes for guests', async ()
 
 const ids = ['intro', 'models', 'flow', 'insights', 'connect']
 
-function mockChapterLayout() {
+function mockChapterLayout(extraViewportHeight = 0) {
   let height = 800
   // jsdom does not lay out sections, so give each a distinct scroll position.
   const rect = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
+      if (this.classList.contains('home-stage')) {
+        return new DOMRect(0, 0, 1200, height)
+      }
+      if (this.classList.contains('home-pages') || this.id === 'connect') {
+        return new DOMRect(0, 0, 1200, height + extraViewportHeight)
+      }
+      if (this.dataset.anchor === 'true' && this.dataset.spot === 'pebble') {
+        if (this.closest('#intro')) return new DOMRect(150, 550, 132, 132)
+        if (this.closest('#models')) return new DOMRect(536, 364, 128, 128)
+      }
+      if (this.dataset.anchor === 'true') return new DOMRect(40, 80, 120, 120)
       const index = ids.indexOf(this.id)
       return index < 0
         ? rect.call(this)
@@ -302,6 +316,7 @@ it.each([false, true])(
     const { models, connect } = await renderHome()
     const picker = models.getByRole('button', { name: 'claude-fable-5.2' })
     expect(document.querySelectorAll('.home-traveler')).toHaveLength(3)
+    expect(picker.querySelector('.home-emblem')).toBeNull()
     expect(document.querySelector('.home-stage')).toHaveAttribute(
       'aria-hidden',
       'true'
@@ -313,12 +328,176 @@ it.each([false, true])(
     })
     await waitFor(() => expect(picker).toBeVisible())
     expect(document.querySelector('.home-stage')).toBeNull()
+    expect(picker.querySelector('.home-emblem')).toBeVisible()
     await userEvent.setup().click(picker)
     const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
     expect(command).toBeVisible()
     expect(command).toHaveTextContent('claude-fable-5.2')
   }
 )
+
+it('paints the home background behind the whole footer when legal links wrap', async () => {
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../../styles/home.css'),
+    'utf8'
+  )
+  render(<style>{styles}</style>)
+  await renderHome({
+    user_agreement_enabled: true,
+    privacy_policy_enabled: true,
+  })
+  const footer = screen.getByRole('contentinfo')
+  const surface = screen.getByRole('main').parentElement
+  assert.isNotNull(surface)
+  expect(surface).toContainElement(footer)
+  expect(getComputedStyle(surface).background).toBe('var(--paper)')
+  expect(getComputedStyle(footer).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+})
+
+it('keeps one fixed, non-interactive backdrop for all five chapters', async () => {
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../../styles/home.css'),
+    'utf8'
+  )
+  render(<style>{styles}</style>)
+  await renderHome()
+  const layers = screen.getByRole('main').querySelectorAll('.home-confetti')
+  expect(layers).toHaveLength(1)
+  const art = layers[0]
+  expect(art.closest('section')).toBeNull()
+  expect(art).toHaveAttribute('aria-hidden', 'true')
+  expect(art).toHaveStyle({ position: 'fixed', pointerEvents: 'none' })
+  expect(art.querySelectorAll('.home-star')).toHaveLength(2)
+  expect(art.querySelectorAll('.home-seed')).toHaveLength(2)
+  for (const motif of ['fan', 'rainbow', 'petals', 'wave']) {
+    expect(art.querySelector(`.home-${motif}`)).toBeInTheDocument()
+  }
+})
+
+it('keeps the terminal emblems around the code in brand order when the model changes', async () => {
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../../styles/home.css'),
+    'utf8'
+  )
+  render(<style>{styles}</style>)
+  const { models, connect } = await renderHome()
+  const user = userEvent.setup()
+  const last = connect.getByRole('heading').closest('section')
+  for (const name of ['claude-fable-5.2', 'gemini-4-carbon', 'gpt-6.3-astra']) {
+    await user.click(models.getByRole('button', { name }))
+    const slots = [
+      ...(last?.querySelectorAll<HTMLElement>('[data-spot]') ?? []),
+    ]
+    expect(slots.map((el) => el.dataset.spot)).toEqual([
+      'bloom',
+      'pebble',
+      'spark',
+    ])
+    expect(slots.map((el) => getComputedStyle(el).position)).toEqual([
+      'absolute',
+      'absolute',
+      'absolute',
+    ])
+    expect(slots.map((el) => getComputedStyle(el).left)).toEqual([
+      '7%',
+      '20%',
+      '93%',
+    ])
+    expect(slots.map((el) => getComputedStyle(el).top)).toEqual([
+      '34%',
+      '83%',
+      '51%',
+    ])
+  }
+})
+
+it('arcs the middle logo toward its card without backing up during the opening', async () => {
+  mockChapterLayout()
+  vi.stubGlobal('innerHeight', 800)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: false,
+  }))
+  await renderHome()
+  const mark = document.querySelector<HTMLElement>(
+    '.home-traveler:has([data-motif=pebble])'
+  )
+  const track = document.querySelector<HTMLElement>('.home-track')
+  const positions: number[] = []
+  for (const top of [200, 400, 480, 560, 720, 800]) {
+    vi.stubGlobal('scrollY', top)
+    fireEvent.scroll(window)
+    await waitFor(() =>
+      expect(track?.style.getPropertyValue('--chapter-position')).toBe(
+        String(top / 800)
+      )
+    )
+    // jsdom exposes the rendered translation but has no layout engine.
+    const [x, y] = [
+      ...(mark?.style.transform.matchAll(/(-?[\d.]+)px/g) ?? []),
+    ].map((match) => Number(match[1]))
+    positions.push(x)
+    if (top === 400) {
+      // Halfway through, the logo leads horizontally while still near mid-height.
+      expect(x).toBeGreaterThan(420)
+      expect(y).toBeGreaterThan(440)
+      expect(y).toBeLessThan(465)
+    }
+  }
+  expect(positions.at(-1)).toBeCloseTo(536)
+  expect(positions).toEqual([...positions].sort((a, b) => a - b))
+})
+
+it('carries the same three emblems through all five chapters and back without blank frames', async () => {
+  mockChapterLayout()
+  vi.stubGlobal('innerHeight', 800)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: false,
+  }))
+  const { intro, models, connect } = await renderHome()
+  const title = intro.getByRole('heading')
+  const picker = models.getByRole('button', { name: 'claude-fable-5.2' })
+  const command = connect.getByText(/^curl\s/, { selector: 'pre code' })
+  await waitFor(() => expect(picker).not.toBeVisible())
+  const marks = document.querySelectorAll<HTMLElement>('.home-traveler')
+  expect(marks).toHaveLength(3)
+  const art = document.querySelector('.home-confetti')
+  assert.isNotNull(art)
+  const cutouts = [...art.children]
+  await waitFor(() => {
+    for (const mark of marks) {
+      expect(mark.style.transform).not.toContain('scale(0)')
+    }
+  })
+  vi.stubGlobal('scrollY', 400)
+  fireEvent.scroll(window)
+  await waitFor(() => expect(picker).toBeVisible())
+  expect(title).toBeVisible()
+  expect(command).not.toBeVisible()
+  for (const step of [1, 1.5, 2, 2.5, 3, 3.5, 4, 3, 2, 1]) {
+    vi.stubGlobal('scrollY', step * 800)
+    fireEvent.scroll(window)
+    const current = document.querySelector(`#${ids[Math.round(step)]}`)
+    await waitFor(() => expect(current?.querySelector('h2')).toBeVisible())
+    expect(document.querySelector('.home-confetti')).toBe(art)
+    cutouts.forEach((piece, i) => expect(art.children[i]).toBe(piece))
+    if (step === 4) expect(command).toBeVisible()
+    for (const mark of marks) {
+      expect(mark).toBeVisible()
+      expect(mark.style.transform).not.toContain('scale(0)')
+      const motif =
+        mark.querySelector<HTMLElement>('[data-motif]')?.dataset.motif
+      expect(current?.querySelector(`[data-spot="${motif}"]`)).not.toBeNull()
+      const glyphs = [...mark.querySelectorAll('.home-brand')]
+      expect(
+        glyphs.some((glyph) => Number(getComputedStyle(glyph).opacity) > 0)
+      ).toBe(true)
+    }
+  }
+})
 
 it('keeps a tall chapter readable until its final viewport and then continues into the next chapter', async () => {
   const match = window.matchMedia
@@ -358,6 +537,45 @@ it('keeps a tall chapter readable until its final viewport and then continues in
   expect(option).not.toBeVisible()
 })
 
+it('keeps the logos aligned as the taller last panel scrolls away with the footer', async () => {
+  mockChapterLayout(80)
+  vi.stubGlobal('innerHeight', 880)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: false,
+  }))
+  const { connect } = await renderHome()
+  const panel = connect.getByRole('heading').closest<HTMLElement>('.home-inner')
+  const logo = document.querySelector<HTMLElement>('.home-traveler')
+  // The 880px sticky panel is already moving with the document. The 800px
+  // artwork layer must catch up for its remaining 80px of sticky travel.
+  vi.stubGlobal('scrollY', 3240)
+  fireEvent.scroll(window)
+  await waitFor(() => expect(logo?.style.transform).toContain('40px,40px,0'))
+  expect(panel?.style.transform).toBe('none')
+})
+
+it('lands on the requested chapter when the viewport changes during a wheel turn', async () => {
+  const resize = mockChapterLayout()
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: false,
+  }))
+  vi.stubGlobal('innerHeight', 800)
+  const { intro } = await renderHome()
+  fireEvent.wheel(intro.getByRole('heading'), { deltaY: 100 })
+  vi.stubGlobal('innerHeight', 640)
+  resize(640)
+  await waitFor(() =>
+    expect(window.scrollTo).toHaveBeenLastCalledWith({
+      top: 640,
+      behavior: 'instant',
+    })
+  )
+})
+
 it('preserves the aligned section across a resize and leaves a partial scroll alone', async () => {
   const resize = mockChapterLayout()
   const { main } = await renderHome()
@@ -372,6 +590,33 @@ it('preserves the aligned section across a resize and leaves a partial scroll al
   vi.stubGlobal('scrollY', 1300)
   resize(780)
   expect(scroll).not.toHaveBeenCalled()
+})
+
+it('starts a reverse transition instead of jumping from the footer to the top', async () => {
+  mockChapterLayout()
+  vi.stubGlobal('innerHeight', 800)
+  vi.stubGlobal('scrollY', 3200)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((value) => ({
+    ...match(value),
+    matches: false,
+  }))
+  const { main, router, connect } = await renderHome()
+  await waitFor(() => expect(connect.getByRole('heading')).toBeVisible())
+  const footer = within(screen.getByRole('contentinfo'))
+  fireEvent.click(footer.getByRole('button', { name: 'Back to the beginning' }))
+  await waitFor(() => expect(router.state.location.hash).toBe('intro'))
+  expect(main.getByRole('region', { name: site })).toHaveFocus()
+  await waitFor(() =>
+    expect(window.scrollTo).toHaveBeenCalledWith({
+      top: expect.any(Number),
+      behavior: 'instant',
+    })
+  )
+  expect(window.scrollTo).not.toHaveBeenCalledWith({
+    top: 0,
+    behavior: 'instant',
+  })
 })
 
 it('keeps only keyboard shortcuts for chapters and returns to the introduction from the footer', async () => {
@@ -519,4 +764,51 @@ it('shows a retry and changes response time on failover, then restores the norma
   expect(normal).toHaveAttribute('aria-pressed', 'true')
   expect(flow.queryByText(retry)).toBeNull()
   expect(responseTime(insights)).toBe(original)
+})
+
+it('moves the checkmark without outlining or resizing the selected model card', async () => {
+  // Vitest stubs stylesheet imports. Apply the gallery rules to the real controls.
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../../styles/home.css'),
+    'utf8'
+  )
+  render(<style>{styles}</style>)
+  const user = userEvent.setup()
+  const { models } = await renderHome()
+  const group = models.getByRole('group', { name: 'Model selection' })
+  const options = within(group).getAllByRole('button')
+  for (const option of options) {
+    await user.click(option)
+    expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(group.querySelectorAll('.home-selected')).toHaveLength(1)
+    expect(option.querySelector('.home-selected')).toBeVisible()
+    expect(getComputedStyle(option).boxShadow).not.toContain('inset')
+    const widths = options.map((button) => getComputedStyle(button).flexGrow)
+    const marks = group.querySelectorAll('[data-spot]')
+    expect(new Set(widths).size).toBe(1)
+    expect(
+      new Set(Array.from(marks, (mark) => getComputedStyle(mark).width)).size
+    ).toBe(1)
+  }
+})
+
+it('introduces the data before the twelve request bars and updates only the last bar on a retry', async () => {
+  const user = userEvent.setup()
+  const { insights, flow } = await renderHome()
+  expect(insights.getAllByRole('heading')[0]).toHaveTextContent(
+    'Track every call'
+  )
+  const plot = insights
+    .getByText('Request trend')
+    .closest('[data-tone]')
+    ?.querySelector('.home-plot')
+  expect(plot?.querySelector('svg')).toBeNull()
+  const bars = [...(plot?.querySelectorAll('i') ?? [])]
+  expect(bars).toHaveLength(12)
+  const previous = bars.map((bar) => bar.style.height)
+  await user.click(flow.getByRole('button', { name: 'Simulate failover' }))
+  expect(bars.slice(0, 11).map((bar) => bar.style.height)).toEqual(
+    previous.slice(0, 11)
+  )
+  expect(bars[11].style.height).not.toBe(previous[11])
 })

@@ -17,20 +17,84 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ArrowLeft } from 'lucide-react'
-import { createContext, useContext, type ReactNode } from 'react'
+import {
+  Children,
+  Fragment,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  type ElementType,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SectionPageHeader } from '@/components/layout/components/section-page-header'
 import { Button } from '@/components/ui/button'
 
 // Keep the navigation inside the active focus boundary of nested editing steps.
 export const WorkspaceHeader = createContext<ReactNode>(null)
+export const WorkspaceBackDisabled = createContext(false)
 
-export function WorkspacePageBar(props: { children: ReactNode }) {
+type PageSlot = { children?: ReactNode; className?: string }
+
+// Only transparent fragments may group page slots. Keep forms and nested
+// dialogs intact so their controls retain the original submit/focus boundary.
+function pageSlots(children: ReactNode): ReactNode[] {
+  return (
+    Children.map(children, (child) =>
+      isValidElement<PageSlot>(child) && child.type === Fragment
+        ? pageSlots(child.props.children)
+        : child
+    ) ?? []
+  )
+}
+
+export function WorkspacePageBar(props: {
+  children: ReactNode
+  back: ReactNode
+  header: ElementType
+  title: ElementType
+  footer?: ElementType
+}) {
   const header = useContext(WorkspaceHeader)
+  const body: ReactNode[] = []
+  let title: ReactNode
+  let description: ReactNode
+  let actions: ReactNode
+  for (const child of pageSlots(props.children)) {
+    if (isValidElement<PageSlot>(child) && child.type === props.header) {
+      const parts = Children.toArray(child.props.children)
+      const heading = parts.find(
+        (part) => isValidElement(part) && part.type === props.title
+      )
+      if (heading && !child.props.className?.includes('sr-only')) {
+        title = cloneElement(child, {}, heading)
+        description = parts.filter((part) => part !== heading)
+      } else {
+        title = child
+      }
+    } else if (isValidElement(child) && child.type === props.footer) {
+      actions = child
+    } else {
+      body.push(child)
+    }
+  }
   return (
     <>
       {header}
-      <div data-slot='workspace-actions'>{props.children}</div>
+      <SectionPageHeader
+        titleAsChild
+        title={title}
+        description={description}
+        actions={
+          <>
+            {props.back}
+            {actions}
+          </>
+        }
+      />
+      {body}
     </>
   )
 }
@@ -38,15 +102,9 @@ export function WorkspacePageBar(props: { children: ReactNode }) {
 export function PageBackButton(props: React.ComponentProps<typeof Button>) {
   const { t } = useTranslation()
   return (
-    <Button
-      type='button'
-      size='sm'
-      variant='ghost'
-      className='bg-muted rounded-tile min-h-10 max-w-20 px-3'
-      {...props}
-    >
+    <Button type='button' variant='secondary' {...props}>
       <ArrowLeft aria-hidden className='rtl:rotate-180' />
-      <span className='truncate'>{t('Back')}</span>
+      {t('Back')}
     </Button>
   )
 }

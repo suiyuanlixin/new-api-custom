@@ -104,10 +104,10 @@ function FilterChip(props: {
     <Button
       type='button'
       variant='ghost'
-      size='sm'
+      size='xs'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='bg-card hover:bg-secondary aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-inset h-auto min-h-8 max-w-full gap-1.5 px-2 py-1 text-xs aria-pressed:font-semibold any-pointer-coarse:min-h-12'
+      className='bg-card hover:bg-secondary aria-pressed:bg-accent aria-pressed:text-accent-foreground rounded-inset relative h-auto min-h-7 max-w-full py-1 aria-pressed:font-semibold pointer-coarse:min-h-8 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1'
       title={props.option.label}
     >
       {props.active && <Check aria-hidden className='size-3.5' />}
@@ -120,7 +120,7 @@ function FilterChip(props: {
       {(props.option.suffix || props.option.count != null) && (
         <span
           className={cn(
-            'rounded-md px-1.5 py-0.5 text-xs tabular-nums',
+            'shrink-0 rounded-md px-1 py-0.5 text-xs tabular-nums',
             props.active
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground'
@@ -139,14 +139,14 @@ function FilterSection(props: FilterSectionProps) {
       defaultOpen
       className='bg-muted rounded-tile w-full min-w-0 p-2'
     >
-      <CollapsibleTrigger className='group rounded-inset focus-visible:outline-ring flex w-full items-center justify-between px-1 py-1 text-left focus-visible:outline-2 any-pointer-coarse:min-h-12'>
+      <CollapsibleTrigger className='group rounded-inset focus-visible:outline-ring flex w-full items-center justify-between px-1 py-1 text-left focus-visible:outline-2 pointer-coarse:min-h-9'>
         <span className='text-foreground text-sm font-semibold'>
           {props.title}
         </span>
         <ChevronDown className='text-muted-foreground size-4 transition-transform group-data-[panel-open]:rotate-180' />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className='flex flex-wrap gap-1.5 pt-2'>
+        <div className='flex flex-wrap items-start gap-1.5 pt-1.5 pointer-coarse:gap-y-2'>
           {props.options.map((option) => (
             <FilterChip
               key={option.value}

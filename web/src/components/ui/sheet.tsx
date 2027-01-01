@@ -27,10 +27,15 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-import { WorkspacePageBar, PageBackButton } from './workspace-page'
+import { Dialog } from './dialog'
+import {
+  WorkspacePageBar,
+  PageBackButton,
+  WorkspaceBackDisabled,
+} from './workspace-page'
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot='sheet' {...props} />
+function Sheet(props: React.ComponentProps<typeof Dialog>) {
+  return <Dialog data-slot='sheet' {...props} />
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -77,6 +82,7 @@ function SheetContent({
   // cascade — the data-attribute variants would otherwise win on specificity
   // and trap the panel at the default `sm:max-w-sm` width.
   const { t } = useTranslation()
+  const backDisabled = React.useContext(WorkspaceBackDisabled)
   const back = React.useRef<HTMLButtonElement>(null)
   return (
     <SheetPortal>
@@ -104,14 +110,25 @@ function SheetContent({
         )}
         {...props}
       >
-        {page && (
-          <WorkspacePageBar>
-            {showCloseButton && (
-              <SheetPrimitive.Close render={<PageBackButton ref={back} />} />
-            )}
+        {page ? (
+          <WorkspacePageBar
+            header={SheetHeader}
+            title={SheetTitle}
+            footer={SheetFooter}
+            back={
+              showCloseButton && (
+                <SheetPrimitive.Close
+                  disabled={backDisabled}
+                  render={<PageBackButton ref={back} />}
+                />
+              )
+            }
+          >
+            {children}
           </WorkspacePageBar>
+        ) : (
+          children
         )}
-        {children}
         {!page && showCloseButton && (
           <SheetPrimitive.Close
             data-slot='sheet-close'

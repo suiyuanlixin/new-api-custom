@@ -261,7 +261,30 @@ describe('model square recommendation settings', () => {
     })
   })
 
-  it('discards unsaved settings on cancel without clearing saved pins', async () => {
+  it('keeps Back disabled until the recommendation settings are saved', async () => {
+    const pending = deferred<void>()
+    mockApi().mockImplementationOnce(async () => {
+      await pending.promise
+      return { data: { success: true } }
+    })
+    const close = vi.fn()
+    const user = userEvent.setup()
+    renderDialog(close)
+    const count = await screen.findByRole('spinbutton', {
+      name: 'Number of models',
+    })
+    await user.clear(count)
+    await user.type(count, '2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const back = screen.getByRole('button', { name: 'Back' })
+    await waitFor(() => expect(back).toBeDisabled())
+    await user.click(back)
+    expect(close).not.toHaveBeenCalled()
+    pending.resolve()
+    await waitFor(() => expect(close).toHaveBeenCalledExactlyOnceWith(false))
+  })
+
+  it('discards unsaved settings on Back without clearing saved pins', async () => {
     const patch = mockApi(
       { 'model_square_setting.sort_models': '["beta"]' },
       () => [beta]
@@ -275,7 +298,8 @@ describe('model square recommendation settings', () => {
     expect(
       screen.queryByRole('button', { name: 'Remove beta' })
     ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     setOpen(false)
     setOpen(true)
     expect(

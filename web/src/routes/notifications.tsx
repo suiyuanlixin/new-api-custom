@@ -24,7 +24,6 @@ import { NotificationReader } from '@/components/notification-reader'
 export const Route = createFileRoute('/notifications')({
   validateSearch: z.object({
     tab: z.enum(['notice', 'announcements']).catch('notice'),
-    item: z.string().min(1).max(128).optional().catch(undefined),
   }),
   component: NotificationReader,
 })

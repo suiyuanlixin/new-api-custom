@@ -43,7 +43,6 @@ import {
 import { Input } from '@/components/ui/input'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -270,7 +269,7 @@ function RedemptionEditor({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet backDisabled={isSubmitting} open={open} onOpenChange={onOpenChange}>
       <SheetContent page className={sideDrawerContentClassName()}>
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>
@@ -440,9 +439,6 @@ function RedemptionEditor({
           </form>
         </Form>
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <SheetClose render={<Button variant='outline' />}>
-            {t('Close')}
-          </SheetClose>
           <Button
             form='redemption-form'
             type='submit'

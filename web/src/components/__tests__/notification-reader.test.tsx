@@ -36,6 +36,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeAll, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
+import type { NotificationEntry } from '@/lib/notification'
 import { Route } from '@/routes/notifications'
 import { useNotificationStore } from '@/stores/notification-store'
 
@@ -59,11 +60,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function renderReader(entry: string) {
+async function renderReader(
+  entry: string,
+  announcements?: NotificationEntry[]
+) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   client.setQueryData(['status'], {
     announcements_enabled: true,
-    announcements: [
+    announcements: announcements ?? [
       {
         id: 7,
         content: `## Scheduled maintenance\n\n${'One line of details.\n'.repeat(12)}[Read the docs](https://example.org/docs)`,
@@ -101,61 +105,67 @@ async function renderReader(entry: string) {
   return router
 }
 
-it('restores the timeline, scroll position and focused action after reading a long announcement', async () => {
+it('keeps long entries readable in the timeline and goes directly back home', async () => {
   const user = userEvent.setup()
   const router = await renderReader('/notifications?tab=notice')
   expect(await screen.findByText('Platform notice')).toBeVisible()
   await user.click(screen.getByRole('tab', { name: 'Timeline' }))
-  const list = await screen.findByRole('tabpanel', { name: 'Timeline' })
-  const link = within(list).getAllByRole('link', {
-    name: 'Click for details',
-  })[0]
-  const scroll = link.closest('[data-slot=scroll-area-viewport]')
+  const list = await screen.findByRole('list', { name: 'Timeline' })
+  const scroll = list.closest('[data-slot=scroll-area-viewport]')
   assert.isNotNull(scroll)
   fireEvent.scroll(scroll, { target: { scrollTop: 145 } })
-  expect(screen.queryByRole('link', { name: 'Read the docs' })).toBeNull()
-  await user.click(link)
+  const feed = within(list)
   expect(
-    await screen.findByRole('heading', { name: 'Announcement Details' })
+    feed.getByRole('heading', { name: 'Scheduled maintenance' })
   ).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Read the docs' })).toHaveAttribute(
+  expect(feed.getByRole('link', { name: 'Read the docs' })).toHaveAttribute(
     'rel',
     'noopener noreferrer'
   )
-  expect(screen.getByText('New endpoint')).toBeVisible()
-  expect(router.state.location.search).toMatchObject({ item: 'id:7' })
-  await user.click(screen.getByRole('button', { name: 'Back' }))
-  const restored = (
-    await screen.findAllByRole('link', { name: 'Click for details' })
-  )[0]
-  await waitFor(() => expect(restored).toHaveFocus())
-  expect(restored.closest('[data-slot=scroll-area-viewport]')?.scrollTop).toBe(
-    145
-  )
+  expect(feed.getAllByRole('link')).toHaveLength(1)
+  expect(feed.getByText('New endpoint')).toBeVisible()
+  expect(feed.getByText('Another entry')).toBeVisible()
+  expect(router.state.location.href).toBe('/notifications?tab=announcements')
   await user.click(screen.getByRole('button', { name: 'Back' }))
   expect(await screen.findByText('Home page')).toBeVisible()
 })
 
-it('a direct detail link only marks the matching entry as read', async () => {
-  await renderReader('/notifications?tab=announcements&item=id%3A7')
-  expect(
-    await screen.findByRole('heading', { name: 'Scheduled maintenance' })
-  ).toBeVisible()
-  expect(useNotificationStore.getState().readAnnouncementKeys).toEqual(['id:7'])
-  expect(useNotificationStore.getState().lastReadNotice).toBe('')
+it('keeps older announcements readable without counting them as new notifications', async () => {
+  const recent = Array.from({ length: 20 }, (_, index) => ({
+    id: index + 2,
+    content: `Recent update ${index + 1}`,
+  }))
+  await renderReader('/notifications?tab=notice', [
+    ...recent,
+    { id: 1, content: '## Original release' },
+  ])
+  const tab = await screen.findByRole('tab', { name: 'Timeline' })
+  expect(tab).toHaveTextContent('20')
+  await userEvent.click(tab)
+  const feed = within(await screen.findByRole('list', { name: 'Timeline' }))
+  expect(feed.getAllByRole('listitem')).toHaveLength(21)
+  expect(feed.getByRole('heading', { name: 'Original release' })).toBeVisible()
+  await waitFor(() => expect(tab).not.toHaveTextContent('20'))
+  expect(useNotificationStore.getState().readAnnouncementKeys).not.toContain(
+    'id:1'
+  )
 })
 
-it('returns from a removed announcement to the timeline without opening an unrelated entry', async () => {
-  const reader = await renderReader(
-    '/notifications?tab=announcements&item=id%3A404'
-  )
-  expect(
-    await screen.findByText('This announcement is no longer available.')
-  ).toBeVisible()
-  expect(useNotificationStore.getState().readAnnouncementKeys).toHaveLength(0)
-  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
-  await waitFor(() =>
-    expect(reader.state.location.href).toBe('/notifications?tab=announcements')
-  )
-  expect(await screen.findByText('Another entry')).toBeVisible()
-})
+it.each([7, 404])(
+  'shows the complete timeline for a legacy link to item %i',
+  async (id) => {
+    await renderReader(`/notifications?tab=announcements&item=id%3A${id}`)
+    const list = await screen.findByRole('list', { name: 'Timeline' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(
+      screen.getByRole('heading', { name: 'Notification center' })
+    ).toBeVisible()
+    await waitFor(() =>
+      expect(useNotificationStore.getState().readAnnouncementKeys).toEqual([
+        'id:7',
+        'id:8',
+      ])
+    )
+    expect(useNotificationStore.getState().lastReadNotice).toBe('')
+  }
+)

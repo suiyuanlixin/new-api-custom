@@ -432,18 +432,9 @@ export function AnnouncementsSection({
         contentHeight='auto'
         bodyClassName='space-y-4'
         footer={
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => setShowDialog(false)}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button type='submit' form={ANNOUNCEMENT_FORM_ID}>
-              {editingAnnouncement ? t('Update') : t('Add')}
-            </Button>
-          </>
+          <Button type='submit' form={ANNOUNCEMENT_FORM_ID}>
+            {editingAnnouncement ? t('Update') : t('Add')}
+          </Button>
         }
       >
         <Form {...form}>

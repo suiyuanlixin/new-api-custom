@@ -16,8 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { RouterHistory } from '@tanstack/react-router'
-
 export type NotificationTab = 'notice' | 'announcements'
 
 export type NotificationEntry = {
@@ -48,31 +46,3 @@ export function getAnnouncementKey(item: NotificationEntry): string {
   }
   return `hash:${hash.toString(36)}`
 }
-
-export function announcementTone(type?: string): string {
-  switch (type) {
-    case 'success':
-      return 'bg-tone-green'
-    case 'warning':
-      return 'bg-tone-orange'
-    case 'error':
-      return 'bg-tone-red'
-    case 'ongoing':
-      return 'bg-tone-blue'
-    default:
-      return 'bg-muted'
-  }
-}
-
-// Keep just one return position per router. No announcement content is persisted.
-export type AnnouncementSource = 'overview' | 'popover' | 'page'
-export const announcementReturn = new WeakMap<
-  RouterHistory,
-  {
-    key?: string
-    source: AnnouncementSource
-    item: string
-    offset: number
-    pageY: number
-  }
->()

@@ -110,29 +110,20 @@ export function AccessTokenEditDialog(props: AccessTokenEditDialogProps) {
         if (!open) close()
       }}
       title={t('Edit access token')}
+      description={t(
+        'Saving permission changes requires security verification'
+      )}
+      backDisabled={props.pending}
       contentClassName='sm:max-w-2xl'
       contentHeight='auto'
       footer={
-        <>
-          <p className='text-muted-foreground text-xs sm:mr-auto sm:self-center'>
-            {t('Saving permission changes requires security verification')}
-          </p>
-          <Button
-            type='button'
-            variant='outline'
-            disabled={props.pending}
-            onClick={close}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form='access-token-edit-form'
-            disabled={props.pending}
-          >
-            {t('Save')}
-          </Button>
-        </>
+        <Button
+          type='submit'
+          form='access-token-edit-form'
+          disabled={props.pending}
+        >
+          {t('Save')}
+        </Button>
       }
     >
       <Form {...form}>

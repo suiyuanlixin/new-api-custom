@@ -7139,6 +7139,8 @@
     "Team API keys": "Ключи API команды",
     "Team balance": "Баланс команды",
     "Team Collaboration": "Совместная работа в команде",
+    "Team created, but the workspace list could not be refreshed.": "Команда создана, но не удалось обновить список рабочих пространств.",
+    "Team description (optional)": "Описание команды (необязательно)",
     "Team dissolved.": "Команда распущена.",
     "Team dissolved. The remaining balance was transferred to your personal wallet.": "Команда распущена. Остаток переведён в ваш личный кошелёк.",
     "Team member": "Участник команды",

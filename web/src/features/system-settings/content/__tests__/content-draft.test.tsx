@@ -37,6 +37,7 @@ it('retains unsaved entries when returning from a full-page subtask and on backg
   await user.click(add)
   const editor = screen.getByRole('dialog', { name: 'Add FAQ' })
   expect(editor).toHaveAttribute('data-workspace-page')
+  expect(within(editor).queryByRole('button', { name: 'Cancel' })).toBeNull()
   const inputs = within(editor).getAllByRole('textbox')
   await user.type(inputs[0], 'Local question')
   await user.type(inputs[1], 'Local answer')

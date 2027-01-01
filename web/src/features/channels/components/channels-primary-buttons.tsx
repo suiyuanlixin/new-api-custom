@@ -44,8 +44,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import {
   Tooltip,
   TooltipContent,
@@ -67,7 +65,10 @@ import {
   handleUpdateAllBalances,
 } from '../lib'
 import type { ChannelSortBy } from '../types'
-import { ChannelSortControl } from './channel-priority-controls'
+import {
+  ChannelModeButton,
+  ChannelSortControl,
+} from './channel-priority-controls'
 import { useChannels } from './channels-provider'
 
 const route = getRouteApi('/_authenticated/channels/')
@@ -103,67 +104,45 @@ export function ChannelsPrimaryButtons() {
     setEnableTagMode(checked)
   }
 
-  const handleBatchModeToggle = (checked: boolean) => {
-    setBatchMode(checked)
-  }
-
   return (
     <>
-      <div className='flex flex-wrap items-center gap-2'>
+      <div className='flex min-w-0 flex-wrap items-center justify-end gap-2'>
         <NodeSyncIndicator topics={['channels']} />
-        <div ref={setPriorityActionContainer} className='empty:hidden' />
-        {/* Desktop: Toggle switches visible */}
-        <div className='bg-muted rounded-control hidden h-8 shrink-0 items-center gap-2 px-2 sm:flex @4xl/content:gap-4 @4xl/content:px-3'>
-          <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
-            <Label
-              htmlFor='channel-batch-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
-            >
-              <ListChecks
-                className='hidden size-3.5 @4xl/content:block'
-                aria-hidden
-              />
-              {t('Batch Operations')}
-            </Label>
-            <Switch
-              id='channel-batch-mode'
-              size='sm'
-              checked={batchMode}
-              onCheckedChange={handleBatchModeToggle}
-            />
-          </div>
-          <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
-            <Label
-              htmlFor='tag-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
-            >
-              <Tags
-                className='hidden size-3.5 @4xl/content:block'
-                aria-hidden
-              />
-              {t('Tag Mode')}
-            </Label>
-            <Switch
-              id='tag-mode'
-              size='sm'
-              checked={enableTagMode}
-              onCheckedChange={handleTagModeToggle}
-            />
-          </div>
-        </div>
-
         {!isMobile && (
-          <ChannelSortControl
-            field={(sorting[0]?.id ?? 'priority') as ChannelSortBy}
-            desc={sorting[0]?.desc ?? true}
-            onChange={(field, desc) => {
-              setSorting([{ id: field, desc }])
-              void navigate({
-                search: (previous) => ({ ...previous, page: 1 }),
-                replace: true,
-              })
-            }}
-          />
+          <>
+            <div
+              data-slot='channel-modes'
+              className='inline-flex shrink-0 items-center gap-2'
+            >
+              <div
+                ref={setPriorityActionContainer}
+                className='flex items-center empty:hidden'
+              />
+              <ChannelModeButton
+                icon={ListChecks}
+                label={t('Batch Operations')}
+                active={batchMode}
+                onClick={() => setBatchMode(!batchMode)}
+              />
+              <ChannelModeButton
+                icon={Tags}
+                label={t('Tag Mode')}
+                active={enableTagMode}
+                onClick={() => handleTagModeToggle(!enableTagMode)}
+              />
+            </div>
+            <ChannelSortControl
+              field={(sorting[0]?.id ?? 'priority') as ChannelSortBy}
+              desc={sorting[0]?.desc ?? true}
+              onChange={(field, desc) => {
+                setSorting([{ id: field, desc }])
+                void navigate({
+                  search: (previous) => ({ ...previous, page: 1 }),
+                  replace: true,
+                })
+              }}
+            />
+          </>
         )}
 
         <div
@@ -201,32 +180,37 @@ export function ChannelsPrimaryButtons() {
           {/* More Actions */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant='outline' size='icon' />}
+              render={
+                <Button
+                  variant='outline'
+                  size='icon-lg'
+                  className='max-md:size-11'
+                />
+              }
               aria-label={t('More actions')}
             >
               <MoreHorizontal className='size-4' aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-56'>
-              {/* Mobile-only: toggle switches */}
-              <DropdownMenuCheckboxItem
-                className='sm:hidden'
-                checked={batchMode}
-                onCheckedChange={handleBatchModeToggle}
-              >
-                <ListChecks className='mr-2 h-4 w-4' />
-                {t('Batch Operations')}
-              </DropdownMenuCheckboxItem>
-
-              <DropdownMenuCheckboxItem
-                className='sm:hidden'
-                checked={enableTagMode}
-                onCheckedChange={handleTagModeToggle}
-              >
-                <Tags className='mr-2 h-4 w-4' />
-                {t('Tag Mode')}
-              </DropdownMenuCheckboxItem>
-
-              <DropdownMenuSeparator className='sm:hidden' />
+              {isMobile && (
+                <>
+                  <DropdownMenuCheckboxItem
+                    checked={batchMode}
+                    onCheckedChange={setBatchMode}
+                  >
+                    <ListChecks className='size-4' />
+                    {t('Batch Operations')}
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={enableTagMode}
+                    onCheckedChange={handleTagModeToggle}
+                  >
+                    <Tags className='size-4' />
+                    {t('Tag Mode')}
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
 
               <DropdownMenuItem
                 onClick={() => {

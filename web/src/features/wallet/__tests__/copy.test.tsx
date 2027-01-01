@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
+import type { ComponentProps } from 'react'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -84,62 +85,88 @@ it('translates billing history statuses and updates them when the language chang
   }
 })
 
-it.each([true, false])(
-  'keeps the redemption section a peer of the payment sections with the code link as an auxiliary action: %s',
-  async (withLink) => {
-    const { container } = render(
-      <I18nextProvider i18n={i18n}>
-        <RechargeFormCard
-          topupInfo={{
-            enable_online_topup: false,
-            enable_stripe_topup: false,
-            pay_methods: [],
-            min_topup: 1,
-            stripe_min_topup: 1,
-            amount_options: [],
-            discount: {},
-          }}
-          presetAmounts={[]}
-          selectedPreset={null}
-          topupAmount={1}
-          paymentAmount={0}
-          calculating={false}
-          paymentLoading={null}
-          redemptionCode=''
-          redeeming={false}
-          topupLink={withLink ? 'https://example.com/redeem' : undefined}
-          onSelectPreset={vi.fn()}
-          onTopupAmountChange={vi.fn()}
-          onPaymentMethodSelect={vi.fn()}
-          onRedemptionCodeChange={vi.fn()}
-          onRedeem={vi.fn()}
-        />
-      </I18nextProvider>
-    )
+it('highlights the code purchase link before online amounts and keeps the redemption action separate', async () => {
+  render(rechargeForm(1, 1, { topupLink: 'https://example.com/redeem' }))
+  const link = screen.getByRole('link', { name: '获取兑换码' })
+  expect(link).toHaveClass('bg-primary', 'text-primary-foreground', 'w-full')
+  expect(link).toAppearBefore(screen.getByRole('spinbutton'))
+  expect(link).toAppearBefore(screen.getByRole('button', { name: /^\$100 / }))
+  const form = screen.getByRole('form', { name: '兑换码' })
+  expect(form).toHaveClass('min-w-0')
+  expect(within(form).getByRole('button')).not.toHaveClass('bg-primary')
+  await act(() => i18n.changeLanguage('en'))
+  expect(link).toHaveAccessibleName('Get a Redemption Code')
+})
 
-    const label = screen.getByText('兑换码')
-    expect(label.tagName).toBe('LABEL')
-    expect(label).toHaveClass(
-      'text-muted-foreground',
-      'text-xs',
-      'tracking-wider',
-      'uppercase'
-    )
-    const section = label.parentElement?.parentElement
-    expect(section).toHaveClass('rounded-tile', 'bg-muted', 'p-3', 'sm:p-4')
-    expect(section).not.toHaveClass('bg-paper')
-    expect(container.querySelector('.font-display')).toBeNull()
-    expect(container.querySelector('.bg-surface-inset')).toBeNull()
+it('hides the code link and form when redemption is disabled even with a configured link', () => {
+  render(
+    rechargeForm(1, 1, {
+      topupInfo: { ...topup, enable_redemption: false },
+      topupLink: 'https://example.com/redeem',
+    })
+  )
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.queryByRole('form')).not.toBeInTheDocument()
+  expect(screen.getByText(/兑换码功能不可用/)).toBeVisible()
+  expect(screen.getByRole('spinbutton')).toBeVisible()
+})
 
-    if (withLink) {
-      const link = screen.getByRole('link', { name: '获取兑换码' })
-      expect(link).toHaveClass('text-muted-foreground', 'text-sm')
-      expect(link).toHaveClass('focus-visible:ring-[3px]')
-      expect(link).not.toHaveClass('font-semibold', 'font-display')
-      expect(link.parentElement).toBe(label.parentElement)
-    }
+it('centers each payment option with icon padding and submits the selected method only', async () => {
+  const user = userEvent.setup()
+  const onPaymentMethodSelect = vi.fn()
+  const onWaffoMethodSelect = vi.fn()
+  const waffo = { name: 'Waffo Pay', icon: 'https://example.com/pay.svg' }
+  render(
+    rechargeForm(1, 1, {
+      enableWaffoTopup: true,
+      waffoPayMethods: [waffo],
+      onPaymentMethodSelect,
+      onWaffoMethodSelect,
+    })
+  )
+  for (const name of ['微信支付', '支付宝', 'Waffo Pay']) {
+    const method = screen.getByRole('button', { name })
+    expect(method).toHaveClass('px-4', 'min-h-14', 'justify-center')
+    expect(within(method).getByRole('img')).toHaveClass('size-5')
   }
-)
+  await user.click(screen.getByRole('button', { name: '微信支付' }))
+  expect(onPaymentMethodSelect).toHaveBeenCalledWith(topup.pay_methods[0])
+  expect(onWaffoMethodSelect).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Waffo Pay' }))
+  expect(onWaffoMethodSelect).toHaveBeenCalledWith(waffo, 0)
+  expect(onPaymentMethodSelect).toHaveBeenCalledTimes(1)
+})
+
+it('keeps minimum amounts accessible and prevents other payments during checkout', async () => {
+  const user = userEvent.setup()
+  const onPaymentMethodSelect = vi.fn()
+  const props = {
+    topupInfo: {
+      ...topup,
+      pay_methods: [
+        topup.pay_methods[0],
+        { ...topup.pay_methods[1], min_topup: 8 },
+      ],
+    },
+    enableWaffoTopup: true,
+    waffoPayMethods: [{ name: 'Waffo Pay' }],
+    waffoMinTopup: 12,
+    onWaffoMethodSelect: vi.fn(),
+    onPaymentMethodSelect,
+  }
+  const { rerender } = render(rechargeForm(1, 1, props))
+  expect(screen.getByRole('button', { name: /支付宝.*8/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: /Waffo Pay.*12/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '微信支付' })).toBeEnabled()
+  rerender(rechargeForm(1, 15, { ...props, paymentLoading: 'wxpay' }))
+  for (const name of ['微信支付', '支付宝', 'Waffo Pay']) {
+    const method = screen.getByRole('button', { name })
+    expect(method).toBeDisabled()
+    await user.click(method)
+  }
+  expect(onPaymentMethodSelect).not.toHaveBeenCalled()
+  expect(props.onWaffoMethodSelect).not.toHaveBeenCalled()
+})
 
 it.each([
   ['USD', '$3.00'],
@@ -202,23 +229,28 @@ it.each([
   }
 )
 
+const topup = {
+  enable_online_topup: true,
+  enable_stripe_topup: false,
+  pay_methods: [
+    { name: '微信支付', type: 'wxpay' },
+    { name: '支付宝', type: 'alipay' },
+  ],
+  min_topup: 1,
+  stripe_min_topup: 1,
+  amount_options: [100, 20],
+  discount: {},
+}
+
 function rechargeForm(
   priceRatio: number,
   amount: number,
-  onSelectPreset = vi.fn()
+  props: Partial<ComponentProps<typeof RechargeFormCard>> = {}
 ) {
   return (
     <I18nextProvider i18n={i18n}>
       <RechargeFormCard
-        topupInfo={{
-          enable_online_topup: true,
-          enable_stripe_topup: false,
-          pay_methods: [],
-          min_topup: 1,
-          stripe_min_topup: 1,
-          amount_options: [100, 20],
-          discount: {},
-        }}
+        topupInfo={topup}
         presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
         selectedPreset={amount === 100 ? 100 : null}
         topupAmount={amount}
@@ -228,11 +260,12 @@ function rechargeForm(
         paymentLoading={null}
         redemptionCode=''
         redeeming={false}
-        onSelectPreset={onSelectPreset}
+        onSelectPreset={vi.fn()}
         onTopupAmountChange={vi.fn()}
         onPaymentMethodSelect={vi.fn()}
         onRedemptionCodeChange={vi.fn()}
         onRedeem={vi.fn()}
+        {...props}
       />
     </I18nextProvider>
   )
@@ -240,16 +273,16 @@ function rechargeForm(
 
 it('keeps cleared amounts empty and marks the chosen preset when its value arrives', async () => {
   const user = userEvent.setup()
-  const select = vi.fn()
-  const { rerender } = render(rechargeForm(1, 1, select))
+  const onSelectPreset = vi.fn()
+  const { rerender } = render(rechargeForm(1, 1, { onSelectPreset }))
   const input = screen.getByRole('spinbutton')
   await user.clear(input)
-  rerender(rechargeForm(1, 0, select))
+  rerender(rechargeForm(1, 0, { onSelectPreset }))
   expect(input).toHaveValue(null)
   const preset = screen.getByRole('button', { name: /100/, pressed: false })
   await user.click(preset)
-  expect(select).toHaveBeenCalledWith({ value: 100, discount: 0.8 })
-  rerender(rechargeForm(1, 100, select))
+  expect(onSelectPreset).toHaveBeenCalledWith({ value: 100, discount: 0.8 })
+  rerender(rechargeForm(1, 100, { onSelectPreset }))
   expect(input).toHaveValue(100)
   expect(preset).toHaveAttribute('aria-pressed', 'true')
 })
@@ -260,33 +293,12 @@ it.each([true, false])(
     const onRedeem = vi.fn()
     const user = userEvent.setup()
     render(
-      <I18nextProvider i18n={i18n}>
-        <RechargeFormCard
-          topupInfo={{
-            enable_online_topup: false,
-            enable_stripe_topup: false,
-            pay_methods: [],
-            min_topup: 1,
-            stripe_min_topup: 1,
-            amount_options: [],
-            discount: {},
-          }}
-          presetAmounts={[]}
-          selectedPreset={null}
-          topupAmount={1}
-          paymentAmount={0}
-          calculating={false}
-          paymentLoading={null}
-          redemptionCode='sample-code'
-          redeeming={false}
-          topupLink={withLink ? 'https://example.com/redeem' : undefined}
-          onSelectPreset={vi.fn()}
-          onTopupAmountChange={vi.fn()}
-          onPaymentMethodSelect={vi.fn()}
-          onRedemptionCodeChange={vi.fn()}
-          onRedeem={onRedeem}
-        />
-      </I18nextProvider>
+      rechargeForm(1, 1, {
+        topupInfo: { ...topup, enable_online_topup: false, pay_methods: [] },
+        redemptionCode: 'sample-code',
+        topupLink: withLink ? 'https://example.com/redeem' : undefined,
+        onRedeem,
+      })
     )
 
     const form = within(screen.getByRole('form', { name: '兑换码' }))
@@ -303,6 +315,7 @@ it.each([true, false])(
       expect(
         screen.queryByRole('link', { name: '获取兑换码' })
       ).not.toBeInTheDocument()
+      expect(form.getByRole('button')).toHaveClass('bg-primary')
     }
     await user.tab()
     expect(input).toHaveFocus()

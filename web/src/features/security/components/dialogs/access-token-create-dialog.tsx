@@ -90,26 +90,17 @@ export function AccessTokenCreateDialog(props: AccessTokenCreateDialogProps) {
         if (!open) close()
       }}
       title={t('Create access token')}
+      backDisabled={props.pending}
       contentClassName='sm:max-w-2xl'
       contentHeight='auto'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            disabled={props.pending}
-            onClick={close}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form='access-token-create-form'
-            disabled={props.pending}
-          >
-            {t('Create access token')}
-          </Button>
-        </>
+        <Button
+          type='submit'
+          form='access-token-create-form'
+          disabled={props.pending}
+        >
+          {t('Create access token')}
+        </Button>
       }
     >
       <Form {...form}>

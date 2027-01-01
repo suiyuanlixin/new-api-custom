@@ -557,6 +557,40 @@ describe('pricing controls', () => {
     }
   )
 
+  it('leaves padding around vendor counts and keeps shorter filters compact beside wrapped labels', async () => {
+    const user = userEvent.setup()
+    const props = toolbarProps()
+    const longTag = 'LongUnbrokenModelTagThatWrapsAcrossSeveralLines'
+    render(<PricingSidebar {...props} tags={[longTag, 'Short']} />)
+
+    const selected = screen.getByRole('button', {
+      name: 'All Groups',
+      pressed: true,
+    })
+    const group = screen.getByRole('button', {
+      name: 'premium x3',
+      pressed: false,
+    })
+    const tag = screen.getByRole('button', { name: 'Short 0' })
+    const vendors = screen.getByRole('button', {
+      name: 'All Vendors 0',
+      pressed: true,
+    })
+    expect(within(vendors).getByText('0')).toHaveClass('bg-primary', 'py-0.5')
+    for (const chip of [selected, group, tag, vendors]) {
+      expect(chip).toHaveClass('h-auto', 'min-h-7', 'py-1')
+      expect(chip).not.toHaveClass('any-pointer-coarse:min-h-12')
+    }
+    expect(tag.parentElement).toHaveClass('flex-wrap', 'items-start')
+    expect(screen.getByText(longTag)).toHaveClass(
+      'wrap-anywhere',
+      'whitespace-normal'
+    )
+    tag.focus()
+    await user.keyboard('{Enter}')
+    expect(props.onTagChange).toHaveBeenCalledWith('short')
+  })
+
   it('counts each model once per filter and updates counts when the catalog changes', () => {
     const props = toolbarProps()
     const base: PricingModel = {
@@ -657,8 +691,8 @@ describe('pricing controls', () => {
     rerender(<PricingToolbar {...props} tokenUnit='K' />)
     const selected = screen.getByRole('button', { name: '/1K' })
     const group = selected.closest('[data-slot=toggle-group]')
-    expect(group).toHaveClass('rounded-control', 'p-0.5')
-    expect(group).toHaveClass('*:h-8', 'max-sm:*:h-11')
+    expect(group).toHaveClass('rounded-control', '*:h-9', 'max-md:*:h-11')
+    expect(group).not.toHaveClass('p-0.5')
     expect(group).not.toHaveClass('data-[size=sm]:rounded-md')
     expect(selected).toHaveClass('rounded-md')
     expect(selected).toHaveAttribute('aria-pressed', 'true')
@@ -695,7 +729,7 @@ describe('pricing controls', () => {
     expect(label.closest('button')).toHaveClass(
       'min-w-0',
       'shrink',
-      'max-sm:h-12',
+      'max-md:h-11',
       'max-sm:grow'
     )
     const viewMode = screen.getByRole('group', { name: 'View mode' })
@@ -704,7 +738,13 @@ describe('pricing controls', () => {
     )
     expect(viewMode.parentElement).not.toContainElement(label)
     expect(label.closest('button')?.parentElement).toHaveClass('max-sm:w-full')
-    expect(viewMode).toHaveClass('shrink-0', 'max-sm:h-12')
+    expect(viewMode).toHaveClass('shrink-0')
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveClass(
+      'max-md:h-11'
+    )
+    expect(
+      within(viewMode).getByRole('button', { name: 'Card view' })
+    ).toHaveClass('max-md:size-11')
   })
 
   it('selects recommendation sorting from the shared dropdown', async () => {
@@ -731,7 +771,13 @@ describe('pricing controls', () => {
       within(dialog).getAllByRole('heading', { name: 'Filter' })
     ).toHaveLength(1)
     expect(within(dialog).getByRole('button', { name: 'Reset' })).toBeDisabled()
-    await user.click(within(dialog).getByRole('button', { name: /premium/ }))
+    const premium = within(dialog).getByRole('button', { name: /premium/ })
+    expect(premium).toHaveClass(
+      'pointer-coarse:min-h-8',
+      'pointer-coarse:before:-inset-y-1'
+    )
+    expect(premium.parentElement).toHaveClass('pointer-coarse:gap-y-2')
+    await user.click(premium)
     expect(props.onGroupChange).toHaveBeenCalledWith('premium')
     rerender(
       <PricingToolbar

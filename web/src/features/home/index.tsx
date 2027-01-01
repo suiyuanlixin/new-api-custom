@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ArrowUp } from 'lucide-react'
-import { motion, useTransform } from 'motion/react'
-import { useRef, useState, type ReactNode } from 'react'
+import { motion, useTransform, type MotionStyle } from 'motion/react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
@@ -52,18 +52,19 @@ function ChapterPanel({
   children: ReactNode
 }) {
   const { id } = chapters[index]
-  const { position, stageHeight } = timeline
+  const { position, panelOffset } = timeline
   const y = useTransform(() => {
-    const phase = Math.max(-1, Math.min(1, position.get() - index))
-    return phase * stageHeight.get() * 0.96
+    const phase = position.get() - index
+    const offset = panelOffset.get()
+    return -Math.max(-1, Math.min(1, phase)) * 18 - (phase >= 0 ? offset : 0)
   })
   const opacity = useTransform(
     position,
-    [index - 0.35, index - 0.16, index + 0.16, index + 0.35],
+    [index - 0.72, index - 0.3, index + 0.3, index + 0.72],
     [0, 1, 1, 0]
   )
   const pointerEvents = useTransform(position, (value) =>
-    Math.abs(value - index) < 0.35 ? 'auto' : 'none'
+    Math.abs(value - index) < 0.18 ? 'auto' : 'none'
   )
   return (
     <section
@@ -71,17 +72,14 @@ function ChapterPanel({
       tabIndex={-1}
       aria-labelledby={`${id}-heading`}
       className='home-page focus:outline-none'
+      style={{ '--chapter-index': index } as CSSProperties}
       onFocusCapture={(event) => {
         if (
           continuous &&
           event.currentTarget !== event.target &&
-          event.target.matches(':focus-visible') &&
-          Math.abs(position.get() - index) > 0.2
+          event.target.matches(':focus-visible')
         ) {
-          event.currentTarget.scrollIntoView({
-            block: 'start',
-            behavior: 'instant',
-          })
+          timeline.reveal(index, event.target)
         }
       }}
     >
@@ -110,9 +108,8 @@ export function Home() {
   const links = useTopNavLinks()
   const track = useRef<HTMLDivElement>(null)
   const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const compact = useMediaQuery('(width < 60rem), (height < 37.5rem)')
   const timeline = useChapters(track, reduce)
-  const { active, jump } = timeline
+  const { active, jump, settled } = timeline
   const continuous = !reduce
 
   const address = status?.configured_server_address ?? status?.server_address
@@ -162,28 +159,31 @@ export function Home() {
         />
       }
     >
-      <div
+      <motion.div
         ref={track}
         className='home-track'
+        style={
+          continuous
+            ? ({ '--chapter-position': timeline.position } as MotionStyle)
+            : undefined
+        }
         data-continuous={continuous}
         data-chapter={chapters[active].id}
+        data-settled={settled}
       >
+        <Confetti />
         {continuous && (
           <GatewayScene
-            track={track}
-            progress={compact ? timeline.position : timeline.progress}
             position={timeline.position}
             readingOffset={timeline.readingOffset}
             vertical={vertical}
             model={model}
-            failover={failover}
           />
         )}
         <ChapterNavigation current={active} jump={jump} />
         <SharedStage value={continuous}>
           <div className='home-pages'>
             <ChapterPanel index={0} timeline={timeline} continuous={continuous}>
-              <Confetti />
               <div className='home-poster'>
                 {examples.map((sample) => (
                   <Spot key={sample.id} sample={sample} />
@@ -203,7 +203,7 @@ export function Home() {
             </ChapterPanel>
             <ChapterPanel index={2} timeline={timeline} continuous={continuous}>
               <RequestFlow
-                active={active === 2}
+                active={active === 2 && settled && continuous}
                 vertical={vertical}
                 model={model}
                 failover={failover}
@@ -218,9 +218,8 @@ export function Home() {
               />
             </ChapterPanel>
             <ChapterPanel index={4} timeline={timeline} continuous={continuous}>
-              <Confetti />
               <div className='home-connect'>
-                <div className='home-docked-spots'>
+                <div className='home-docked-spots' aria-hidden>
                   {examples.map((sample) => (
                     <Spot key={sample.id} sample={sample} />
                   ))}
@@ -235,7 +234,7 @@ export function Home() {
             </ChapterPanel>
           </div>
         </SharedStage>
-      </div>
+      </motion.div>
     </PublicLayout>
   )
 }

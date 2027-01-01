@@ -47,11 +47,11 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 [data-slot='table'] > tbody,
-[data-slot='table'] > :is(thead, tbody) > tr {
+[data-slot='table'] > :is(thead, tbody, tfoot) > tr {
   background: transparent;
 }
 
-[data-slot='table'] > :is(thead, tbody) > tr {
+[data-slot='table'] > :is(thead, tbody, tfoot) > tr {
   clip-path: inset(
     calc(100% * var(--scroll-cut-top, 0)) var(--table-crop-right, 0px)
       calc(100% * var(--scroll-cut-bottom, 0)) var(--table-crop-left, 0px) round
@@ -59,7 +59,7 @@ For commercial licensing, please contact support@quantumnous.com
   );
 }
 
-[data-slot='table'] > thead > tr > th {
+[data-slot='table'] > :is(thead, tfoot) > tr > :is(th, td) {
   background: var(--table-header);
 }
 
@@ -76,11 +76,11 @@ For commercial licensing, please contact support@quantumnous.com
   background: var(--accent);
 }
 
-[data-slot='table'] > :is(thead, tbody) > tr > :first-child {
+[data-slot='table'] > :is(thead, tbody, tfoot) > tr > :first-child {
   padding-inline-start: 0.75rem;
 }
 
-[data-slot='table'] > :is(thead, tbody) > tr > :last-child {
+[data-slot='table'] > :is(thead, tbody, tfoot) > tr > :last-child {
   padding-inline-end: 0.75rem;
 }
 

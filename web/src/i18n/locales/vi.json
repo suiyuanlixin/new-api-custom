@@ -7139,6 +7139,8 @@
     "Team API keys": "Khóa API của nhóm",
     "Team balance": "Số dư nhóm",
     "Team Collaboration": "Teamwork",
+    "Team created, but the workspace list could not be refreshed.": "Đã tạo nhóm nhưng không thể làm mới danh sách không gian làm việc.",
+    "Team description (optional)": "Mô tả nhóm (tùy chọn)",
     "Team dissolved.": "Đã giải tán nhóm.",
     "Team dissolved. The remaining balance was transferred to your personal wallet.": "Đã giải tán nhóm và chuyển số dư còn lại vào ví cá nhân của bạn.",
     "Team member": "Thành viên nhóm",

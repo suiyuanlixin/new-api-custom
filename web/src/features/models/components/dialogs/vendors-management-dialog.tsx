@@ -71,19 +71,14 @@ export function VendorsManagementDialog(props: {
         description={t('Search, add, and edit model vendors.')}
         contentClassName='sm:max-w-3xl'
         footer={
-          <>
-            <Button variant='outline' onClick={() => props.onOpenChange(false)}>
-              {t('Close')}
-            </Button>
-            <Button
-              onClick={() => {
-                setVendor(null)
-                setEditing(true)
-              }}
-            >
-              {t('Add Vendor')}
-            </Button>
-          </>
+          <Button
+            onClick={() => {
+              setVendor(null)
+              setEditing(true)
+            }}
+          >
+            {t('Add Vendor')}
+          </Button>
         }
       >
         <div className='space-y-4'>

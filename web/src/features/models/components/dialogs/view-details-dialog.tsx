@@ -154,15 +154,6 @@ export function ViewDetailsDialog({
       contentClassName='max-h-(--dialog-available-height) overflow-y-auto max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:p-4 sm:max-w-3xl'
       contentHeight='auto'
       bodyClassName='space-y-4'
-      footer={
-        <Button
-          variant='outline'
-          onClick={() => onOpenChange(false)}
-          className='w-full sm:w-auto'
-        >
-          {t('Close')}
-        </Button>
-      }
     >
       <div className='min-w-0 space-y-3 sm:space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>

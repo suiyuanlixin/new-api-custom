@@ -382,11 +382,6 @@ export function OllamaModelsDialog({
       contentClassName='sm:max-w-3xl'
       contentHeight='auto'
       bodyClassName='space-y-4'
-      footer={
-        <Button variant='outline' onClick={close}>
-          {t('Close')}
-        </Button>
-      }
     >
       {!isOllamaChannel ? (
         <div className='text-muted-foreground py-8 text-center'>

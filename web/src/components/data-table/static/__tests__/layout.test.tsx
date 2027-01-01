@@ -16,8 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { fireEvent, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
+import { assert, expect, it } from 'vitest'
 
 import {
   TableBody,
@@ -58,7 +62,12 @@ it('keeps compact headings on the readable label scale and aligns numeric headin
   )
 })
 
-it('distinguishes header, body and total by color while keeping horizontal scrolling inside the panel', () => {
+it('leaves the area behind rounded headings and totals transparent', () => {
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../../../styles/data-table.css'),
+    'utf8'
+  )
+  render(<style>{styles}</style>)
   render(
     <StaticDataTable>
       <TableHeader>
@@ -83,14 +92,56 @@ it('distinguishes header, body and total by color while keeping horizontal scrol
     'overflow-x-auto'
   )
   expect(table.closest('.rounded-tile')).not.toHaveClass('border')
-  expect(screen.getByRole('columnheader').closest('thead')).toHaveClass(
-    'bg-secondary'
-  )
-  expect(screen.getByText('Total').closest('tfoot')).toHaveClass('bg-secondary')
+  const heading = screen.getByRole('columnheader')
+  const total = screen.getByText('Total')
+  expect(heading.closest('thead')).toHaveClass('bg-transparent')
+  expect(total.closest('tfoot')).toHaveClass('bg-transparent')
+  expect(getComputedStyle(heading).background).toBe('var(--table-header)')
+  expect(getComputedStyle(total).background).toBe('var(--table-header)')
   for (const row of screen.getAllByRole('row')) {
+    expect(getComputedStyle(row).clipPath).toContain('round')
     expect(row).not.toHaveClass('border-b')
   }
 })
+
+it.each([true, false])(
+  'rounds the visible edges of a wide table when its own scroll container is enabled: %s',
+  (withContainer) => {
+    const ref = createRef<HTMLTableElement>()
+    render(
+      <StaticDataTable
+        className={withContainer ? undefined : 'overflow-x-auto'}
+        tableProps={{ withContainer, ref }}
+        tableClassName='min-w-[760px]'
+        columns={[{ id: 'name', header: 'Group name' }]}
+        data={[{ name: 'default' }]}
+      />
+    )
+    const table = screen.getByRole('table')
+    expect(ref.current).toBe(table)
+    const viewport = table.parentElement
+    assert.isNotNull(viewport)
+    Object.defineProperties(viewport, {
+      clientWidth: { value: 294 },
+      scrollWidth: { value: 760 },
+    })
+    for (const [left, right] of [
+      [0, 466],
+      [233, 233],
+      [466, 0],
+    ]) {
+      fireEvent.scroll(viewport, { target: { scrollLeft: left } })
+      expect(table.style.getPropertyValue('--table-crop-left')).toBe(
+        `${left}px`
+      )
+      expect(table.style.getPropertyValue('--table-crop-right')).toBe(
+        `${right}px`
+      )
+    }
+    expect(table).not.toHaveAttribute('data-page-table')
+    expect(table).not.toHaveAttribute('data-scroll-table')
+  }
+)
 
 it('retains the empty cell for the full number of visible static columns', () => {
   render(

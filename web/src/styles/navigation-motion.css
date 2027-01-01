@@ -116,16 +116,16 @@ For commercial licensing, please contact support@quantumnous.com
     }
     /* Reserve the expanded text measure during the width transition.
        The two levels have different icon and indent allowances. */
-    @container sidebar-rail (width < 16.5rem) {
+    @container sidebar-rail (width < 15rem) {
       [data-sidebar='group-label'] {
         white-space: nowrap;
       }
       [data-sidebar='menu-button'] > .flex-1 {
-        min-inline-size: calc(var(--sidebar-width) - 5rem);
+        min-inline-size: calc(var(--sidebar-width) - 4.75rem);
       }
       [data-sidebar='menu-button'][aria-expanded] > .flex-1 {
         /* Leave room for the disclosure icon and its gap while expanding. */
-        min-inline-size: calc(var(--sidebar-width) - 6.75rem);
+        min-inline-size: calc(var(--sidebar-width) - 6.375rem);
       }
       [data-sidebar='menu-sub-button'] > .flex-1 {
         min-inline-size: calc(var(--sidebar-width) - 4.25rem);

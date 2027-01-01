@@ -57,7 +57,6 @@ import {
 } from '@/components/ui/select'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -280,6 +279,7 @@ function UserEditorForm({
   return (
     <>
       <Sheet
+        backDisabled={isSubmitting}
         open={open}
         onOpenChange={(v) => {
           onOpenChange(v)
@@ -599,9 +599,6 @@ function UserEditorForm({
             </form>
           </Form>
           <SheetFooter className={sideDrawerFooterClassName()}>
-            <SheetClose render={<Button variant='outline' />}>
-              {t('Close')}
-            </SheetClose>
             <Button form='user-form' type='submit' disabled={isSubmitting}>
               {isSubmitting ? t('Saving...') : t('Save changes')}
             </Button>

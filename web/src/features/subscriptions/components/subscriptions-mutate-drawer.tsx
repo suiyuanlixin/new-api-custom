@@ -54,7 +54,6 @@ import {
 } from '@/components/ui/select'
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -264,6 +263,7 @@ export function SubscriptionsMutateDrawer({
 
   return (
     <Sheet
+      backDisabled={isSubmitting}
       open={open}
       onOpenChange={(v) => {
         onOpenChange(v)
@@ -829,9 +829,6 @@ export function SubscriptionsMutateDrawer({
           </form>
         </Form>
         <SheetFooter className={sideDrawerFooterClassName()}>
-          <SheetClose render={<Button variant='outline' />}>
-            {t('Close')}
-          </SheetClose>
           <Button
             form='subscription-form'
             type='submit'

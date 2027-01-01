@@ -315,7 +315,7 @@ describe('redemption drawer', () => {
     await renderDrawer(first)
     await waitForLoadedForm()
     await waitFor(() => expect(screen.getByLabelText('Time')).toBeEnabled())
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     await rerenderDrawer(first, false)
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

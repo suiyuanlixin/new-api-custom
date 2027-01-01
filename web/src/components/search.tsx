@@ -38,7 +38,7 @@ export function Search(props: SearchProps) {
   const { open, setOpen, triggerRef } = useSearch()
   const label = t('Search console')
   // A drawer may share the search action while the page keeps the focus target.
-  const buttonRef = props.ref === undefined ? triggerRef : props.ref
+  const { ref: buttonRef = triggerRef } = props
 
   if (props.compact) {
     return (
@@ -64,7 +64,7 @@ export function Search(props: SearchProps) {
         variant='ghost'
         className={cn(
           searchFieldControlClassName,
-          'text-muted-foreground justify-start hover:text-foreground aria-expanded:bg-accent'
+          'text-muted-foreground h-10 justify-start hover:text-foreground aria-expanded:bg-accent sm:pr-14'
         )}
         onClick={() => setOpen(true)}
         aria-label={label}

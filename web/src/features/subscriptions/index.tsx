@@ -42,7 +42,10 @@ function SubscriptionsContent() {
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           <div className='flex items-center gap-2'>
-            <Alert variant='default' className='hidden px-3 py-2 sm:flex'>
+            <Alert
+              variant='default'
+              className='hidden w-auto min-w-0 items-center px-3 py-2 sm:flex'
+            >
               <Info className='h-4 w-4' />
               <AlertDescription className='text-xs'>
                 {t(

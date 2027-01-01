@@ -102,24 +102,15 @@ export function ConfigureModelsDialog(props: ConfigureModelsDialogProps) {
       }
       contentClassName='sm:max-w-3xl'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => props.onOpenChange(false)}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            type='button'
-            onClick={() => {
-              props.onApply(selected)
-              props.onOpenChange(false)
-            }}
-          >
-            {t('Apply')}
-          </Button>
-        </>
+        <Button
+          type='button'
+          onClick={() => {
+            props.onApply(selected)
+            props.onOpenChange(false)
+          }}
+        >
+          {t('Apply')}
+        </Button>
       }
     >
       {plugins.length > 0 ? (

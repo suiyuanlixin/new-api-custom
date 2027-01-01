@@ -78,12 +78,7 @@ export function observeCardEdges(viewport: HTMLElement | null) {
       let mode = 'trim'
       if (height > bounds.height || room > 9 * rem) mode = 'reading'
       else if (room < 1.875 * rem) mode = 'sliver'
-      else if (start + end > rem / 2) {
-        mode =
-          room >= 5.5 * rem && card.querySelector('.announcement-actions')
-            ? 'compact'
-            : 'preview'
-      }
+      else if (start + end > rem / 2) mode = 'preview'
       card.dataset.edge = mode
       card.style.setProperty('--edge-start', `${start}px`)
       card.style.setProperty('--edge-end', `${end}px`)

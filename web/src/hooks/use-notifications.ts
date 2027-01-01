@@ -17,13 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useRouter } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useStatus } from '@/hooks/use-status'
 import { getNotice } from '@/lib/api'
 import {
-  announcementReturn,
   getAnnouncementKey,
   type NotificationEntry,
   type NotificationTab,
@@ -31,22 +29,9 @@ import {
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useNotificationStore } from '@/stores/notification-store'
 
-export function useNotifications(page?: {
-  tab: NotificationTab
-  item?: string
-}) {
-  const router = useRouter({ warn: false })
-  const [popoverOpen, setPopoverOpen] = useState(() => {
-    if (page || !router) return false
-    const last = announcementReturn.get(router.history)
-    return (
-      last?.source === 'popover' &&
-      last.key === router.history.location.state.__TSR_key
-    )
-  })
-  const [activeTab, setActiveTab] = useState<NotificationTab>(
-    popoverOpen ? 'announcements' : 'notice'
-  )
+export function useNotifications(page?: { tab: NotificationTab }) {
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<NotificationTab>('notice')
 
   const {
     data: noticeResponse,
@@ -64,16 +49,13 @@ export function useNotifications(page?: {
     : ''
   const rawAnnouncements = status?.announcements
   const enabled = status?.announcements_enabled !== false
-  const entries = useMemo<NotificationEntry[]>(() => {
+  const announcements = useMemo<NotificationEntry[]>(() => {
     if (!enabled || !Array.isArray(rawAnnouncements)) return []
     return rawAnnouncements.filter((item) => item && typeof item === 'object')
   }, [enabled, rawAnnouncements])
-  const announcements = useMemo(() => entries.slice(0, 20), [entries])
-  const activeAnnouncement = page?.item
-    ? entries.find((item) => getAnnouncementKey(item) === page.item)
-    : undefined
+  // Render the full timeline without turning older entries into new alerts.
   const keys = useMemo(
-    () => announcements.map(getAnnouncementKey),
+    () => announcements.slice(0, 20).map(getAnnouncementKey),
     [announcements]
   )
 
@@ -98,28 +80,12 @@ export function useNotifications(page?: {
       }
       return
     }
-    if (page?.item) {
-      if (activeAnnouncement && !store.isAnnouncementRead(page.item)) {
-        store.markAnnouncementsRead([page.item])
-      }
-      return
-    }
     if (unreadEntries.length) store.markAnnouncementsRead(unreadEntries)
-  }, [
-    visible,
-    loading,
-    error,
-    tab,
-    notice,
-    page?.item,
-    activeAnnouncement,
-    unreadEntries,
-  ])
+  }, [visible, loading, error, tab, notice, unreadEntries])
 
   return {
     notice,
     announcements,
-    activeAnnouncement,
     loading,
     error,
     unreadCount: unreadNoticeCount + unreadEntries.length,

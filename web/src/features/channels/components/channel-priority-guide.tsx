@@ -69,8 +69,8 @@ export function ChannelPriorityGuide(props: {
         <Button
           type='button'
           variant='outline'
-          size='icon'
-          className='text-muted-foreground max-sm:size-11'
+          size='icon-lg'
+          className='text-muted-foreground max-md:size-11'
           aria-label={t('Drag mode help')}
           title={t('Drag mode help')}
         >

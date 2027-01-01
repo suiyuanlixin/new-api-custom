@@ -179,6 +179,9 @@ function ModelCategory(props: ModelCategoryProps) {
 
 type ChangeTab = 'new' | 'existing' | 'removed'
 
+const changeTabClassName =
+  'min-h-9 min-w-0 px-1 py-1 text-xs leading-snug wrap-anywhere whitespace-normal max-md:min-h-11 max-[360px]:px-0 sm:px-2 sm:text-sm'
+
 type UpstreamModelSelectionProps = {
   models: string[]
   selected: string[]
@@ -317,12 +320,17 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
             }
           }}
         >
-          <TabsList className='flex h-auto w-full flex-wrap'>
-            <TabsTrigger value='new' disabled={!categorized.added.length}>
+          <TabsList className='grid w-full min-w-0 auto-cols-fr grid-flow-col group-data-horizontal/tabs:h-auto'>
+            <TabsTrigger
+              value='new'
+              className={changeTabClassName}
+              disabled={!categorized.added.length}
+            >
               {t('New Models ({{count}})', { count: categorized.added.length })}
             </TabsTrigger>
             <TabsTrigger
               value='existing'
+              className={changeTabClassName}
               disabled={!categorized.existing.length}
             >
               {t('Existing Models ({{count}})', {
@@ -330,7 +338,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               })}
             </TabsTrigger>
             {categorized.removed.length > 0 && (
-              <TabsTrigger value='removed'>
+              <TabsTrigger value='removed' className={changeTabClassName}>
                 {t('Removed Models ({{count}})', {
                   count: categorized.removed.length,
                 })}

@@ -196,6 +196,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={isEditing ? t('Edit OAuth Provider') : t('Add OAuth Provider')}
+      backDisabled={isPending}
       description={
         isEditing
           ? t('Update the configuration for this custom OAuth provider.')
@@ -205,19 +206,9 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
-        <>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => props.onOpenChange(false)}
-            disabled={isPending}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button type='submit' form={PROVIDER_FORM_ID} disabled={isPending}>
-            {submitLabel}
-          </Button>
-        </>
+        <Button type='submit' form={PROVIDER_FORM_ID} disabled={isPending}>
+          {submitLabel}
+        </Button>
       }
     >
       <Form {...form}>
