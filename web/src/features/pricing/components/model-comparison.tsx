@@ -96,11 +96,7 @@ export function ModelComparison() {
   }
 
   return (
-    <PublicLayout
-      frame='wide'
-      mainClassName='space-y-3 md:space-y-4'
-      headerProps={{ containerClassName: 'max-w-[1800px]' }}
-    >
+    <PublicLayout frame='wide' mainClassName='space-y-3 md:space-y-4'>
       <PricingHeader
         title={t('Model comparison')}
         description={t(

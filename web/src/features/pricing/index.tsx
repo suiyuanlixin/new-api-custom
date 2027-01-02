@@ -217,20 +217,14 @@ export function Pricing() {
 
   if (isLoading) {
     return (
-      <PublicLayout
-        frame='wide'
-        headerProps={{ containerClassName: 'max-w-[1800px]' }}
-      >
+      <PublicLayout frame='wide'>
         <LoadingSkeleton viewMode={viewMode} />
       </PublicLayout>
     )
   }
 
   return (
-    <PublicLayout
-      frame='wide'
-      headerProps={{ containerClassName: 'max-w-[1800px]' }}
-    >
+    <PublicLayout frame='wide'>
       <PricingHeader
         action={
           <Button

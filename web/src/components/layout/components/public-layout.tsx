@@ -25,6 +25,8 @@ import { PublicHeader, type PublicHeaderProps } from './public-header'
 type PublicLayoutProps = {
   children: React.ReactNode
   showMainContainer?: boolean
+  /** Use a div when the child page already provides the main landmark. */
+  mainAs?: 'main' | 'div'
   frame?: 'default' | 'wide' | 'unframed'
   mainClassName?: string
   footer?: React.ReactNode
@@ -41,6 +43,8 @@ type PublicLayoutProps = {
 
 export function PublicLayout(props: PublicLayoutProps) {
   const frame = props.frame ?? 'default'
+  const MainContainer = props.mainAs ?? 'main'
+  const wideWidth = frame === 'wide' ? 'max-w-[1800px]' : undefined
   return (
     <div
       className={cn(
@@ -57,13 +61,14 @@ export function PublicLayout(props: PublicLayoutProps) {
         showNotifications={props.showNotifications}
         logo={props.logo}
         siteName={props.siteName}
+        containerClassName={wideWidth}
         {...props.headerProps}
       />
 
       {props.showMainContainer === false ? (
         props.children
       ) : (
-        <main
+        <MainContainer
           id='content'
           data-page-motion={props.overlayHeader ? undefined : 'public'}
           tabIndex={-1}
@@ -71,13 +76,14 @@ export function PublicLayout(props: PublicLayoutProps) {
             'mx-auto w-full min-w-0 scroll-mt-20 focus:outline-none',
             frame === 'default' &&
               'max-w-7xl px-4 pt-20 pb-6 max-md:max-w-none md:px-6 md:pt-24 xl:px-8',
+            wideWidth,
             frame === 'wide' &&
-              'max-w-[1800px] px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8',
+              'px-4 pt-20 pb-8 sm:pb-10 md:px-6 md:pt-24 xl:px-8',
             props.mainClassName
           )}
         >
           {props.children}
-        </main>
+        </MainContainer>
       )}
       {props.footer}
     </div>

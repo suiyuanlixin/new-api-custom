@@ -48,9 +48,9 @@ import {
 
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
-import { ChannelStatus } from '@/features/channel-status'
 import { SettingsPage } from '@/features/system-settings/components/settings-page'
 import { api } from '@/lib/api'
+import { Route as ChannelStatusRoute } from '@/routes/channel-status'
 import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -242,16 +242,7 @@ async function renderConsole(
   const channelStatus = createRoute({
     getParentRoute: () => root,
     path: '/channel-status',
-    component: () => (
-      <PublicLayout showMainContainer={false}>
-        <div
-          id='content'
-          className='@container/content mx-auto w-full max-w-7xl px-4 pt-20 md:pt-24'
-        >
-          <ChannelStatus />
-        </div>
-      </PublicLayout>
-    ),
+    component: ChannelStatusRoute.options.component,
   })
   const router = createRouter({
     routeTree: root.addChildren([
@@ -285,10 +276,15 @@ async function renderConsole(
   return router
 }
 
-it('opens a channel status deep link in the centered header layout and restores the console on return', async () => {
+it('uses the Model Square width for channel status and restores the console on return', async () => {
   const router = await renderConsole(false, false, '/channel-status')
   const header = screen.getByRole('banner')
-  expect(header.firstElementChild).toHaveClass('max-w-7xl')
+  expect(header.firstElementChild).toHaveClass(
+    'max-w-[1800px]',
+    'px-4',
+    'md:px-6',
+    'xl:px-8'
+  )
   expect(
     within(header).getByRole('link', { name: 'Channel status' })
   ).toHaveClass('bg-accent')
@@ -297,9 +293,11 @@ it('opens a channel status deep link in the centered header layout and restores 
   )
   expect(screen.getByRole('main').closest('#content')).toHaveClass(
     'mx-auto',
-    'max-w-7xl',
+    'max-w-[1800px]',
     '@container/content',
     'px-4',
+    'md:px-6',
+    'xl:px-8',
     'pt-20',
     'md:pt-24'
   )

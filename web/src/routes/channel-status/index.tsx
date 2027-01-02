@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { PublicLayout } from '@/components/layout'
-import { PageTransition } from '@/components/page-transition'
 import { ChannelStatus } from '@/features/channel-status'
 import { getModuleAccessForGuard } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -44,16 +43,8 @@ export const Route = createFileRoute('/channel-status/')({
     }
   },
   component: () => (
-    <PublicLayout showMainContainer={false}>
-      <div
-        id='content'
-        tabIndex={-1}
-        className='@container/content mx-auto w-full max-w-7xl px-4 pt-20 pb-8 outline-none sm:pb-10 md:px-6 md:pt-24 xl:px-8'
-      >
-        <PageTransition>
-          <ChannelStatus />
-        </PageTransition>
-      </div>
+    <PublicLayout frame='wide' mainAs='div' mainClassName='@container/content'>
+      <ChannelStatus />
     </PublicLayout>
   ),
 })

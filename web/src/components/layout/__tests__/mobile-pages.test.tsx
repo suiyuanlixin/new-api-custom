@@ -209,6 +209,9 @@ it('keeps the model square mobile gutter unchanged from loading to ready', async
   const { pricing, finishPricing, loaded } = await renderPage('/pricing/', true)
   const skeleton = await screen.findByRole('status', { name: 'Loading...' })
   expect(skeleton.parentElement).toHaveClass('px-4', 'md:px-6')
+  expect(
+    document.querySelector('[data-slot=site-header]')?.firstElementChild
+  ).toHaveClass('max-w-[1800px]')
   await act(async () => {
     finishPricing(pricing)
     await loaded
@@ -217,7 +220,14 @@ it('keeps the model square mobile gutter unchanged from loading to ready', async
     name: 'Model Square',
     level: 1,
   })
-  expect(heading.closest('.mx-auto')).toHaveClass('px-4', 'md:px-6')
+  expect(heading.closest('.mx-auto')).toHaveClass(
+    'max-w-[1800px]',
+    'px-4',
+    'md:px-6'
+  )
+  expect(
+    document.querySelector('[data-slot=site-header]')?.firstElementChild
+  ).toHaveClass('max-w-[1800px]')
 })
 
 it('aligns the mobile account title with its prompt inside the same panel', async () => {
