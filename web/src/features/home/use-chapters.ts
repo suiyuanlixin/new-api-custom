@@ -58,6 +58,8 @@ export function useChapters(
     const panels = [...root.querySelectorAll<HTMLElement>('.home-page')]
     const stage = root.querySelector('.home-stage')
     const pages = root.querySelector('.home-pages')
+    const surface = root.closest('.home-main')?.parentElement
+    const footer = surface?.querySelector<HTMLElement>(':scope > .home-footer')
     let pagesHeight = 0
     let previousY = window.scrollY
 
@@ -92,6 +94,12 @@ export function useChapters(
     }
 
     const measure = () => {
+      // The footer overlaps the last chapter. Reserve the actual border box,
+      // including wrapped links and the bottom safe area, before measuring it.
+      const footerHeight = footer?.getBoundingClientRect().height
+      if (footerHeight) {
+        surface?.style.setProperty('--footer-space', `${footerHeight}px`)
+      }
       // Use the untransformed panel boxes, even during an interrupted turn.
       const height = stage?.getBoundingClientRect().height || window.innerHeight
       pagesHeight = pages?.getBoundingClientRect().height || height
@@ -148,6 +156,7 @@ export function useChapters(
       gestures.current = observeChapterGestures(root, () => layout.current)
     }
     const observer = new ResizeObserver(measure)
+    if (footer) observer.observe(footer, { box: 'border-box' })
     if (stage) observer.observe(stage)
     if (pages && !reduce) observer.observe(pages)
     for (const panel of panels) observer.observe(panel)
@@ -160,6 +169,7 @@ export function useChapters(
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', measure)
       root.style.removeProperty('--chapters-height')
+      surface?.style.removeProperty('--footer-space')
     }
   }, [track, position, readingOffset, panelOffset, reduce])
 

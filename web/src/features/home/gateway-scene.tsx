@@ -231,11 +231,16 @@ function Traveler({
       const size = from.size + (to.size - from.size) * travel
       return `translate3d(${x - size / 2}px,${y - size / 2}px,0) scale(${size / 200})`
     }
-    // Give the closing arc time to settle before the code is revealed.
-    const phase =
-      index === 3
-        ? Math.min(1, Math.max(0, (progress - 0.04) / 0.86))
-        : progress
+    let phase = progress
+    if (index === 3) {
+      // Give the closing arc time to settle before the code is revealed.
+      phase = Math.min(1, Math.max(0, (progress - 0.04) / 0.86))
+    } else if (vertical) {
+      // Ease into and out of the narrow mobile nodes before their text appears.
+      const distance = index === 1 ? 1 - progress : progress
+      const eased = distance ** 2 * (2 - distance)
+      phase = index === 1 ? 1 - eased : eased
+    }
     if (index === 3 && vertical) {
       // Keep the original diagonal formation. Fan out before changing
       // vertical order, then reverse that motion into the compact row.
@@ -284,7 +289,7 @@ function Traveler({
       const reach = Math.min(width * 0.35, 185)
       if (index === 1) {
         const lane = firstStandby ? 0 : 0.36
-        x += reach * (selected ? 1.08 : lane) * bow * (crossing ? 1 : 0.22)
+        x += reach * (selected ? 0.9 : lane) * bow * (crossing ? 1 : 0.22)
       } else if (index === 2) {
         x += (selected ? 0.48 : -0.12) * reach * bow
         y += (selected ? 0.018 : -0.018) * height * bow
@@ -344,7 +349,7 @@ export function GatewayScene(props: StageProps) {
     measure()
     const observer = new ResizeObserver(measure)
     for (const element of root.querySelectorAll(
-      '.home-inner, .home-inner > div, .home-spot, .home-gallery-title, .home-trend-header'
+      '.home-inner, .home-inner > div, .home-node, .home-spot, .home-gallery-title, .home-trend-header'
     )) {
       observer.observe(element)
     }

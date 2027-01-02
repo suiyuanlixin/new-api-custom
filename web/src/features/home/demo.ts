@@ -69,8 +69,7 @@ export const routes = [
   'M0 120 C185 120 115 212 320 212 S730 212 760 212 C885 212 820 120 1000 120',
 ]
 
-// Each curve joins the vertical spine to the center of its channel.
-export const verticalRoutes = [37, 120, 203].map(
-  (y) =>
-    `M0 0 C0 ${y - 8} 0 ${y} 420 ${y} S720 ${y} 840 ${y} C900 ${y} 950 ${y} 1000 ${y}`
+// Join the gateway and response through the centers of the three grid columns.
+export const verticalRoutes = [50, 150, 250].map(
+  (x) => `M150 0 C150 32 ${x} 12 ${x} 52 V108 C${x} 148 150 128 150 160`
 )

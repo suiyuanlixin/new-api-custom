@@ -17,10 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-/* The footer can extend past the last panel when links wrap or a safe area is present. */
+/* The measured footer replaces this minimum once the page is laid out. */
 div:has(> .home-main) {
   --paper: color-mix(in srgb, var(--card) 72%, var(--tone-blue));
-  --footer-space: 5.5rem;
+  --footer-min: 5.5rem;
+  --footer-space: var(--footer-min);
   background: var(--paper);
 }
 .dark div:has(> .home-main) {
@@ -65,7 +66,7 @@ div:has(> .home-main) {
   position: relative;
   z-index: 3;
   margin-block-start: calc(-1 * var(--footer-space));
-  min-height: var(--footer-space);
+  min-height: var(--footer-min);
   padding-block: 0 env(safe-area-inset-bottom);
   display: grid;
   align-items: center;
@@ -110,14 +111,15 @@ div:has(> .home-main) {
   background: var(--primary);
   color: var(--primary-foreground);
 }
-@media (width < 46rem) {
+@media (width < 60rem) {
   .home-footer > div {
     width: 100%;
-    padding: 1rem 0.25rem;
+    padding: 0.625rem 0.25rem;
   }
   .home-footer [data-slot='footer-attribution'] {
     grid-template-columns: minmax(0, 1fr) auto;
     font-size: 0.75rem;
+    line-height: 1.45;
     gap: 0.35rem 0.75rem;
   }
   .home-footer [data-slot='footer-attribution'] > span > span {
@@ -129,6 +131,7 @@ div:has(> .home-main) {
   }
   .home-footer [data-slot='footer-legal'] {
     grid-column: 1/-1;
+    row-gap: 0.125rem;
   }
 }
 .home-track {
@@ -1316,90 +1319,132 @@ div:has(> .home-main) {
     gap: 0.4rem;
     flex-wrap: wrap;
   }
+  .home-flow {
+    width: min(100%, 27rem);
+    margin-inline: auto;
+  }
+  .home-flow h2 {
+    font-size: clamp(1.9rem, min(7.6vw, 4svh), 2.25rem);
+  }
   .home-pipeline {
-    --node: 3.5rem;
-    --branch-gap: 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.15rem;
-    align-items: stretch;
-    margin: 1.5rem auto;
-    max-width: 26rem;
+    --node: clamp(2.25rem, 5.8svh, 3.5rem);
+    --line: 2.5px;
+    --hop: clamp(1rem, 3.6svh, 2.25rem);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    margin-block: clamp(1rem, 3.6svh, 2.25rem);
   }
   .home-node {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: start;
-    align-items: center;
-    text-align: left;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    justify-items: start;
+    max-width: 100%;
+    padding: 0.5rem 1.35rem 0.5rem 0.65rem;
+    border-radius: var(--radius-panel);
+    background: var(--card);
+    box-shadow: var(--panel-shadow);
+    text-align: start;
+  }
+  .home-node .home-spot {
+    grid-row: 1 / 3;
+  }
+  .home-app {
+    border-radius: 99rem;
+    margin-bottom: var(--hop);
+  }
+  .home-app strong {
+    grid-row: 1 / 3;
+  }
+  .home-gateway {
+    background: var(--tone-blue);
+    padding-inline: 1rem 1.75rem;
   }
   .home-node strong,
   .home-node > code,
   .home-match {
     position: static;
     overflow-wrap: anywhere;
-    font-size: 0.82rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .home-node:not(.home-app) strong {
+    align-self: end;
   }
   .home-node > code,
   .home-match {
-    margin-left: auto;
-    font-size: 0.74rem;
+    align-self: start;
+    color: var(--muted-foreground);
+    font-size: 0.775rem;
   }
-  .home-app:after,
   .home-gateway:after,
   .home-result:before {
-    height: 1.2rem;
-    width: 3px;
-    left: calc(var(--node) / 2 - 1.5px);
+    content: none;
+  }
+  .home-app::after {
+    height: var(--hop);
+    width: var(--line);
+    left: calc(50% - var(--line) / 2);
     top: 100%;
   }
-  .home-result:before {
-    bottom: 100%;
-    top: auto;
-  }
   .home-branches {
-    height: 11rem;
+    width: 100%;
+    height: auto;
+    min-height: clamp(8rem, 20svh, 12rem);
+    display: grid;
+    align-items: center;
+    padding-block: clamp(2rem, 5svh, 3.25rem);
   }
   .home-branches > svg {
-    left: calc(var(--node) / 2);
-    width: var(--branch-gap);
     overflow: visible;
-    z-index: 1;
-  }
-  .home-branches .home-packet {
-    stroke-width: 6;
   }
   .home-channels {
-    margin-left: calc(var(--node) / 2);
-    gap: 0.5rem;
-    align-content: stretch;
-    grid-template-rows: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    height: auto;
     justify-items: stretch;
-    position: relative;
-    padding-left: var(--branch-gap);
-  }
-  .home-channels:before {
-    content: '';
-    position: absolute;
-    left: -1.5px;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--primary);
   }
   .home-channels > div {
-    position: relative;
-    min-height: 2.875rem;
+    min-width: 0;
+    min-height: clamp(2.5rem, 5.9svh, 3.5rem);
+    margin-inline: 0.25rem;
+    gap: 0.375rem;
+    padding: 0.5rem 0.375rem;
+    font-size: clamp(0.75rem, 3.5vw, 0.875rem);
+    line-height: 1.3;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    border-radius: var(--radius-tile);
   }
-
+  .home-channels > div > :is(span, svg) {
+    flex: none;
+  }
+  .home-channels > div > span {
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-inline: 0.275rem;
+  }
+  .home-channels [data-live='false'][data-failed='false'] {
+    background: var(--secondary);
+  }
+  .home-flow .home-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 21rem);
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
   .home-switch [data-slot='toggle-group-item'] {
-    padding: 0.55rem 0.8rem;
-    font-size: 0.8rem;
+    height: 100%;
+    padding: 0.5rem 0.375rem;
+    font-size: 0.85rem;
     gap: 0.35rem;
   }
   .home-request-state {
-    font-size: 0.8rem;
-    gap: 0.375rem;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+    min-height: 3em;
+    margin-top: 0.625rem;
+    text-align: start;
+    text-wrap: balance;
   }
   .home-request-state span {
     flex: none;
@@ -1525,9 +1570,6 @@ div:has(> .home-main) {
   .home-actions [data-slot='button'] {
     padding-inline: 0.875rem;
   }
-  .home-switch [data-slot='toggle-group-item'] svg {
-    display: none;
-  }
   .home-source .home-spot {
     width: 1.5rem;
   }
@@ -1575,10 +1617,6 @@ div:has(> .home-main) {
     padding: 0;
     width: 2.75rem;
   }
-  .home-switch [data-slot='toggle-group-item'] {
-    flex: 1 1 auto;
-    padding-inline: 0.6rem;
-  }
   .home-poster .home-actions,
   .home-connect .home-actions {
     gap: 0.44rem;
@@ -1591,52 +1629,27 @@ div:has(> .home-main) {
   .home-plot {
     min-height: 7rem;
   }
-  .home-flow .home-switch {
-    width: fit-content;
-  }
 }
 @media (width < 46rem) and (height < 50rem) {
   .home-inner h2 {
     font-size: clamp(1.52rem, 6.8vw, 2rem);
   }
-  .home-pipeline {
-    --node: 2.875rem;
-    gap: 0.8rem;
-    margin-block: 1rem;
-  }
-  .home-app:after,
-  .home-gateway:after,
-  .home-result:before {
-    height: 0.9rem;
-  }
-  .home-channels {
-    gap: 0.36rem;
-  }
-  .home-channels > div {
-    min-height: 2.5rem;
-    font-size: 0.82rem;
-  }
-  .home-branches {
-    height: 9.25rem;
-  }
   .home-request-state {
-    margin-top: 0.7rem;
+    margin-top: 0.375rem;
+  }
+  .home-pipeline {
+    margin-block: 1.25rem;
   }
   .home-connect .home-actions {
     margin-top: 0.85rem;
   }
-  .home-terminal {
-    margin-top: 1rem;
-  }
   .home-terminal pre {
     padding: 0.65rem;
-    line-height: 1.5;
   }
   .home-terminal p {
     font-size: 0.74rem;
   }
-  .home-connect .home-actions [data-slot='button'] svg,
-  .home-switch [data-slot='toggle-group-item'] svg {
+  .home-connect .home-actions [data-slot='button'] svg {
     display: none;
   }
 }
@@ -1666,24 +1679,14 @@ div:has(> .home-main) {
     font-size: 0.75rem;
   }
   .home-pipeline {
-    --node: 2.375rem;
-    --branch-gap: 1.35rem;
-    gap: 0.65rem;
-    margin-block: 0.75rem;
+    --hop: 1rem;
+    margin-block: 1rem;
+  }
+  .home-node {
+    padding-block: 0.375rem;
   }
   .home-branches {
-    height: 8.25rem;
-  }
-  .home-app:after,
-  .home-gateway:after,
-  .home-result:before {
-    height: 0.7rem;
-  }
-  .home-channels {
-    gap: 0.35rem;
-  }
-  .home-channels > div {
-    min-height: 2.15rem;
+    min-height: 7.25rem;
   }
   .home-switch [data-slot='toggle-group-item'] {
     font-size: 0.75rem;
@@ -1715,12 +1718,7 @@ div:has(> .home-main) {
     padding: 0.375rem 0.75rem 0.7rem;
   }
   .home-terminal {
-    padding: 0.15rem 0.55rem 0.65rem;
-    margin-top: 0.65rem;
-  }
-  .home-terminal pre {
-    margin: 0 0 0.5rem;
-    line-height: 1.42;
+    padding-inline: 0.55rem;
   }
   .home-terminal p {
     font-size: 0.69rem;
@@ -1730,8 +1728,54 @@ div:has(> .home-main) {
     min-height: 2.6rem;
     font-size: 0.7625rem;
   }
+}
+@media (width < 46rem) and (height < 52rem) {
+  .home-footer > div {
+    padding-block: 0.375rem 0.5rem;
+  }
+  .home-terminal {
+    padding-block: 0.25rem 0.625rem;
+    margin-top: 0.625rem;
+  }
+  .home-terminal pre {
+    margin-block: 0 0.5rem;
+    line-height: 1.42;
+  }
+  .home-connect .home-docked-spots {
+    margin-bottom: 0.5rem;
+  }
   .home-connect .home-endpoint {
-    margin-top: 0.25rem;
+    margin-top: 0;
+  }
+}
+@media (width < 46rem) and (height < 43rem) {
+  .home-terminal pre {
+    white-space: pre;
+    overflow-x: auto;
+  }
+}
+@media (width < 46rem) and (height < 38rem) {
+  #flow .home-inner,
+  #connect .home-inner {
+    padding-top: var(--page-sticky-top);
+  }
+  #flow .home-inner {
+    padding-bottom: 1rem;
+  }
+  .home-pipeline {
+    margin-block: 0.75rem;
+  }
+  .home-switch [data-slot='toggle-group-item'] svg {
+    display: none;
+  }
+  .home-footer [data-slot='footer-attribution'] > span > span {
+    display: inline;
+  }
+  .home-connect .home-actions {
+    margin-top: 0.5rem;
+  }
+  .home-connect .home-endpoint {
+    padding-block: 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1859,13 +1903,47 @@ div:has(> .home-main) {
   .home-branches > svg {
     clip-path: inset(-5px calc(var(--route-cut) - 5px) -5px -5px);
   }
-  @media (width < 46rem) {
-    .home-branches > svg {
-      clip-path: inset(-5px -5px calc(var(--route-cut) - 5px) -5px);
-    }
-  }
   .home-packet {
     animation: home-transit 1.15s ease-in-out;
+  }
+  @media (width < 46rem) {
+    .home-pipeline {
+      --distance: abs(var(--chapter-position, 2) - 2);
+      opacity: clamp(0, (0.38 - var(--distance)) / 0.25, 1);
+    }
+    .home-channels {
+      opacity: 1;
+    }
+    .home-node > :is(strong, code, .home-match) {
+      opacity: clamp(0, (0.13 - var(--distance)) / 0.09, 1);
+    }
+    .home-branches > svg {
+      clip-path: none;
+    }
+    .home-hop {
+      position: absolute;
+      top: calc(100% - 0.25rem);
+      left: calc(50% - 0.25rem);
+      width: 0.5rem;
+      height: 0.5rem;
+      background: var(--primary);
+      border-radius: 50%;
+      animation: home-hop 320ms ease-in-out both;
+    }
+    .home-pipeline .home-packet {
+      stroke-width: 8;
+      stroke-dasharray: 0.1 105;
+      animation: home-transit 1.05s 340ms linear both;
+    }
+    .home-pipeline[data-running='true'] .home-channels [data-live='true'] {
+      animation: home-route-signal 420ms 650ms ease-out;
+    }
+    .home-arrival {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      animation: home-route-signal 520ms 1.32s ease-out;
+    }
   }
   .home-plot > i {
     transform-origin: bottom;
@@ -1875,6 +1953,25 @@ div:has(> .home-main) {
 @keyframes home-appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes home-hop {
+  from {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--hop));
+  }
+}
+@keyframes home-route-signal {
+  40% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 15%, transparent);
   }
 }
 @keyframes home-transit {

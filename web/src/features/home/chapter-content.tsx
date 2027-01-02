@@ -135,10 +135,13 @@ export function RequestFlow({
   return (
     <div className='home-flow'>
       <h2 id='flow-heading'>{t('One request, multiple routes')}</h2>
-      <div className='home-pipeline'>
+      <div className='home-pipeline' data-running={active}>
         <div className='home-node home-app'>
           <Spot sample={standby[0]} icon={CodeXml} />
           <strong>{t('Your application')}</strong>
+          {vertical && active && (
+            <span key={current} aria-hidden className='home-hop' />
+          )}
         </div>
         <div className='home-node home-gateway'>
           <Spot sample={model} />
@@ -147,7 +150,7 @@ export function RequestFlow({
         </div>
         <div className='home-branches'>
           <svg
-            viewBox='0 0 1000 240'
+            viewBox={vertical ? '0 0 300 160' : '0 0 1000 240'}
             preserveAspectRatio='none'
             fill='none'
             aria-hidden
@@ -165,7 +168,7 @@ export function RequestFlow({
                 key={current}
                 className='home-packet'
                 pathLength='100'
-                vectorEffect='non-scaling-stroke'
+                vectorEffect={vertical ? undefined : 'non-scaling-stroke'}
                 d={paths[current]}
               />
             )}
@@ -195,6 +198,9 @@ export function RequestFlow({
           <Spot sample={standby[1]} icon={CircleCheck} />
           <strong>{t('Model response')}</strong>
           <code>{model.id}</code>
+          {vertical && active && (
+            <span key={current} aria-hidden className='home-arrival' />
+          )}
         </div>
       </div>
       <ToggleGroup

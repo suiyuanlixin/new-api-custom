@@ -354,6 +354,26 @@ it('paints the home background behind the whole footer when legal links wrap', a
   expect(getComputedStyle(footer).backgroundColor).toBe('rgba(0, 0, 0, 0)')
 })
 
+it('reserves exactly the wrapped footer height in the final chapter, including when it shrinks', async () => {
+  mockChapterLayout()
+  const { connect } = await renderHome({
+    user_agreement_enabled: true,
+    privacy_policy_enabled: true,
+  })
+  const footer = screen.getByRole('contentinfo')
+  const surface = screen.getByRole('main').parentElement
+  assert.isNotNull(surface)
+  expect(surface).toContainElement(connect.getByRole('heading'))
+  expect(surface).toContainElement(footer)
+  for (const height of [135, 101, 88]) {
+    vi.spyOn(footer, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 390, height)
+    )
+    fireEvent.resize(window)
+    expect(surface.style.getPropertyValue('--footer-space')).toBe(`${height}px`)
+  }
+})
+
 it('keeps one fixed, non-interactive backdrop for all five chapters', async () => {
   const styles = readFileSync(
     resolve(import.meta.dirname, '../../../styles/home.css'),
@@ -743,6 +763,142 @@ it('uses the selected model in the timing preview and copied cURL command', asyn
   expect(copied).toBe(command.textContent)
   expect(copied).toContain('gemini-4-carbon')
   expect(copied).not.toContain('gpt-6.3-astra')
+})
+
+it('realigns a mobile icon when its translated label widens the node without resizing the page', async () => {
+  mockChapterLayout()
+  vi.stubGlobal('scrollY', 1600)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...match(query),
+    matches: query.includes('width <'),
+  }))
+  const callbacks = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class extends ResizeObserver {
+      constructor(private callback: ResizeObserverCallback) {
+        super(callback)
+      }
+      observe(target: Element) {
+        if (target.matches('.home-app')) {
+          callbacks.add(() =>
+            this.callback([{ target } as ResizeObserverEntry], this)
+          )
+        }
+      }
+    }
+  )
+  const { flow } = await renderHome()
+  const slot = flow
+    .getByText('Your application')
+    .closest('.home-app')
+    ?.querySelector('.home-spot')
+  assert.isDefined(slot)
+  assert.isNotNull(slot)
+  const mark = document.querySelector<HTMLElement>(
+    '.home-traveler:has([data-motif=pebble])'
+  )
+  await waitFor(() =>
+    expect(mark?.style.transform).toContain('translate3d(40px,')
+  )
+  // Only the centered icon moves. The panel and stage keep their origin.
+  slot.getBoundingClientRect = () => new DOMRect(25, 80, 120, 120)
+  act(() => callbacks.forEach((notify) => notify()))
+  await waitFor(() =>
+    expect(mark?.style.transform).toContain('translate3d(25px,')
+  )
+})
+
+it('keeps the moving mobile logo clear of the gateway label as it settles and leaves', async () => {
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...match(query),
+    matches: query.includes('width <'),
+  }))
+  const rect = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      if (this.matches('.home-stage, .home-page, .home-inner')) {
+        return new DOMRect(0, 0, 390, 844)
+      }
+      if (this.dataset.anchor === 'true') {
+        if (this.closest('#models')) return new DOMRect(34, 220, 62, 62)
+        if (this.closest('#flow')) return new DOMRect(134, 317, 49, 49)
+        return new DOMRect(242, 303, 24, 24)
+      }
+      return rect.call(this)
+    }
+  )
+  await renderHome()
+  const mark = document.querySelector<HTMLElement>(
+    '.home-traveler:has([data-motif=bloom])'
+  )
+  assert.isNotNull(mark)
+  const track = document.querySelector<HTMLElement>('.home-track')
+  for (const top of [1620, 1756]) {
+    vi.stubGlobal('scrollY', top)
+    fireEvent.scroll(window)
+    await waitFor(() => {
+      expect(
+        Number(track?.style.getPropertyValue('--chapter-position'))
+      ).toBeCloseTo(top / 844, 3)
+      const transform = mark.style.transform.match(
+        /translate3d\(([-.\d]+)px,([-.\d]+)px,0\) scale\(([.\d]+)\)/
+      )
+      assert.isNotNull(transform)
+      expect(Number(transform[2])).toBeGreaterThan(300)
+      // The 200px emblem scales from its top left. The label begins at x=195.
+      expect(Number(transform[1]) + 200 * Number(transform[3])).toBeLessThan(
+        195
+      )
+    })
+  }
+})
+
+it('routes mobile requests through three distinct channels to one response and animates only the selected route', async () => {
+  mockChapterLayout()
+  vi.stubGlobal('scrollY', 1600)
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...match(query),
+    matches: query.includes('width <'),
+  }))
+  const user = userEvent.setup()
+  const { flow } = await renderHome()
+  const region = flow.getByRole('heading').closest('section')
+  assert.isNotNull(region)
+  const routes = [
+    ...region.querySelectorAll('.home-branches svg > path:not(.home-packet)'),
+  ]
+  expect(routes).toHaveLength(3)
+  const paths = routes.map((path) => path.getAttribute('d'))
+  expect(new Set(paths).size).toBe(3)
+  // The three lines fan out below the gateway and meet again above the result.
+  for (const path of paths) {
+    expect(path).toMatch(/^M150 0 .* 150 160$/)
+  }
+  await waitFor(() =>
+    expect(region.querySelector('.home-packet')?.getAttribute('d')).toBe(
+      paths[0]
+    )
+  )
+  expect(region.querySelector('.home-packet')).not.toHaveAttribute(
+    'vector-effect',
+    'non-scaling-stroke'
+  )
+  await user.click(flow.getByRole('button', { name: 'Simulate failover' }))
+  expect(flow.getByText('Primary channel')).toHaveAttribute(
+    'data-failed',
+    'true'
+  )
+  expect(flow.getByText('Backup channel')).toHaveAttribute('data-live', 'true')
+  expect(region.querySelector('.home-packet')).toHaveAttribute('d', paths[1])
+  vi.stubGlobal('scrollY', 2400)
+  fireEvent.scroll(window)
+  await waitFor(() =>
+    expect(region.querySelectorAll('.home-packet')).toHaveLength(0)
+  )
 })
 
 it('shows a retry and changes response time on failover, then restores the normal route', async () => {
